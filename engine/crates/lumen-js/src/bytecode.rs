@@ -955,6 +955,8 @@ pub struct Chunk {
     /// A sloppy ordinary function (not an arrow, method, generator or async body): the legacy
     /// `f.arguments` / `f.caller` reflection sees its activations (see [`reflect`]).
     reflect_args: bool,
+    /// Activations record what a read of `f.arguments` needs, which only this VM does.
+    records_args: std::cell::Cell<bool>,
     /// The source positions of the call sites, for stack traces (see [`positions`]).
     positions: Box<[u8]>,
     /// Inlined array-callback regions, scanned from `ops` on first use by a stack trace (see
@@ -1147,7 +1149,7 @@ fn seed_slots(i: &mut Interp, chunk: &Chunk, env: &Env, args: &[Value], slots: &
     if let (Some(s), None) = (chunk.arguments_slot, chunk.virt_base) {
         slots[s as usize] = Value::Obj(i.make_compiled_arguments_object(args, env));
     }
-    if chunk.reflect_args && reflect::enabled() {
+    if chunk.records_args.get() {
         reflect::stash_compiled(i, args, &[], slots.as_ptr());
     }
     chunk.seed_rest(i, slots, args);
@@ -1158,7 +1160,7 @@ fn seed_slots(i: &mut Interp, chunk: &Chunk, env: &Env, args: &[Value], slots: &
 #[cfg(feature = "compiler")]
 #[inline]
 fn shared_closure(chunk: &Chunk) -> Option<&lumen_vm::bytecode::Closure<shared::JsLang>> {
-    if chunk.reflect_args && reflect::enabled() {
+    if chunk.records_args.get() {
         return None;
     }
     shared::closure(chunk)
@@ -1712,7 +1714,7 @@ unsafe fn enter_frame(
     if let (Some(s), Some(ao)) = (chunk.arguments_slot, args_obj) {
         slots[s as usize] = Value::Obj(ao);
     }
-    if chunk.reflect_args && reflect::enabled() {
+    if chunk.records_args.get() {
         // The leading arguments may have been moved into the slots (still unmodified).
         reflect::stash_compiled(i, &slots[..seed], &arg_slice[seed..], slots.as_ptr());
     }

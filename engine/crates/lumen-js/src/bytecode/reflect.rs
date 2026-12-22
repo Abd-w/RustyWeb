@@ -34,15 +34,17 @@
 //! parameters, surplus arguments) the value it was called with.
 //!
 //! What the read needs is recorded per activation ([`ReflectStash`]: the actual arguments and
-//! where the parameters live — the tree-walker's scope, or a compiled frame's slot array) only
-//! once a read can happen: [`note_source`] flips [`enabled`] when a parsed source mentions
-//! `.arguments` / `.caller` or those names as computed string keys (the first `f.arguments` read in the
-//! process flips it too), and every sloppy activation checks it next to its existing
-//! `arguments`-object test. Until then no call does any extra work, and JIT direct call sites
-//! take their slow path (which records it) once the flag is up. An activation that started
-//! before the flag went up (a read spelled some other way, or from precompiled code that was
-//! never parsed) or that ran as whole-function native code has no record: its read yields an
-//! arguments object with just `length` 0.
+//! where the parameters live — the tree-walker's scope, or a compiled frame's slot array), and
+//! compiled functions that record run on the slower stack loop. So only the functions that a
+//! read can be about do: those whose own text reads `f.arguments` by their name or through
+//! `callee` ([`reads_own_arguments`]), and those that some read found running
+//! (`Chunk::records_args`). That a script says `.arguments` somewhere means nothing: it is an
+//! ordinary property name in every parser's and compiler's syntax tree. The tree-walker, whose
+//! calls are slow anyway, records every sloppy activation once [`enabled`] is up.
+//!
+//! An activation without a record yields an arguments object with just `length` 0. That is the
+//! first read of `f.arguments` made from outside `f`, a read by `f` itself that is spelled some
+//! other way, and a function that ran as whole-function native code.
 //!
 //! Limitation: inside a hot loop compiled by the JIT, a parameter held in a register is written
 //! back to its slot only when the loop exits, so a read from a callee made inside that loop sees
@@ -67,40 +69,89 @@ pub(crate) fn enabled() -> bool {
     ENABLED.load(Ordering::Relaxed)
 }
 
-/// Raise [`enabled`] before `src` runs when it could read `f.arguments` / `f.caller` (it mentions
-/// `.arguments` / `.caller`, or those names as computed string keys): every parse runs this, so the
-/// activation a script's first read is made from already records what the read needs.
-pub(crate) fn note_source(src: &str) {
-    if !enabled() && may_reflect(src) {
-        ENABLED.store(true, Ordering::Relaxed);
+fn enable() {
+    if !ENABLED.swap(true, Ordering::Relaxed) {
         #[cfg(feature = "compiler")]
         super::shared::invalidate_direct();
     }
 }
 
-/// Whether `src` mentions `.arguments` / `.caller`, or those names as computed string keys.
-fn may_reflect(src: &str) -> bool {
-    fn ident_end(rest: &str) -> bool {
-        !rest
-            .chars()
-            .next()
-            .is_some_and(|c| c.is_alphanumeric() || c == '_' || c == '$')
+/// Raise [`enabled`] before `src` runs when a function of it may read its own `f.arguments`:
+/// every parse runs this, so the activation that reads already records what the read needs.
+pub(crate) fn note_source(src: &str) {
+    if enabled() {
+        return;
     }
-    for name in ["arguments", "caller"] {
-        let mut from = 0;
-        while let Some(at) = lumen_common::search::find_from(src.as_bytes(), name.as_bytes(), from) {
-            from = at + name.len();
-            let head = src[..at].trim_end();
-            let before = head.chars().next_back();
-            let after = &src[at + name.len()..];
-            // A string literal counts only as a computed key (`f["caller"]`), not as text
-            // (`"arguments"` in an error message).
-            let quoted = matches!(before, Some('\'' | '"' | '`'))
-                && after.starts_with(['\'', '"', '`'])
-                && head[..head.len() - 1].trim_end().ends_with('[');
-            if (before == Some('.') && ident_end(after)) || quoted {
-                return true;
-            }
+    let mut seen: Vec<&str> = Vec::new();
+    let found = arguments_reads(src, |of| {
+        if of == "callee" {
+            return true;
+        }
+        if seen.contains(&of) {
+            return false;
+        }
+        seen.push(of);
+        declares_function(src, of)
+    });
+    if found {
+        enable();
+    }
+}
+
+/// Whether the text of `func` reads the function's own `arguments` property: `name.arguments`,
+/// `name["arguments"]`, or either on `callee`.
+#[cfg(feature = "compiler")]
+pub(super) fn reads_own_arguments(func: &Function) -> bool {
+    if !enabled() || !is_legacy(func) {
+        return false;
+    }
+    let name = func.name.as_deref().unwrap_or("callee");
+    func.source
+        .text()
+        .is_some_and(|text| arguments_reads(&text, |of| of == name || of == "callee"))
+}
+
+fn is_ident_char(c: char) -> bool {
+    c.is_alphanumeric() || c == '_' || c == '$'
+}
+
+/// Whether `accept` holds for the name before some `.arguments` or `["arguments"]` in `src`
+/// (`f` in `f.arguments` and in `x.f.arguments`).
+fn arguments_reads<'a>(src: &'a str, mut accept: impl FnMut(&'a str) -> bool) -> bool {
+    const NAME: &str = "arguments";
+    let mut from = 0;
+    while let Some(at) = lumen_common::search::find_from(src.as_bytes(), NAME.as_bytes(), from) {
+        from = at + NAME.len();
+        let (head, tail) = (&src[..at], &src[from..]);
+        // A string literal counts only as a computed key (`f["arguments"]`), not as text.
+        let object = match head.strip_suffix(['\'', '"', '`']) {
+            Some(head) if tail.starts_with(['\'', '"', '`']) => head.trim_end().strip_suffix('['),
+            Some(_) => None,
+            None if tail.starts_with(is_ident_char) => None,
+            None => head.trim_end().strip_suffix('.'),
+        };
+        let Some(object) = object.map(str::trim_end) else {
+            continue;
+        };
+        let start = object.trim_end_matches(is_ident_char).len();
+        if start < object.len() && accept(&object[start..]) {
+            return true;
+        }
+    }
+    false
+}
+
+/// Whether `src` has a function with the name `name`.
+fn declares_function(src: &str, name: &str) -> bool {
+    let mut from = 0;
+    while let Some(at) = lumen_common::search::find_from(src.as_bytes(), name.as_bytes(), from) {
+        from = at + name.len();
+        let head = &src[..at];
+        if head.trim_end().len() < at
+            && head.trim_end().ends_with("function")
+            && !src[from..].starts_with(is_ident_char)
+        {
+            return true;
         }
     }
     false
@@ -108,22 +159,39 @@ fn may_reflect(src: &str) -> bool {
 
 #[cfg(test)]
 mod source_scan_tests {
-    use super::may_reflect;
+    use super::{arguments_reads, declares_function};
+
+    fn names(src: &str) -> Vec<&str> {
+        let mut out = Vec::new();
+        arguments_reads(src, |of| {
+            out.push(of);
+            false
+        });
+        out
+    }
 
     #[test]
     fn only_member_reads_and_computed_keys_count() {
-        for src in ["f.caller", "f . arguments;", "f['arguments']", "f[ \"caller\" ]"] {
-            assert!(may_reflect(src), "{src}");
+        for src in ["f.arguments", "x.f . arguments;", "f['arguments']", "f[ \"arguments\" ]"] {
+            assert_eq!(names(src), ["f"], "{src}");
         }
         for src in [
-            "f.callers",
+            "f.argumentsList",
             "var arguments_ = 1",
             r#"o=1===i?"argument":"arguments""#,
             r#"(i="between "+t,"arguments")"#,
-            "throw new Error('caller')",
+            "g().arguments",
+            "throw new Error('arguments')",
         ] {
-            assert!(!may_reflect(src), "{src}");
+            assert!(names(src).is_empty(), "{src}");
         }
+    }
+
+    #[test]
+    fn a_function_is_found_by_its_whole_name() {
+        assert!(declares_function("var a = function  node(x) {}", "node"));
+        assert!(!declares_function("function nodes() {} node.arguments", "node"));
+        assert!(!declares_function("node.arguments", "node"));
     }
 }
 
@@ -274,17 +342,22 @@ fn live_params(func: &Function) -> Vec<bool> {
         .collect()
 }
 
+/// `func`'s next activations record what a read of its `arguments` needs.
+fn record_from_now_on(func: &Function) {
+    enable();
+    func.scan.set(func.scan.get() | crate::ast::SCAN_REFLECTED);
+    #[cfg(feature = "compiler")]
+    if let Some(Some(chunk)) = func.code.get() {
+        chunk.records_args.set(true);
+        super::shared::invalidate_direct();
+    }
+}
+
 /// `f.arguments` (see the module docs).
 pub(crate) fn read_arguments(i: &mut Interp, this: &Value) -> Value {
     let Some((f, func)) = legacy_fn(this) else {
         return Value::Null;
     };
-    // From now on activations record what a read needs.
-    if !enabled() {
-        ENABLED.store(true, Ordering::Relaxed);
-        #[cfg(feature = "compiler")]
-        super::shared::invalidate_direct();
-    }
     let p = Gc::as_ptr(&f) as usize;
     // Only `fn_frames` entries carry records (a JIT direct call that could need one takes the
     // slow path); a pending JIT record still makes the function active.
@@ -300,6 +373,9 @@ pub(crate) fn read_arguments(i: &mut Interp, this: &Value) -> Value {
     let Some(stash) = found else {
         return Value::Null;
     };
+    if stash.is_none() {
+        record_from_now_on(&func);
+    }
     let mut vals: Vec<Value> = Vec::new();
     let mut scope_for_obj = i.global_env.clone();
     if let Some((args, scope, slots)) = stash {
@@ -529,10 +605,7 @@ mod tests {
 
     #[test]
     fn legacy_arguments_and_caller_match_v8_on_every_tier() {
-        // The first read anywhere turns recording on (see `enabled`); make it here so the
-        // result does not depend on which test ran first.
         let src = r#"
-            (function () {}).arguments;
             var out = [];
             function j(a) { return Array.prototype.join.call(a) + "/" + a.length; }
             function f(a, b) { var r = f.arguments; a = 10; r[1] = 99;
@@ -582,6 +655,35 @@ mod tests {
                 assert_eq!(got, want, "{tier:?}");
             }
         }
+    }
+
+    /// A read from outside the function finds its arguments from the second one on, and saying
+    /// `.arguments` of anything else makes no function record.
+    #[test]
+    fn only_functions_that_are_read_record_their_arguments() {
+        let src = r#"
+            function reader() { return Array.prototype.join.call(outer.arguments); }
+            function outer(a, b) { return reader(); }
+            function node(a) { return a.arguments; }
+            var out = [];
+            for (var k = 0; k < 40; k++) { out.push(outer(k, 2, 3)); node({ arguments: 1 }); }
+            out[39] + "|" + (outer.arguments === null)
+        "#;
+        let mut e = Engine::new();
+        e.set_tier(Tier::Bytecode);
+        e.set_tier_threshold(0);
+        match e.eval(src, false).unwrap() {
+            Completion::Value(v) => assert_eq!(v.to_string(), "39,2,3|true"),
+            Completion::Throw { message, .. } => panic!("{message}"),
+        }
+        let records = |name: &str| match &global(&e, name).borrow().call {
+            crate::value::Callable::User(u) => {
+                u.func.code.get().unwrap().as_ref().unwrap().records_args.get()
+            }
+            _ => panic!("{name}"),
+        };
+        assert!(records("outer"));
+        assert!(!records("node") && !records("reader"));
     }
 
     fn global(e: &Engine, name: &str) -> crate::value::Gc {

@@ -1478,6 +1478,8 @@ impl Browser {
                 }
             }
             PageEvent::Cursor => {}
+            // The question for the master password shows that it is real by darkening the toolbar.
+            PageEvent::Fullscreen(true) if self.passwords.is_asking() => page.exit_fullscreen(),
             PageEvent::Fullscreen(fullscreen) => {
                 if is_active {
                     self.fullscreen = fullscreen;

@@ -194,6 +194,7 @@ use crate::dom::svg::svgelement::SVGElement;
 use crate::dom::text::Text;
 use crate::dom::trustedtypes::trustedhtml::TrustedHTML;
 use crate::dom::trustedtypes::trustedtypepolicyfactory::TrustedTypePolicyFactory;
+use crate::dom::userscripts::load_script;
 use crate::dom::validation::Validatable;
 use crate::dom::validitystate::ValidationFlags;
 use crate::dom::window::Window;
@@ -5509,6 +5510,13 @@ impl VirtualMethods for Element {
         }
 
         self.register_current_id_and_name_attribute(cx);
+
+        if let Some(doc) = context.parent.downcast::<Document>() &&
+            !doc.is_html_document() &&
+            doc.has_browsing_context()
+        {
+            load_script(doc);
+        }
     }
 
     fn unbind_from_tree(&self, cx: &mut JSContext, context: &UnbindContext) {

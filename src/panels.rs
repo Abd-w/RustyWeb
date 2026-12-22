@@ -5,8 +5,9 @@ use std::time::{Duration, Instant, SystemTime};
 
 use chrono::{DateTime, Local, NaiveDate};
 use egui::{
-    Align, Align2, Area, Button, Context, Frame, Id, Key, Layout, Margin, Modal, ModalResponse,
-    Order, Rect, RichText, ScrollArea, Sense, Sides, TextEdit, TextWrapMode, Ui, Vec2, WidgetText,
+    Align, Align2, Area, Button, Context, Event, Frame, Id, Key, Layout, Margin, Modal,
+    ModalResponse, Order, Rect, RichText, ScrollArea, Sense, Sides, TextEdit, TextWrapMode, Ui,
+    Vec2, WidgetText,
 };
 use url::Url;
 
@@ -49,8 +50,36 @@ pub fn side_panel(
                     contents(ui, commands);
                 });
         });
-    let escape = ctx.input(|input| input.key_pressed(Key::Escape));
+    // The address field may have used the key already.
+    let is_used = commands
+        .iter()
+        .any(|command| matches!(command, Command::FocusPage));
+    let escape = !is_used && ctx.input(|input| input.key_pressed(Key::Escape));
     if escape && !egui::Popup::is_any_open(ctx) && ctx.memory(|m| m.top_modal_layer().is_none()) {
+        commands.push(close);
+    }
+}
+
+/// Shows a box that darkens the whole window and lies across the toolbar. A page can draw neither, so
+/// it cannot imitate this. Escape closes it with the command `close`.
+pub fn window_panel(
+    ctx: &Context,
+    id: &str,
+    close: Command,
+    commands: &mut Vec<Command>,
+    contents: impl FnOnce(&mut Ui, &mut Vec<Command>),
+) {
+    let id = Id::new(id);
+    let area = Modal::default_area(id).anchor(Align2::CENTER_TOP, Vec2::new(0.0, 22.0));
+    let modal = Modal::new(id)
+        .area(area)
+        .backdrop_color(egui::Color32::from_black_alpha(150))
+        .frame(Frame::window(&ctx.global_style()).inner_margin(Margin::same(18)))
+        .show(ctx, |ui| {
+            ui.set_width((ctx.content_rect().width() - 70.0).min(PANEL_WIDTH));
+            contents(ui, commands);
+        });
+    if modal.is_top_modal && ctx.input(|input| input.key_pressed(Key::Escape)) {
         commands.push(close);
     }
 }
@@ -297,6 +326,11 @@ pub enum Dialog {
         active: usize,
         tab: Option<TabId>,
     },
+    /// The page says that it loses something if the user leaves it.
+    Leave {
+        site: String,
+        closes_window: bool,
+    },
 }
 
 impl Dialog {
@@ -317,6 +351,7 @@ impl Dialog {
 
     /// Returns whether the dialog stays open.
     pub fn show(&mut self, ctx: &Context, commands: &mut Vec<Command>) -> bool {
+        let mut leave = None;
         let modal = dialog(ctx, "browser dialog", |ui| match self {
             Self::Clear { range, site_data } => show_clear(ui, range, site_data, commands),
             Self::Edit {
@@ -344,8 +379,42 @@ impl Dialog {
                     commands.push(Command::StopAndClose(*tab));
                 })
             }
+            Self::Leave {
+                site,
+                closes_window,
+            } => {
+                let title = if *closes_window {
+                    "Close RustyWeb?"
+                } else {
+                    "Leave this page?"
+                };
+                let text = format!("{site}: Changes you made may not be saved.");
+                // The key that sent the address to go to may still be down.
+                let is_enter = |event: &Event| {
+                    matches!(
+                        event,
+                        Event::Key {
+                            key: Key::Enter,
+                            pressed: true,
+                            repeat: false,
+                            ..
+                        }
+                    )
+                };
+                // With the keyboard on a button, the key belongs to that.
+                let enter = ui.memory(|memory| memory.focused().is_none())
+                    && ui.input(|input| input.events.iter().any(is_enter));
+                leave = Some(enter);
+                show_question(ui, title, &text, ("Leave", "Stay"), || leave = Some(true)) || enter
+            }
         });
-        !modal.inner && !modal.should_close()
+        let is_done = modal.inner || modal.should_close();
+        if let Some(leave) = leave
+            && is_done
+        {
+            commands.push(Command::AnswerLeave(leave));
+        }
+        !is_done
     }
 }
 
@@ -439,17 +508,14 @@ fn show_edit(
 ) -> bool {
     ui.label(RichText::new("Edit bookmark").size(17.0));
     ui.add_space(6.0);
-    let mut output = TextEdit::singleline(title)
-        .margin(Margin::symmetric(10, 7))
-        .desired_width(f32::INFINITY)
-        .show(ui);
-    let field = output.response.response;
+    let field = ui.add(
+        TextEdit::singleline(title)
+            .margin(Margin::symmetric(10, 7))
+            .desired_width(f32::INFINITY),
+    );
     if std::mem::take(focus_requested) {
         field.request_focus();
-        let end = egui::text::CCursor::new(title.chars().count());
-        let everything = egui::text::CCursorRange::two(egui::text::CCursor::new(0), end);
-        output.state.cursor.set_char_range(Some(everything));
-        output.state.store(ui.ctx(), field.id);
+        select_all(ui.ctx(), field.id, title);
     }
     ui.add_space(8.0);
     let valid = !title.trim().is_empty();
@@ -463,6 +529,17 @@ fn show_edit(
         commands.push(Command::RenameBookmark(id, title.trim().to_owned()));
     }
     delete || save || cancel
+}
+
+/// Selects what is in a text field, so that typing replaces it.
+pub fn select_all(ctx: &Context, field: Id, text: &str) {
+    use egui::text::{CCursor, CCursorRange};
+
+    let mut state = TextEdit::load_state(ctx, field).unwrap_or_default();
+    let end = CCursor::new(text.chars().count());
+    let everything = CCursorRange::two(CCursor::new(0), end);
+    state.cursor.set_char_range(Some(everything));
+    state.store(ctx, field);
 }
 
 /// Shows two buttons on the right and returns which was clicked.
@@ -545,6 +622,7 @@ impl Notice {
                             return ui.button("OK").clicked();
                         }
                         ui.horizontal(|ui| {
+                            ui.set_max_width(page.width() - 60.0);
                             ui.label(&self.text);
                             if let Some((name, _)) = &self.action {
                                 ui.add_space(6.0);

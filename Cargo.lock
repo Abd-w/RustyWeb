@@ -6211,6 +6211,9 @@ checksum = "52f64f82e090a420b06896bfaa6f7539c3477668d05eb13c7d2e86f1e49cff6d"
 name = "rustyweb"
 version = "0.1.0"
 dependencies = [
+ "arboard",
+ "argon2",
+ "chacha20poly1305",
  "chrono",
  "cookie 0.18.4",
  "data-url",
@@ -6227,6 +6230,7 @@ dependencies = [
  "hyper",
  "hyper-rustls",
  "hyper-util",
+ "icu_normalizer",
  "image",
  "keyboard-types",
  "libc",
@@ -6238,6 +6242,7 @@ dependencies = [
  "rusqlite",
  "rustls",
  "rustls-platform-verifier",
+ "serde_json",
  "rustyweb-media",
  "servo",
  "servo-base",
@@ -6249,6 +6254,7 @@ dependencies = [
  "url",
  "winit",
  "winresource",
+ "zeroize",
 ]
 
 [[package]]

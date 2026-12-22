@@ -14,7 +14,7 @@ use crate::dom::bindings::root::DomRoot;
 use crate::dom::document::Document;
 use crate::dom::html::htmlelement::HTMLElement;
 use crate::dom::node::virtualmethods::VirtualMethods;
-use crate::dom::node::{BindContext, Node};
+use crate::dom::node::{BindContext, Node, NodeTraits};
 use crate::dom::userscripts::load_script;
 
 #[dom_struct]
@@ -60,6 +60,9 @@ impl VirtualMethods for HTMLHeadElement {
         if let Some(s) = self.super_type() {
             s.bind_to_tree(cx, context);
         }
-        load_script(self);
+        let doc = self.owner_document();
+        if doc.is_html_document() {
+            load_script(&doc);
+        }
     }
 }

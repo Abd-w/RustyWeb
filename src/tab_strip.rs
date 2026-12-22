@@ -150,7 +150,7 @@ fn show_tab(
         Rect::from_center_size(rect.center(), Vec2::splat(16.0))
     };
     if with_title || !with_close {
-        if tab.loading {
+        if tab.is_busy() {
             icons::paint_spinner(ui, icon, palette.accent);
         } else if let Some(favicon) = &tab.favicon {
             egui::Image::new(favicon).paint_at(ui, icon);

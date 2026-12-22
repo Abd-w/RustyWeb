@@ -2,9 +2,8 @@
 
 use std::path::Path;
 
-use url::{Host, Position, Url};
-
-const SEARCH_URL: &str = "https://duckduckgo.com/html/";
+use percent_encoding::{NON_ALPHANUMERIC, utf8_percent_encode};
+use url::{Host, Position, Url, form_urlencoded};
 
 /// A `data:` address can hold a whole file, and laying out all of it takes gigabytes.
 const LONGEST_SHOWN: usize = 4096;
@@ -39,12 +38,19 @@ pub fn shown(url: &Url, longest_host: usize) -> String {
     text
 }
 
-/// Returns `None` only when there is nothing to load.
-pub fn to_url(input: &str) -> Option<Url> {
+/// Returns `None` only when there is nothing to load. What is no address goes to `search`, which is
+/// the address of a web search with `%s` for the words.
+pub fn to_url(input: &str, search: &str) -> Option<Url> {
     let input = input.trim();
     if input.is_empty() {
         return None;
     }
+    without_search(input).or_else(|| search_for(input, search))
+}
+
+/// Returns `None` for what is no address.
+pub fn without_search(input: &str) -> Option<Url> {
+    let input = input.trim();
 
     // A file path, such as `C:\pages\index.html`. This comes before URL parsing, which would read
     // the drive letter as a scheme.
@@ -66,7 +72,7 @@ pub fn to_url(input: &str) -> Option<Url> {
         return Some(url);
     }
 
-    Some(search(input))
+    None
 }
 
 fn has_known_scheme(input: &str) -> bool {
@@ -78,6 +84,14 @@ fn has_known_scheme(input: &str) -> bool {
         "about" | "data" | "blob" => true,
         _ => false,
     }
+}
+
+/// Servo puts the name and the password that the user gave to a website into the address of the page.
+/// They must not get into the history, or on the screen.
+pub fn without_password(mut url: Url) -> Url {
+    let _ = url.set_username("");
+    let _ = url.set_password(None);
+    url
 }
 
 /// Accepts an address without a scheme, such as `example.com/page` or `localhost:8000`.
@@ -104,16 +118,39 @@ fn bare_host(input: &str) -> Option<Url> {
     }
 }
 
-fn search(terms: &str) -> Url {
-    Url::parse_with_params(SEARCH_URL, [("q", terms)]).expect("the search URL is valid")
+fn search_for(words: &str, search: &str) -> Option<Url> {
+    let (start, _) = search.split_once("%s")?;
+    let words = if start.contains('?') {
+        form_urlencoded::byte_serialize(words.as_bytes()).collect()
+    } else {
+        utf8_percent_encode(words, NON_ALPHANUMERIC).to_string()
+    };
+    Url::parse(&search.replace("%s", &words)).ok()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    const SEARCH: &str = "https://duckduckgo.com/html/?q=%s";
+
     fn check(input: &str, expected: &str) {
-        assert_eq!(to_url(input).unwrap().as_str(), expected, "input: {input}");
+        assert_eq!(
+            to_url(input, SEARCH).unwrap().as_str(),
+            expected,
+            "input: {input}"
+        );
+    }
+
+    #[test]
+    fn passwords_are_taken_out_of_addresses() {
+        let clean = |url: &str| String::from(without_password(Url::parse(url).unwrap()));
+        assert_eq!(
+            clean("http://ann:x@a.example:81/b?c"),
+            "http://a.example:81/b?c"
+        );
+        assert_eq!(clean("https://ann@a.example/"), "https://a.example/");
+        assert_eq!(clean("data:text/plain,a:b@c"), "data:text/plain,a:b@c");
     }
 
     #[test]
@@ -177,7 +214,22 @@ mod tests {
 
     #[test]
     fn nothing_typed_loads_nothing() {
-        assert!(to_url("   ").is_none());
+        assert!(to_url("   ", SEARCH).is_none());
+    }
+
+    #[test]
+    fn words_fit_into_every_search_address() {
+        let go = |search: &str| to_url("a b/ü", search).unwrap().to_string();
+        assert_eq!(
+            go("https://s.example/?q=%s&l=en"),
+            "https://s.example/?q=a+b%2F%C3%BC&l=en"
+        );
+        assert_eq!(
+            go("https://s.example/find/%s"),
+            "https://s.example/find/a%20b%2F%C3%BC"
+        );
+        assert!(without_search("two words").is_none());
+        assert!(without_search("").is_none());
     }
 
     #[cfg(windows)]

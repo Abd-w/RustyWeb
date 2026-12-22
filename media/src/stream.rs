@@ -360,13 +360,30 @@ mod tests {
 
     use super::*;
 
+    /// A wanted offset. The server says when it has stopped the old download, and then waits for the go-ahead.
+    struct Request {
+        offset: u64,
+        stopped: Sender<()>,
+        go_ahead: Receiver<()>,
+    }
+
     /// Passes the wanted offsets to a thread that plays the server.
-    struct Requests(Mutex<Sender<u64>>);
+    struct Requests(Mutex<Sender<Request>>);
 
     impl Fetcher for Requests {
         fn restart(&self, offset: u64, switched: &mut dyn FnMut()) -> bool {
+            let (stopped, has_stopped) = channel();
+            let (go, go_ahead) = channel();
+            let request = Request {
+                offset,
+                stopped,
+                go_ahead,
+            };
+            if self.0.lock().unwrap().send(request).is_err() || has_stopped.recv().is_err() {
+                return false;
+            }
             switched();
-            self.0.lock().unwrap().send(offset).is_ok()
+            go.send(()).is_ok()
         }
     }
 
@@ -380,7 +397,7 @@ mod tests {
     fn serve(
         file: Vec<u8>,
         stream: Stream,
-        requests: Receiver<u64>,
+        requests: Receiver<Request>,
     ) -> thread::JoinHandle<Vec<u64>> {
         thread::spawn(move || {
             let mut asked = vec![0];
@@ -404,8 +421,10 @@ mod tests {
                 let Some(next) = next.or_else(|| requests.recv().ok()) else {
                     return asked;
                 };
-                asked.push(next);
-                offset = next;
+                asked.push(next.offset);
+                offset = next.offset;
+                let _ = next.stopped.send(());
+                let _ = next.go_ahead.recv();
             }
         })
     }

@@ -24,6 +24,14 @@ rustls-platform-verifier = "0.7"
 tokio = { version = "1", features = ["macros", "net", "rt", "sync", "time"] }
 tower-service = "0.3"
 
+# Also in Servo already, for its web crypto, and with the same features.
+argon2 = "0.6"
+chacha20poly1305 = "0.11"
+# In Servo for the names of websites, with the same feature.
+icu_normalizer = { version = "2.1", default-features = false, features = ["compiled_data"] }
+zeroize = "1.9"
+
+arboard = { version = "3.7", default-features = false }
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 dirs = "7"
 dpi = "0.1"
@@ -41,6 +49,8 @@ rfd = { version = "0.18", default-features = false, features = ["xdg-portal"] }
 # The version that Servo uses, so that there is one SQLite. Windows has none of its own.
 rusqlite = { version = "0.38", features = ["bundled"] }
 rustls = { version = "0.23", default-features = false, features = ["aws-lc-rs"] }
+# In Servo anyway, like the ones at the top.
+serde_json = "1"
 servo = { version = "0.9.0", features = ["brotli-compression-stream", "subtlecrypto", "webgl"] }
 # The player for sound and video, and the parts of Servo that it plugs into.
 rustyweb-media = { path = "media" }

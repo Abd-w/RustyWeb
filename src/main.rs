@@ -2,9 +2,14 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod address;
+mod autofill;
 mod bookmarks_bar;
+mod bookmarks_file;
 mod browser;
+mod clipboard;
 mod command;
+mod cookies;
+mod databases;
 mod downloads;
 mod downloads_panel;
 mod events;
@@ -15,10 +20,12 @@ mod icons;
 mod input;
 mod instance;
 mod media;
+mod memory;
 mod panels;
 mod popup;
 mod reports;
 mod screenshot;
+mod settings;
 #[cfg(unix)]
 mod signals;
 mod store;
@@ -26,6 +33,9 @@ mod tab_strip;
 mod tabs;
 mod theme;
 mod toolbar;
+mod vault;
+mod vault_csv;
+mod vault_panel;
 
 use std::error::Error;
 use std::sync::mpsc::Receiver;
@@ -41,6 +51,8 @@ use crate::browser::Browser;
 use crate::instance::{Request, Start};
 
 fn main() -> Result<(), Box<dyn Error>> {
+    #[cfg(unix)]
+    signals::write_no_memory_to_files();
     let profile = store::profile_dir();
     // The first argument, if any, is the address to open.
     let address = std::env::args_os().nth(1).unwrap_or_default();

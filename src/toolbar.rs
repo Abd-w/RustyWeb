@@ -15,6 +15,7 @@ use crate::screenshot::Shot;
 use crate::store::{Store, Suggestion};
 use crate::tab_strip::one_line;
 use crate::theme;
+use crate::vault_panel::{KeyButton, VaultCommand, show_key_button};
 
 const BUTTON: f32 = 32.0;
 const SUGGESTIONS: usize = 7;
@@ -32,6 +33,11 @@ pub struct PageState<'a> {
     pub bookmarks_bar: bool,
     /// `None` as long as nothing was downloaded.
     pub downloads: Option<Summary>,
+    /// `None` if there is nothing to fill in.
+    pub key: Option<KeyButton>,
+    pub can_lock: bool,
+    /// The address of the web search, see [`address::to_url`].
+    pub search: &'a str,
 }
 
 #[derive(Default)]
@@ -56,6 +62,11 @@ impl Toolbar {
     pub fn leave(&mut self) {
         self.focus_requested = false;
         self.close_suggestions();
+    }
+
+    /// Whether the keyboard belongs to the address field, or is about to.
+    pub fn wants_keys(&self, ctx: &egui::Context) -> bool {
+        self.focus_requested || ctx.memory(|memory| memory.has_focus(address_id()))
     }
 
     fn set_address(&mut self, page: &PageState, longest_host: usize) {
@@ -113,13 +124,20 @@ impl Toolbar {
                     button(Icon::Reload, true, "Reload (F5)", Command::Reload);
                     ui.add_space(4.0);
 
-                    let buttons = if page.downloads.is_some() { 3.0 } else { 2.0 };
+                    let extra = [page.downloads.is_some(), page.key.is_some()];
+                    let buttons = 2.0 + extra.into_iter().filter(|shown| *shown).count() as f32;
                     let width = ui.available_width() - buttons * (BUTTON + 2.0) - 4.0;
                     let (field, _) =
                         ui.allocate_exact_size(Vec2::new(width, BUTTON), Sense::hover());
                     self.show_address(ui, field, page, store, commands);
                     ui.add_space(4.0);
 
+                    if let Some(key) = &page.key {
+                        show_key_button(ui, BUTTON, key, commands);
+                    } else {
+                        // The buttons after it keep their names, and so an open menu stays open.
+                        ui.skip_ahead_auto_ids(1);
+                    }
                     if let Some(downloads) = &page.downloads
                         && show_downloads(ui, downloads).clicked()
                     {
@@ -236,7 +254,7 @@ impl Toolbar {
                 if !self.edited && page.address.is_some_and(address::is_cut) {
                     commands.push(Command::Reload);
                 } else {
-                    commands.extend(address::to_url(&self.address).map(Command::Go));
+                    commands.extend(address::to_url(&self.address, page.search).map(Command::Go));
                 }
                 return;
             }
@@ -295,7 +313,7 @@ impl Toolbar {
         if let Some(index) = clicked {
             let url = std::mem::take(&mut self.suggestions[index].url);
             self.close_suggestions();
-            commands.extend(address::to_url(&url).map(Command::Go));
+            commands.extend(address::without_search(&url).map(Command::Go));
         } else if ui.input(|input| input.pointer.any_pressed())
             && !list.response.contains_pointer()
             && !response.contains_pointer()
@@ -401,7 +419,7 @@ fn screenshot_items(ui: &mut Ui, commands: &mut Vec<Command>) {
     };
     item("Save visible page", "Ctrl+Shift+S", Shot::SaveVisible);
     item("Save full page", "", Shot::SaveFull);
-    item("Copy to clipboard", "", Shot::CopyVisible);
+    item("Copy visible page", "", Shot::CopyVisible);
 }
 
 fn main_menu(ui: &mut Ui, page: &PageState, commands: &mut Vec<Command>) {
@@ -474,13 +492,28 @@ fn main_menu(ui: &mut Ui, page: &PageState, commands: &mut Vec<Command>) {
     if item(ui, true, "Downloads", "Ctrl+J") {
         commands.push(Command::ToggleDownloads);
     }
+    if item(ui, true, "Passwords", "Ctrl+Shift+L") {
+        commands.push(VaultCommand::Toggle.into());
+    }
+    if page.can_lock && item(ui, true, "Lock passwords", "") {
+        commands.push(VaultCommand::Lock.into());
+    }
     ui.separator();
 
+    if item(ui, true, "Find in page", "Ctrl+F") {
+        commands.push(Command::Find);
+    }
     screenshot_items(ui, commands);
+    if item(ui, true, "Full screen", "F11") {
+        commands.push(Command::ToggleFullscreen);
+    }
     ui.separator();
 
     if item(ui, true, "Clear browsing data…", "Ctrl+Shift+Del") {
         commands.push(Command::AskToClear);
+    }
+    if item(ui, true, "Settings", "Ctrl+,") {
+        commands.push(Command::ToggleSettings);
     }
 }
 

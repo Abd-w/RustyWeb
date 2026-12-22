@@ -45,6 +45,15 @@ fn page_key(logical: &keyboard::Key, physical: PhysicalKey, modifiers: Modifiers
     key(logical)
 }
 
+/// Whether a key press pastes into the page.
+pub fn is_paste(logical: &keyboard::Key, physical: PhysicalKey, modifiers: ModifiersState) -> bool {
+    match page_key(logical, physical, modifiers) {
+        Key::Character(text) => modifiers.control_key() && text.eq_ignore_ascii_case("v"),
+        Key::Named(NamedKey::Insert) => modifiers.shift_key(),
+        key => key == Key::Named(NamedKey::Paste),
+    }
+}
+
 /// The letter that a US keyboard has in this place, in lower case.
 pub fn latin_letter(physical: PhysicalKey) -> Option<char> {
     let PhysicalKey::Code(code) = physical else {
@@ -188,6 +197,20 @@ mod tests {
         // On a French keyboard, the key in the place of Q is A.
         assert_eq!(press("a", KeyCode::KeyQ, CTRL), is("a"));
         assert_eq!(press("é", KeyCode::Digit2, CTRL), is("é"));
+    }
+
+    #[test]
+    fn only_some_keys_paste() {
+        let is_paste = |text: &str, code, modifiers| {
+            let key = keyboard::Key::Character(text.into());
+            is_paste(&key, PhysicalKey::Code(code), modifiers)
+        };
+        const CTRL: ModifiersState = ModifiersState::CONTROL;
+        assert!(is_paste("v", KeyCode::KeyV, CTRL));
+        assert!(is_paste("V", KeyCode::KeyV, CTRL | ModifiersState::SHIFT));
+        assert!(is_paste("м", KeyCode::KeyV, CTRL));
+        assert!(!is_paste("v", KeyCode::KeyV, ModifiersState::empty()));
+        assert!(!is_paste("c", KeyCode::KeyC, CTRL));
     }
 
     #[test]

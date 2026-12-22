@@ -1,0 +1,29 @@
+# Target-neutral optimizing compiler backend: a typed SSA IR, optimization passes, register
+# allocation and machine-code emitters for x86-64 and ARM64. Front ends (the JS bytecode tier in
+# `lumen`, the WebAssembly tier in `lumen-web`) build IR through `builder`; see docs/jit.md.
+[package]
+name = "lumen-codegen"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+lumen-common = { path = "../lumen-common", default-features = false, features = ["hash"] }
+lumen-os = { path = "../lumen-os" }
+object = { version = "=0.36.7", default-features = false, features = ["write", "elf", "macho", "coff", "std"], optional = true }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[dev-dependencies]
+# `examples/jitdis.rs`: disassembles machine-code and wasm dumps.
+iced-x86 = { version = "1", default-features = false, features = ["std", "decoder", "intel"] }
+wasmprinter = "0.2"
+
+[features]
+standalone-object = ["dep:object"]
+
+[lints]
+workspace = true

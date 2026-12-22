@@ -975,7 +975,9 @@ mod tests {
         let other = i.create_realm();
         // A function is entered directly once it has run compiled, hence the threshold.
         i.tier_threshold = 0;
-        let src = "function f(x) { return x } function run() { for (let i = 0; i < 100; i++) f(i) } run(); run(); f";
+        // Strict, because `f.arguments` in any other test turns direct calls of sloppy functions
+        // off for the whole process.
+        let src = "function f(x) { 'use strict'; return x } function run() { for (let i = 0; i < 100; i++) f(i) } run(); run(); f";
         let Ok(own) = i.eval_in_realm(&Value::Obj(i.global.clone()), src) else { panic!("own realm") };
         let Ok(foreign) = i.eval_in_realm(&other, src) else { panic!("other realm") };
 
@@ -985,15 +987,25 @@ mod tests {
 
         // SAFETY: epoch counters are never freed.
         let epoch = |i: &Interp| unsafe { *i.vm_shared.call_epoch() };
-        let first = epoch(i);
         let home = i.snapshot_realm();
         let Value::Obj(global) = &other else { panic!("a realm's global") };
         let away = i.realms[&(crate::value::Gc::as_ptr(global) as usize)].snapshot_clone();
-        i.restore_realm(&away);
-        assert_ne!(epoch(i), first);
-        assert!(matches!(JsLang::of(i).callee_in(&foreign), Callee::Closure(_)));
-        i.restore_realm(&home);
-        assert_eq!(epoch(i), first);
+        // Another test can invalidate every epoch at any moment; then these say nothing.
+        loop {
+            let generation = EPOCH_GENERATION.load(Relaxed);
+            let first = epoch(i);
+            i.restore_realm(&away);
+            let second = epoch(i);
+            assert!(matches!(JsLang::of(i).callee_in(&foreign), Callee::Closure(_)));
+            i.restore_realm(&home);
+            let third = epoch(i);
+            if EPOCH_GENERATION.load(Relaxed) == generation {
+                assert_ne!(second, first);
+                assert_eq!(third, first);
+                break;
+            }
+        }
+        let first = epoch(i);
         invalidate_direct();
         assert_ne!(epoch(i), first);
     }

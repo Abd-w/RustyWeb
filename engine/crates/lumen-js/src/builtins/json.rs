@@ -8,94 +8,99 @@ pub(super) fn parse_module_default(i:&mut Interp,text:&str)->Result<Value,Value>
     json::Parser::new(text,PARSE).document(&mut JsSink::new(i,text))
 }
 
+/// `JSON.stringify(value, replacer, space)`.
+pub(crate) fn stringify(i: &mut Interp, args: &[Value]) -> Result<Value, Value> {
+    let value = arg(args, 0);
+    let replacer = arg(args, 1);
+    // The replacer is either a function, or an array PropertyList of keys (strings/numbers).
+    let opts = if replacer.is_callable() {
+        JsonOpts {
+            func: Some(replacer),
+            keys: None,
+        }
+    } else if json_is_array(i, &replacer)? {
+        let len = match &replacer {
+            Value::Obj(o) if proxy_pair(i, &replacer).is_none() => i.array_length(o),
+            Value::Obj(o) => ab(i.to_length(o))?,
+            _ => 0,
+        };
+        let mut list: Vec<String> = Vec::new();
+        for k in 0..len {
+            let item = ab(i.get_member(&replacer, &k.to_string()))?;
+            // String/Number primitives and their wrappers contribute a key via ToString.
+            let key = match &item {
+                Value::Str(s) => Some(s.to_string()),
+                Value::Num(n) => Some(i.num_to_str(*n)),
+                Value::Obj(o)
+                    if matches!(o.borrow().exotic, Exotic::StrWrap | Exotic::NumWrap) =>
+                {
+                    Some(ab(i.to_string(&item))?.to_string())
+                }
+                _ => None,
+            };
+            if let Some(key) = key {
+                if !list.contains(&key) {
+                    list.push(key);
+                }
+            }
+        }
+        JsonOpts {
+            func: None,
+            keys: Some(list),
+        }
+    } else {
+        JsonOpts {
+            func: None,
+            keys: None,
+        }
+    };
+    // The `space` argument: a Number/String wrapper is unwrapped first; then a Number becomes
+    // that many spaces (clamped 0..10), a String its first 10 code units, else no indentation.
+    let mut space = arg(args, 2);
+    if let Value::Obj(o) = &space {
+        let exotic = o.borrow().exotic;
+        match exotic {
+            Exotic::NumWrap => space = Value::Num(ab(i.to_number(&space))?),
+            Exotic::StrWrap => space = Value::Str(ab(i.to_string(&space))?),
+            _ => {}
+        }
+    }
+    let gap = match space {
+        Value::Num(n) => {
+            let n = if n.is_nan() { 0.0 } else { n.trunc() };
+            " ".repeat(n.clamp(0.0, 10.0) as usize)
+        }
+        Value::Str(s) => s.chars().take(10).collect(),
+        _ => String::new(),
+    };
+    // SerializeJSONProperty starts from a wrapper holder `{ "": value }`.
+    // The wrapper is only observable by a replacer function (as its `this`).
+    let holder = if opts.func.is_some() {
+        let wrapper = i.new_object();
+        set_data(&wrapper, "", value.clone());
+        Value::Obj(wrapper)
+    } else {
+        Value::Undefined
+    };
+    let mut ser = JsonSer {
+        opts: &opts,
+        gap: &gap,
+        indent: String::new(),
+        stack: Default::default(),
+        out: String::new(),
+    };
+    if ser.property(i, &holder, JsonKey::Str(""), value)? {
+        Ok(Value::from_string(ser.out))
+    } else {
+        Ok(Value::Undefined)
+    }
+}
+
 pub(super) fn install_json(it: &mut Interp) {
     let j = it.new_object();
     it.def_method(&j, "stringify", 3, |i, _t, args| {
         crate::bytecode::reflect::caller_transparent(i);
-        let value = arg(args, 0);
-        let replacer = arg(args, 1);
-        // The replacer is either a function, or an array PropertyList of keys (strings/numbers).
-        let opts = if replacer.is_callable() {
-            JsonOpts {
-                func: Some(replacer),
-                keys: None,
-            }
-        } else if json_is_array(i, &replacer)? {
-            let len = match &replacer {
-                Value::Obj(o) if proxy_pair(i, &replacer).is_none() => i.array_length(o),
-                Value::Obj(o) => ab(i.to_length(o))?,
-                _ => 0,
-            };
-            let mut list: Vec<String> = Vec::new();
-            for k in 0..len {
-                let item = ab(i.get_member(&replacer, &k.to_string()))?;
-                // String/Number primitives and their wrappers contribute a key via ToString.
-                let key = match &item {
-                    Value::Str(s) => Some(s.to_string()),
-                    Value::Num(n) => Some(i.num_to_str(*n)),
-                    Value::Obj(o)
-                        if matches!(o.borrow().exotic, Exotic::StrWrap | Exotic::NumWrap) =>
-                    {
-                        Some(ab(i.to_string(&item))?.to_string())
-                    }
-                    _ => None,
-                };
-                if let Some(key) = key {
-                    if !list.contains(&key) {
-                        list.push(key);
-                    }
-                }
-            }
-            JsonOpts {
-                func: None,
-                keys: Some(list),
-            }
-        } else {
-            JsonOpts {
-                func: None,
-                keys: None,
-            }
-        };
-        // The `space` argument: a Number/String wrapper is unwrapped first; then a Number becomes
-        // that many spaces (clamped 0..10), a String its first 10 code units, else no indentation.
-        let mut space = arg(args, 2);
-        if let Value::Obj(o) = &space {
-            let exotic = o.borrow().exotic;
-            match exotic {
-                Exotic::NumWrap => space = Value::Num(ab(i.to_number(&space))?),
-                Exotic::StrWrap => space = Value::Str(ab(i.to_string(&space))?),
-                _ => {}
-            }
-        }
-        let gap = match space {
-            Value::Num(n) => {
-                let n = if n.is_nan() { 0.0 } else { n.trunc() };
-                " ".repeat(n.clamp(0.0, 10.0) as usize)
-            }
-            Value::Str(s) => s.chars().take(10).collect(),
-            _ => String::new(),
-        };
-        // SerializeJSONProperty starts from a wrapper holder `{ "": value }`.
-        // The wrapper is only observable by a replacer function (as its `this`).
-        let holder = if opts.func.is_some() {
-            let wrapper = i.new_object();
-            set_data(&wrapper, "", value.clone());
-            Value::Obj(wrapper)
-        } else {
-            Value::Undefined
-        };
-        let mut ser = JsonSer {
-            opts: &opts,
-            gap: &gap,
-            indent: String::new(),
-            stack: Default::default(),
-            out: String::new(),
-        };
-        if ser.property(i, &holder, JsonKey::Str(""), value)? {
-            Ok(Value::from_string(ser.out))
-        } else {
-            Ok(Value::Undefined)
-        }
+        stringify(i, args)
     });
     it.def_method(&j, "parse", 2, |i, _t, args| {
         crate::bytecode::reflect::caller_transparent(i);

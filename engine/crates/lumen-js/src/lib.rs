@@ -41,6 +41,8 @@ mod embed_realms;
 mod embed_heap;
 #[cfg(feature = "embed")]
 mod embed_objects;
+#[cfg(feature = "embed")]
+mod embed_builtins;
 mod eval;
 mod native_ops;
 /// The engine's size-class caching allocator — allocation-bound workloads (one refcounted box
@@ -1216,6 +1218,7 @@ pub mod embed {
     pub fn array_index(key: &str) -> Option<u32> {
         crate::value::canonical_index(key)
     }
+    pub use crate::embed_builtins::{is_identifier, same_value, BufferMemory, BufferView, PrimitiveHint};
     pub use crate::embed_clone::{object_identity, CloneBrand, DomStringSet};
     pub use crate::embed_heap::HostHeap;
     pub use crate::embed_objects::Descriptor;

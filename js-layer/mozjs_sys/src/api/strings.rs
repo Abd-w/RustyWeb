@@ -1,13 +1,13 @@
 //! Strings, symbols and property keys.
 
-use std::ffi::{c_char, CStr};
+use std::ffi::{c_char, c_void, CStr};
 
 use lumen_js::embed::Value;
 
 use crate::cells::{string_cell, ValueCell};
 use crate::context::Cx;
-use crate::glue::EncodedStringCallback;
-use crate::jsapi::{jsid, JSContext, JSString, JS};
+use crate::glue::{EncodedStringCallback, JSExternalStringCallbacksTraps, RustJSExternalStringCallbacks};
+use crate::jsapi::{jsid, JSContext, JSExternalStringCallbacks, JSLinearString, JSString, JS};
 use crate::jsval::{Int32Value, StringValue, SymbolValue};
 
 /// A name that Servo wrote as a C string, one byte for each character.
@@ -223,4 +223,63 @@ pub unsafe fn StringIsArrayIndex(string: *const crate::jsapi::JSLinearString, in
 
 pub unsafe fn StringIsArrayIndex1(units: *const u16, length: u32, index: *mut u32) -> bool {
     length != 0 && array_index(std::slice::from_raw_parts(units, length as usize), index)
+}
+
+/// Every string is linear here: the engine has no parts to join.
+pub unsafe fn AtomToLinearString(atom: *mut crate::jsapi::JSAtom) -> *mut JSLinearString {
+    atom as *mut JSLinearString
+}
+
+pub unsafe fn GetLinearStringLength(string: *mut JSLinearString) -> usize {
+    JS_GetStringLength(string as *mut JSString)
+}
+
+pub unsafe fn GetLinearStringCharAt(string: *mut JSLinearString, index: usize) -> u16 {
+    let cell = string_cell(string as *mut JSString);
+    if cell.is_narrow() { cell.text().as_bytes()[index] as u16 } else { cell.units()[index] }
+}
+
+// Strings whose characters Servo owns. The engine keeps its own copy, so Servo may free them as
+// soon as the string is made.
+
+pub unsafe fn CreateJSExternalStringCallbacks(
+    traps: *const JSExternalStringCallbacksTraps,
+    data: *mut c_void,
+) -> *mut JSExternalStringCallbacks {
+    let callbacks = RustJSExternalStringCallbacks {
+        vtable_: std::ptr::null(),
+        mTraps: std::ptr::read(traps),
+        privateData: data,
+    };
+    Box::into_raw(Box::new(callbacks)) as *mut JSExternalStringCallbacks
+}
+
+pub unsafe fn JS_NewExternalStringLatin1(
+    cx: *mut JSContext,
+    chars: *const JS::Latin1Char,
+    length: usize,
+    callbacks: *const JSExternalStringCallbacks,
+) -> *mut JSString {
+    let string = JS_NewStringCopyN(cx, chars as *const c_char, length);
+    let callbacks = callbacks as *const RustJSExternalStringCallbacks;
+    if let Some(finalize) = (*callbacks).mTraps.latin1Finalize {
+        finalize((*callbacks).privateData, chars as *mut JS::Latin1Char);
+    }
+    string
+}
+
+pub unsafe fn JS_NewExternalUCString(
+    cx: *mut JSContext,
+    chars: *const u16,
+    length: usize,
+    callbacks: *const JSExternalStringCallbacks,
+) -> *mut JSString {
+    let text = super::builtins::wide_text(chars, length);
+    Cx::of(cx).safe_point();
+    let string = (*Cx::of(cx).0).cells.string(Value::from_string(text));
+    let callbacks = callbacks as *const RustJSExternalStringCallbacks;
+    if let Some(finalize) = (*callbacks).mTraps.utf16Finalize {
+        finalize((*callbacks).privateData, chars as *mut u16);
+    }
+    string
 }

@@ -21,6 +21,7 @@ pub unsafe fn JS_DestroyContext(cx: *mut JSContext) {
         crate::heap::finalize(object as *mut JSObject);
     }
     super::collection::forget_owner(cx.raw());
+    cx.retire();
     drop(Box::from_raw(cx.0));
 }
 

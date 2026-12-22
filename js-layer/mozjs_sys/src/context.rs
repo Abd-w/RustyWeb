@@ -1,5 +1,6 @@
 //! What `*mut JSContext` points to: one engine and the state that Servo's side of it needs.
 
+use std::cell::Cell;
 use std::ptr;
 
 use lumen_js::embed::{Ctx, JsFunction, Value};
@@ -47,6 +48,11 @@ pub struct Context {
 #[derive(Clone, Copy)]
 pub struct Cx(pub *mut Context);
 
+thread_local! {
+    /// The context of this thread, for the functions that Servo does not hand one.
+    static CURRENT: Cell<*mut Context> = const { Cell::new(ptr::null_mut()) };
+}
+
 impl Cx {
     pub fn new(parent: *mut JSRuntime) -> Cx {
         let cx = Cx(Box::into_raw(Box::new(Context {
@@ -70,7 +76,22 @@ impl Cx {
         })));
         // SAFETY: the context is new.
         unsafe { cx.engine().set_host_heap(Box::new(ContextHeap(cx))) };
+        CURRENT.set(cx.0);
         cx
+    }
+
+    /// The context of this thread. There is one, because the caller has an object of it.
+    pub fn current() -> Cx {
+        let cx = CURRENT.get();
+        assert!(!cx.is_null(), "this thread has no context");
+        Cx(cx)
+    }
+
+    /// The context is about to go.
+    pub fn retire(self) {
+        if CURRENT.get() == self.0 {
+            CURRENT.set(ptr::null_mut());
+        }
     }
 
     /// Free what nobody can reach.

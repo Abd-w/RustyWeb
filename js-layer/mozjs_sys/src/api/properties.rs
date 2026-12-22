@@ -427,16 +427,21 @@ pub unsafe fn JS_DeletePropertyById(
     report(cx, done, result, JSErrNum::JSMSG_CANT_DELETE)
 }
 
-unsafe fn test(cx: *mut JSContext, found: *mut bool, f: impl FnOnce(&mut Ctx) -> Result<bool, Value>) -> bool {
-    let cx = Cx::of(cx);
-    let result = cx.with(f);
+/// Store the answer of the engine for Servo, or keep what it threw.
+pub(super) unsafe fn store<T>(cx: Cx, result: Result<T, Value>, out: *mut T) -> bool {
     match cx.check(result) {
         Some(answer) => {
-            *found = answer;
+            *out = answer;
             true
         }
         None => false,
     }
+}
+
+unsafe fn test(cx: *mut JSContext, found: *mut bool, f: impl FnOnce(&mut Ctx) -> Result<bool, Value>) -> bool {
+    let cx = Cx::of(cx);
+    let result = cx.with(f);
+    store(cx, result, found)
 }
 
 pub unsafe fn JS_HasProperty(cx: *mut JSContext, object: JS::Handle<*mut JSObject>, name: *const c_char, found: *mut bool) -> bool {

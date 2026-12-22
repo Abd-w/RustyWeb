@@ -486,6 +486,8 @@ pub fn collect_quiescent_realms() {
 }
 
 #[cfg(test)]
+mod fastpath_tests;
+#[cfg(test)]
 mod limits_tests;
 #[cfg(test)]
 mod realm_cleanup_tests;

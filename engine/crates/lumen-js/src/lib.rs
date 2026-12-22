@@ -43,6 +43,8 @@ mod embed_heap;
 mod embed_objects;
 #[cfg(feature = "embed")]
 mod embed_builtins;
+#[cfg(feature = "embed")]
+mod embed_jobs;
 mod eval;
 mod native_ops;
 /// The engine's size-class caching allocator — allocation-bound workloads (one refcounted box
@@ -1221,6 +1223,7 @@ pub mod embed {
     pub use crate::embed_builtins::{bigint_from_words, is_identifier, same_value, BufferMemory, BufferView, PrimitiveHint};
     pub use crate::embed_clone::{object_identity, CloneBrand, DomStringSet};
     pub use crate::embed_heap::HostHeap;
+    pub use crate::embed_jobs::{HostJob, RejectionTracker};
     pub use crate::embed_objects::Descriptor;
     pub use crate::embed_realms::{
         HostGlobalThisError, HostRealmDisposeError, HostRealmEvalError, HostRealmScopeError,

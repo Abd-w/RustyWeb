@@ -44,6 +44,8 @@ pub struct ObjectCell {
     pub jit_info: *const JSJitInfo,
     /// The bytes that Servo keeps for this object.
     pub associated: usize,
+    /// What Servo noted on a promise.
+    pub user_input: JS::PromiseUserInputEventHandlingState,
 }
 
 pub struct StringCell {
@@ -142,7 +144,7 @@ impl Cells {
         let shape = self.shape(class, realm);
         // SAFETY: see above.
         let slots = vec![jsval::UndefinedValue(); slot_count(unsafe { &*class })];
-        let mut cell = Box::new(ObjectCell { shape, value: value.clone(), slots, jit_info: ptr::null(), associated: 0 });
+        let mut cell = Box::new(ObjectCell { shape, value: value.clone(), slots, jit_info: ptr::null(), associated: 0, user_input: JS::PromiseUserInputEventHandlingState::DontCare });
         let at = &mut *cell as *mut ObjectCell as *mut JSObject;
         let old = self.objects.insert(object_identity(value), cell);
         assert!(old.is_none(), "the object already has a class");

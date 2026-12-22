@@ -22,8 +22,11 @@ pub trait HostHeap {
 }
 
 impl Interp {
-    /// Install the host's part of garbage collection.
+    /// Install the host's part of garbage collection. Its calls come on the thread of the engine,
+    /// even if a generator that runs elsewhere starts the collection.
     pub fn set_host_heap(&mut self, heap: Box<dyn HostHeap>) {
         self.host_heap = Some(heap);
+        // Few functions need those other threads then.
+        self.eager_coroutines = true;
     }
 }

@@ -3,9 +3,10 @@
 use std::cell::Cell;
 use std::ptr;
 
-use lumen_js::embed::{Ctx, JsFunction, Value};
+use lumen_js::embed::{Ctx, JsFunction, RealmHandle, Value};
 use lumen_js::Engine;
 
+use crate::api::Tasks;
 use crate::cells::{self, Cells, RealmCell};
 use crate::heap::ContextHeap;
 use crate::jsapi::{jsid, JSContext, JSGCCallback, JSGCStatus, JSObject, JSRuntime, JSTraceDataOp, JS};
@@ -38,6 +39,7 @@ pub struct Context {
     #[allow(clippy::vec_box)]
     pub dead_realms: Vec<Box<RealmCell>>,
     pub gc_callback: (JSGCCallback, *mut std::ffi::c_void),
+    pub tasks: Tasks,
 }
 
 /// The context behind Servo's pointer.
@@ -73,6 +75,7 @@ impl Cx {
             object_lists: Vec::new(),
             dead_realms: Vec::new(),
             gc_callback: (None, ptr::null_mut()),
+            tasks: Tasks::default(),
         })));
         // SAFETY: the context is new.
         unsafe { cx.engine().set_host_heap(Box::new(ContextHeap(cx))) };
@@ -171,15 +174,20 @@ impl Cx {
         result
     }
 
+    /// Servo's side of an engine realm.
+    pub unsafe fn realm_cell(self, handle: &RealmHandle) -> Option<*mut RealmCell> {
+        let realms = &mut *(&raw mut (*self.0).realms);
+        realms.iter_mut().find(|r| r.handle.same_realm(handle)).map(|realm| &mut **realm as *mut RealmCell)
+    }
+
     /// The realm that `value` belongs to, as far as the engine knows it: a function has one, and
     /// anything else is taken to belong to the realm in which Servo first sees it.
     unsafe fn realm_of_new(self, value: &Value) -> *mut JS::Realm {
         if (*self.0).realms.len() > 1 {
             if let Some(function) = JsFunction::from_value(value.clone()) {
                 if let Ok(handle) = self.with(|ctx| ctx.function_host_realm(&function)) {
-                    let realms = &mut (*self.0).realms;
-                    if let Some(realm) = realms.iter_mut().find(|r| r.handle.same_realm(&handle)) {
-                        return &mut **realm as *mut RealmCell as *mut JS::Realm;
+                    if let Some(realm) = self.realm_cell(&handle) {
+                        return realm as *mut JS::Realm;
                     }
                 }
             }

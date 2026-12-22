@@ -2495,6 +2495,7 @@ fn keyword(s: &str) -> Option<Keyword> {
 }
 
 /// Whether `text` is an IdentifierName without escapes.
+#[cfg(feature = "embed")]
 pub(crate) fn is_identifier(text: &str) -> bool {
     let mut chars = text.chars();
     chars.next().is_some_and(is_ident_start) && chars.all(is_ident_part)

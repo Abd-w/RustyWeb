@@ -785,6 +785,14 @@ impl Interp {
     }
 
     fn gc_collect_cycles(&mut self) {
+        #[cfg(feature = "embed")]
+        if self.host_heap.is_some() && self.is_off_driver() {
+            let _ = self.on_driver(|engine| {
+                engine.gc_collect_cycles();
+                Ok(Value::Undefined)
+            });
+            return;
+        }
         let _phase = crate::cpuprof::phase(crate::cpuprof::Phase::Gc);
         #[cfg(feature = "embed")]
         crate::embed_convert::retain_host_identities(self);

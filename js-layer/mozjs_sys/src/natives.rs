@@ -31,8 +31,15 @@ pub unsafe fn new_function(
     let callee = Rc::new(Cell::new(std::ptr::null_mut()));
     let of_closure = callee.clone();
     let closure = move |engine: &mut Ctx, this: Value, args: &[Value]| {
+        let callee = of_closure.get();
         // SAFETY: the engine and its functions live no longer than the context.
-        unsafe { call(cx, realm, of_closure.get(), behavior, engine, &this, args) }
+        let run = move |engine: &mut Ctx, args: &[Value]| unsafe { call(cx, realm, callee, behavior, engine, &this, args) };
+        if engine.is_off_driver() {
+            // A generator can run on a thread of its own, but Servo's code belongs to this one.
+            let args = args.to_vec();
+            return engine.on_driver(move |engine| run(engine, &args));
+        }
+        run(engine, args)
     };
     let function = cx.with(|ctx| {
         let function = ctx.new_native_fn(name, length, Rc::new(closure));

@@ -161,6 +161,7 @@ impl HostHeap for ContextHeap {
             if let Some(thrown) = (*cx).exception {
                 trace_value(tracer, thrown);
             }
+            (*(&raw mut (*cx).tasks)).trace(tracer);
             for &value in &*(&raw const (*cx).raw_roots) {
                 trace_value(tracer, *value);
             }

@@ -125,7 +125,7 @@ workflow does the same on GitHub.
 | `src/instance.rs` | Passes an address to the browser that is already running |
 | `src/media/` | Connects Servo to the media player |
 | `media/` | The media player: files, decoders, sound output, streaming. It does not need Servo, so it builds in a minute |
-| `vendor/` | Three Servo crates with our changes, which add Media Source Extensions |
+| `vendor/` | Three Servo crates with our changes, which add Media Source Extensions and keep logins from sandboxed pages |
 
 The profile is in `~/.local/share/rustyweb` on Linux and `%LOCALAPPDATA%\RustyWeb` on Windows. Set `RUSTYWEB_PROFILE`
 to use another folder, for example for a test.

@@ -200,7 +200,8 @@ impl WebViewDelegate for PageEvents {
 
     fn notify_load_status_changed(&self, page: WebView, status: LoadStatus) {
         let loading = matches!(status, LoadStatus::Started | LoadStatus::HeadParsed);
-        if status == LoadStatus::Started {
+        // Servo leaves out the first of the three steps when a page loads again.
+        if status != LoadStatus::Complete {
             self.push(page.clone(), PageEvent::Started);
         }
         if status != LoadStatus::Started && page.page_title().is_none_or(|title| title.is_empty()) {

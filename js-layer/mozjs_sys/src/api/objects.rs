@@ -1,13 +1,15 @@
 //! Objects and functions: making them, calling them, and what they are.
 
-use std::ffi::{c_char, c_uint};
+use std::ffi::{c_char, c_uint, c_void};
+use std::marker::PhantomData;
 
 use lumen_js::embed::Value;
 
 use crate::cells::{class_of, from_js, object_value, realm_of, ObjectCell, RealmCell};
 use crate::context::Cx;
 use crate::jsapi::{
-    JSClass, JSContext, JSFunction, JSJitInfo, JSNative, JSObject, JSType, JS, JSCLASS_IS_GLOBAL, JSFUN_CONSTRUCTOR,
+    JSClass, JSContext, JSFunction, JSJitGetterCallArgs, JSJitInfo, JSJitMethodCallArgs,
+    JSJitSetterCallArgs, JSNative, JSObject, JSString, JSType, JS, JSCLASS_IS_GLOBAL, JSFUN_CONSTRUCTOR,
 };
 use crate::jsval::UndefinedValue;
 use crate::natives::{self, Behavior};
@@ -106,6 +108,116 @@ pub unsafe fn IsCallable(object: *mut JSObject) -> bool {
     object_value(object).is_callable()
 }
 
+pub unsafe fn IsConstructor(object: *mut JSObject) -> bool {
+    Cx::current().engine().value_is_constructor(&object_value(object))
+}
+
+pub unsafe fn JS_ValueToFunction(cx: *mut JSContext, value: JS::HandleValue) -> *mut JSFunction {
+    if value.is_object() && IsCallable(value.to_object()) {
+        return value.to_object() as *mut JSFunction;
+    }
+    Cx::of(cx).throw_error("TypeError", "the value is not a function");
+    std::ptr::null_mut()
+}
+
+/// What `function` says of itself, unless it runs script for that.
+unsafe fn function_property(function: *mut JSFunction, name: &str) -> Option<Value> {
+    let function = object_value(function as *mut JSObject);
+    Cx::current().with(|ctx| ctx.get_own(&function, &Value::str(name))).ok()??.value
+}
+
+pub unsafe fn JS_GetFunctionId(
+    cx: *mut JSContext,
+    function: JS::Handle<*mut JSFunction>,
+    name: JS::MutableHandle<*mut JSString>,
+) -> bool {
+    *name.ptr = match function_property(*function, "name") {
+        Some(text @ Value::Str(_)) => (*Cx::of(cx).0).cells.string(text),
+        _ => std::ptr::null_mut(),
+    };
+    true
+}
+
+pub unsafe fn JS_GetFunctionDisplayId(
+    cx: *mut JSContext,
+    function: JS::Handle<*mut JSFunction>,
+    name: JS::MutableHandle<*mut JSString>,
+) -> bool {
+    JS_GetFunctionId(cx, function, name)
+}
+
+pub unsafe fn JS_GetFunctionArity(function: *mut JSFunction) -> u16 {
+    match function_property(function, "length") {
+        Some(Value::Num(length)) => length as u16,
+        _ => 0,
+    }
+}
+
+/// Copy the properties of `from` to `to`, which has none of them yet.
+pub unsafe fn JS_InitializePropertiesFromCompatibleNativeObject(
+    cx: *mut JSContext,
+    to: JS::HandleObject,
+    from: JS::HandleObject,
+) -> bool {
+    let cx = Cx::of(cx);
+    let (to, from) = (object_value(*to), object_value(*from));
+    let done = cx.with(|ctx| {
+        for key in ctx.reflect_own_keys(&from)? {
+            if let Some(found) = ctx.get_own(&from, &key)? {
+                ctx.define_own(&to, &key, &found)?;
+            }
+        }
+        Ok(())
+    });
+    cx.check(done).is_some()
+}
+
+// Calls of Servo's getters, setters and methods with the object already checked.
+
+pub unsafe fn CallJitGetterOp(
+    info: *const JSJitInfo,
+    cx: *mut JSContext,
+    this: JS::HandleObject,
+    native_this: *mut c_void,
+    _argc: c_uint,
+    vp: *mut JS::Value,
+) -> bool {
+    let result = JS::MutableHandle { _phantom_0: PhantomData, ptr: vp };
+    let getter = (*info).__bindgen_anon_1.getter.expect("a getter");
+    getter(cx, this, native_this, JSJitGetterCallArgs { _base: result })
+}
+
+pub unsafe fn CallJitSetterOp(
+    info: *const JSJitInfo,
+    cx: *mut JSContext,
+    this: JS::HandleObject,
+    native_this: *mut c_void,
+    argc: c_uint,
+    vp: *mut JS::Value,
+) -> bool {
+    let mut undefined = UndefinedValue();
+    let ptr = if argc == 0 { &mut undefined } else { vp.add(2) };
+    let value = JS::MutableHandle { _phantom_0: PhantomData, ptr };
+    let setter = (*info).__bindgen_anon_1.setter.expect("a setter");
+    setter(cx, this, native_this, JSJitSetterCallArgs { _base: value })
+}
+
+pub unsafe fn CallJitMethodOp(
+    info: *const JSJitInfo,
+    cx: *mut JSContext,
+    this: JS::HandleObject,
+    native_this: *mut c_void,
+    argc: u32,
+    vp: *mut JS::Value,
+) -> bool {
+    // The flags only matter for `new`, which no method is called with.
+    let mut args: JSJitMethodCallArgs = std::mem::zeroed();
+    args.argv_ = vp.add(2);
+    args.argc_ = argc;
+    let method = (*info).__bindgen_anon_1.method.expect("a method");
+    method(cx, this, native_this, &args)
+}
+
 pub unsafe fn RUST_FUNCTION_VALUE_TO_JITINFO(function: JS::Value) -> *const JSJitInfo {
     (*(function.to_object() as *mut ObjectCell)).jit_info
 }
@@ -127,10 +239,14 @@ pub unsafe fn JS_SetReservedSlot(object: *mut JSObject, index: u32, value: *cons
 pub unsafe fn JS_GetPrototype(cx: *mut JSContext, object: JS::HandleObject, result: JS::MutableHandleObject) -> bool {
     let cx = Cx::of(cx);
     let object = object_value(*object);
-    // TODO: a proxy's `getPrototypeOf` trap is not asked.
-    let proto = cx.with(|ctx| ctx.prototype_of(&object));
+    let proto = cx.with(|ctx| ctx.reflect_get_prototype_of(&object));
+    let Some(proto) = cx.check(proto) else { return false };
     *result.ptr = if matches!(proto, Value::Null) { std::ptr::null_mut() } else { cx.object(&proto) };
     true
+}
+
+pub unsafe fn GetObjectProto(cx: *mut JSContext, object: JS::HandleObject, result: JS::MutableHandleObject) -> bool {
+    JS_GetPrototype(cx, object, result)
 }
 
 pub unsafe fn JS_SetPrototype(cx: *mut JSContext, object: JS::HandleObject, proto: JS::HandleObject) -> bool {

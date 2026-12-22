@@ -5,7 +5,7 @@ functions. This workspace has a `mozjs_sys` of our own that links no C++. It pro
 [`../engine`](../engine), so Servo and `mozjs` can stay as they are.
 
 It is not finished, and the browser does not use it yet. Scripts and modules run, with promises, binary data, structured
-clone and garbage collection. Proxies, window objects and lazily defined classes are missing.
+clone, garbage collection, and the proxies and windows of the DOM. Next, Servo's own script code has to run on it.
 
 ## How it works
 
@@ -45,14 +45,24 @@ itself. While one of Servo's functions runs, what it got as arguments is rooted 
 - Another thread can ask for an interrupt. Servo's function then decides whether the script goes on. A script that has to
   stop cannot catch that.
 
+## Proxies and windows
+
+- Servo describes objects such as `NodeList`, and the window proxy, with tables of functions ("traps"). The engine asks one
+  handler (`src/api/proxies.rs`) for all of them, and that finds the table in the object's cell. What a table leaves out
+  behaves as in SpiderMonkey.
+- There is one compartment, so objects of other realms are never wrapped. Wrapping only turns a window into its window proxy.
+- Servo makes the classes of a window (`Node`, `Event` and hundreds more) when a script first names one. The engine
+  installs accessors that call Servo and then replace themselves with the class (`src/api/realms.rs`).
+- Page origins are Servo's `JSPrincipals`. Realms count references to them (`src/api/principals.rs`).
+
 ## Test it
 
 ```sh
 cargo test
 ```
 
-Most of `tests/tests/` is the test suite of `mozjs` 0.28.0. `collection`, `modules`, `promises`, `scripts` and
-`structured_clone` are our own, and drive the layer the way Servo does.
+Most of `tests/tests/` is the test suite of `mozjs` 0.28.0. `collection`, `modules`, `promises`, `proxies`, `scripts`
+and `structured_clone` are our own, and drive the layer the way Servo does.
 
 ## Known gaps
 
@@ -60,4 +70,6 @@ Most of `tests/tests/` is the test suite of `mozjs` 0.28.0. `collection`, `modul
 - The place that `import` hands to Servo is always 1:1.
 - Weak maps keep their entries for as long as the map lives.
 - Structured clone cannot share memory between threads, and copies iterators and generators as plain objects.
+- The `enumerate` and `className` traps are not asked, and `getOwnEnumerablePropertyKeys` is worked out from the other traps.
+- There is no `Debugger` object, which only Servo's developer tools use.
 - There is no WebAssembly.

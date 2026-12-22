@@ -13,8 +13,9 @@ use std::ptr;
 use lumen_js::embed::{array_index, object_identity, units, RealmHandle, Value};
 
 use crate::jsapi::JS::shadow::{BaseShape, Shape};
+use crate::api::ProxyCell;
 use crate::jsapi::{
-    jsid, JSClass, JSJitInfo, JSObject, JSString, JS, JSCLASS_RESERVED_SLOTS_MASK, JSCLASS_RESERVED_SLOTS_SHIFT,
+    jsid, JSClass, JSJitInfo, JSObject, JSPrincipals, JSString, JS, JSCLASS_RESERVED_SLOTS_MASK, JSCLASS_RESERVED_SLOTS_SHIFT,
 };
 use crate::{jsid as ids, jsval};
 
@@ -50,6 +51,8 @@ pub struct ObjectCell {
     /// What this crate keeps in the object. Script values in it would not be found: those belong
     /// into `slots`.
     pub held: Option<Box<dyn Any>>,
+    /// Set if Servo defines what the object does.
+    pub proxy: Option<Box<ProxyCell>>,
 }
 
 pub struct StringCell {
@@ -103,6 +106,9 @@ impl ValueCell {
 pub struct RealmCell {
     pub handle: RealmHandle,
     pub global: *mut JSObject,
+    /// What scripts see in place of the global, if Servo gave it such an object.
+    pub window_proxy: *mut JSObject,
+    pub principals: *mut JSPrincipals,
 }
 
 /// The cells of one context.
@@ -148,7 +154,7 @@ impl Cells {
         let shape = self.shape(class, realm);
         // SAFETY: see above.
         let slots = vec![jsval::UndefinedValue(); slot_count(unsafe { &*class })];
-        let mut cell = Box::new(ObjectCell { shape, value: value.clone(), slots, jit_info: ptr::null(), associated: 0, user_input: JS::PromiseUserInputEventHandlingState::DontCare, held: None });
+        let mut cell = Box::new(ObjectCell { shape, value: value.clone(), slots, jit_info: ptr::null(), associated: 0, user_input: JS::PromiseUserInputEventHandlingState::DontCare, held: None, proxy: None });
         let at = &mut *cell as *mut ObjectCell as *mut JSObject;
         let old = self.objects.insert(object_identity(value), cell);
         assert!(old.is_none(), "the object already has a class");
@@ -158,6 +164,16 @@ impl Cells {
     /// The cell of the object with this identity, if Servo has seen it.
     pub fn at(&mut self, identity: usize) -> Option<*mut JSObject> {
         Some(&mut **self.objects.get_mut(&identity)? as *mut ObjectCell as *mut JSObject)
+    }
+
+    /// Let `a` and `b` exchange all that Servo knows of them, except for which object each one is.
+    ///
+    /// # Safety
+    /// Both have live cells.
+    pub unsafe fn exchange(&mut self, a: *mut JSObject, b: *mut JSObject) {
+        let (a, b) = (a as *mut ObjectCell, b as *mut ObjectCell);
+        ptr::swap(a, b);
+        ptr::swap(&raw mut (*a).value, &raw mut (*b).value);
     }
 
     pub fn remove(&mut self, identity: usize) {

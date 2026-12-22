@@ -86,3 +86,11 @@ pub unsafe fn JS_ReportErrorASCII(cx: *mut JSContext, format: *const c_char, _a:
     assert!(!message.contains('%'), "an error message with arguments");
     Cx::of(cx).throw_error("Error", message);
 }
+
+pub unsafe fn ReportErrorASCII(cx: *mut JSContext, error: *const c_char) {
+    Cx::of(cx).throw_error("Error", CStr::from_ptr(error).to_string_lossy());
+}
+
+pub unsafe fn ReportErrorUTF8(cx: *mut JSContext, error: *const c_char) {
+    Cx::of(cx).throw_error("Error", CStr::from_ptr(error).to_string_lossy());
+}

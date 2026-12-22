@@ -325,7 +325,8 @@ impl JsonSer<'_> {
                 // IsArray sees through proxies; key enumeration / length use proxy-aware
                 // operations.
                 let is_array = json_is_array(i, &value)?;
-                let is_proxy = proxy_pair(i, &value).is_some();
+                let is_host = is_host_exotic_value(i, &value);
+                let is_proxy = is_host || proxy_pair(i, &value).is_some();
                 if is_array {
                     let len = if is_proxy {
                         ab(i.to_length(o))?
@@ -359,7 +360,11 @@ impl JsonSer<'_> {
                             &listed
                         }
                         None if is_proxy => {
-                            owned = proxy_enum_string_keys(i, &value)?
+                            let names = match window_proxy_enum_string_keys(i, &value)? {
+                                Some(names) => names,
+                                None => proxy_enum_string_keys(i, &value)?,
+                            };
+                            owned = names
                                 .iter()
                                 .filter_map(|k| match k {
                                     Value::Str(s) => Some(Rc::from(&**s)),
@@ -424,6 +429,11 @@ impl JsonSer<'_> {
 fn json_delete_prop(i: &mut Interp, holder: &Value, key: &str) -> Result<(), Value> {
     if let Some((target, handler)) = proxy_pair(i, holder) {
         ab(i.proxy_delete(target, handler, key))?;
+        return Ok(());
+    }
+    if is_host_exotic_value(i, holder) {
+        let key_value = Value::from_string(key.to_owned());
+        reflect::reflect_delete(i, Value::Undefined, &[holder.clone(), key_value])?;
         return Ok(());
     }
     if let Value::Obj(o) = holder {
@@ -498,8 +508,13 @@ fn internalize_json_property(
                 }
             }
         } else {
-            let keys: Vec<String> = if proxy_pair(i, &val).is_some() {
-                proxy_enum_string_keys(i, &val)?
+            let exotic_keys = match window_proxy_enum_string_keys(i, &val)? {
+                Some(keys) => Some(keys),
+                None if proxy_pair(i, &val).is_some() => Some(proxy_enum_string_keys(i, &val)?),
+                None => None,
+            };
+            let keys: Vec<String> = if let Some(exotic_keys) = exotic_keys {
+                exotic_keys
                     .iter()
                     .filter_map(|k| match k {
                         Value::Str(s) => Some(s.to_string()),

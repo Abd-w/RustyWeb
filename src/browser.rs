@@ -37,6 +37,7 @@ use winit::window::{Icon, Window, WindowAttributes};
 
 use self::passwords::Passwords;
 pub use self::passwords::{FormAnswer, VaultReport};
+use crate::clipboard::PageClipboard;
 use crate::command::{self, Command, Zoom};
 use crate::cookies::CookieKeeper;
 use crate::downloads::{Downloads, Source, State, Traveller, Verdict};
@@ -52,9 +53,10 @@ use crate::settings::{Settings, SettingsPanel};
 use crate::store::{self, Bookmark, ClearRange, Store};
 use crate::tabs::{Tab, TabId, Tabs};
 use crate::toolbar::{PageState, Toolbar};
+use crate::vault_panel::VaultCommand;
 use crate::{
-    address, autofill, bookmarks_bar, downloads, downloads_panel, file_names, input, tab_strip,
-    theme,
+    address, autofill, bookmarks_bar, databases, downloads, downloads_panel, file_names, input,
+    tab_strip, theme,
 };
 
 use self::find::Finder;
@@ -67,6 +69,9 @@ const ICON: &[u8] = include_bytes!("../assets/icon.png");
 /// Tells the browser about links to downloads.
 const PAGE_SCRIPT: &str = include_str!("downloads.js");
 const HOME_PAGE: &str = include_str!("home.html");
+/// Explains the errors that Servo shows instead of a page. These are the titles that it uses.
+const ERROR_PAGE: &str = include_str!("error_page.js");
+const ERROR_TITLES: [&str; 2] = ["Error loading page", "Certificate error"];
 /// How the start page is written in the saved session.
 const HOME_IN_SESSION: &str = "about:newtab";
 /// How far one notch of a mouse wheel scrolls, in pixels. Servo's own shell uses the same value.
@@ -94,6 +99,8 @@ const BAR_HIDDEN_FILE: &str = "bookmarks-bar-hidden";
 const RESTORING_FILE: &str = "restoring";
 /// If the browser runs for this long, the restored page did not crash it.
 const RESTORED_AFTER: Duration = Duration::from_secs(10);
+/// A second click on the same bookmark within this time is the end of a double click.
+const DOUBLE_CLICK: Duration = Duration::from_secs(1);
 
 /// Finds out if a page would lose something by going to sleep: a playing video or sound, or text
 /// that the user typed.
@@ -146,6 +153,7 @@ pub struct Browser {
     /// What the user wants to do as soon as the pages agree to be left.
     leaving: Option<Leaving>,
     answers: Answers,
+    clipboard: Rc<PageClipboard>,
     cookies: CookieKeeper,
     tidy: Tidy,
     /// The address of the link under the mouse.
@@ -183,6 +191,8 @@ pub struct Browser {
     bars: f32,
     bars_shown: bool,
     minimized: bool,
+    /// Whether other windows cover this one.
+    covered: bool,
     mouse: PhysicalPosition<f64>,
     /// The last mouse movement, if it was over the page and egui does not know about it yet.
     unseen_move: Option<WindowEvent>,
@@ -315,6 +325,7 @@ impl Browser {
             finder: Finder::default(),
             leaving: None,
             answers: Answers::default(),
+            clipboard: Rc::default(),
             cookies,
             tidy: Tidy::default(),
             link: None,
@@ -335,6 +346,7 @@ impl Browser {
             bars: 0.0,
             bars_shown: true,
             minimized: false,
+            covered: false,
             mouse: PhysicalPosition::default(),
             unseen_move: None,
             zoom_scroll: 0.0,
@@ -482,6 +494,7 @@ impl Browser {
         let page = builder
             .hidpi_scale_factor(Scale::new(self.window.scale_factor() as f32))
             .delegate(self.events.clone())
+            .clipboard_delegate(self.clipboard.clone())
             .user_content_manager(self.user_content.clone())
             .build();
         page.notify_theme_change(self.theme());
@@ -571,14 +584,26 @@ impl Browser {
         }
     }
 
-    /// Gives a tab a new page. One that never got anything to show ignores further addresses.
+    /// Gives a tab a new page. One that never got anything to show, or that waits for a website,
+    /// ignores further addresses. The new page cannot go back to the ones before.
     fn restart_tab(&mut self, id: TabId, url: Option<Url>) {
         let Some(tab) = self.tabs.get_mut(id) else {
             return;
         };
-        tab.page = None;
+        let page = tab.page.take();
         tab.url = None;
+        tab.title.clear();
+        tab.favicon = None;
+        tab.loading = false;
+        tab.playing = false;
+        tab.touched = false;
+        tab.awaited = None;
+        tab.unwanted = None;
+        tab.leaving = None;
         tab.requested = url;
+        if let Some(page) = &page {
+            self.forget_page(page.id());
+        }
         if self.tabs.is_active(id) {
             self.show_active_tab();
         } else {
@@ -600,9 +625,7 @@ impl Browser {
             return;
         };
         if let Some(page) = &tab.page {
-            self.popups.retain(|popup| popup.page != page.id());
-            self.events.forget(page.id());
-            self.passwords.forget_page(page.id());
+            self.forget_page(page.id());
         }
         drop(tab);
         self.tidy.soon();
@@ -615,6 +638,19 @@ impl Browser {
             self.save_session_soon();
             self.window.request_redraw();
         }
+    }
+
+    /// The page may now do what it can only do for the user, such as open a tab.
+    fn user_acted_on(&mut self, page: WebViewId) {
+        self.tab_gate.user_acted(page, Instant::now());
+        self.clipboard.user_acted(page);
+    }
+
+    /// This page goes away, and so does what it asked for.
+    fn forget_page(&mut self, page: WebViewId) {
+        self.popups.retain(|popup| popup.page != page);
+        self.events.forget(page);
+        self.passwords.forget_page(page);
     }
 
     /// Asks before downloads are lost, and returns whether there are any. `tab` is the one that
@@ -678,20 +714,34 @@ impl Browser {
         match command {
             Command::Back => {
                 if self.page().can_go_back() {
+                    self.stop_waiting();
                     self.page().go_back(1);
                 }
             }
             Command::Forward => {
                 if self.page().can_go_forward() {
+                    self.stop_waiting();
                     self.page().go_forward(1);
                 }
             }
             Command::Reload => {
-                self.tabs.active_mut().crashed = false;
-                self.page().reload();
+                let tab = self.tabs.active_mut();
+                tab.crashed = false;
+                // Servo would do nothing until the website answers. A form must not be sent twice.
+                let waits_for = tab.awaited.clone().or_else(|| tab.requested.clone());
+                if let Some(url) = waits_for
+                    && !self.events.was_posted(self.page().id())
+                {
+                    self.restart_tab(self.tabs.active().id, Some(url));
+                } else {
+                    self.page().reload();
+                }
             }
             Command::Go(url) => self.ask_to_leave(Leave::Go(url), event_loop),
-            Command::Home => self.go_home(),
+            Command::Home => {
+                let url = self.settings.home.as_ref().unwrap_or(&self.home_url);
+                self.ask_to_leave(Leave::Go(url.clone()), event_loop);
+            }
 
             Command::NewTab => {
                 let id = self.tabs.add(self.new_tab());
@@ -743,14 +793,13 @@ impl Browser {
             }
 
             Command::ToggleHistory => {
-                if self.history.take().is_none() {
-                    self.downloads_open = false;
-                    self.passwords.close_panel();
-                    self.settings_panel = None;
+                if self.history.is_none() {
+                    self.close_panels();
                     let visits = self.store.history("", HISTORY_LIMIT);
                     self.history = Some(HistoryPanel::new(visits));
                     self.page_focused = false;
                 } else {
+                    self.history = None;
                     self.focus_page();
                 }
             }
@@ -770,12 +819,11 @@ impl Browser {
             Command::Clear { range, site_data } => self.clear(range, site_data),
 
             Command::ToggleDownloads => {
-                self.downloads_open = !self.downloads_open;
+                let was_open = self.downloads_open;
+                self.close_panels();
+                self.downloads_open = !was_open;
                 self.downloads.news = false;
                 if self.downloads_open {
-                    self.history = None;
-                    self.passwords.close_panel();
-                    self.settings_panel = None;
                     // It would cover the list, which says the same.
                     self.notice = None;
                     self.page_focused = false;
@@ -823,7 +871,16 @@ impl Browser {
                 }
             }
 
-            Command::Vault(command) => self.vault_command(command),
+            Command::Vault(command) => {
+                // Its panel comes where the search is.
+                if matches!(
+                    command,
+                    VaultCommand::Toggle | VaultCommand::Key | VaultCommand::SaveSent
+                ) {
+                    self.forget_find();
+                }
+                self.vault_command(command);
+            }
 
             Command::Screenshot(shot) => self.start_capture(shot),
             Command::ShowFile(path) => {
@@ -849,15 +906,50 @@ impl Browser {
         self.window.request_redraw();
     }
 
+    /// Closes what is open at the right side of the page, where there is room for one thing.
+    fn close_panels(&mut self) {
+        self.history = None;
+        self.downloads_open = false;
+        self.settings_panel = None;
+        self.passwords.close_panel();
+        self.forget_find();
+    }
+
+    /// The user goes back or forward, and not where the page is on its way to. Servo cannot stop
+    /// that, so [`Browser::navigated`] has to go back again when it arrives.
+    fn stop_waiting(&mut self) {
+        let tab = self.tabs.active_mut();
+        tab.requested = None;
+        if let Some(url) = tab.awaited.take() {
+            tab.unwanted = Some(url);
+        }
+    }
+
     /// Loads an address in the current tab.
     fn go(&mut self, url: Url) {
+        let tab = self.tabs.active();
+        let is_again = tab.requested.as_ref() == Some(&url)
+            && tab
+                .went_at
+                .is_some_and(|time| time.elapsed() < DOUBLE_CLICK);
+        if is_again {
+            return;
+        }
         self.history = None;
         self.link = None;
         self.toolbar.stop_editing();
         self.focus_page();
+        // The start page has no address to show.
+        let requested = Some(url.clone()).filter(|url| !self.is_home(url));
         let tab = self.tabs.active_mut();
         tab.crashed = false;
-        tab.requested = Some(url.clone());
+        tab.went_at = Some(Instant::now());
+        if tab.is_under_way() {
+            let id = tab.id;
+            self.restart_tab(id, requested);
+            return;
+        }
+        tab.requested = requested;
         self.page().load(url);
     }
 
@@ -920,6 +1012,12 @@ impl Browser {
             let _ = std::fs::remove_file(self.profile.join("engine/cookie_jar.json"));
             self.cookies.clear();
             self.answers.forget_sign_ins();
+            if !databases::clear(&self.profile.join("engine/clientstorage")) {
+                let text =
+                    "Some data of websites could not be cleared. Close the tabs and try again.";
+                self.notice = Some(Notice::new(text));
+                return;
+            }
         }
         self.notice = Some(Notice::new("Browsing data cleared"));
     }
@@ -1335,10 +1433,23 @@ impl Browser {
                     self.answers.page_loaded(page.id());
                     self.tidy.soon();
                     self.title_changed(&page);
+                    if page.page_title().is_some_and(|title| is_error(&title)) {
+                        // Without a new title if the page before was one too.
+                        page.evaluate_javascript(ERROR_PAGE, |_| {});
+                    }
                     self.look_at_form(&page);
                     self.find_again(&page);
                 }
             }
+            PageEvent::Asked { url, redirected } => {
+                if redirected && tab.unwanted.is_some() {
+                    tab.unwanted = Some(url);
+                } else {
+                    tab.unwanted = None;
+                    tab.awaited = Some(url);
+                }
+            }
+            PageEvent::Started => tab.awaited = None,
             PageEvent::Navigated => self.navigated(&page),
             PageEvent::Favicon => {
                 tab.favicon = page.favicon().map(|icon| {
@@ -1537,8 +1648,14 @@ impl Browser {
             return;
         }
         tab.title = title;
-        tab.title_unsaved = true;
-        self.save_titles_at = Some(Instant::now() + TITLE_DELAY);
+        if is_error(&tab.title) {
+            // The history keeps the title from when the page still worked.
+            tab.title_unsaved = false;
+            page.evaluate_javascript(ERROR_PAGE, |_| {});
+        } else {
+            tab.title_unsaved = true;
+            self.save_titles_at = Some(Instant::now() + TITLE_DELAY);
+        }
         if page == self.page() {
             self.update_title();
         }
@@ -1551,6 +1668,11 @@ impl Browser {
         let Some(tab) = self.tabs.with_page(page.id()) else {
             return;
         };
+        if tab.unwanted.is_some() && tab.unwanted == place {
+            tab.unwanted = None;
+            page.go_back(1);
+            return;
+        }
         tab.requested = None;
         if tab.leaving.is_some() && tab.leaving != place {
             tab.leaving = None;
@@ -1558,6 +1680,7 @@ impl Browser {
         if tab.url == url {
             return;
         }
+        tab.awaited = None;
         self.tab_gate.page_changed(page.id());
         self.answers.page_loaded(page.id());
         if (self.popups.iter()).any(|popup| popup.page == page.id() && popup.is_sign_in()) {
@@ -1670,15 +1793,9 @@ impl Browser {
                 if !minimized {
                     self.window_context.resize(*size);
                 }
-                if minimized != self.minimized {
-                    self.minimized = minimized;
-                    if minimized {
-                        self.page().hide();
-                    } else {
-                        self.page().show();
-                    }
-                }
+                self.hide_page(minimized, self.covered);
             }
+            WindowEvent::Occluded(covered) => self.hide_page(self.minimized, *covered),
             WindowEvent::ScaleFactorChanged { scale_factor, .. } => {
                 for page in self.tabs.iter().filter_map(|tab| tab.page.as_ref()) {
                     page.set_hidpi_scale_factor(Scale::new(*scale_factor as f32));
@@ -1728,6 +1845,20 @@ impl Browser {
             self.send_to_egui(&event);
         }
         self.update(event_loop);
+    }
+
+    /// Lets the page rest while nobody can see it.
+    fn hide_page(&mut self, minimized: bool, covered: bool) {
+        let was_hidden = self.minimized || self.covered;
+        (self.minimized, self.covered) = (minimized, covered);
+        match (was_hidden, minimized || covered) {
+            (false, true) => self.page().hide(),
+            (true, false) => {
+                self.page().show();
+                self.window.request_redraw();
+            }
+            _ => {}
+        }
     }
 
     fn send_to_egui(&mut self, event: &WindowEvent) {
@@ -1944,7 +2075,7 @@ impl Browser {
                     self.page_buttons.insert(*button);
                     self.tabs.active_mut().touched = true;
                     self.downloads.gate.user_acted();
-                    self.tab_gate.user_acted(page.id(), Instant::now());
+                    self.user_acted_on(page.id());
                     self.background_click = false;
                     self.repeatable_click = (*button == MouseButton::Left).then_some(self.mouse);
                     self.focus_page();
@@ -1997,11 +2128,14 @@ impl Browser {
             WindowEvent::KeyboardInput { event, .. } if self.page_focused => {
                 if !event.repeat {
                     self.downloads.gate.user_acted();
-                    self.tab_gate.user_acted(page.id(), Instant::now());
+                    self.user_acted_on(page.id());
                     self.page_keys.insert(event.physical_key);
                     self.tabs.active_mut().touched = true;
                 }
                 if self.page_keys.contains(&event.physical_key) {
+                    if input::is_paste(&event.logical_key, event.physical_key, self.modifiers) {
+                        self.clipboard.user_pastes(page.id());
+                    }
                     let sends_form = !event.repeat
                         && event.logical_key == WinitKey::Named(NamedKey::Enter)
                         && self.before_form_is_sent(None);
@@ -2045,7 +2179,7 @@ impl Browser {
             self.page_touches.insert(touch.id);
             self.tabs.active_mut().touched = true;
             self.downloads.gate.user_acted();
-            self.tab_gate.user_acted(page.id(), Instant::now());
+            self.user_acted_on(page.id());
             self.focus_page();
         }
         if !self.page_touches.contains(&touch.id) {
@@ -2095,6 +2229,13 @@ impl Browser {
     fn redraw(&mut self, event_loop: &ActiveEventLoop) {
         let size = self.window.inner_size();
         if size.width == 0 || size.height == 0 {
+            return;
+        }
+        // X11 sends no event for this. A window with the focus is not minimized, and asking costs a
+        // little time.
+        let minimized = !self.window.has_focus() && self.window.is_minimized() == Some(true);
+        self.hide_page(minimized, self.covered);
+        if minimized {
             return;
         }
         self.show_unseen_move();
@@ -2195,17 +2336,24 @@ impl Browser {
             if let Some(address) = &self.link {
                 panels::show_link(ctx, self.page_rect, address);
             }
-            self.finder.show(ctx, self.page_rect, &mut commands);
+            // In full screen, the page lies under the toolbar.
+            let free = if self.bars_shown {
+                self.page_rect.with_min_y(below_bars)
+            } else {
+                self.page_rect
+            };
+            self.finder.show(ctx, free, &mut commands);
             if let Some(history) = &mut self.history {
-                history.show(ctx, self.page_rect, &mut commands);
+                history.show(ctx, free, &mut commands);
             }
             if self.downloads_open {
-                downloads_panel::show(ctx, self.page_rect, &self.downloads, &mut commands);
+                downloads_panel::show(ctx, free, &self.downloads, &mut commands);
             }
+            let below_find = free.with_min_y(free.top() + self.finder.height());
             self.passwords
-                .show(ctx, page.id(), self.page_rect, &mut commands);
+                .show(ctx, page.id(), below_find, &mut commands);
             if let Some(panel) = &mut self.settings_panel {
-                panel.show(ctx, self.page_rect, &self.settings, &mut commands);
+                panel.show(ctx, free, &self.settings, &mut commands);
             }
             if self.downloads.active() > 0 {
                 ctx.request_repaint_after(PROGRESS_STEP);
@@ -2226,7 +2374,8 @@ impl Browser {
                 let (is_menu, is_select) = (popup.is_menu(), popup.is_select());
                 if let Some(open) = popup.show(
                     ctx,
-                    self.page_rect,
+                    self.page_rect.min,
+                    free,
                     popup_has_keys,
                     &mut self.answers,
                     &mut commands,
@@ -2235,9 +2384,13 @@ impl Browser {
                 } else {
                     // A link opened from the menu of a page goes to the background.
                     self.background_click = is_menu;
+                    if std::mem::take(&mut self.answers.pastes) {
+                        self.clipboard.user_pastes(page.id());
+                    }
                     if is_menu || is_select {
                         self.downloads.gate.user_acted();
                         self.tab_gate.user_acted(page.id(), Instant::now());
+                        self.clipboard.user_acted(page.id());
                     }
                 }
             }
@@ -2342,6 +2495,11 @@ fn show_page(
     changed || resized
 }
 
+/// Whether this is the title of one of Servo's own pages for errors.
+fn is_error(title: &str) -> bool {
+    ERROR_TITLES.contains(&title)
+}
+
 /// Whether an event is about a key that changes what other keys do.
 fn is_modifier(event: &KeyEvent) -> bool {
     matches!(
@@ -2403,6 +2561,25 @@ fn preferences() -> Preferences {
         dom_notification_enabled: true,
         // Pages that the user left stay in memory for a quick way back. Older ones load again.
         session_history_max_length: 6,
+        // Servo has these switched off because they are not complete, but many websites do not work
+        // at all without them. A script that misses one of the first stops with an error.
+        dom_intersection_observer_enabled: true,
+        dom_indexeddb_enabled: true,
+        dom_adoptedstylesheet_enabled: true,
+        dom_fontface_enabled: true,
+        dom_visual_viewport_enabled: true,
+        dom_offscreen_canvas_enabled: true,
+        // See `clipboard.rs` for what pages may do with it.
+        dom_async_clipboard_enabled: true,
+        // Also lets the user type in text that a page makes editable.
+        dom_exec_command_enabled: true,
+        dom_webgl2_enabled: true,
+        dom_web_animations_enabled: true,
+        layout_css_aspect_ratio_enabled: true,
+        layout_css_backdrop_filter_enabled: true,
+        layout_css_columns_enabled: true,
+        layout_css_container_queries_enabled: true,
+        layout_css_font_variations_enabled: true,
         // Servo does not count what a page needs outside of JavaScript, so by default pages that are
         // gone stay in memory for long.
         js_mem_gc_malloc_threshold_base_mb: 8,

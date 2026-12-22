@@ -28,6 +28,8 @@ pub struct Answers {
     tried: Vec<(WebViewId, Url)>,
     /// The websites that may not ask for a permission again until the next start.
     blocked: Vec<String>,
+    /// Whether the user has just chosen to paste in the menu of a page.
+    pub pastes: bool,
     /// Whether the user wanted to leave this page, and when they said so.
     left: Option<(WebViewId, bool, Instant)>,
 }

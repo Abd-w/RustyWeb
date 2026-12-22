@@ -50,7 +50,11 @@ pub fn side_panel(
                     contents(ui, commands);
                 });
         });
-    let escape = ctx.input(|input| input.key_pressed(Key::Escape));
+    // The address field may have used the key already.
+    let is_used = commands
+        .iter()
+        .any(|command| matches!(command, Command::FocusPage));
+    let escape = !is_used && ctx.input(|input| input.key_pressed(Key::Escape));
     if escape && !egui::Popup::is_any_open(ctx) && ctx.memory(|m| m.top_modal_layer().is_none()) {
         commands.push(close);
     }
@@ -504,17 +508,14 @@ fn show_edit(
 ) -> bool {
     ui.label(RichText::new("Edit bookmark").size(17.0));
     ui.add_space(6.0);
-    let mut output = TextEdit::singleline(title)
-        .margin(Margin::symmetric(10, 7))
-        .desired_width(f32::INFINITY)
-        .show(ui);
-    let field = output.response.response;
+    let field = ui.add(
+        TextEdit::singleline(title)
+            .margin(Margin::symmetric(10, 7))
+            .desired_width(f32::INFINITY),
+    );
     if std::mem::take(focus_requested) {
         field.request_focus();
-        let end = egui::text::CCursor::new(title.chars().count());
-        let everything = egui::text::CCursorRange::two(egui::text::CCursor::new(0), end);
-        output.state.cursor.set_char_range(Some(everything));
-        output.state.store(ui.ctx(), field.id);
+        select_all(ui.ctx(), field.id, title);
     }
     ui.add_space(8.0);
     let valid = !title.trim().is_empty();
@@ -528,6 +529,17 @@ fn show_edit(
         commands.push(Command::RenameBookmark(id, title.trim().to_owned()));
     }
     delete || save || cancel
+}
+
+/// Selects what is in a text field, so that typing replaces it.
+pub fn select_all(ctx: &Context, field: Id, text: &str) {
+    use egui::text::{CCursor, CCursorRange};
+
+    let mut state = TextEdit::load_state(ctx, field).unwrap_or_default();
+    let end = CCursor::new(text.chars().count());
+    let everything = CCursorRange::two(CCursor::new(0), end);
+    state.cursor.set_char_range(Some(everything));
+    state.store(ctx, field);
 }
 
 /// Shows two buttons on the right and returns which was clicked.

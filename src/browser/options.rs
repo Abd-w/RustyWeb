@@ -22,9 +22,7 @@ impl Browser {
             self.focus_page();
             return;
         }
-        self.history = None;
-        self.downloads_open = false;
-        self.passwords.close_panel();
+        self.close_panels();
         self.settings_panel = Some(SettingsPanel::new(&self.settings));
         self.page_focused = false;
     }
@@ -88,11 +86,6 @@ impl Browser {
             Some(url) => Tab::going_to(url.clone()),
             None => Tab::new(None),
         }
-    }
-
-    pub(super) fn go_home(&mut self) {
-        let url = self.settings.home.as_ref().unwrap_or(&self.home_url);
-        self.page().load(url.clone());
     }
 
     /// Fills the whole screen with the window, or stops that.

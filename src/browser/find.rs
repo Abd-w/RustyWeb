@@ -12,6 +12,7 @@ use super::Browser;
 use crate::command::Command;
 use crate::events::PageEvent;
 use crate::icons::{self, Icon};
+use crate::panels::select_all;
 use crate::theme;
 
 const SCRIPT: &str = include_str!("find.js");
@@ -22,6 +23,8 @@ const LETTER_DELAY: Duration = Duration::from_millis(350);
 /// A page that has just opened gets some time to show its text.
 const PAGE_DELAY: Duration = Duration::from_millis(400);
 const BAR_WIDTH: f32 = 340.0;
+/// How much of the page the bar takes at the top, with some space.
+const BAR_HEIGHT: f32 = 48.0;
 /// A page that says it has more matches than this is not telling the truth.
 const MOST: f64 = 9999.0;
 
@@ -54,6 +57,11 @@ pub struct Finder {
 impl Finder {
     pub fn next_due(&self) -> Option<Instant> {
         self.search_at
+    }
+
+    /// The space that the bar needs. It is zero while the bar is closed.
+    pub fn height(&self) -> f32 {
+        if self.is_open { BAR_HEIGHT } else { 0.0 }
     }
 
     pub fn show(&mut self, ctx: &Context, page: Rect, commands: &mut Vec<Command>) {
@@ -150,6 +158,10 @@ impl Finder {
 
 impl Browser {
     pub(super) fn open_find(&mut self) {
+        if !self.finder.is_open {
+            // They would cover the bar.
+            self.close_panels();
+        }
         self.finder.is_open = true;
         self.finder.focus_requested = true;
         self.page_focused = false;
@@ -163,7 +175,10 @@ impl Browser {
             self.open_find();
             return;
         }
-        self.finder.is_open = true;
+        if !self.finder.is_open {
+            self.close_panels();
+            self.finder.is_open = true;
+        }
         self.finder.search_at = None;
         self.find(if forward { 1 } else { -1 });
     }
@@ -277,16 +292,6 @@ pub(super) fn quoted(text: &str) -> String {
     }
     quoted.push('"');
     quoted
-}
-
-fn select_all(ctx: &Context, field: Id, text: &str) {
-    use egui::text::{CCursor, CCursorRange};
-
-    let mut state = TextEdit::load_state(ctx, field).unwrap_or_default();
-    let end = CCursor::new(text.chars().count());
-    let everything = CCursorRange::two(CCursor::new(0), end);
-    state.cursor.set_char_range(Some(everything));
-    state.store(ctx, field);
 }
 
 #[cfg(test)]

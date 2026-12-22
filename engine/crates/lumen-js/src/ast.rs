@@ -208,6 +208,15 @@ impl FnSource {
     }
     /// The text borrowed; `None` without a source, or for a range of a dynamic function source
     /// that spans its synthesized head or tail (use [`FnSource::text`]).
+    /// Up to `n` bytes of the text before the function, when that is known.
+    pub fn before(&self, n: usize) -> Option<Rc<str>> {
+        let FnSource::Range { src, start, .. } = self else {
+            return None;
+        };
+        let end = *start as usize;
+        // The cut may fall inside a character: take the next place that does not.
+        (end.saturating_sub(n)..end).take(4).find_map(|from| src.slice(from, end).map(|t| Rc::from(&*t)))
+    }
     pub fn as_str(&self) -> Option<&str> {
         match self {
             FnSource::None => None,

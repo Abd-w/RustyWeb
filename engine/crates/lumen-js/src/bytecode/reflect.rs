@@ -36,8 +36,9 @@
 //! What the read needs is recorded per activation ([`ReflectStash`]: the actual arguments and
 //! where the parameters live — the tree-walker's scope, or a compiled frame's slot array), and
 //! compiled functions that record run on the slower stack loop. So only the functions that a
-//! read can be about do: those whose own text reads `f.arguments` by their name or through
-//! `callee` ([`reads_own_arguments`]), and those that some read found running
+//! read can be about do: those whose own text reads `f.arguments` by their name (or that of the
+//! property or variable they are written to) or through `callee` ([`reads_own_arguments`]), and
+//! those that some read found running
 //! (`Chunk::records_args`). That a script says `.arguments` somewhere means nothing: it is an
 //! ordinary property name in every parser's and compiler's syntax tree. The tree-walker, whose
 //! calls are slow anyway, records every sloppy activation once [`enabled`] is up.
@@ -105,7 +106,8 @@ pub(super) fn reads_own_arguments(func: &Function) -> bool {
     if !enabled() || !is_legacy(func) {
         return false;
     }
-    let name = func.name.as_deref().unwrap_or("callee");
+    let before = func.source.before(MAX_NAME);
+    let name = func.name.as_deref().or(before.as_deref().and_then(assigned_name)).unwrap_or("callee");
     func.source
         .text()
         .is_some_and(|text| arguments_reads(&text, |of| of == name || of == "callee"))
@@ -141,16 +143,33 @@ fn arguments_reads<'a>(src: &'a str, mut accept: impl FnMut(&'a str) -> bool) ->
     false
 }
 
-/// Whether `src` has a function with the name `name`.
+/// How far before a function to look for what it is written to.
+#[cfg(feature = "compiler")]
+const MAX_NAME: usize = 100;
+
+/// The name of the property or variable that a function after `before` is written to:
+/// `name: function`, `name = function`.
+#[cfg(feature = "compiler")]
+fn assigned_name(before: &str) -> Option<&str> {
+    let target = before.trim_end().strip_suffix([':', '='])?.trim_end();
+    let target = target.strip_suffix(['\'', '"']).unwrap_or(target);
+    let start = target.trim_end_matches(is_ident_char).len();
+    (start < target.len()).then(|| &target[start..])
+}
+
+/// Whether `src` has a function with the name `name`, or one written to a property or variable
+/// of that name.
 fn declares_function(src: &str, name: &str) -> bool {
     let mut from = 0;
     while let Some(at) = lumen_common::search::find_from(src.as_bytes(), name.as_bytes(), from) {
         from = at + name.len();
-        let head = &src[..at];
-        if head.trim_end().len() < at
-            && head.trim_end().ends_with("function")
-            && !src[from..].starts_with(is_ident_char)
-        {
+        let (head, tail) = (&src[..at], &src[from..]);
+        if head.ends_with(is_ident_char) || tail.starts_with(is_ident_char) {
+            continue;
+        }
+        let named = head.trim_end().len() < at && head.trim_end().ends_with("function");
+        let value = tail.trim_start_matches(['\'', '"']).trim_start().strip_prefix([':', '=']);
+        if named || value.is_some_and(|value| value.trim_start().starts_with("function")) {
             return true;
         }
     }
@@ -192,6 +211,21 @@ mod source_scan_tests {
         assert!(declares_function("var a = function  node(x) {}", "node"));
         assert!(!declares_function("function nodes() {} node.arguments", "node"));
         assert!(!declares_function("node.arguments", "node"));
+        for src in ["({ f: function () {} })", "x.f = function () {}", "({ 'f' : function() {} })"] {
+            assert!(declares_function(src, "f"), "{src}");
+        }
+        assert!(!declares_function("x.of = function () {}; f == function () {}", "f"));
+    }
+
+    #[test]
+    #[cfg(feature = "compiler")]
+    fn an_unnamed_function_has_the_name_it_is_written_to() {
+        for src in ["x = { f: ", "x.f = ", "x = { 'f': ", "var f="] {
+            assert_eq!(super::assigned_name(src), Some("f"), "{src}");
+        }
+        for src in ["f(", "return ", "f == ", "f => ", ""] {
+            assert_eq!(super::assigned_name(src), None, "{src}");
+        }
     }
 }
 
@@ -665,7 +699,9 @@ mod tests {
             function reader() { return Array.prototype.join.call(outer.arguments); }
             function outer(a, b) { return reader(); }
             function node(a) { return a.arguments; }
+            var obj = { own: function () { return obj.own.arguments.length; } };
             var out = [];
+            if (obj.own(5, undefined) !== 2) throw new Error("own");
             for (var k = 0; k < 40; k++) { out.push(outer(k, 2, 3)); node({ arguments: 1 }); }
             out[39] + "|" + (outer.arguments === null)
         "#;

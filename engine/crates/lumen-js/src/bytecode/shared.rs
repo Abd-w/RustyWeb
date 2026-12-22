@@ -548,8 +548,11 @@ pub(crate) fn enter_direct(i: &mut Interp, th: &mut JsThread, at: FrameEntry) ->
     if i.call_trace.is_some() {
         i.trace_enter();
     }
-    let this_val = if chunk.uses_this() {
-        i.bind_compiled_this_flags(strict, chunk, this_in, construct)
+    // An instance is kept even when the body never reads it: `leave_direct` returns it.
+    let this_val = if construct {
+        this_in
+    } else if chunk.uses_this() {
+        i.bind_compiled_this_flags(strict, chunk, this_in, false)
     } else {
         drop(this_in);
         Value::Undefined
@@ -797,7 +800,7 @@ pub(super) fn bind_site(i: &Interp, callee: &Value, caller: &lumen_vm::bytecode:
     if !plain_call {
         w |= SITE_NEW;
     }
-    if chunk.uses_this() {
+    if chunk.uses_this() || !plain_call {
         w |= SITE_THIS;
     }
     if chunk.virt_base.is_some() {
@@ -968,16 +971,28 @@ pub(super) unsafe extern "C" fn leave_fast(lang: *mut u8, regs: *mut u8, ret: *m
 }
 
 /// `ext::NEW_PREP` on a direct construct: the instance (`OrdinaryCreateFromConstructor` with
-/// `new.target` the callee), when `callee` is entered directly as a constructor.
+/// `new.target` the callee), when `callee` is entered directly as a constructor. That of a base
+/// class has its fields already, which are initialized before the constructor's body.
 pub(crate) fn direct_instance(i: &mut Interp, callee: &Value) -> Result<Option<crate::value::Gc>, Abrupt> {
     let Value::Obj(o) = callee else { return Ok(None) };
-    if direct_closure(o).is_none() || !super::is_inline_ctor(i, callee) {
+    if direct_closure(o).is_none() {
+        return Ok(None);
+    }
+    let class = !super::is_inline_ctor(i, callee);
+    if class && super::class_fields::inline_class_ctor(i, callee).is_none() {
         return Ok(None);
     }
     i.materialize_fn(o);
     let own = super::class_fields::own_prototype(o);
     let proto = own.map_or_else(|| i.get_member(callee, "prototype"), Ok)?;
-    Ok(Some(instance(i, o, proto)))
+    let inst = instance(i, o, proto);
+    if class {
+        i.depth += 1;
+        let r = i.init_instance_fields(callee, &Value::Obj(inst.clone()));
+        i.depth -= 1;
+        r?;
+    }
+    Ok(Some(inst))
 }
 
 /// [`direct_instance`] when the constructor's `prototype` is an own data property (nothing

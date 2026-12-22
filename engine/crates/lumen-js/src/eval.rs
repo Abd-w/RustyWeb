@@ -1586,7 +1586,21 @@ impl Interp {
                 return Ok(step);
             }
         }
-        let res = self.call(next.clone(), iter.clone(), &[])?;
+        let generator_next = crate::builtins::generator_next as NativeFn as usize;
+        let res = match self.leaf_native(next).filter(|f| *f as usize == generator_next) {
+            Some(f) => {
+                self.gen_step = GenStep::Wanted;
+                let r = self.call_native_fast(f, iter.clone(), &[]);
+                let step = std::mem::take(&mut self.gen_step);
+                let r = r?;
+                match step {
+                    GenStep::Yielded => return Ok(Some(r)),
+                    GenStep::Done => return Ok(None),
+                    _ => r,
+                }
+            }
+            None => self.call(next.clone(), iter.clone(), &[])?,
+        };
         if !matches!(res, Value::Obj(_)) {
             return Err(self.throw("TypeError", "iterator result is not an object"));
         }
@@ -2504,7 +2518,7 @@ impl Interp {
                 return Err(self.throw("TypeError", "proxy 'has' trap is not callable"));
             }
             // The trap receives the original property key — a symbol stays a symbol.
-            let key_val = self.trap_key(key);
+            let key_val = self.interned(key);
             let res = self.call(trap, handler, &[target.clone(), key_val])?;
             let present = self.to_boolean(&res);
             if !present {
@@ -6375,7 +6389,7 @@ impl Interp {
         if !trap.is_callable() {
             return Err(self.throw("TypeError", "proxy 'deleteProperty' trap is not callable"));
         }
-        let kv = self.trap_key(key);
+        let kv = self.interned(key);
         let res = self.call(trap, handler, &[target.clone(), kv])?;
         if !self.to_boolean(&res) {
             return Ok(false);

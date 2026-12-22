@@ -12925,3 +12925,49 @@ fn member_and_scope_ops_on_registers_keep_their_semantics() {
         ""
     );
 }
+
+/// Constructors, those of base classes included, are entered directly on the loop, and for-of
+/// reads a generator without its result objects.
+#[test]
+fn direct_constructors_and_generator_steps() {
+    assert_eq!(
+        run(r#"
+            const bad = new Set();
+            const is = (got, want) => { if (got !== want) bad.add(got + ' != ' + want) };
+            const thrown = f => { try { f() } catch (e) { return e.message } };
+            const g = () => 1;
+            function P() { g() }
+            class NoThis { constructor() { g() } }
+            class Returns { x = 1; constructor(o) { g(); return o } }
+            class Fields { a = g(); #p = [1]; constructor(b = 3, ...r) { this.v = this.#p.length + b + r.length; g() } }
+            class BadField { a = (() => { throw new Error('field') })(); constructor() { g() } }
+            class Target { constructor() { g(); this.n = new.target.name } }
+            class Derived extends Fields { c = 2; constructor() { super(5); g(); this.d = 1 } }
+            class Nested { constructor(n) { this.c = n ? new Nested(n - 1) : null } }
+            class Endless { constructor() { g(); new Endless } }
+            function* two(log) { try { log.push('in'); const got = yield 1; log.push(got); yield 2; return 3 } finally { log.push('out') } }
+            function* outer() { yield* two([]); yield* [7, { value: 8, done: true }]; throw new Error('gen') }
+            for (let n = 0; n < 50; n++) {
+                is(new P instanceof P, true); is(new NoThis instanceof NoThis, true);
+                is(new Returns(5).x, 1); is(new Returns({ x: 2 }).x, 2);
+                is(new Fields().v, 4); is(new Fields(1, 2, 3).v, 4); is(Object.keys(new Fields).join(), 'a,v');
+                is(thrown(() => new BadField), 'field'); is(new Target().n, 'Target');
+                is(Reflect.construct(Target, [], P).n, 'P'); is(Object.keys(new Derived).join(), 'a,v,c,d');
+                is(new Nested(20).c.c.c !== null, true);
+
+                const log = [], seen = [];
+                for (const x of two(log)) seen.push(x);
+                for (const x of two(log)) { seen.push(x); break }
+                is(seen.join() + ' ' + log.join(), '1,2,1 in,,out,in,out');
+                is(thrown(() => { for (const x of outer()) seen.push(typeof x) }), 'gen');
+                is(seen.join(), '1,2,1,number,number,number,object');
+                const it = two([]); is(JSON.stringify(it.next()) + [...it] + JSON.stringify(it.next()),
+                    '{"value":1,"done":false}2{"done":true}');
+                const self = (function* () { for (const x of self) yield x })();
+                is(thrown(() => { for (const x of self); }) !== undefined, true);
+            }
+            is(thrown(() => new Endless), 'Maximum call stack size exceeded');
+            [...bad].join('; ')"#),
+        ""
+    );
+}

@@ -425,7 +425,7 @@ fn on_registers(
 
 /// Ops that hand their operands, taken from the registers, to the function that does them.
 fn on_operands(l: &mut JsLang, th: &mut JsThread, cx: &ExtCtx<'_, JsLang>, op: Op) -> Option<Result<(), Abrupt>> {
-    use crate::bytecode::{block_env, class_fields, UpdKind};
+    use crate::bytecode::{array_iterator_step, block_env, class_fields, iter_fast, UpdKind};
     let i = &mut l.0;
     let at = cx.base + cx.insn.a();
     let chunk = cx.proto.data.chunk();
@@ -511,6 +511,42 @@ fn on_operands(l: &mut JsLang, th: &mut JsThread, cx: &ExtCtx<'_, JsLang>, op: O
             let init = matches!(op, Op::BlkInit(..));
             return Some(block_env::store(i, th.slots_mut(cx.base, chunk.n_slots), s, name(n), v, init));
         }
+        Op::GetIter => {
+            // Taken, so that a fresh collection iterator is seen to have no other holder.
+            let v = take(th, 0);
+            let pair = if let Some(state) = iter_fast::open(i, &v) {
+                Ok((Value::Num(state), v))
+            } else if let Some((state, coll)) = iter_fast::open_coll_iter(i, &v) {
+                Ok((Value::Num(state), coll))
+            } else {
+                i.get_iterator(&v)
+            };
+            pair.map(|(it, next)| {
+                th.set_slot(at + 1, next);
+                it
+            })
+        }
+        Op::IterStepL(is, ns) => {
+            let (it, next) = (th.slot(cx.base + is as usize), th.slot(cx.base + ns as usize));
+            let step = match array_iterator_step::try_yield(i, it, next) {
+                Some(v) => Ok(Some(v)),
+                None => {
+                    let (it, next) = (it.clone(), next.clone());
+                    i.iterator_step(&it, &next)
+                }
+            };
+            step.map(|step| {
+                th.set_slot(at + 1, Value::Bool(step.is_some()));
+                step.unwrap_or(Value::Undefined)
+            })
+        }
+        Op::IterCloseL(s) => {
+            if iter_fast::close_is_noop(i, th.slots_mut(cx.base, chunk.n_slots), s) {
+                return Some(Ok(()));
+            }
+            let it = th.slot(cx.base + s as usize).clone();
+            return Some(i.iterator_close_normal(&it));
+        }
         Op::InEnv(s) => {
             let Op::MakeClosure(fidx, n) = chunk.ops[cx.insn.aux as usize + 1] else { return None };
             let env = block_env::env_of(th.slot(cx.base + s as usize));
@@ -553,7 +589,7 @@ fn on_members(l: &mut JsLang, th: &mut JsThread, cx: &ExtCtx<'_, JsLang>, op: Op
             th.set_slot(at, base);
         }
         Op::SuperMethod(n, false) => {
-            let key = i.trap_key(&chunk.names[n as usize]);
+            let key = i.interned(&chunk.names[n as usize]);
             let f = i.plain_get(th.slot(at), &key)?;
             let this = th.slot(cx.base + chunk.n_slots).clone();
             th.set_slot(at, this);
@@ -562,7 +598,7 @@ fn on_members(l: &mut JsLang, th: &mut JsThread, cx: &ExtCtx<'_, JsLang>, op: Op
         Op::SuperGet(n) => {
             let Value::Obj(home) = i.peek_binding("%homeobject%", env)? else { return None };
             let base = home.borrow().proto.clone().map(Value::Obj)?;
-            let key = i.trap_key(&chunk.names[n as usize]);
+            let key = i.interned(&chunk.names[n as usize]);
             let v = i.plain_get(&base, &key)?;
             th.set_slot(at, v);
         }

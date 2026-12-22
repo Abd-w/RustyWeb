@@ -1157,7 +1157,7 @@ pub(crate) fn proxy_gopd_value(
             "proxy 'getOwnPropertyDescriptor' trap is not callable",
         ));
     }
-    let key_val = i.trap_key(key);
+    let key_val = i.interned(key);
     let res = ab(i.call(trap, handler.clone(), &[target.clone(), key_val]))?;
     let target_descriptor = proxy_target_own_property(i, target, key)?;
     let target_exists = !matches!(target_descriptor, Value::Undefined);
@@ -1314,7 +1314,7 @@ fn proxy_key_enumerable(
 ) -> Result<bool, Value> {
     let trap = ab(i.proxy_trap(handler, "getOwnPropertyDescriptor"))?;
     if trap.is_callable() {
-        let kv = i.trap_key(key);
+        let kv = i.interned(key);
         let res = ab(i.call(trap, handler.clone(), &[target.clone(), kv]))?;
         if matches!(res, Value::Undefined) {
             return Ok(false);
@@ -3738,14 +3738,17 @@ fn install_object(it: &mut Interp) {
         } else {
             builtin_tag(i, &this)
         };
-        let tag = match to_string_tag_key(i) {
-            Some(key) => match ab(i.get_member(&this, &key))? {
-                Value::Str(s) => s.to_string(),
-                _ => builtin.to_string(),
-            },
-            None => builtin.to_string(),
-        };
-        Ok(Value::str(format!("[object {tag}]")))
+        if let Some(key) = to_string_tag_key(i) {
+            if let Value::Str(tag) = ab(i.get_member(&this, &key))? {
+                return Ok(Value::str(format!("[object {tag}]")));
+            }
+        }
+        Ok(i.interned(match builtin {
+            "Object" => "[object Object]",
+            "Array" => "[object Array]",
+            "Function" => "[object Function]",
+            other => return Ok(Value::str(format!("[object {other}]"))),
+        }))
     });
     it.def_method(&op, "valueOf", 0, |i, this, _args| {
         to_object_arg(i, this, "Object.prototype.valueOf").map(Value::Obj)
@@ -7736,6 +7739,8 @@ fn drive_generator(
     signal: crate::coroutine::Resume,
 ) -> Result<Value, Value> {
     use crate::coroutine::{Resume, Suspend};
+    use crate::interpreter::GenStep;
+    let bare = std::mem::take(&mut i.gen_step) == GenStep::Wanted;
     let key = match this {
         Value::Obj(o) => Gc::as_ptr(o) as usize,
         _ => return Err(i.make_error("TypeError", "Generator method called on a non-generator")),
@@ -7758,6 +7763,14 @@ fn drive_generator(
     let raw = std::mem::take(&mut i.yield_raw_result);
     match suspend {
         Suspend::Yield(v) if raw && matches!(v, Value::Obj(_)) => Ok(v),
+        Suspend::Yield(v) if bare => {
+            i.gen_step = GenStep::Yielded;
+            Ok(v)
+        }
+        Suspend::Done(_) if bare => {
+            i.gen_step = GenStep::Done;
+            Ok(Value::Undefined)
+        }
         Suspend::Yield(v) => Ok(iter_result(i, v, false)),
         Suspend::Done(v) => Ok(iter_result(i, v, true)),
         Suspend::Throw(e) => Err(e),

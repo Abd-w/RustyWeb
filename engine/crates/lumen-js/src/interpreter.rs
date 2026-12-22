@@ -1308,6 +1308,8 @@ pub struct Interp {
     /// Set by `yield*` just before parking: the yielded value is the inner iterator's result
     /// object and must pass through the generator driver unwrapped.
     pub(crate) yield_raw_result: bool,
+    /// How the next generator step reports its result (see [`GenStep`]).
+    pub(crate) gen_step: GenStep,
     /// True while statements *directly* in an async generator's body run (nested ordinary
     /// functions clear it; arrows inherit): `return <expr>` awaits its value only there.
     pub(crate) in_async_gen_body: bool,
@@ -2243,6 +2245,7 @@ impl Interp {
             module_async_seq: 0,
             in_field_init_code: false,
             yield_raw_result: false,
+            gen_step: GenStep::Object,
             in_async_gen_body: false,
             pending_fn_name: None,
             pending_tail: None,
@@ -2625,7 +2628,21 @@ impl Interp {
     /// The internal property-map key a symbol maps to. A leading NUL never appears in a real
     /// JS-authored property name in the suite, so it cleanly separates symbol keys from string keys.
     pub(crate) fn sym_key(data: &SymbolData) -> String {
-        format!("\u{0}{}", data.id)
+        // The digits are written by hand: `format!` costs more than the lookups that follow.
+        let mut digits = [0u8; 21];
+        let (mut at, mut id) = (digits.len(), data.id);
+        loop {
+            at -= 1;
+            digits[at] = b'0' + (id % 10) as u8;
+            id /= 10;
+            if id == 0 {
+                break;
+            }
+        }
+        let mut key = String::with_capacity(1 + digits.len() - at);
+        key.push('\u{0}');
+        key.extend(digits[at..].iter().map(|&d| d as char));
+        key
     }
     pub(crate) fn is_sym_key(key: &str) -> bool {
         // `\0<digits>` (symbol slot) or `\0<lowercase word>` (internal marker) — a user-authored
@@ -9934,6 +9951,21 @@ impl Drop for StrKeyIc {
             )))
         };
     }
+}
+
+/// The hand-over between [`Interp::iterator_step`] and the generator `next` it calls, which
+/// spares the `{ value, done }` object only that caller would read.
+#[derive(Clone, Copy, Default, PartialEq)]
+pub(crate) enum GenStep {
+    /// The result is an iterator result object.
+    #[default]
+    Object,
+    /// The caller also takes a bare value; reset when the generator resumes.
+    Wanted,
+    /// The result is a bare yielded value.
+    Yielded,
+    /// The generator completed.
+    Done,
 }
 
 type Materialize = Rc<dyn Fn(&mut Interp) -> Result<(), Value>>;

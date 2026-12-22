@@ -53,8 +53,9 @@ impl Interp {
         self.try_ic_get(h, &traps.names[k], traps.caches.at(k * PROP_IC_WAYS))
     }
 
-    /// The property key value a trap is called with.
-    pub(crate) fn trap_key(&mut self, key: &str) -> Value {
+    /// The value of property key `key` (a symbol for a symbol's): for the traps, which are called
+    /// with it, and for the memos keyed by a string's identity.
+    pub(crate) fn interned(&mut self, key: &str) -> Value {
         let bytes = key.as_bytes();
         let (Some(&first), Some(&last)) = (bytes.first(), bytes.last()) else {
             return Value::str(key);
@@ -113,7 +114,7 @@ impl Interp {
         let trap = self.proxy_trap(&handler, "get")?;
         if matches!(trap, Value::Undefined | Value::Null) {
             // Forward to the target's [[Get]], preserving the original Receiver.
-            let k = self.trap_key(key);
+            let k = self.interned(key);
             return match self.plain_get(&target, &k) {
                 Some(v) => Ok(v),
                 None => self.get_member_recv(&target, key, receiver.clone()),
@@ -122,7 +123,7 @@ impl Interp {
         if !trap.is_callable() {
             return Err(self.throw("TypeError", "proxy 'get' trap is not callable"));
         }
-        let k = self.trap_key(key);
+        let k = self.interned(key);
         let res = self.call(trap, handler, &[target.clone(), k, receiver.clone()])?;
         self.proxy_get_invariant(&target, key, &res)?;
         Ok(res)
@@ -145,7 +146,7 @@ impl Interp {
         if !trap.is_callable() {
             return Err(self.throw("TypeError", "proxy 'set' trap is not callable"));
         }
-        let k = self.trap_key(key);
+        let k = self.interned(key);
         let ok = self.call(trap, handler, &[target.clone(), k, value.clone(), receiver])?;
         // A successful `set` can't contradict a non-configurable property on the target.
         let success = self.to_boolean(&ok);

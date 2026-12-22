@@ -175,6 +175,33 @@ pub trait WindowProxyPolicy {
     }
 }
 
+/// The internal methods of an object that the host implements itself, see
+/// [`Interp::create_host_proxy`]. One handler can serve many objects.
+///
+/// Implementations must not retain JS `Value`s: the engine cannot trace them.
+pub trait HostProxy {
+    /// Perform `operation` on `object`, with the realm of the code that asked for it active. The
+    /// result has to be the variant for that operation. `IsExtensible` and `PreventExtensions`
+    /// are not asked: such an object always stays extensible.
+    fn handle(
+        &self,
+        engine: &mut Interp,
+        object: &Value,
+        operation: &WindowProxyOperation,
+    ) -> Result<WindowProxyResult, Value>;
+
+    /// The object that `Array.isArray(object)` answers for, if not `object` itself.
+    fn array_target(&self, _engine: &mut Interp, _object: &Value) -> Option<Value> {
+        None
+    }
+
+    /// The object that has the same own enumerable string keys as `object`, if there is one. The
+    /// keys are then read from it, without asking about each property.
+    fn enumerable_target(&self, _engine: &mut Interp, _object: &Value) -> Option<Value> {
+        None
+    }
+}
+
 #[derive(Clone)]
 pub(crate) struct WindowProxyEntry {
     pub(crate) target: RealmHandle,
@@ -183,6 +210,8 @@ pub(crate) struct WindowProxyEntry {
 
 pub(crate) struct WindowProxyRegistry {
     pub(crate) entries: FastMap<usize, WindowProxyEntry>,
+    /// The objects made by `create_host_proxy`, which behave the same way to the engine.
+    host: FastMap<usize, Rc<dyn HostProxy>>,
     active_receivers: Rc<RefCell<Vec<(usize, usize, usize)>>>,
 }
 
@@ -190,6 +219,7 @@ impl Default for WindowProxyRegistry {
     fn default() -> Self {
         Self {
             entries: FastMap::default(),
+            host: FastMap::default(),
             active_receivers: Rc::new(RefCell::new(Vec::new())),
         }
     }
@@ -406,8 +436,8 @@ impl Interp {
     /// Install a host-managed global-this value in a known realm.
     ///
     /// The backing global continues to serve global declaration/name lookup. `value` must be
-    /// either that realm's global object or a registered WindowProxy whose current target is the
-    /// realm. This API intentionally does not accept author-created JavaScript proxies.
+    /// either that realm's global object, a registered WindowProxy whose current target is the
+    /// realm, or a host proxy. This API intentionally does not accept author-created JavaScript proxies.
     pub fn set_host_global_this(
         &mut self,
         realm: &RealmHandle,
@@ -423,7 +453,7 @@ impl Interp {
             return Err(HostGlobalThisError::NotObject);
         };
         let key = Gc::as_ptr(object) as usize;
-        if key != realm.key {
+        if key != realm.key && self.host_proxy_handler(object).is_none() {
             let Some(entry) = self
                 .host_state
                 .get::<WindowProxyRegistry>()
@@ -885,6 +915,86 @@ impl Interp {
         Ok(Value::Obj(object))
     }
 
+    /// Create an object whose internal methods are those of `handler`. `prototype` is what
+    /// [`Self::prototype_of`] gives for it, but scripts are told what the handler answers.
+    pub fn create_host_proxy(&mut self, prototype: &Value, handler: Rc<dyn HostProxy>) -> Value {
+        let value = self.new_object_with_proto(prototype);
+        let object = value.as_obj().expect("a new object");
+        // As in `create_window_proxy`.
+        object.borrow().ic_plain.set(false);
+        self.ensure_window_proxy_registry();
+        self.host_state
+            .get_mut::<WindowProxyRegistry>()
+            .expect("WindowProxy registry was installed")
+            .host
+            .insert(Gc::as_ptr(object) as usize, handler);
+        self.gc_pin(object);
+        value
+    }
+
+    /// Change the prototype that a host proxy was created with.
+    pub fn set_host_proxy_prototype(&mut self, proxy: &Value, prototype: &Value) {
+        let object = proxy.as_obj().expect("a host proxy");
+        object.borrow_mut().proto = prototype.as_obj().cloned();
+    }
+
+    fn host_proxy_handler(&self, object: &Gc) -> Option<Rc<dyn HostProxy>> {
+        let registry = self.host_state.get::<WindowProxyRegistry>()?;
+        registry.host.get(&(Gc::as_ptr(object) as usize)).cloned()
+    }
+
+    /// See [`HostProxy::array_target`].
+    pub(crate) fn host_proxy_array_target(&mut self, object: &Gc) -> Option<Value> {
+        self.host_proxy_target(object, |handler, engine, object| handler.array_target(engine, object))
+    }
+
+    /// See [`HostProxy::enumerable_target`].
+    pub(crate) fn host_proxy_enumerable_target(&mut self, object: &Gc) -> Option<Value> {
+        self.host_proxy_target(object, |handler, engine, object| {
+            handler.enumerable_target(engine, object)
+        })
+    }
+
+    fn host_proxy_target(
+        &mut self,
+        object: &Gc,
+        find: fn(&dyn HostProxy, &mut Interp, &Value) -> Option<Value>,
+    ) -> Option<Value> {
+        if object.borrow().ic_plain.get() {
+            return None;
+        }
+        let handler = self.host_proxy_handler(object)?;
+        let object = Value::Obj(object.clone());
+        if self.is_off_driver() {
+            let target = self.on_driver(move |engine| {
+                Ok(find(&*handler, engine, &object).unwrap_or(Value::Undefined))
+            });
+            return target.ok().filter(|target| matches!(target, Value::Obj(_)));
+        }
+        find(&*handler, self, &object)
+    }
+
+    /// Let a host proxy's handler perform `operation`.
+    fn host_proxy_operation(
+        &mut self,
+        handler: Rc<dyn HostProxy>,
+        object: Value,
+        operation: WindowProxyOperation,
+    ) -> Result<WindowProxyResult, Value> {
+        if !self.is_off_driver() {
+            return handler.handle(self, &object, &operation);
+        }
+        // A generator can run on a thread of its own, but the host's code belongs to the driver's.
+        let answer = Rc::new(RefCell::new(None));
+        let out = answer.clone();
+        self.on_driver(move |engine| {
+            *out.borrow_mut() = Some(handler.handle(engine, &object, &operation)?);
+            Ok(Value::Undefined)
+        })?;
+        let answer = answer.borrow_mut().take();
+        Ok(answer.expect("the handler has run"))
+    }
+
     /// Retarget an existing WindowProxy while preserving its JavaScript object identity.
     #[doc(hidden)]
     pub fn retarget_window_proxy(
@@ -923,12 +1033,15 @@ impl Interp {
     }
 
     pub(crate) fn is_window_proxy(&self, object: &Gc) -> bool {
+        // Both kinds are marked, which spares almost every object the lookup.
+        if object.try_borrow().is_ok_and(|object| object.ic_plain.get()) {
+            return false;
+        }
+        let key = Gc::as_ptr(object) as usize;
         self.host_state
             .get::<WindowProxyRegistry>()
             .is_some_and(|registry| {
-                registry
-                    .entries
-                    .contains_key(&(Gc::as_ptr(object) as usize))
+                registry.host.contains_key(&key) || registry.entries.contains_key(&key)
             })
     }
 
@@ -936,7 +1049,15 @@ impl Interp {
     /// Web IDL interface-value conversion is independent of the origin policy
     /// used when a Window member is accessed or a native method is invoked.
     pub fn is_window_proxy_value(&self, value: &Value) -> bool {
-        value.as_obj().is_some_and(|object| self.is_window_proxy(object))
+        value.as_obj().is_some_and(|object| {
+            self.host_state
+                .get::<WindowProxyRegistry>()
+                .is_some_and(|registry| {
+                    registry
+                        .entries
+                        .contains_key(&(Gc::as_ptr(object) as usize))
+                })
+        })
     }
 
     /// Avoid call-site realm bookkeeping in embedders that have not created a WindowProxy.
@@ -965,6 +1086,12 @@ impl Interp {
         object: &Gc,
         operation: WindowProxyOperation,
     ) -> Result<Option<WindowProxyDecision>, Abrupt> {
+        if let Some(handler) = self.host_proxy_handler(object) {
+            let result = self
+                .host_proxy_operation(handler, Value::Obj(object.clone()), operation)
+                .map_err(Abrupt::Throw)?;
+            return Ok(Some(WindowProxyDecision::Handled(result)));
+        }
         let key = Gc::as_ptr(object) as usize;
         let Some(entry) = self
             .host_state
@@ -1190,6 +1317,7 @@ impl HostScriptExecutionCheckpoint {
 impl WindowProxyRegistry {
     pub(crate) fn sweep(&mut self, key: usize) {
         self.entries.remove(&key);
+        self.host.remove(&key);
     }
 }
 

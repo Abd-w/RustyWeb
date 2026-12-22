@@ -12,7 +12,7 @@ use crate::cells::string_cell;
 use crate::context::Cx;
 use crate::glue::{GetSize, JSErrorFormatString, WantToMeasure};
 use crate::jsapi::{
-    js, mozilla, JSContext, JSInterruptCallback, JSJitCompilerOption, JSSecurityCallbacks, JSString, JS,
+    js, mozilla, JSContext, JSDestroyPrincipalsOp, JSInterruptCallback, JSJitCompilerOption, JSSecurityCallbacks, JSString, JS,
 };
 use crate::jsgc::StackGCVector;
 
@@ -22,13 +22,14 @@ pub struct Settings {
     /// Set by any thread that wants the functions above called.
     pub interrupt: Arc<AtomicBool>,
     options: JS::ContextOptions,
+    pub destroy_principals: JSDestroyPrincipalsOp,
 }
 
 impl Default for Settings {
     fn default() -> Settings {
         // SAFETY: flags, and enums with a zero variant.
         let options = unsafe { std::mem::zeroed() };
-        Settings { security: ptr::null(), interrupts: Vec::new(), interrupt: Arc::default(), options }
+        Settings { security: ptr::null(), interrupts: Vec::new(), interrupt: Arc::default(), options, destroy_principals: None }
     }
 }
 
@@ -276,6 +277,3 @@ pub unsafe fn GCTraceKindToAscii(kind: JS::TraceKind) -> *const c_char {
 pub unsafe fn RUST_js_GetErrorMessage(_data: *mut c_void, _number: c_uint) -> *const JSErrorFormatString {
     ptr::null()
 }
-
-/// Servo's own hook for a new global object was called when it made that object.
-pub unsafe fn JS_FireOnNewGlobalObject(_cx: *mut JSContext, _global: JS::HandleObject) {}

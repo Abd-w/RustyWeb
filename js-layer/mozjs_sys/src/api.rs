@@ -15,8 +15,10 @@ mod conversions;
 mod errors;
 mod modules;
 mod objects;
+mod principals;
 mod promises;
 mod properties;
+mod proxies;
 mod realms;
 mod runtime;
 mod scripts;
@@ -25,7 +27,7 @@ mod stacks;
 mod strings;
 
 pub(crate) use {
-    arrays::*, buffers::*, builtins::*, clone::*, collection::*, conversions::*, errors::*, modules::*, objects::*, promises::*, properties::*, realms::*, runtime::*, scripts::*, settings::*, stacks::*, strings::*,
+    arrays::*, buffers::*, builtins::*, clone::*, collection::*, conversions::*, errors::*, modules::*, objects::*, principals::*, promises::*, properties::*, proxies::*, realms::*, runtime::*, scripts::*, settings::*, stacks::*, strings::*,
 };
 
 /// Called by the functions that have no implementation yet.

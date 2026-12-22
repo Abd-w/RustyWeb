@@ -16,7 +16,32 @@ pub struct Descriptor {
     pub configurable: Option<bool>,
 }
 
+/// Marks an object whose prototype cannot be changed. Scripts do not see it.
+pub(crate) const FIXED_PROTOTYPE_SLOT: &str = "#\u{0}fixed-prototype";
+
 impl Interp {
+    /// ToPropertyDescriptor.
+    pub fn descriptor_of(&mut self, object: &Value) -> Result<Descriptor, Value> {
+        crate::builtins::to_descriptor(self, object)
+    }
+
+    /// [[GetPrototypeOf]].
+    pub fn reflect_get_prototype_of(&mut self, target: &Value) -> Result<Value, Value> {
+        crate::builtins::js_get_prototype_of(self, target)
+    }
+
+    /// Keep the prototype that `target` has now, as `Object.prototype` does.
+    pub fn fix_prototype(&mut self, target: &Value) {
+        if let Some(object) = target.as_obj() {
+            let mark = Property::data(Value::Undefined, false, false, false);
+            object.borrow_mut().props.insert(FIXED_PROTOTYPE_SLOT, mark);
+        }
+    }
+
+    pub fn has_fixed_prototype(&self, target: &Value) -> bool {
+        target.as_obj().is_some_and(|object| object.borrow().props.contains(FIXED_PROTOTYPE_SLOT))
+    }
+
     /// FromPropertyDescriptor.
     pub fn descriptor_object(&self, descriptor: &Descriptor) -> Value {
         let object = self.new_object();

@@ -313,6 +313,11 @@ impl CollectHost<Object> for JsCollect<'_> {
             // Per-realm `arguments` templates are rebuilt on demand; they must not pin a realm.
             interp.args_tpls.clear();
             interp.legacy_fn_cache.borrow_mut().clear();
+            // So must the last match, which its realm's RegExp constructor can take over.
+            let free = |last: &super::RegexpLastMatch| last.ctor.try_borrow_mut().is_ok();
+            if interp.regexp_last.as_ref().is_some_and(free) {
+                crate::builtins::flush_regexp_legacy(interp);
+            }
             for r in interp.realms.values().filter(|r| r.collectable) {
                 r.for_each_object(|o| c.edge(o));
                 counts.add(Rc::as_ptr(&r.global_env));
@@ -612,6 +617,10 @@ impl CollectHost<Object> for JsCollect<'_> {
             .get_mut::<crate::embed_realms::WindowProxyRegistry>()
         {
             registry.sweep(ptr);
+        }
+        #[cfg(feature = "embed")]
+        if let Some(hooks) = interp.host_state.get_mut::<super::LazyGlobalHooks>() {
+            hooks.sweep(ptr);
         }
     }
 

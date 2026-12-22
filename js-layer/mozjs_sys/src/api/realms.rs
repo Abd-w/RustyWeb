@@ -1,9 +1,18 @@
 //! Global objects and the realms they belong to.
 
-use crate::cells::{object_value, realm_of, RealmCell};
+use std::ffi::c_void;
+use std::rc::Rc;
+
+use lumen_js::embed::{Ctx, Value};
+
+use crate::cells::{class_of, key, object_value, realm_of, RealmCell};
 use crate::context::Cx;
 use crate::jsapi::JS::{OnNewGlobalHookOption, Realm, RealmOptions};
-use crate::jsapi::{JSClass, JSContext, JSObject, JSPrincipals};
+use crate::jsapi::{jsid, JSAtomState, JSClass, JSContext, JSIterateCompartmentCallback, JSObject, JSPrincipals, JS};
+use crate::jsval::StringValue;
+
+use super::principals::set_principals;
+use super::proxies::{failure, handle};
 
 pub unsafe fn JS_NewRealmOptions() -> *mut RealmOptions {
     // SAFETY: every field is a flag, a number, a null pointer or an enum with a zero variant.
@@ -17,7 +26,7 @@ pub unsafe fn DeleteRealmOptions(options: *mut RealmOptions) {
 pub unsafe fn JS_NewGlobalObject(
     cx: *mut JSContext,
     class: *const JSClass,
-    _principals: *mut JSPrincipals,
+    principals: *mut JSPrincipals,
     _hook: OnNewGlobalHookOption,
     _options: *const RealmOptions,
 ) -> *mut JSObject {
@@ -27,7 +36,13 @@ pub unsafe fn JS_NewGlobalObject(
     let first = (*cx.0).realms.is_empty();
     let handle = if first { ctx.current_host_realm() } else { ctx.create_host_realm() };
     let value = handle.global();
-    let mut realm = Box::new(RealmCell { handle, global: std::ptr::null_mut() });
+    let mut realm = Box::new(RealmCell {
+        handle,
+        global: std::ptr::null_mut(),
+        window_proxy: std::ptr::null_mut(),
+        principals: std::ptr::null_mut(),
+    });
+    set_principals(&mut realm, principals);
     realm.global = (*cx.0).cells.new_object(&value, class, &mut *realm as *mut RealmCell as *mut Realm);
     let global = realm.global;
     let realms = &mut (*cx.0).realms;
@@ -98,4 +113,117 @@ pub unsafe fn GetRealmIteratorPrototype(cx: *mut JSContext) -> *mut JSObject {
 pub unsafe fn GetFunctionRealm(_cx: *mut JSContext, function: crate::jsapi::JS::HandleObject) -> *mut Realm {
     debug_assert!(object_value(*function).is_callable());
     realm_of(*function)
+}
+
+/// Servo has made `global` and set it up as far as its own code needs. Now it can be asked which
+/// classes the global has. Each one is made when a script first uses it.
+pub unsafe fn JS_FireOnNewGlobalObject(cx: *mut JSContext, global: JS::HandleObject) {
+    let ops = (*class_of(*global)).cOps;
+    if ops.is_null() {
+        return;
+    }
+    let (Some(enumerate), Some(resolve)) = ((*ops).newEnumerate, (*ops).resolve) else { return };
+    let mut names: Vec<jsid> = Vec::new();
+    let cx = Cx::of(cx);
+    let lists = &raw mut (*cx.0).id_lists;
+    (*lists).push(&mut names);
+    let done = enumerate(cx.raw(), global, JS::MutableHandleIdVector { ptr: &raw mut names as *mut _ }, false);
+    assert!(done, "the names of the classes");
+    let global = *global;
+    let realm = cx.realm();
+    for &name in &names {
+        let Value::Str(name) = key(name) else { continue };
+        let name = name.as_str().to_owned();
+        let of_closure: Rc<str> = name.as_str().into();
+        let make = move |engine: &mut Ctx, _: &Value| {
+            let name = of_closure.clone();
+            // SAFETY: the engine lives no longer than the context, and this belongs to the global.
+            let run = move |engine: &mut Ctx| unsafe { make_class(cx, engine, realm, global, resolve, &name) };
+            if engine.is_off_driver() {
+                return engine.on_driver(move |engine| run(engine).map(|()| Value::Undefined)).map(|_| ());
+            }
+            run(engine)
+        };
+        cx.with(|ctx| ctx.install_lazy_global_group(&[&name], Rc::new(make)));
+    }
+    (*lists).pop();
+}
+
+type Resolve = unsafe extern "C" fn(*mut JSContext, JS::HandleObject, JS::HandleId, *mut bool) -> bool;
+
+/// Let Servo define the class `name` on its global.
+unsafe fn make_class(
+    cx: Cx,
+    engine: &mut Ctx,
+    realm: *mut RealmCell,
+    global: *mut JSObject,
+    resolve: Resolve,
+    name: &str,
+) -> Result<(), Value> {
+    cx.native(engine, realm, || {
+        let id = (*cx.0).cells.string_id(name);
+        let root = [StringValue(&*id.to_string())];
+        let frames = &raw mut (*cx.0).frames;
+        (*frames).push((root.as_ptr(), root.len()));
+        let mut resolved = false;
+        let done = resolve(cx.raw(), handle(&global), handle(&id), &mut resolved);
+        (*frames).pop();
+        if done { Ok(()) } else { Err(failure(cx)) }
+    })
+}
+
+/// An object that stands for the active realm in Servo's tables.
+pub unsafe fn GetRealmKeyObject(cx: *mut JSContext) -> *mut JSObject {
+    CurrentGlobalOrNull(cx)
+}
+
+// Compartments. All realms are in one, so that their objects can refer to each other directly.
+// Servo compares the origins of the realms itself where that matters.
+
+static COMPARTMENT: u8 = 0;
+
+pub unsafe fn JS_IterateCompartments(cx: *mut JSContext, data: *mut c_void, callback: JSIterateCompartmentCallback) {
+    if !(*Cx::of(cx).0).realms.is_empty() {
+        callback.expect("a callback")(cx, data, &raw const COMPARTMENT as *mut JS::Compartment);
+    }
+}
+
+pub unsafe fn IsSharableCompartment(_compartment: *mut JS::Compartment) -> bool {
+    true
+}
+
+pub unsafe fn IsSystemCompartment(_compartment: *mut JS::Compartment) -> bool {
+    false
+}
+
+pub unsafe fn AssertSameCompartment(_cx: *mut JSContext, _object: *mut JSObject) {}
+
+// SpiderMonkey makes the standard classes of a realm when a script first names them. Here a realm
+// has them from the start, so there is nothing left to find.
+
+pub unsafe fn JS_ResolveStandardClass(_cx: *mut JSContext, _global: JS::HandleObject, _id: JS::HandleId, resolved: *mut bool) -> bool {
+    *resolved = false;
+    true
+}
+
+pub unsafe fn JS_MayResolveStandardClass(_names: *const JSAtomState, _id: jsid, _object: *mut JSObject) -> bool {
+    false
+}
+
+pub unsafe fn JS_EnumerateStandardClasses(_cx: *mut JSContext, _global: JS::HandleObject) -> bool {
+    true
+}
+
+pub unsafe fn JS_NewEnumerateStandardClasses(
+    _cx: *mut JSContext,
+    _global: JS::HandleObject,
+    _names: JS::MutableHandleIdVector,
+    _enumerable_only: bool,
+) -> bool {
+    true
+}
+
+/// TODO: there is no `Debugger`. Servo's own debugger script fails without it, and nothing else.
+pub unsafe fn JS_DefineDebuggerObject(_cx: *mut JSContext, _global: JS::HandleObject) -> bool {
+    true
 }

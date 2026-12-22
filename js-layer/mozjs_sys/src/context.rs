@@ -38,6 +38,8 @@ pub struct Context {
     pub raw_roots: Vec<*mut JS::Value>,
     pub id_lists: Vec<*mut Vec<jsid>>,
     pub object_lists: Vec<*mut Vec<*mut JSObject>>,
+    /// Descriptors that Servo reads or fills in.
+    pub descriptors: Vec<*mut JS::PropertyDescriptor>,
     /// Realms whose global was freed in the collection that is running.
     #[allow(clippy::vec_box)]
     pub dead_realms: Vec<Box<RealmCell>>,
@@ -83,6 +85,7 @@ impl Cx {
             raw_roots: Vec::new(),
             id_lists: Vec::new(),
             object_lists: Vec::new(),
+            descriptors: Vec::new(),
             dead_realms: Vec::new(),
             gc_callback: (None, ptr::null_mut()),
             tasks: Tasks::default(),

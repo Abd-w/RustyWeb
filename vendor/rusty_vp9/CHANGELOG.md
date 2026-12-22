@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### RustyWeb's changes to this copy
+
+- `Vp9Decoder::with_threads` decodes the tile columns of pictures larger than 1080p at the same time, and filters the three planes at the same time. The output is the same. The design follows vp9-mt 0.1.1 (Apache-2.0, Copyright 2026 Mohamed A.).
+
 ## [0.4.0](https://github.com/Remade-With-Rust/remade_ffmpeg_rs/compare/rusty_vp9-v0.3.0...rusty_vp9-v0.4.0) - 2026-12-16
 
 ### Fixed

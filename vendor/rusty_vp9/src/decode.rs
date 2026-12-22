@@ -946,6 +946,9 @@ fn read_mv_probs(b: &mut BoolDecoder, nmvc: &mut NmvContext, allow_hp: bool) {
 struct Plane {
     buf: Vec<u16>,
     stride: usize,
+    /// The frame's column that `buf` starts at: 0, or the left edge of the tile
+    /// column that a [`Reconstructor::column_worker`] decodes.
+    x0: usize,
     width: usize,
     height: usize,
     ss_x: usize,
@@ -1005,6 +1008,7 @@ impl Plane {
         Plane {
             buf,
             stride,
+            x0: 0,
             width: w,
             height: h,
             ss_x,
@@ -1021,6 +1025,7 @@ impl Plane {
         Plane {
             buf: vec![0u16; stride * (h + 64 + 8)],
             stride,
+            x0: 0,
             width: w,
             height: h,
             ss_x,
@@ -1034,6 +1039,79 @@ impl Plane {
 fn tile_offset(idx: usize, mis: usize, log2: u32) -> usize {
     let sb_cols = (mis + 7) >> 3;
     (((idx * sb_cols) >> log2) << 3).min(mis)
+}
+
+// ---- tile columns on several threads --------------------------------------
+//
+// The design is that of vp9-mt 0.1.1 (Copyright 2026 Mohamed A., Apache-2.0).
+// VP9 forbids prediction and contexts across tile columns, so each column is
+// decoded by its own [`Reconstructor`] into buffers of its own. Nothing is
+// shared mutably, and the results are copied into the frame afterwards.
+
+/// Smaller frames decode in real time on one core, which costs less in total.
+const MIN_THREADED_SAMPLES: usize = 2_200_000;
+
+/// The buffers of one tile column, kept between frames. They are not cleared,
+/// for the same reason as the planes in [`Plane::new_recycled`]: everything
+/// coded is written before it is read.
+#[derive(Default)]
+pub(crate) struct ColumnBufs {
+    planes: [Vec<u16>; 3],
+    mi: Vec<ModeInfo>,
+    seg: Vec<u8>,
+}
+
+/// Runs `work(i)` once for each `i` in `0..n` on up to `threads` threads, this
+/// one included, and returns the results in order.
+fn run_parallel<T: Send>(n: usize, threads: usize, work: impl Fn(usize) -> T + Sync) -> Vec<T> {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    let next = AtomicUsize::new(0);
+    let claim = || {
+        std::iter::from_fn(|| Some(next.fetch_add(1, Ordering::Relaxed)).filter(|&i| i < n))
+            .map(|i| (i, work(i)))
+            .collect::<Vec<_>>()
+    };
+    let mut all = std::thread::scope(|s| {
+        let others: Vec<_> = (1..threads.min(n)).map(|_| s.spawn(claim)).collect();
+        let mut all = claim();
+        for other in others {
+            match other.join() {
+                Ok(done) => all.extend(done),
+                Err(panic) => std::panic::resume_unwind(panic),
+            }
+        }
+        all
+    });
+    all.sort_by_key(|(i, _)| *i);
+    all.into_iter().map(|(_, result)| result).collect()
+}
+
+/// Copies the first `rows` rows of the columns into `dst`, each column on its own
+/// thread. `columns` has the width, the buffer and the stride of each, from left
+/// to right.
+fn join_columns<T: Copy + Send + Sync>(
+    dst: &mut [T],
+    dst_stride: usize,
+    rows: usize,
+    columns: &[(usize, &[T], usize)],
+    threads: usize,
+) {
+    let mut pieces: Vec<Vec<&mut [T]>> = columns.iter().map(|_| Vec::with_capacity(rows)).collect();
+    for mut rest in dst.chunks_mut(dst_stride).take(rows) {
+        for (pieces, (width, ..)) in pieces.iter_mut().zip(columns) {
+            let (piece, tail) = rest.split_at_mut(*width);
+            pieces.push(piece);
+            rest = tail;
+        }
+    }
+    let pieces: Vec<_> = pieces.into_iter().map(std::sync::Mutex::new).collect();
+    run_parallel(columns.len(), threads, |i| {
+        let (width, src, stride) = columns[i];
+        let mut pieces = pieces[i].lock().unwrap_or_else(|e| e.into_inner());
+        for (piece, row) in pieces.iter_mut().zip(src.chunks(stride)) {
+            piece.copy_from_slice(&row[..width]);
+        }
+    });
 }
 
 // ---- segmentation (ISO/VP9 §6.4.10) -------------------------------------
@@ -1100,6 +1178,11 @@ pub struct Reconstructor {
     tile_col_end: usize,
     mi_rows: usize,
     mi_cols: usize,
+    /// `mi`, `cur_seg_map` and the above contexts begin at this mi column, and
+    /// `mi` and `cur_seg_map` have `mi_stride` columns: those of the whole frame,
+    /// or of one tile column in a [`Self::column_worker`].
+    mi_c0: usize,
+    mi_stride: usize,
     mi: Vec<ModeInfo>,
     planes: [Plane; 3],
     above_seg: Vec<u8>,
@@ -1130,6 +1213,12 @@ pub struct Reconstructor {
 }
 
 impl Reconstructor {
+    /// The place of a mi cell in `mi` and `cur_seg_map`.
+    #[inline(always)]
+    fn mi_at(&self, mi_row: usize, mi_col: usize) -> usize {
+        mi_row * self.mi_stride + (mi_col - self.mi_c0)
+    }
+
     /// The previous frame's MV record at this mi position, if temporal MV
     /// prediction is enabled for this frame.
     fn prev_mv(&self, mi_row: usize, mi_col: usize) -> Option<&MvRef> {
@@ -1154,7 +1243,8 @@ impl Reconstructor {
     fn set_seg_id(&mut self, mi_row: usize, mi_col: usize, x_mis: usize, y_mis: usize, sid: u8) {
         for y in 0..y_mis {
             for x in 0..x_mis {
-                self.cur_seg_map[(mi_row + y) * self.mi_cols + mi_col + x] = sid;
+                let at = self.mi_at(mi_row + y, mi_col + x);
+                self.cur_seg_map[at] = sid;
             }
         }
     }
@@ -1163,7 +1253,8 @@ impl Reconstructor {
             for y in 0..y_mis {
                 for x in 0..x_mis {
                     let off = (mi_row + y) * self.mi_cols + mi_col + x;
-                    self.cur_seg_map[off] = prev[off];
+                    let at = self.mi_at(mi_row + y, mi_col + x);
+                    self.cur_seg_map[at] = prev[off];
                 }
             }
         }
@@ -1278,6 +1369,8 @@ pub fn decode_intra_frame(
         false,
         None,
         None, // one-shot intra path: no buffer to recycle
+        1,
+        &mut Vec::new(),
     )?;
     let mut out: [Vec<u8>; 3] = [Vec::new(), Vec::new(), Vec::new()];
     let mut widths = [0usize; 3];
@@ -1314,6 +1407,8 @@ pub fn decode_frame(
     use_prev_mvs: bool,
     prev_seg_map: Option<std::sync::Arc<Vec<u8>>>,
     recycled: Option<[Vec<u16>; 3]>,
+    threads: usize,
+    column_bufs: &mut Vec<ColumnBufs>,
 ) -> crate::Result<(
     RefFrame,
     FrameContext,
@@ -1390,6 +1485,8 @@ pub fn decode_frame(
         tile_col_end: mi_cols,
         mi_rows,
         mi_cols,
+        mi_c0: 0,
+        mi_stride: mi_cols,
         mi: vec![ModeInfo::default(); mi_rows * mi_cols],
         planes: {
             let [r0, r1, r2] = match recycled {
@@ -1429,7 +1526,18 @@ pub fn decode_frame(
     };
     drop(setup);
 
-    rec.decode_tiles(&data[end..], h.tile_cols_log2, h.tile_rows_log2)?;
+    let threads = if w * hgt >= MIN_THREADED_SAMPLES {
+        threads
+    } else {
+        1
+    };
+    rec.decode_tiles(
+        &data[end..],
+        h.tile_cols_log2,
+        h.tile_rows_log2,
+        threads,
+        column_bufs,
+    )?;
 
     // In-loop deblocking filter over the fully reconstructed frame.
     {
@@ -1440,13 +1548,27 @@ pub fn decode_frame(
             .collect();
         dprof!(
             DS::LoopFilter,
-            crate::loopfilter::loop_filter_frame(
-                &mut lf_planes,
-                &rec.mi,
-                rec.mi_rows,
-                rec.mi_cols,
-                h
-            )
+            if threads > 1 {
+                // The planes have nothing to do with each other here.
+                let planes: Vec<_> = lf_planes.chunks_mut(1).map(std::sync::Mutex::new).collect();
+                run_parallel(planes.len(), threads, |i| {
+                    crate::loopfilter::loop_filter_frame(
+                        &mut planes[i].lock().unwrap_or_else(|e| e.into_inner()),
+                        &rec.mi,
+                        rec.mi_rows,
+                        rec.mi_cols,
+                        h,
+                    )
+                });
+            } else {
+                crate::loopfilter::loop_filter_frame(
+                    &mut lf_planes,
+                    &rec.mi,
+                    rec.mi_rows,
+                    rec.mi_cols,
+                    h,
+                )
+            }
         );
     }
 
@@ -1529,6 +1651,8 @@ impl Reconstructor {
         data: &[u8],
         tile_cols_log2: u32,
         tile_rows_log2: u32,
+        threads: usize,
+        column_bufs: &mut Vec<ColumnBufs>,
     ) -> crate::Result<()> {
         let tile_cols = 1usize << tile_cols_log2;
         let tile_rows = 1usize << tile_rows_log2;
@@ -1543,45 +1667,176 @@ impl Reconstructor {
             c.iter_mut().for_each(|v| *v = 0);
         }
         self.above_seg.iter_mut().for_each(|v| *v = 0);
-        for tr in 0..tile_rows {
-            let mr_start = tile_offset(tr, self.mi_rows, tile_rows_log2);
-            let mr_end = tile_offset(tr + 1, self.mi_rows, tile_rows_log2);
-            for tc in 0..tile_cols {
-                self.tile_col_start = tile_offset(tc, self.mi_cols, tile_cols_log2);
-                self.tile_col_end = tile_offset(tc + 1, self.mi_cols, tile_cols_log2);
-                let last = tr == tile_rows - 1 && tc == tile_cols - 1;
-                let tile_data = if last {
-                    &data[off..]
-                } else {
-                    if off + 4 > data.len() {
-                        return Err(crate::Error::invalid("vp9: tile size overruns frame"));
-                    }
-                    let sz = u32::from_be_bytes([
-                        data[off],
-                        data[off + 1],
-                        data[off + 2],
-                        data[off + 3],
-                    ]) as usize;
-                    off += 4;
-                    if off + sz > data.len() {
-                        return Err(crate::Error::invalid("vp9: tile data overruns frame"));
-                    }
-                    let d = &data[off..off + sz];
-                    off += sz;
-                    d
-                };
-                let mut b = BoolDecoder::new(tile_data)?;
-                for mi_row in (mr_start..mr_end).step_by(8) {
-                    // Clear left contexts at the start of each superblock row.
-                    self.left_seg = [0; 8];
-                    self.left_ctx = [[0; 16]; 3];
-                    for mi_col in (self.tile_col_start..self.tile_col_end).step_by(8) {
-                        self.decode_partition(&mut b, mi_row, mi_col, 12, 4)?;
-                    }
+        let mut tiles = Vec::with_capacity(tile_rows * tile_cols);
+        for index in 0..tile_rows * tile_cols {
+            let last = index + 1 == tile_rows * tile_cols;
+            let tile_data = if last {
+                &data[off..]
+            } else {
+                if off + 4 > data.len() {
+                    return Err(crate::Error::invalid("vp9: tile size overruns frame"));
                 }
+                let sz = u32::from_be_bytes([
+                    data[off],
+                    data[off + 1],
+                    data[off + 2],
+                    data[off + 3],
+                ]) as usize;
+                off += 4;
+                if off + sz > data.len() {
+                    return Err(crate::Error::invalid("vp9: tile data overruns frame"));
+                }
+                let d = &data[off..off + sz];
+                off += sz;
+                d
+            };
+            tiles.push(tile_data);
+        }
+        let (mi_rows, mi_cols) = (self.mi_rows, self.mi_cols);
+        let rows = |tr| {
+            tile_offset(tr, mi_rows, tile_rows_log2)..tile_offset(tr + 1, mi_rows, tile_rows_log2)
+        };
+        let cols = |tc| {
+            tile_offset(tc, mi_cols, tile_cols_log2)..tile_offset(tc + 1, mi_cols, tile_cols_log2)
+        };
+        if tile_cols == 1 || threads <= 1 {
+            for (index, tile_data) in tiles.iter().enumerate() {
+                self.decode_tile(tile_data, rows(index / tile_cols), cols(index % tile_cols))?;
+            }
+            return Ok(());
+        }
+
+        column_bufs.resize_with(tile_cols, ColumnBufs::default);
+        let bufs: Vec<_> = column_bufs.drain(..).map(std::sync::Mutex::new).collect();
+        let frame = &*self;
+        let columns = run_parallel(tile_cols, threads, |tc| {
+            let bufs = std::mem::take(&mut *bufs[tc].lock().unwrap_or_else(|e| e.into_inner()));
+            let mut column = frame.column_worker(cols(tc), bufs);
+            for tr in 0..tile_rows {
+                column.decode_tile(tiles[tr * tile_cols + tc], rows(tr), cols(tc))?;
+            }
+            Ok(column)
+        });
+        // The leftmost error, as from one thread.
+        let columns = columns.into_iter().collect::<crate::Result<Vec<_>>>()?;
+        self.take_columns(&columns, threads);
+        column_bufs.extend(columns.into_iter().map(Reconstructor::into_column_bufs));
+        Ok(())
+    }
+
+    fn decode_tile(
+        &mut self,
+        data: &[u8],
+        mi_rows: std::ops::Range<usize>,
+        mi_cols: std::ops::Range<usize>,
+    ) -> crate::Result<()> {
+        self.tile_col_start = mi_cols.start;
+        self.tile_col_end = mi_cols.end;
+        let mut b = BoolDecoder::new(data)?;
+        for mi_row in mi_rows.step_by(8) {
+            // Clear left contexts at the start of each superblock row.
+            self.left_seg = [0; 8];
+            self.left_ctx = [[0; 16]; 3];
+            for mi_col in mi_cols.clone().step_by(8) {
+                self.decode_partition(&mut b, mi_row, mi_col, 12, 4)?;
             }
         }
         Ok(())
+    }
+
+    /// Decodes one tile column of this frame into `bufs`.
+    fn column_worker(&self, mi_cols: std::ops::Range<usize>, bufs: ColumnBufs) -> Reconstructor {
+        let width = mi_cols.len();
+        let aligned_cols = (width + 7) & !7;
+        let ColumnBufs {
+            planes: mut plane_bufs,
+            mut mi,
+            mut seg,
+        } = bufs;
+        mi.resize(self.mi_rows * width, ModeInfo::default());
+        seg.resize(self.mi_rows * width, 0);
+        let planes = std::array::from_fn(|p| {
+            let plane = &self.planes[p];
+            // Blocks at the right edge of the frame are written whole, so this
+            // needs the same room on the right as a whole frame.
+            let stride = ((width * MI_SIZE) >> plane.ss_x) + 64 + 8;
+            let mut buf = std::mem::take(&mut plane_bufs[p]);
+            buf.resize(stride * (plane.buf.len() / plane.stride), 0);
+            Plane {
+                buf,
+                stride,
+                x0: (mi_cols.start * MI_SIZE) >> plane.ss_x,
+                ..*plane
+            }
+        });
+        Reconstructor {
+            fc: self.fc.clone(),
+            lossless: self.lossless,
+            dq_y: self.dq_y,
+            dq_uv: self.dq_uv,
+            seg: self.seg.clone(),
+            prev_seg_map: self.prev_seg_map.clone(),
+            cur_seg_map: seg,
+            tile_col_start: mi_cols.start,
+            tile_col_end: mi_cols.end,
+            mi_rows: self.mi_rows,
+            mi_cols: self.mi_cols,
+            mi_c0: mi_cols.start,
+            mi_stride: width,
+            mi,
+            planes,
+            above_seg: vec![0u8; aligned_cols],
+            left_seg: [0u8; 8],
+            above_ctx: std::array::from_fn(|_| vec![0u8; 2 * aligned_cols]),
+            left_ctx: [[0u8; 16]; 3],
+            is_inter_frame: self.is_inter_frame,
+            interp_filter: self.interp_filter,
+            allow_hp: self.allow_hp,
+            sign_bias: self.sign_bias,
+            refs: self.refs.clone(),
+            counts: FrameCounts::zeroed(),
+            prev_mvs: self.prev_mvs.clone(),
+            use_prev_mvs: self.use_prev_mvs,
+            max_px: self.max_px,
+            dqcoeff: vec![0i32; 1024],
+            token_cache: vec![0u8; 1024],
+        }
+    }
+
+    fn into_column_bufs(self) -> ColumnBufs {
+        ColumnBufs {
+            planes: self.planes.map(|plane| plane.buf),
+            mi: self.mi,
+            seg: self.cur_seg_map,
+        }
+    }
+
+    /// Puts what the columns decoded into the frame.
+    fn take_columns(&mut self, columns: &[Reconstructor], threads: usize) {
+        for column in columns {
+            self.counts.merge(&column.counts);
+        }
+        for (p, plane) in self.planes.iter_mut().enumerate() {
+            let rows = (self.mi_rows * MI_SIZE) >> plane.ss_y;
+            let columns: Vec<_> = columns
+                .iter()
+                .map(|column| {
+                    let width = (column.mi_stride * MI_SIZE) >> plane.ss_x;
+                    (width, &column.planes[p].buf[..], column.planes[p].stride)
+                })
+                .collect();
+            join_columns(&mut plane.buf, plane.stride, rows, &columns, threads);
+        }
+        let mi: Vec<_> = columns
+            .iter()
+            .map(|column| (column.mi_stride, &column.mi[..], column.mi_stride))
+            .collect();
+        join_columns(&mut self.mi, self.mi_stride, self.mi_rows, &mi, threads);
+        let seg: Vec<_> = columns
+            .iter()
+            .map(|column| (column.mi_stride, &column.cur_seg_map[..], column.mi_stride))
+            .collect();
+        join_columns(&mut self.cur_seg_map, self.mi_stride, self.mi_rows, &seg, threads);
     }
 
     /// `decode_partition` — recursive split of a 64×64 superblock.
@@ -1603,7 +1858,13 @@ impl Reconstructor {
         let has_rows = mi_row + hbs < self.mi_rows;
         let has_cols = mi_col + hbs < self.mi_cols;
 
-        let ctx = partition_plane_context(&self.above_seg, &self.left_seg, mi_row, mi_col, n8x8_l2);
+        let ctx = partition_plane_context(
+            &self.above_seg,
+            &self.left_seg,
+            mi_row,
+            mi_col - self.mi_c0,
+            n8x8_l2,
+        );
         // Key/intra frames use the fixed kf partition probs; inter frames use the
         // frame-context (adapted + updated) partition probs.
         let probs = if self.is_inter_frame {
@@ -1654,7 +1915,7 @@ impl Reconstructor {
                 &mut self.above_seg,
                 &mut self.left_seg,
                 mi_row,
-                mi_col,
+                mi_col - self.mi_c0,
                 subsize,
                 num_8x8,
             );
@@ -1666,10 +1927,10 @@ impl Reconstructor {
         // The above neighbour is available across tile-row boundaries (only tile
         // *columns* are independent); it's unavailable only at the frame top.
         // Matches libvpx `up_available = (mi_row != 0)`.
-        (mi_row > 0).then(|| self.mi[(mi_row - 1) * self.mi_cols + mi_col])
+        (mi_row > 0).then(|| self.mi[self.mi_at(mi_row - 1, mi_col)])
     }
     fn left_mi(&self, mi_row: usize, mi_col: usize) -> Option<ModeInfo> {
-        (mi_col > self.tile_col_start).then(|| self.mi[mi_row * self.mi_cols + mi_col - 1])
+        (mi_col > self.tile_col_start).then(|| self.mi[self.mi_at(mi_row, mi_col - 1)])
     }
 
     fn decode_block(
@@ -1688,8 +1949,8 @@ impl Reconstructor {
         // Store the mode info across all covered mi cells (for neighbour lookup).
         let x_mis = bw.min(self.mi_cols - mi_col);
         let y_mis = bh.min(self.mi_rows - mi_row);
-        let first = mi_row * self.mi_cols + mi_col;
-        for row in self.mi[first..].chunks_mut(self.mi_cols).take(y_mis) {
+        let first = self.mi_at(mi_row, mi_col);
+        for row in self.mi[first..].chunks_mut(self.mi_stride).take(y_mis) {
             row[..x_mis].fill(mi);
         }
 
@@ -1975,12 +2236,12 @@ impl Reconstructor {
         let is_compound = mi.has_second_ref();
         let inter_mode_ctx = get_mode_context(
             &self.mi,
-            self.mi_cols,
+            self.mi_stride,
             self.mi_rows,
-            self.tile_col_start,
-            self.tile_col_end,
+            self.tile_col_start - self.mi_c0,
+            self.tile_col_end - self.mi_c0,
             mi_row,
-            mi_col,
+            mi_col - self.mi_c0,
             bsize,
         );
 
@@ -2026,12 +2287,12 @@ impl Reconstructor {
                             let frame = mi.ref_frame[r];
                             let (tmp, _) = find_mv_refs(
                                 &self.mi,
-                                self.mi_cols,
+                                self.mi_stride,
                                 self.mi_rows,
-                                self.tile_col_start,
-                                self.tile_col_end,
+                                self.tile_col_start - self.mi_c0,
+                                self.tile_col_end - self.mi_c0,
                                 mi_row,
-                                mi_col,
+                                mi_col - self.mi_c0,
                                 bsize,
                                 frame,
                                 &self.sign_bias,
@@ -2074,12 +2335,12 @@ impl Reconstructor {
                     let frame = mi.ref_frame[r];
                     let (tmp, _count) = find_mv_refs(
                         &self.mi,
-                        self.mi_cols,
+                        self.mi_stride,
                         self.mi_rows,
-                        self.tile_col_start,
-                        self.tile_col_end,
+                        self.tile_col_start - self.mi_c0,
+                        self.tile_col_end - self.mi_c0,
                         mi_row,
-                        mi_col,
+                        mi_col - self.mi_c0,
                         bsize,
                         frame,
                         &self.sign_bias,
@@ -2125,12 +2386,12 @@ impl Reconstructor {
         let find = |blk: i32| {
             find_mv_refs(
                 &self.mi,
-                self.mi_cols,
+                self.mi_stride,
                 self.mi_rows,
-                self.tile_col_start,
-                self.tile_col_end,
+                self.tile_col_start - self.mi_c0,
+                self.tile_col_end - self.mi_c0,
                 mi_row,
-                mi_col,
+                mi_col - self.mi_c0,
                 bsize,
                 frame,
                 &self.sign_bias,
@@ -2313,7 +2574,7 @@ impl Reconstructor {
             w: rf.w[plane] as i32,
             h: rf.h[plane] as i32,
         };
-        let dst_off = dst_y * stride + dst_x;
+        let dst_off = dst_y * stride + (dst_x - self.planes[plane].x0);
         // Reference scaling: a reference coded at a different resolution needs the
         // scaled convolve (libvpx `dec_build_inter_predictors`, scaled branch).
         // The scale factor comes from the *luma* frame dimensions and applies to
@@ -2402,7 +2663,7 @@ impl Reconstructor {
         // set_plane_n4) — for sub-8×8 this differs from num_4x4[bsize].
         let n4_w = (1usize << bwl) >> ss_x;
         let n4_h = (1usize << bhl) >> ss_y;
-        let above0 = (mi_col * 2) >> ss_x; // 4×4 column in the above-context array
+        let above0 = ((mi_col - self.mi_c0) * 2) >> ss_x; // 4×4 column in the above-context array
         let left0 = ((mi_row * 2) & 15) >> ss_y;
         if mi.skip {
             // No residual: clear the block's entropy context in one go. (Units
@@ -2503,9 +2764,12 @@ impl Reconstructor {
         // display height here replicated the bottom coded rows (e.g. rows 230-231
         // of a 230-tall frame) instead of reading the reconstructed left/above
         // neighbours, corrupting intra blocks in the last (partial) mi row.
-        let fw = ((self.mi_cols * 8) >> plane.ss_x) as i32;
+        let fw = ((self.mi_cols * 8) >> plane.ss_x) as i32 - plane.x0 as i32;
         let fh = ((self.mi_rows * 8) >> plane.ss_y) as i32;
-        let (x0, y0) = (g.base_x + col * 4, g.base_y + row * 4);
+        // The edges only read samples of this tile column, except above the last
+        // column of a frame, so positions count from where the buffer starts.
+        let origin = plane.x0;
+        let (x0, y0) = (g.base_x + col * 4 - origin, g.base_y + row * 4);
         let up_avail = row > 0 || g.has_above;
         let left_avail = col > 0 || g.has_left;
         let mut above_buf = [0u16; 1 + 64];
@@ -2587,7 +2851,7 @@ impl Reconstructor {
 
         let _p = crate::prof::Scope::new(DS::InvTxAdd);
         let stride = self.planes[plane].stride;
-        let dst_off = (g.base_y + row * 4) * stride + g.base_x + col * 4;
+        let dst_off = (g.base_y + row * 4) * stride + g.base_x + col * 4 - self.planes[plane].x0;
         let dst = &mut self.planes[plane].buf[dst_off..];
         if self.lossless {
             inverse_wht_add(&self.dqcoeff, dst, stride, self.max_px);

@@ -575,9 +575,21 @@ pub struct Vp9Decoder {
     ss_y: u32,
     /// Bit depth from the active key frame's color config; inter frames inherit it.
     bit_depth: u32,
+    /// How many threads may decode one frame. 0 is the same as 1.
+    threads: usize,
+    /// The buffers of those threads, kept between frames.
+    column_bufs: Vec<decode::ColumnBufs>,
 }
 
 impl Vp9Decoder {
+    /// A decoder that uses up to `threads` threads for each frame that is larger
+    /// than 1080p. The output is the same with any number.
+    pub fn with_threads(threads: usize) -> Vp9Decoder {
+        let mut decoder = Vp9Decoder::default();
+        decoder.threads = threads;
+        decoder
+    }
+
     /// A fresh decoder. The bitstream carries all sizing/colour configuration,
     /// so there is nothing to configure up front.
     pub fn new() -> Vp9Decoder {
@@ -774,6 +786,7 @@ impl Vp9Decoder {
         } else {
             self.plane_pool.pop()
         };
+        let mut column_bufs = std::mem::take(&mut self.column_bufs);
         let decode_res = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             decode::decode_frame(
                 &h,
@@ -785,8 +798,11 @@ impl Vp9Decoder {
                 use_prev_mvs,
                 prev_seg_map,
                 recycled,
+                self.threads,
+                &mut column_bufs,
             )
         }));
+        self.column_bufs = column_bufs;
         // Release the decode-time reference handles BEFORE the slot update below.
         // They are clones of the very frames that update is about to retire, so
         // holding them keeps every refcount >= 2 and `Arc::into_inner` can never

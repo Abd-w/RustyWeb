@@ -29,8 +29,10 @@ fn pages_play_files() {
     let port = serve();
     let context = Rc::new(SoftwareRenderingContext::new(PhysicalSize::new(640, 480)).unwrap());
     context.make_current().unwrap();
-    let mut preferences = Preferences::default();
-    preferences.network_http_proxy_uri = String::new();
+    let preferences = Preferences {
+        network_http_proxy_uri: String::new(),
+        ..Preferences::default()
+    };
     let servo = ServoBuilder::default().preferences(preferences).build();
 
     let pages = std::env::var("PAGES")

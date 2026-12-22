@@ -6,12 +6,12 @@ use egui::TextureHandle;
 use servo::{WebView, WebViewId};
 use url::Url;
 
-/// A tab that was in the background for this long goes to sleep: its page is dropped to free
-/// memory, and loads again when the tab is selected.
-pub const SLEEP_AFTER: Duration = Duration::from_secs(30 * 60);
-
 /// How long to leave a tab alone that was due to sleep but was in use, for example by a video.
 const SLEEP_RETRY: Duration = Duration::from_secs(5 * 60);
+
+/// How long to show that a page waits for a website. Servo does not report it when the answer is that
+/// there is nothing to show, and drawing the sign all the time takes power.
+const LONGEST_WAIT: Duration = Duration::from_secs(60);
 
 /// How many closed tabs can be reopened.
 const CLOSED_LIMIT: usize = 25;
@@ -27,6 +27,16 @@ pub struct Tab {
     pub url: Option<Url>,
     /// Where the tab is going, until it gets there.
     pub requested: Option<Url>,
+    /// What the page has asked a website for, until that answers. Servo goes nowhere else before.
+    pub awaited: Option<Url>,
+    pub awaited_since: Instant,
+    /// The same for a page that the user left with the back button. Servo opens it all the same.
+    pub unwanted: Option<Url>,
+    /// What the back button goes to after the pages that Servo knows of. It forgets them when the tab
+    /// gets a new page.
+    pub earlier: Vec<Url>,
+    /// When the user last asked for an address here.
+    pub went_at: Option<Instant>,
     /// An address that turned out to be a file, until the tab has left it again.
     pub leaving: Option<Url>,
     pub title: String,
@@ -37,8 +47,12 @@ pub struct Tab {
     pub playing: bool,
     pub crashed: bool,
     pub zoom: f32,
-    /// When to try to put this tab to sleep. Only counts in the background.
-    sleep_at: Instant,
+    /// Whether the user clicked or typed in this page. If not, it has nothing to lose.
+    pub touched: bool,
+    /// Since when the tab is in the background, if it is.
+    unused_since: Instant,
+    /// When to try again to put this tab to sleep, if it was in use the last time.
+    awake_until: Instant,
     /// The tab that opened this one. Closing this one then goes back there.
     opener: Option<TabId>,
 }
@@ -52,6 +66,11 @@ impl Tab {
             page: None,
             url,
             requested: None,
+            awaited: None,
+            awaited_since: Instant::now(),
+            unwanted: None,
+            earlier: Vec::new(),
+            went_at: None,
             leaving: None,
             title: String::new(),
             title_unsaved: false,
@@ -60,7 +79,9 @@ impl Tab {
             playing: false,
             crashed: false,
             zoom: 1.0,
-            sleep_at: Instant::now() + SLEEP_AFTER,
+            touched: false,
+            unused_since: Instant::now(),
+            awake_until: Instant::now(),
             opener: None,
         }
     }
@@ -88,8 +109,31 @@ impl Tab {
         }
     }
 
+    /// Whether the page is on its way to somewhere, so that Servo ignores further addresses.
+    pub fn is_under_way(&self) -> bool {
+        self.requested.is_some() || self.awaited.is_some() || self.unwanted.is_some()
+    }
+
+    /// Whether to show that something loads.
+    pub fn is_busy(&self) -> bool {
+        let is_awaited = self.awaited.is_some() && self.awaited_since.elapsed() < LONGEST_WAIT;
+        self.loading || (self.page.is_some() && (self.requested.is_some() || is_awaited))
+    }
+
+    /// Keeps where the page has been before it goes away. `next` is what the tab opens instead.
+    pub fn keep_history(&mut self, history: Vec<Url>, next: Option<&Url>) {
+        let pages = history.into_iter().filter(|url| url.scheme() != "about");
+        self.earlier.extend(pages);
+        // The same page again is not a step back.
+        self.earlier.pop_if(|last| Some(&*last) == next);
+    }
+
     pub fn put_off_sleep(&mut self) {
-        self.sleep_at = Instant::now() + SLEEP_RETRY;
+        self.awake_until = Instant::now() + SLEEP_RETRY;
+    }
+
+    fn sleep_at(&self, after: Duration) -> Instant {
+        (self.unused_since + after).max(self.awake_until)
     }
 }
 
@@ -101,6 +145,9 @@ struct ClosedTab {
 
 #[derive(Default)]
 pub struct Tabs {
+    /// A tab that was in the background for this long goes to sleep: its page is dropped to free
+    /// memory, and loads again when the tab is selected. `None` keeps all of them awake.
+    pub sleep_after: Option<Duration>,
     list: Vec<Tab>,
     active: usize,
     closed: Vec<ClosedTab>,
@@ -193,7 +240,7 @@ impl Tabs {
         if place == self.active {
             return;
         }
-        self.active_mut().sleep_at = Instant::now() + SLEEP_AFTER;
+        self.active_mut().unused_since = Instant::now();
         // Once the user goes elsewhere, going back to an opener would be a surprise.
         if self.list[place].opener != Some(self.active().id) {
             for tab in &mut self.list {
@@ -273,14 +320,20 @@ impl Tabs {
 
     /// The background tabs that have been unused for long enough to sleep.
     pub fn due_to_sleep(&self, now: Instant) -> Vec<TabId> {
+        let Some(after) = self.sleep_after else {
+            return Vec::new();
+        };
         self.awake_in_background()
-            .filter(|tab| tab.sleep_at <= now)
+            .filter(|tab| tab.sleep_at(after) <= now)
             .map(|tab| tab.id)
             .collect()
     }
 
     pub fn next_sleep(&self) -> Option<Instant> {
-        self.awake_in_background().map(|tab| tab.sleep_at).min()
+        let after = self.sleep_after?;
+        self.awake_in_background()
+            .map(|tab| tab.sleep_at(after))
+            .min()
     }
 
     fn awake_in_background(&self) -> impl Iterator<Item = &Tab> {
@@ -310,6 +363,20 @@ mod tests {
 
     fn names(tabs: &Tabs) -> String {
         tabs.iter().map(Tab::name).collect::<Vec<_>>().join(" ")
+    }
+
+    #[test]
+    fn a_new_page_keeps_the_way_back() {
+        let url = |name: &str| Url::parse(&format!("https://{name}.example/")).unwrap();
+        let blank = Url::parse("about:blank").unwrap();
+        let mut tab = tab("b");
+        tab.keep_history(vec![blank, url("a"), url("b")], Some(&url("c")));
+        assert_eq!(tab.earlier, [url("a"), url("b")]);
+        // This one never got there.
+        tab.keep_history(Vec::new(), Some(&url("c")));
+        assert_eq!(tab.earlier, [url("a"), url("b")]);
+        tab.keep_history(vec![url("c")], Some(&url("c")));
+        assert_eq!(tab.earlier, [url("a"), url("b")]);
     }
 
     #[test]
@@ -398,8 +465,9 @@ mod tests {
 
     #[test]
     fn tabs_without_a_page_never_sleep() {
-        let (tabs, _) = row(&["a", "b"]);
-        let later = Instant::now() + SLEEP_AFTER * 2;
+        let (mut tabs, _) = row(&["a", "b"]);
+        tabs.sleep_after = Some(Duration::ZERO);
+        let later = Instant::now() + Duration::from_secs(1);
         assert!(tabs.due_to_sleep(later).is_empty());
         assert!(tabs.next_sleep().is_none());
     }

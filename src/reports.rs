@@ -5,12 +5,19 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 
 use servo::{EmbedderControlId, EventLoopWaker};
 
+use crate::bookmarks_file::Contents;
+use crate::browser::VaultReport;
 use crate::fetch;
 
 pub enum Report {
     Files(EmbedderControlId, Option<Vec<PathBuf>>),
     ScreenshotSaved(Result<PathBuf, String>),
     Download(u64, fetch::Update),
+    /// The answer to the work on the vault with this number.
+    Vault(u64, VaultReport),
+    /// `None` if the user chose no file.
+    BookmarksRead(Option<Result<Contents, String>>),
+    BookmarksWritten(Option<Result<PathBuf, String>>),
 }
 
 /// Lets another thread report as often as it needs to.

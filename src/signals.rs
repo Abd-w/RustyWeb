@@ -4,6 +4,23 @@
 use std::mem::MaybeUninit;
 use std::ptr;
 
+/// Keeps the system from writing the memory of the browser, with all passwords in it, to a file when
+/// it crashes. Not `PR_SET_DUMPABLE`, which would also keep other programs of the user out: the
+/// dialogs for files come from one that must look into `/proc` to find out who asks.
+pub fn write_no_memory_to_files() {
+    let mut limit = MaybeUninit::uninit();
+    // SAFETY: `getrlimit` fills in the limit, and `setrlimit` only reads it.
+    unsafe {
+        if libc::getrlimit(libc::RLIMIT_CORE, limit.as_mut_ptr()) == 0 {
+            let limit = libc::rlimit {
+                rlim_cur: 0,
+                ..limit.assume_init()
+            };
+            libc::setrlimit(libc::RLIMIT_CORE, &limit);
+        }
+    }
+}
+
 /// Signals wait here until [`on_quit`] takes them.
 pub struct Signals(libc::sigset_t);
 

@@ -4,13 +4,13 @@
 
 use script_bindings::root::DomRoot;
 
-use crate::dom::html::htmlheadelement::HTMLHeadElement;
-use crate::dom::node::NodeTraits;
+use crate::dom::document::Document;
 use crate::dom::window::Window;
 use crate::realms::enter_auto_realm;
 
-pub(crate) fn load_script(head: &HTMLHeadElement) {
-    let doc = head.owner_document();
+/// Runs the scripts of the embedder, before those of the page. That is when the page gets its head,
+/// or in XML, where a page can do without one, its first element.
+pub(crate) fn load_script(doc: &Document) {
     let userscripts = doc.window().userscripts().to_owned();
     if userscripts.is_empty() {
         return;

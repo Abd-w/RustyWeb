@@ -12883,3 +12883,45 @@ fn proxy_shortcuts_keep_receivers_traps_and_invariants() {
         ""
     );
 }
+
+/// Private names, `super`, block scopes and the one-operand ops run straight on the loop's
+/// registers; what they cannot do there keeps the errors and order of the generic op.
+#[test]
+fn member_and_scope_ops_on_registers_keep_their_semantics() {
+    assert_eq!(
+        run(r#"
+            const bad = new Set();
+            const is = (got, want) => { if (got !== want) bad.add(got + ' != ' + want) };
+            const thrown = f => { try { f() } catch (e) { return e.name } };
+            class A { m() { return this.k } get g() { return this.k } }
+            A.prototype.d = 'd';
+            class B extends A {
+                k = 5; #x = 1; z = [1];
+                #pm() { return this.#x } get #twice() { return this.#x * 2 } set #twice(v) { this.#x = v }
+                m() { return super.m() + super.g + super.d } miss() { return super.none } call() { return super.none() }
+                read(o) { return o.#x } write(o, v) { return o.#x = v } method(o) { return o.#pm() }
+                pin() { this.#pm = 1 } accessor() { this.#twice = 7; return this.#twice }
+            }
+            for (let n = 0; n < 50; n++) {
+                const b = new B;
+                is(b.m(), '10d'); is(b.miss(), undefined); is(thrown(() => b.call()), 'TypeError');
+                is(b.read(b), 1); is(b.write(b, 9), 9); is(b.method(b), 9); is(b.accessor(), 14);
+                is(thrown(() => b.read({})), 'TypeError'); is(thrown(() => b.write(1, 1)), 'TypeError');
+                is(thrown(() => b.pin()), 'TypeError'); is(b.z.length, 1);
+
+                const fs = [];
+                for (let i = 0; i < 3; i++) { let j = i * 2; fs.push(() => i++ + j++ + i) }
+                is(fs.map(f => f() + f()).join(), '5,13,21');
+                is(thrown(() => { { const f = () => u; f(); let u = 1 } }), 'ReferenceError');
+                is(thrown(() => { for (const c of [1]) { (() => c)(); c = 2 } }), 'TypeError');
+                let s = '5'; (() => { s++ })(); is(s, 6);
+
+                is(thrown(() => { const { a } = null }), 'TypeError'); is((({ a }) => a)(5), undefined);
+                is(thrown(() => 'a' in 1), 'TypeError'); is(~5.7 + ~'3' + ~{ valueOf() { return 8 } }, -19);
+                is(thrown(() => { 'use strict'; delete Object.freeze({ a: 1 })['a'] }), 'TypeError');
+                is(`${{ toString() { return 't' } }}-${n}`, 't-' + n); is(thrown(() => `${Symbol()}`), 'TypeError');
+            }
+            [...bad].join('; ')"#),
+        ""
+    );
+}

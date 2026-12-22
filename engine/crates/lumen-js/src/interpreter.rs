@@ -4076,6 +4076,27 @@ impl Interp {
         }
     }
 
+    /// The own data property `key` (not an index) of `o`; `None` when absent or an accessor.
+    pub(crate) fn own_data(&self, o: &Gc, key: &crate::lstr::LStr) -> Option<Value> {
+        let b = o.try_borrow().ok()?;
+        let p = b.props.entry_at(self.str_key_slot(&b.props, key)?)?;
+        (!p.accessor()).then(|| p.value())
+    }
+
+    /// Overwrite the own writable data property `key` (not an index) of `o`; `false`: it is
+    /// absent, read-only or an accessor.
+    pub(crate) fn set_own_data(&self, o: &Gc, key: &crate::lstr::LStr, v: &Value) -> bool {
+        let Ok(mut b) = o.try_borrow_mut() else { return false };
+        let Some(slot) = self.str_key_slot(&b.props, key) else { return false };
+        match b.props.entry_at_mut(slot) {
+            Some(p) if !p.accessor() && p.writable() => {
+                p.set_value(v.clone());
+                true
+            }
+            _ => false,
+        }
+    }
+
     /// The slot of own non-index `lkey` in `props`, through the `str_key_ic` memo.
     fn str_key_slot(&self, props: &Props, lkey: &crate::lstr::LStr) -> Option<usize> {
         let shape = props.shape();

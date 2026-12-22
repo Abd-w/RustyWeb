@@ -2083,33 +2083,26 @@ impl Interp {
         false
     }
 
-    fn peek_binding(&self, name: &str, env: &Env) -> Option<Value> {
-        let mut cur = Some(env.clone());
-        while let Some(s) = cur {
-            let b = s.borrow();
+    pub(crate) fn peek_binding(&self, name: &str, env: &Env) -> Option<Value> {
+        let mut cur = Rc::as_ptr(env);
+        loop {
+            // SAFETY: `env` keeps its chain of parents alive, and nothing runs during the walk.
+            let b = unsafe { (*cur).borrow() };
             if let Some(binding) = b.vars.get(name) {
                 return Some(binding.value.clone());
             }
-            cur = b.parent.clone();
+            cur = Rc::as_ptr(b.parent.as_ref()?);
         }
-        None
     }
 
     /// Resolve a source-level private name (`#x`) to this class evaluation's runtime key through
     /// the scope chain (each class evaluation binds its private names in its class scope — the
     /// spec's PrivateEnvironment). An unresolved name keeps its literal spelling.
     pub(crate) fn resolve_private(&self, name: &str, env: &Env) -> String {
-        let mut cur = Some(env.clone());
-        while let Some(s) = cur {
-            let b = s.borrow();
-            if let Some(binding) = b.vars.get(name) {
-                if let Value::Str(k) = &binding.value {
-                    return k.to_string();
-                }
-            }
-            cur = b.parent.clone();
+        match self.peek_binding(name, env) {
+            Some(Value::Str(k)) => k.to_string(),
+            _ => name.to_string(),
         }
-        name.to_string()
     }
 
     /// Validate a dynamic import's already-evaluated options value, returning the `with.type`

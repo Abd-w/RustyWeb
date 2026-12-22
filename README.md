@@ -7,13 +7,47 @@ memory and comfortable for daily use. Linux comes first, and Windows follows.
 
 - Tabs that can be reordered and reopened, and that sleep after 30 minutes in the background
 - Address bar with search and suggestions
-- Bookmarks with a bookmarks bar, and a searchable history
+- Bookmarks with a bookmarks bar, and a searchable history. Import and export work with Chrome, Edge and
+  Firefox.
+- Password vault that is encrypted with a master password
+- Find in page
 - Screenshots of the visible or the whole page, saved or copied
 - Downloads and file uploads
-- Restores tabs and logins after a restart
+- Full screen, zoom, and a light and a dark theme
+- Restores tabs and logins after a restart, also after a crash
+- Asks before a page that has unsaved changes closes, and before a page shows notifications
+- Asks for a name and a password when a website wants the browser to do that
 - Plays video and sound, with its own player and only Rust decoders
 
-Browser extensions, passkeys and video calls do not work.
+## Passwords
+
+Open the vault with Ctrl+Shift+L and choose a master password. Nobody can recover it if you forget it. After that:
+
+- RustyWeb offers to save a login when you sign in to a website.
+- A key appears in the toolbar when there is a login for the page, or when the vault is locked and you click a password
+  field. Click the key to fill in the login. Nothing is filled in without that click.
+- The vault locks itself after 10 minutes without use. A copied password leaves the clipboard after 30 seconds.
+- It can make up strong passwords, and read and write the CSV files of other browsers and password managers. Such a file
+  is not encrypted, so delete it afterwards.
+
+The logins are in `vault.db` in the profile, encrypted with XChaCha20-Poly1305 and a key that Argon2id protects. They
+stay on this computer.
+
+## Settings
+
+Ctrl+comma opens them: the search engine, what to open at the start and in new tabs, when tabs go to sleep, the theme,
+and import and export of bookmarks.
+
+## What does not work yet
+
+- Browser extensions, passkeys, printing and video calls
+- Websites that need the newest features of Chrome. Some things look different, such as text in columns, and some
+  animations do not play.
+- Bookmarks have no folders. Imported ones go into one list.
+- Find in page does not look into frames and form fields.
+- After a tab has slept, or after you left a page that was still loading, the back button works but forward does not.
+- A page that hangs does not stop the other tabs, but it keeps one processor core busy until RustyWeb closes.
+- Links for other programs, such as email addresses, only show where they lead.
 
 ## Video and sound
 
@@ -33,13 +67,22 @@ PipeWire with its PulseAudio service, which every common desktop has.
 | Keys | Action |
 |---|---|
 | Ctrl+T, Ctrl+W, Ctrl+Shift+T | New tab, close tab, reopen closed tab |
-| Ctrl+Tab, Ctrl+1 to Ctrl+9 | Next tab, go to a tab |
+| Ctrl+Tab, Ctrl+Shift+Tab | Next tab, previous tab |
+| Ctrl+1 to Ctrl+8, Ctrl+9 | Go to a tab, go to the last one |
 | Ctrl+L | Go to the address bar |
 | Alt+Left, Alt+Right, F5 | Back, forward, reload |
+| Alt+Home | Home page |
+| Ctrl+F | Find in page |
+| F3 or Ctrl+G, Shift+F3 or Ctrl+Shift+G | Next match, previous match |
 | Ctrl+D, Ctrl+Shift+B | Bookmark this page, show or hide the bookmarks bar |
 | Ctrl+H, Ctrl+J | History, downloads |
+| Ctrl+Shift+L | Passwords |
+| Ctrl+comma | Settings |
+| Ctrl+Shift+Del | Clear browsing data |
 | Ctrl+Shift+S | Save a screenshot |
-| Ctrl+Plus, Ctrl+Minus, Ctrl+0 | Zoom |
+| Ctrl+Plus, Ctrl+Minus, Ctrl+0 | Zoom in, zoom out, normal size |
+| F11 | Full screen |
+| Esc | Close a panel, or leave the full screen of a page |
 
 ## Build on Linux
 
@@ -68,7 +111,16 @@ workflow does the same on GitHub.
 | | |
 |---|---|
 | `src/browser.rs` | The window: connects tabs, toolbar, panels and Servo |
+| `src/browser/` | Parts of the window: find in page, settings, passwords, sign-in and permissions, leaving a page |
+| `src/tabs.rs`, `src/toolbar.rs`, `src/panels.rs`, `src/popup.rs` | The tabs, and what is drawn around and over the page |
+| `src/command.rs` | The commands and their keyboard shortcuts |
+| `src/events.rs` | What pages report to the browser |
 | `src/store.rs` | Bookmarks, history and open tabs, in one SQLite file |
+| `src/bookmarks_file.rs` | Import and export of bookmarks |
+| `src/settings.rs` | The settings, their file and their panel |
+| `src/vault.rs`, `src/vault_csv.rs`, `src/vault_panel.rs` | The password vault, its import and export, and its panel |
+| `src/autofill.rs`, `src/login_form.js` | Finds login forms and fills them in |
+| `src/clipboard.rs`, `src/databases.rs`, `src/cookies.rs` | Guards the clipboard, clears databases of websites, keeps cookies after a crash |
 | `src/downloads.rs`, `src/fetch.rs` | Downloads |
 | `src/instance.rs` | Passes an address to the browser that is already running |
 | `src/media/` | Connects Servo to the media player |

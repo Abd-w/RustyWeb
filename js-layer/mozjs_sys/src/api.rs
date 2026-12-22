@@ -9,6 +9,7 @@ mod arrays;
 #[rustfmt::skip] // One line for each kind of typed array.
 mod buffers;
 mod builtins;
+mod clone;
 mod collection;
 mod conversions;
 mod errors;
@@ -20,7 +21,7 @@ mod scripts;
 mod strings;
 
 pub(crate) use {
-    arrays::*, buffers::*, builtins::*, collection::*, conversions::*, errors::*, objects::*, properties::*, realms::*, runtime::*, scripts::*, strings::*,
+    arrays::*, buffers::*, builtins::*, clone::*, collection::*, conversions::*, errors::*, objects::*, properties::*, realms::*, runtime::*, scripts::*, strings::*,
 };
 
 /// Called by the functions that have no implementation yet.

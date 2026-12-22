@@ -1,6 +1,10 @@
 //! What a host needs from the built-in objects, such as the layer under Servo: the operations of
 //! the specification on the objects themselves, whatever a script did to their prototypes.
 
+use std::rc::Rc;
+
+use lumen_common::buffer::ByteStore;
+
 use crate::builtins::collection_data::{CollectionData, CollectionKind};
 use crate::eval::Hint;
 use crate::interpreter::{abrupt_value, shared_mem_get, Interp};
@@ -41,6 +45,11 @@ pub fn same_value(a: &Value, b: &Value) -> bool {
 /// Whether `text` is an IdentifierName.
 pub fn is_identifier(text: &str) -> bool {
     crate::lexer::is_identifier(text)
+}
+
+/// The BigInt with this sign and these 64-bit digits, the lowest first.
+pub fn bigint_from_words(negative: bool, words: Vec<u64>) -> Value {
+    Value::BigInt(crate::bigint::JsBigInt::from_words(negative, words))
 }
 
 fn identity(value: &Value) -> usize {
@@ -172,6 +181,23 @@ impl Interp {
         }
         let store = self.array_buffers.get(&id)?;
         Some(BufferMemory { address: store.as_ptr_escaping(), length: store.len(), shared: false })
+    }
+
+    /// A new ArrayBuffer, which can grow to `limit` bytes if that is given.
+    pub fn new_array_buffer(&mut self, bytes: Vec<u8>, limit: Option<usize>) -> Value {
+        match limit {
+            None => self.make_array_buffer_from(bytes),
+            Some(limit) => {
+                let store = ByteStore::new(bytes).with_max_len(limit);
+                self.make_array_buffer_from_store(Rc::new(store))
+            }
+        }
+    }
+
+    /// How many bytes an ArrayBuffer can grow to, or `None` if its size is fixed.
+    pub fn array_buffer_limit(&self, buffer: &Value) -> Option<usize> {
+        let store = self.array_buffers.get(&identity(buffer))?;
+        store.is_resizable().then(|| store.max_len())
     }
 
     /// Detach an ArrayBuffer and return its bytes, or throw if it has to stay.

@@ -1,7 +1,7 @@
 //! What pages report to the browser.
 
 use std::cell::{Cell, RefCell};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use hyper::{Method, StatusCode};
 use servo::{
@@ -62,6 +62,8 @@ pub enum PageEvent {
         url: Url,
         redirected: bool,
     },
+    /// The page leads to something that is not on the web, such as an email address.
+    NotOnWeb(Url),
     /// A new page has begun to arrive.
     Started,
     /// The page has dealt with the input that [`PageEvents::await_input`] named.
@@ -90,6 +92,8 @@ pub struct PageEvents {
     /// The pages that are files on this computer. Only these can lead to other such files, or show
     /// them: Servo itself lets every website do that.
     local: RefCell<HashSet<WebViewId>>,
+    /// The addresses of the pages that Servo can go back to, and at the end the one that is open.
+    histories: RefCell<HashMap<WebViewId, Vec<Url>>>,
     awaited: Cell<Option<InputEventId>>,
     /// The websites that pages have loaded something from since the cookies were last saved.
     pub visited: RefCell<Visited>,
@@ -140,7 +144,30 @@ impl PageEvents {
     pub fn forget(&self, page: WebViewId) {
         self.posted.borrow_mut().remove(&page);
         self.local.borrow_mut().remove(&page);
+        self.histories.borrow_mut().remove(&page);
     }
+
+    /// Forgets and returns where this page has been.
+    pub fn history(&self, page: WebViewId) -> Vec<Url> {
+        self.histories
+            .borrow_mut()
+            .remove(&page)
+            .unwrap_or_default()
+    }
+}
+
+/// Whether Servo knows what to do with this kind of address.
+fn can_open(url: &Url) -> bool {
+    const SCHEMES: [&str; 7] = [
+        "http",
+        "https",
+        "file",
+        "data",
+        "blob",
+        "about",
+        "javascript",
+    ];
+    SCHEMES.contains(&url.scheme())
 }
 
 impl WebViewDelegate for PageEvents {
@@ -153,9 +180,18 @@ impl WebViewDelegate for PageEvents {
         self.push(page, PageEvent::Navigated);
     }
 
+    fn notify_history_changed(&self, page: WebView, mut entries: Vec<Url>, current: usize) {
+        entries.truncate(current + 1);
+        self.histories.borrow_mut().insert(page.id(), entries);
+    }
+
     /// Servo asks this for links and scripts, but not for addresses from the user.
     fn request_navigation(&self, page: WebView, request: NavigationRequest) {
-        if request.url.scheme() == "file" && !self.is_local(page.id()) {
+        if !can_open(&request.url) {
+            // Servo would replace the page with one about an error.
+            self.push(page, PageEvent::NotOnWeb(request.url.clone()));
+            request.deny();
+        } else if request.url.scheme() == "file" && !self.is_local(page.id()) {
             request.deny();
         } else {
             request.allow();
@@ -164,7 +200,8 @@ impl WebViewDelegate for PageEvents {
 
     fn notify_load_status_changed(&self, page: WebView, status: LoadStatus) {
         let loading = matches!(status, LoadStatus::Started | LoadStatus::HeadParsed);
-        if status == LoadStatus::Started {
+        // Servo leaves out the first of the three steps when a page loads again.
+        if status != LoadStatus::Complete {
             self.push(page.clone(), PageEvent::Started);
         }
         if status != LoadStatus::Started && page.page_title().is_none_or(|title| title.is_empty()) {

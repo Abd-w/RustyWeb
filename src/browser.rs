@@ -68,6 +68,8 @@ const APP_NAME: &str = "RustyWeb";
 const ICON: &[u8] = include_bytes!("../assets/icon.png");
 /// Tells the browser about links to downloads.
 const PAGE_SCRIPT: &str = include_str!("downloads.js");
+/// Shows on the page which file the user has chosen.
+const FILE_SCRIPT: &str = include_str!("uploads.js");
 const HOME_PAGE: &str = include_str!("home.html");
 /// Explains the errors that Servo shows instead of a page. These are the titles that it uses.
 const ERROR_PAGE: &str = include_str!("error_page.js");
@@ -295,7 +297,7 @@ impl Browser {
         let style_url = Url::parse("about:blank").expect("the URL is valid");
         let style = UserStyleSheet::new(PAGE_STYLE.to_owned(), style_url);
         user_content.add_stylesheet(Rc::new(style));
-        for script in [autofill::MARK_SCRIPT, PAGE_SCRIPT] {
+        for script in [autofill::MARK_SCRIPT, PAGE_SCRIPT, FILE_SCRIPT] {
             user_content.add_script(Rc::new(UserScript::new(script.to_owned(), None)));
         }
 
@@ -585,12 +587,16 @@ impl Browser {
     }
 
     /// Gives a tab a new page. One that never got anything to show, or that waits for a website,
-    /// ignores further addresses. The new page cannot go back to the ones before.
+    /// ignores further addresses.
     fn restart_tab(&mut self, id: TabId, url: Option<Url>) {
         let Some(tab) = self.tabs.get_mut(id) else {
             return;
         };
         let page = tab.page.take();
+        if let Some(page) = &page {
+            let next = url.as_ref().unwrap_or(&self.home_url);
+            tab.keep_history(self.events.history(page.id()), Some(next));
+        }
         tab.url = None;
         tab.title.clear();
         tab.favicon = None;
@@ -716,6 +722,8 @@ impl Browser {
                 if self.page().can_go_back() {
                     self.stop_waiting();
                     self.page().go_back(1);
+                } else if let Some(url) = self.tabs.active_mut().earlier.pop() {
+                    self.go_to_earlier(url);
                 }
             }
             Command::Forward => {
@@ -923,6 +931,14 @@ impl Browser {
         if let Some(url) = tab.awaited.take() {
             tab.unwanted = Some(url);
         }
+    }
+
+    /// Goes back to a page that Servo has forgotten, see [`Tab::earlier`].
+    fn go_to_earlier(&mut self, url: Url) {
+        let earlier = std::mem::take(&mut self.tabs.active_mut().earlier);
+        let id = self.tabs.active().id;
+        self.restart_tab(id, Some(url).filter(|url| !self.is_home(url)));
+        self.tabs.active_mut().earlier = earlier;
     }
 
     /// Loads an address in the current tab.
@@ -1447,6 +1463,14 @@ impl Browser {
                 } else {
                     tab.unwanted = None;
                     tab.awaited = Some(url);
+                    tab.awaited_since = Instant::now();
+                }
+            }
+            PageEvent::NotOnWeb(url) => {
+                if is_active {
+                    let link: String = url.as_str().chars().take(80).collect();
+                    let text = format!("This link is for another program: {link}");
+                    self.notice = Some(Notice::new(text));
                 }
             }
             PageEvent::Started => tab.awaited = None,
@@ -1472,6 +1496,9 @@ impl Browser {
             }
             PageEvent::CanSleep(can_sleep) => {
                 if can_sleep && !is_active && !tab.playing {
+                    let history = self.events.history(page.id());
+                    let next = history.last().cloned();
+                    tab.keep_history(history, next.as_ref());
                     tab.page = None;
                     tab.loading = false;
                     self.tidy.soon();
@@ -2256,7 +2283,7 @@ impl Browser {
         let page = self.page().clone();
         let state = PageState {
             address: tab.address(),
-            can_go_back: page.can_go_back(),
+            can_go_back: page.can_go_back() || !tab.earlier.is_empty(),
             can_go_forward: page.can_go_forward(),
             bookmarked: tab.url.as_ref().map(|url| {
                 self.bookmarks
@@ -2567,6 +2594,8 @@ fn preferences() -> Preferences {
         session_history_max_length: 6,
         // Servo has these switched off because they are not complete, but many websites do not work
         // at all without them. A script that misses one of the first stops with an error.
+        // Web animations, columns and container queries stay off: Servo would tell pages that it has
+        // them, but does nothing, so that a page never uses what it has for older browsers.
         dom_intersection_observer_enabled: true,
         dom_indexeddb_enabled: true,
         dom_adoptedstylesheet_enabled: true,
@@ -2578,11 +2607,8 @@ fn preferences() -> Preferences {
         // Also lets the user type in text that a page makes editable.
         dom_exec_command_enabled: true,
         dom_webgl2_enabled: true,
-        dom_web_animations_enabled: true,
         layout_css_aspect_ratio_enabled: true,
         layout_css_backdrop_filter_enabled: true,
-        layout_css_columns_enabled: true,
-        layout_css_container_queries_enabled: true,
         layout_css_font_variations_enabled: true,
         // Servo does not count what a page needs outside of JavaScript, so by default pages that are
         // gone stay in memory for long.

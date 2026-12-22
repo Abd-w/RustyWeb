@@ -1957,15 +1957,26 @@ impl Interp {
         self.get_var_with(name, env).map(|(v, _)| v)
     }
 
-    /// Compiled `typeof freeName`: unlike an ordinary name load, an unresolved name produces the
-    /// string "undefined". A declared lexical still in its TDZ continues to throw.
-    pub(crate) fn typeof_name_vm(&mut self, name: &str, env: &Env) -> Result<Value, Abrupt> {
-        match self.get_var(name, env) {
-            Ok(v) if self.is_htmldda(&v) => Ok(Value::str("undefined")),
-            Ok(v) => Ok(Value::from_string(v.type_of().to_string())),
-            Err(e) if self.binding_in_tdz(name, env) => Err(e),
-            Err(_) => Ok(Value::str("undefined")),
+    /// The value `typeof name` tests, for a name no cache serves: `undefined` when it is
+    /// unresolvable, found out without making the ReferenceError.
+    pub(crate) fn typeof_operand(&mut self, name: &str, env: &Env) -> Result<Value, Abrupt> {
+        let mut scope = Some(env.clone());
+        while let Some(s) = scope {
+            let b = s.borrow();
+            if b.vars.contains_key(name) || b.with_obj().is_some() {
+                drop(b);
+                return match self.get_var(name, env) {
+                    Err(_) if !self.binding_in_tdz(name, env) => Ok(Value::Undefined),
+                    r => r,
+                };
+            }
+            scope = b.parent.clone();
         }
+        let global = Value::Obj(self.name_global().clone());
+        if self.js_has_property(&global, name)? {
+            return self.get_member(&global, name);
+        }
+        Ok(Value::Undefined)
     }
 
     /// Resolve like [`Interp::get_var`], also yielding the `with` object the binding came from —

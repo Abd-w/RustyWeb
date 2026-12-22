@@ -353,7 +353,7 @@ op_codec! {
     78 => BitNot;
     79 => Typeof;
     80 => TypeofIs(a: TypeofKind, b: bool);
-    81 => TypeofName(a: u32);
+    81 => LoadNameOrUndef(a: u32, b: u32);
     82 => Void;
     83 => Jump(a: u32);
     84 => JumpIfFalse(a: u32);

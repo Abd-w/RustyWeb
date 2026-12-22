@@ -501,3 +501,25 @@ fn literal_properties_after_a_spread_keep_order_and_values() {
         ),
     ]);
 }
+
+#[test]
+fn typeof_of_a_free_name_follows_its_binding() {
+    check(&[
+        (
+            "{ var x = 1, r = []; var t = () => typeof x + (typeof x === 'number'); for (x of [1, 'a', null, t, undefined, 2]) r.push(t()); return r; }",
+            r#"["numbertrue","stringfalse","objectfalse","functionfalse","undefinedfalse","numbertrue"]"#,
+        ),
+        (
+            "{ var r = []; var t = () => typeof later1 + (typeof later1 === 'undefined'); for (var k = 0; k < 6; k++) { if (k === 2) globalThis.later1 = 5; if (k === 4) delete globalThis.later1; r.push(t()); } return r; }",
+            r#"["undefinedtrue","undefinedtrue","numberfalse","numberfalse","undefinedtrue","undefinedtrue"]"#,
+        ),
+        (
+            "{ var t = () => typeof tdz; var early; try { early = t(); } catch (e) { early = e.name; } let tdz = 1; return [early, t(), t()]; }",
+            r#"["ReferenceError","number","number"]"#,
+        ),
+        (
+            "{ var n = 0; Object.defineProperty(globalThis, 'viaGetter', {get() { return ++n; }, configurable: true}); var r = [typeof viaGetter, typeof viaGetter, n]; delete globalThis.viaGetter; return r; }",
+            r#"["number","number",2]"#,
+        ),
+    ]);
+}

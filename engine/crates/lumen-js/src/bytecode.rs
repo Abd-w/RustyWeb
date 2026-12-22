@@ -653,8 +653,9 @@ pub enum Op {
     /// `typeof v === "<kind>"` (or `!==` when the flag is set; loose and strict equality agree
     /// on two strings): pops `v`, pushes a Bool. No result string is built or compared.
     TypeofIs(TypeofKind, bool),
-    /// `typeof freeName`: absent bindings yield "undefined", while lexical TDZ still throws.
-    TypeofName(u32),
+    /// The operand of `typeof freeName` (operands as [`Op::LoadName`]): an unresolvable name
+    /// gives `undefined`, while a lexical TDZ still throws.
+    LoadNameOrUndef(u32, u32),
     Void,
     Jump(u32),
     JumpIfFalse(u32),
@@ -2925,8 +2926,12 @@ fn run_vm_frames<const ONE: bool>(
                 vm_regs::drop_fast(a);
                 stack.push_bool(b);
             }
-            Op::TypeofName(n) => {
-                stack.push(i.typeof_name_vm(&chunk.names[n as usize], env)?);
+            Op::LoadNameOrUndef(n, c) => {
+                let v = match chunk.name_ic_hit(i, env, c).or_else(|| chunk.name_ic_fill(i, env, n, c)) {
+                    Some(v) => v,
+                    None => i.typeof_operand(&chunk.names[n as usize], env)?,
+                };
+                stack.push(v);
             }
             Op::Void => {
                 let value = pop!();
@@ -4466,6 +4471,7 @@ impl Chunk {
             | Op::LoadLocal(_)
             | Op::LoadCap(_)
             | Op::LoadName(..)
+            | Op::LoadNameOrUndef(..)
             | Op::LoadThis
             | Op::LoadLexicalThis
             | Op::MakeClosure(..) => (0, 1),
@@ -4544,7 +4550,6 @@ impl Chunk {
             | Op::Typeof
             | Op::TypeofIs(..)
             | Op::Void => (1, 1),
-            Op::TypeofName(_) => (0, 1),
             Op::Jump(_) => (0, 0),
             Op::JumpIfFalse(_) => (1, 0),
             Op::JumpIfNotCmp(..) => (2, 0),

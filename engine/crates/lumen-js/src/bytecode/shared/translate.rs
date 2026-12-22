@@ -340,6 +340,7 @@ fn leafable(op: &Op) -> bool {
         op,
         Op::InstanceOf(_)
             | Op::TypeofIs(..)
+            | Op::LoadNameOrUndef(..)
             | Op::MakeClosure(..)
             | Op::MakeRegExp(..)
             | Op::TemplateObject(..)

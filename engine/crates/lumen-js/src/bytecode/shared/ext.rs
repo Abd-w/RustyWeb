@@ -543,6 +543,15 @@ pub(super) unsafe extern "C" fn op_leaf(lang: *mut u8, proto: *const u8, pc: u32
                 Err(_) => return 1,
             }
         }
+        Op::LoadNameOrUndef(_, c) => {
+            let Some(f) = i.vm_shared.frames.last() else { return 1 };
+            // SAFETY: the frame's environment outlives the op (see `names`).
+            let env = &*(&*f.env as *const crate::interpreter::Env);
+            match chunk.name_ic_hit(i, env, c) {
+                Some(v) => v,
+                None => return 1,
+            }
+        }
         Op::TemplateObject(site, ..) => match i.template_cache.get(&site) {
             Some(v) => v.clone(),
             None => return 1,

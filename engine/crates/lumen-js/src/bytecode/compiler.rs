@@ -3634,6 +3634,19 @@ impl Compiler {
         r
     }
 
+    /// The operand of a `typeof`, which must not throw for an unresolvable name.
+    fn typeof_operand(&mut self, arg: &Expr) -> CResult {
+        match arg {
+            Expr::Ident(n) if self.home(n).is_none() => {
+                let name = self.name_idx(n);
+                let c = self.new_name_cache();
+                self.emit(Op::LoadNameOrUndef(name, c));
+                Ok(())
+            }
+            _ => self.expr(arg),
+        }
+    }
+
     fn expr_inner(&mut self, e: &Expr) -> CResult {
         match e {
             Expr::Func(f) => {
@@ -3794,14 +3807,9 @@ impl Compiler {
             }
             Expr::Binary { op, left, right } => {
                 if let Some((arg, kind, negated)) = typeof_test(op, left, right) {
-                    // `typeof freeName` must not throw for an unresolvable name; that path keeps
-                    // TypeofName and the ordinary string comparison.
-                    let free = matches!(arg, Expr::Ident(n) if self.home(n).is_none());
-                    if !free {
-                        self.expr(arg)?;
-                        self.emit(Op::TypeofIs(kind, negated));
-                        return Ok(());
-                    }
+                    self.typeof_operand(arg)?;
+                    self.emit(Op::TypeofIs(kind, negated));
+                    return Ok(());
                 }
                 self.expr(left)?;
                 self.expr(right)?;
@@ -3879,14 +3887,7 @@ impl Compiler {
                         self.emit(Op::Void);
                     }
                     "typeof" => {
-                        if let Expr::Ident(n) = &**arg {
-                            if self.home(n).is_none() {
-                                let name = self.name_idx(n);
-                                self.emit(Op::TypeofName(name));
-                                return Ok(());
-                            }
-                        }
-                        self.expr(arg)?;
+                        self.typeof_operand(arg)?;
                         self.emit(Op::Typeof);
                     }
                     "delete" => return self.delete_expr(arg),

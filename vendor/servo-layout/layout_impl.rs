@@ -91,7 +91,8 @@ use webrender_api::units::{DevicePixel, LayoutRect, LayoutVector2D};
 use crate::accessibility::{AccessibilityContext, AccessibilityDamageMap, AccessibilityTree};
 use crate::context::{CachedImageOrError, ImageResolver, LayoutContext};
 use crate::display_list::{
-    DisplayListBuilder, HitTest, PaintTimingHandler, StackingContextTree, TopLayerContents,
+    DisplayListBuilder, HitTest, MaskImageCache, PaintTimingHandler, StackingContextTree,
+    TopLayerContents,
 };
 use crate::dom::NodeExt;
 use crate::query::{
@@ -218,6 +219,9 @@ pub struct LayoutThread {
 
     /// Cross-process access to the `Paint` API.
     paint_api: CrossProcessPaintApi,
+
+    /// The images made for `mask-image`.
+    mask_image_cache: RefCell<MaskImageCache>,
 
     /// Debug options, copied from configuration to this `LayoutThread` in order
     /// to avoid having to constantly access the thread-safe global options.
@@ -866,6 +870,9 @@ impl Layout for LayoutThread {
 
 impl LayoutThread {
     fn new(config: LayoutConfig) -> LayoutThread {
+        // Servo has no preference for this yet.
+        stylo_static_prefs::set_pref!("layout.css.masking.enabled", true);
+
         // Let webrender know about this pipeline by sending an empty display list.
         config
             .paint_api
@@ -910,6 +917,7 @@ impl LayoutThread {
                 .send(ScriptThreadMessage::WebFontLoadFinished(pipeline_id, event));
         };
 
+        let mask_image_cache = MaskImageCache::new(config.paint_api.clone(), config.url.clone());
         LayoutThread {
             id: config.id,
             webview_id: config.webview_id,
@@ -931,6 +939,7 @@ impl LayoutThread {
             fragment_tree: Default::default(),
             stacking_context_tree: Default::default(),
             paint_api: config.paint_api,
+            mask_image_cache: RefCell::new(mask_image_cache),
             stylist: Stylist::new(device, QuirksMode::NoQuirks),
             resolved_images_cache: Default::default(),
             debug: opts::get().debug.clone(),
@@ -1665,10 +1674,12 @@ impl LayoutThread {
             },
         };
 
+        let mut mask_image_cache = self.mask_image_cache.borrow_mut();
         let built_display_list = DisplayListBuilder::build(
             stacking_context_tree,
             fragment_tree,
             image_resolver.clone(),
+            &mut mask_image_cache,
             self.device().device_pixel_ratio(),
             reflow_request.highlighted_dom_node,
             &self.debug,
@@ -1705,6 +1716,7 @@ impl LayoutThread {
             &stacking_context_tree.paint_info,
             built_display_list,
         );
+        mask_image_cache.finish_display_list();
 
         let (keys, instance_keys) = self
             .font_context

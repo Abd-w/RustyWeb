@@ -7158,6 +7158,7 @@ dependencies = [
  "strum 0.28.0",
  "stylo",
  "stylo_atoms",
+ "stylo_static_prefs",
  "stylo_traits",
  "taffy",
  "unicode-bidi",

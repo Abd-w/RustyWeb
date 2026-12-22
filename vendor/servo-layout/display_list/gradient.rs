@@ -17,7 +17,8 @@ use style::values::generics::image::{
 use webrender_api::units::LayoutPixel;
 use webrender_api::{
     self as wr, ConicGradient as WebRenderConicGradient, ExtendMode,
-    Gradient as WebRenderLinearGradient, RadialGradient as WebRenderRadialGradient, units,
+    Gradient as WebRenderLinearGradient, GradientBuilder,
+    RadialGradient as WebRenderRadialGradient, units,
 };
 
 pub(super) enum WebRenderGradient {
@@ -32,6 +33,18 @@ pub(super) fn build(
     size: Size2D<f32, LayoutPixel>,
     builder: &mut super::DisplayListBuilder,
 ) -> WebRenderGradient {
+    let (gradient, stops) = resolve(style, gradient, size);
+    builder.wr().push_stops(&stops);
+    gradient
+}
+
+/// Work out the geometry and the normalized color stops of a gradient, without adding
+/// anything to the display list.
+pub(super) fn resolve(
+    style: &ComputedValues,
+    gradient: &Gradient,
+    size: Size2D<f32, LayoutPixel>,
+) -> (WebRenderGradient, Vec<wr::GradientStop>) {
     match gradient {
         Gradient::Linear {
             items,
@@ -46,7 +59,6 @@ pub(super) fn build(
             color_interpolation_method,
             *flags,
             size,
-            builder,
         ),
         Gradient::Radial {
             shape,
@@ -63,7 +75,6 @@ pub(super) fn build(
             color_interpolation_method,
             *flags,
             size,
-            builder,
         ),
         Gradient::Conic {
             angle,
@@ -79,7 +90,6 @@ pub(super) fn build(
             items,
             *flags,
             size,
-            builder,
         ),
     }
 }
@@ -92,8 +102,7 @@ pub(super) fn build_linear(
     color_interpolation_method: &ColorInterpolationMethod,
     flags: GradientFlags,
     gradient_box: Size2D<f32, LayoutPixel>,
-    builder: &mut super::DisplayListBuilder,
-) -> WebRenderGradient {
+) -> (WebRenderGradient, Vec<wr::GradientStop>) {
     use style::values::specified::position::HorizontalPositionKeyword::*;
     use style::values::specified::position::VerticalPositionKeyword::*;
     use units::LayoutVector2D as Vec2;
@@ -181,16 +190,15 @@ pub(super) fn build_linear(
         gradient_items_to_color_stops(style, items, Au::from_f32_px(gradient_line_length));
     let stops = create_webrender_stops(&mut color_stops, color_interpolation_method, extend_mode);
 
-    WebRenderGradient::Linear(builder.wr().create_gradient(
-        start_point,
-        end_point,
-        stops,
-        extend_mode,
-    ))
+    let mut gradient_builder = GradientBuilder::with_stops(stops);
+    let gradient = gradient_builder.gradient(start_point, end_point, extend_mode);
+    (
+        WebRenderGradient::Linear(gradient),
+        gradient_builder.into_stops(),
+    )
 }
 
 /// <https://drafts.csswg.org/css-images-3/#radial-gradients>
-#[expect(clippy::too_many_arguments)]
 pub(super) fn build_radial(
     style: &ComputedValues,
     items: &[GradientItem<Color, LengthPercentage>],
@@ -199,8 +207,7 @@ pub(super) fn build_radial(
     color_interpolation_method: &ColorInterpolationMethod,
     flags: GradientFlags,
     gradient_box: Size2D<f32, LayoutPixel>,
-    builder: &mut super::DisplayListBuilder,
-) -> WebRenderGradient {
+) -> (WebRenderGradient, Vec<wr::GradientStop>) {
     let center = units::LayoutPoint::new(
         center
             .horizontal
@@ -287,16 +294,15 @@ pub(super) fn build_radial(
         gradient_items_to_color_stops(style, items, Au::from_f32_px(gradient_line_length));
     let stops = create_webrender_stops(&mut color_stops, color_interpolation_method, extend_mode);
 
-    WebRenderGradient::Radial(builder.wr().create_radial_gradient(
-        center,
-        radii,
-        stops,
-        extend_mode,
-    ))
+    let mut gradient_builder = GradientBuilder::with_stops(stops);
+    let gradient = gradient_builder.radial_gradient(center, radii, extend_mode);
+    (
+        WebRenderGradient::Radial(gradient),
+        gradient_builder.into_stops(),
+    )
 }
 
 /// <https://drafts.csswg.org/css-images-4/#conic-gradients>
-#[expect(clippy::too_many_arguments)]
 fn build_conic(
     style: &ComputedValues,
     angle: Angle,
@@ -305,8 +311,7 @@ fn build_conic(
     items: &[GradientItem<Color, AngleOrPercentage>],
     flags: GradientFlags,
     gradient_box: Size2D<f32, LayoutPixel>,
-    builder: &mut super::DisplayListBuilder<'_>,
-) -> WebRenderGradient {
+) -> (WebRenderGradient, Vec<wr::GradientStop>) {
     let center = units::LayoutPoint::new(
         center
             .horizontal
@@ -327,12 +332,12 @@ fn build_conic(
     let mut color_stops = conic_gradient_items_to_color_stops(style, items);
     let stops = create_webrender_stops(&mut color_stops, color_interpolation_method, extend_mode);
 
-    WebRenderGradient::Conic(builder.wr().create_conic_gradient(
-        center,
-        angle.radians(),
-        stops,
-        extend_mode,
-    ))
+    let mut gradient_builder = GradientBuilder::with_stops(stops);
+    let gradient = gradient_builder.conic_gradient(center, angle.radians(), extend_mode);
+    (
+        WebRenderGradient::Conic(gradient),
+        gradient_builder.into_stops(),
+    )
 }
 
 fn conic_gradient_items_to_color_stops(

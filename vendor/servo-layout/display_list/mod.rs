@@ -75,12 +75,14 @@ mod clip;
 mod conversions;
 mod gradient;
 mod hit_test;
+mod mask;
 mod paint_timing_handler;
 mod paint_traversal;
 mod painted_region;
 mod stacking_context;
 
 pub(crate) use hit_test::{ClosestFragmentSearch, HitTest};
+pub(crate) use mask::MaskImageCache;
 pub(crate) use paint_timing_handler::{
     ContainerTimingRootChain, ContainerTimingRoots, PaintTimingHandler,
 };
@@ -128,6 +130,9 @@ pub(crate) struct DisplayListBuilder<'a> {
 
     /// An [`ImageResolver`] to use during display list construction.
     image_resolver: Arc<ImageResolver>,
+
+    /// The images made for `mask-image`, which are kept between display lists.
+    mask_image_cache: &'a mut MaskImageCache,
 
     /// The device pixel ratio used for this `Document`'s display list.
     device_pixel_ratio: Scale<f32, StyloCSSPixel, StyloDevicePixel>,
@@ -200,6 +205,7 @@ impl DisplayListBuilder<'_> {
         stacking_context_tree: &mut StackingContextTree,
         fragment_tree: &FragmentTree,
         image_resolver: Arc<ImageResolver>,
+        mask_image_cache: &mut MaskImageCache,
         device_pixel_ratio: Scale<f32, StyloCSSPixel, StyloDevicePixel>,
         highlighted_dom_node: Option<OpaqueNode>,
         debug: &DiagnosticsLogging,
@@ -244,6 +250,7 @@ impl DisplayListBuilder<'_> {
             paint_body_background: true,
             clip_map: Default::default(),
             image_resolver,
+            mask_image_cache,
             device_pixel_ratio,
             paint_timing_handler,
             reflow_statistics,
@@ -521,7 +528,8 @@ impl DisplayListBuilder<'_> {
                     effects.backdrop_filter.0.is_empty() &&
                     effects.opacity == 1.0 &&
                     effects.mix_blend_mode == ComputedMixBlendMode::Normal &&
-                    style.get_svg().clip_path == ComputedClipPath::None
+                    style.get_svg().clip_path == ComputedClipPath::None &&
+                    !style.has_mask_image()
                 {
                     return false;
                 }
@@ -557,11 +565,24 @@ impl DisplayListBuilder<'_> {
         // should be used for primitives, but `None` is used for stacking contexts and
         // clip chains. We convert to the `Option<ClipChainId>` representation here. Just
         // passing Some(ClipChainId::INVALID) causes a panic.
-        let clip_chain_id = match stacking_context.clip_id {
+        let mut clip_chain_id = match stacking_context.clip_id {
             ClipId::INVALID => None,
             clip_id => Some(self.clip_chain_id(clip_id)),
         };
         let spatial_id = self.spatial_id(stacking_context.scroll_tree_node_id);
+
+        if let StackingContextFragments::Fragment(fragment) = &stacking_context.fragment &&
+            fragment.style().has_mask_image()
+        {
+            clip_chain_id = self.add_clip_chain_for_mask(
+                &BuilderForBoxFragment::new(
+                    &fragment.with_style(),
+                    stacking_context.containing_block_origin,
+                ),
+                spatial_id,
+                clip_chain_id,
+            );
+        }
 
         self.wr().push_stacking_context(
             spatial_id,

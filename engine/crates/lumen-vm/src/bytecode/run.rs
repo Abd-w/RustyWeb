@@ -759,7 +759,7 @@ fn dispatch_loop<L: Lang>(
                         let want: i32 = $want;
                         save!(pc!());
                         loop {
-                            match L::callee(&*th.stack.as_ptr().add(func)) {
+                            match lang.callee_in(&*th.stack.as_ptr().add(func)) {
                                 Callee::Closure(c) => {
                                     let c = c as *const Closure<L>;
                                     if L::CALL_FEEDBACK {

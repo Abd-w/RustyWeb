@@ -12743,3 +12743,37 @@ fn compiled_number_appends_leave_their_operands_readable() {
     })()"#;
     same_when_hot(src);
 }
+
+#[test]
+fn direct_calls_stay_in_the_callees_realm() {
+    // Hot enough for native code, with call sites that see functions of both realms.
+    assert_eq!(
+        run("const other = $262.createRealm().global;
+            other.eval(`function mk() { return [] }
+                function fail() { null.x }
+                function call(f) { return f() }
+                function P() { this.a = 1 }
+                function loop(f, n) { let r; for (let i = 0; i < n; i++) r = f(); return r }
+                class Base {}
+                globalThis.Derived = class extends Base { constructor() { return 1 } };`);
+            function mk() { return [] }
+            const errors = new Set();
+            const t = (ok, name) => { if (!ok) errors.add(name) };
+            const thrown = f => { try { f() } catch (e) { return e } };
+            for (let i = 0; i < 3000; i++) {
+                t(mk() instanceof Array, 'own');
+                t(other.mk() instanceof other.Array, 'foreign');
+                t(other.call(mk) instanceof Array, 'callback');
+                t(other.call(other.mk) instanceof other.Array, 'foreign callback');
+                t(new other.P() instanceof other.P, 'construct');
+                t(thrown(() => other.fail()) instanceof other.TypeError, 'error');
+                t(thrown(() => new other.Derived()) instanceof TypeError, 'derived constructor');
+            }
+            t(other.loop(mk, 5000) instanceof Array, 'loop');
+            t(other.loop(other.mk, 5000) instanceof other.Array, 'foreign loop');
+            other.P.prototype = 1;
+            t(Object.getPrototypeOf(new other.P()) === other.Object.prototype, 'fallback prototype');
+            [...errors].join()"),
+        ""
+    );
+}

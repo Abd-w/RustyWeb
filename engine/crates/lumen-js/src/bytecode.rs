@@ -1419,7 +1419,7 @@ pub(crate) fn inline_callee(i: &Interp, callee: &Value) -> Option<InlineCallee> 
         || f.is_async
         || i.depth >= i.depth_limit
         || matches!(i.tier, Tier::Interp)
-        || i.multi_realm()
+        || i.foreign_env(&u.env)
     {
         return None;
     }
@@ -1485,7 +1485,7 @@ pub(crate) fn is_inline_ctor(i: &Interp, callee: &Value) -> bool {
         || f.is_async
         || i.depth >= i.depth_limit
         || matches!(i.tier, Tier::Interp)
-        || i.multi_realm()
+        || i.foreign_env(&u.env)
     {
         return false;
     }

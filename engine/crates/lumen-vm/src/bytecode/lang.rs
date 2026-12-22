@@ -485,6 +485,12 @@ pub trait Lang: Sized + 'static {
     /// What kind of function `v` is. The closure must live in a heap object `v` keeps alive (the
     /// loop holds the reference while the value sits in a stack slot that may move).
     fn callee(v: &Self::Value) -> Callee<'_, Self>;
+    /// [`Lang::callee`] for a value about to be called. A language whose answer depends on its
+    /// state overrides this one; `callee` may then only answer with a closure this would too.
+    #[inline(always)]
+    fn callee_in<'a>(&self, v: &'a Self::Value) -> Callee<'a, Self> {
+        Self::callee(v)
+    }
     /// Call the native at `call.func`: read the arguments with [`Thread::args`], push the
     /// results with [`Thread::push`].
     fn call_native(&mut self, th: &mut Thread<Self>, call: NativeCall) -> Result<NativeRet, Self::Value>;

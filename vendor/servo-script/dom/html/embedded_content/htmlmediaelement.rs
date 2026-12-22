@@ -55,10 +55,9 @@ use crate::dom::bindings::codegen::Bindings::TextTrackBinding::{
     TextTrackKind, TextTrackMethods, TextTrackMode,
 };
 use crate::dom::bindings::codegen::Bindings::TextTrackCueBinding::TextTrackCueMethods;
-use crate::dom::bindings::codegen::Bindings::URLBinding::URLMethods;
 use crate::dom::bindings::codegen::Bindings::WindowBinding::Window_Binding::WindowMethods;
 use crate::dom::bindings::codegen::UnionTypes::{
-    MediaStreamOrBlob, VideoTrackOrAudioTrackOrTextTrack,
+    MediaStreamOrMediaSourceOrBlob, VideoTrackOrAudioTrackOrTextTrack,
 };
 use crate::dom::bindings::error::{Error, ErrorResult, Fallible};
 use crate::dom::bindings::inheritance::Castable;
@@ -86,6 +85,7 @@ use crate::dom::html::htmlvideoelement::HTMLVideoElement;
 use crate::dom::mediaerror::MediaError;
 use crate::dom::mediafragmentparser::MediaFragmentParser;
 use crate::dom::medialist::MediaList;
+use crate::dom::mediasource::MediaSource;
 use crate::dom::mediastream::MediaStream;
 use crate::dom::node::virtualmethods::VirtualMethods;
 use crate::dom::node::{Node, NodeDamage, NodeTraits, UnbindContext};
@@ -113,6 +113,8 @@ use crate::realms::enter_auto_realm;
 use crate::runtime::job_queue::MicrotaskRunnable;
 use crate::url::ensure_blob_referenced_by_url_is_kept_alive;
 
+mod media_source;
+
 /// A CSS file to style the media controls.
 static MEDIA_CONTROL_CSS: &str = include_str!("../../../resources/media-controls.css");
 
@@ -128,14 +130,18 @@ const SEEK_POSITION_THRESHOLD: f64 = 0.5;
 #[derive(JSTraceable, MallocSizeOf)]
 enum SrcObject {
     MediaStream(Dom<MediaStream>),
+    MediaSource(Dom<MediaSource>),
     Blob(Dom<Blob>),
 }
 
-impl From<MediaStreamOrBlob> for SrcObject {
-    fn from(src_object: MediaStreamOrBlob) -> SrcObject {
+impl From<MediaStreamOrMediaSourceOrBlob> for SrcObject {
+    fn from(src_object: MediaStreamOrMediaSourceOrBlob) -> SrcObject {
         match src_object {
-            MediaStreamOrBlob::Blob(blob) => SrcObject::Blob(Dom::from_ref(&*blob)),
-            MediaStreamOrBlob::MediaStream(stream) => {
+            MediaStreamOrMediaSourceOrBlob::Blob(blob) => SrcObject::Blob(Dom::from_ref(&*blob)),
+            MediaStreamOrMediaSourceOrBlob::MediaSource(media_source) => {
+                SrcObject::MediaSource(Dom::from_ref(&*media_source))
+            },
+            MediaStreamOrMediaSourceOrBlob::MediaStream(stream) => {
                 SrcObject::MediaStream(Dom::from_ref(&*stream))
             },
         }
@@ -188,6 +194,10 @@ pub(crate) struct HTMLMediaElement {
     ready_state: Cell<ReadyState>,
     /// <https://html.spec.whatwg.org/multipage/#dom-media-srcobject>
     src_object: DomRefCell<Option<SrcObject>>,
+    /// The `MediaSource` that this element is attached to.
+    media_source: MutNullableDom<MediaSource>,
+    /// The `MediaSource` that the URL in the `src` attribute stood for when it was set.
+    media_source_from_url: MutNullableDom<MediaSource>,
     /// <https://html.spec.whatwg.org/multipage/#dom-media-currentsrc>
     #[no_trace]
     current_src: AtomicRefCell<String>,
@@ -411,6 +421,8 @@ impl HTMLMediaElement {
             network_state: Cell::new(NetworkState::Empty),
             ready_state: Cell::new(ReadyState::HaveNothing),
             src_object: Default::default(),
+            media_source: Default::default(),
+            media_source_from_url: Default::default(),
             current_src: Default::default(),
             generation_id: Cell::new(0),
             fired_loadeddata_event: Cell::new(false),
@@ -498,6 +510,7 @@ impl HTMLMediaElement {
                 }
             }
         } else if is_playing &&
+            !self.is_potentially_playing() &&
             let Some(ref player) = *self.player.borrow() &&
             let Err(error) = player.lock().unwrap().pause()
         {
@@ -553,6 +566,7 @@ impl HTMLMediaElement {
         if let Some(ref mut current_fetch_context) = *self.current_fetch_context.borrow_mut() {
             current_fetch_context.cancel(CancelReason::Abort);
         }
+        self.detach_media_source();
         self.reset_media_player(no_gc);
     }
 
@@ -1080,7 +1094,7 @@ impl HTMLMediaElement {
                 // > to fire an event named waiting at the element.
                 if was_potentially_playing &&
                     !self.ended_playback(LoopCondition::Included) &&
-                    !self.error.get().is_none() &&
+                    self.error.get().is_none() &&
                     !self.is_paused_for_user_interaction() &&
                     !self.is_paused_for_in_band_content()
                 {
@@ -1375,6 +1389,7 @@ impl HTMLMediaElement {
         }
 
         // Reset the media player before loading the next source child.
+        self.detach_media_source();
         self.reset_media_player(cx.no_gc());
 
         self.current_source_child.set(Some(source));
@@ -1633,6 +1648,15 @@ impl HTMLMediaElement {
         // Unapplicable, the `resource` variable already conveys which mode
         // is in use.
 
+        // <https://w3c.github.io/media-source/#mediasource-attach>
+        // > If the resource fetch algorithm was invoked with a media provider object that is a
+        // > MediaSource object, or a URL record whose object is a MediaSource object, then attach
+        // > it, and ignore the preload attribute.
+        if let Some(media_source) = self.media_source_for_resource(&resource) {
+            self.attach_media_source(cx, &media_source);
+            return;
+        }
+
         // Step 3.
         // FIXME(nox): Remove all media-resource-specific text tracks.
 
@@ -1689,11 +1713,13 @@ impl HTMLMediaElement {
                 if let Some(ref src_object) = *self.src_object.borrow() {
                     match src_object {
                         SrcObject::Blob(blob) => {
-                            let blob_url = URL::CreateObjectURL(&self.global(), blob);
+                            let blob_url = URL::create_object_url_for_blob(&self.global(), blob);
                             *self.blob_url.borrow_mut() =
                                 Some(ServoUrl::parse(&blob_url.str()).expect("infallible"));
                             self.fetch_request(cx, None, None);
                         },
+                        // Attached above.
+                        SrcObject::MediaSource(_) => {},
                         SrcObject::MediaStream(stream) => {
                             let tracks = &*stream.get_tracks();
                             for (pos, track) in tracks.iter().enumerate() {
@@ -1754,13 +1780,15 @@ impl HTMLMediaElement {
                     // Step 4. Set the element's show poster flag to true.
                     this.show_poster.set(true);
 
-                    // Step 5. Fire an event named error at the media element.
-                    this.upcast::<EventTarget>().fire_event(cx, atom!("error"));
-
+                    // Before the event, because a page can load something else when it gets it, which makes
+                    // a new player.
                     if let Some(ref player) = *this.player.borrow()
                         && let Err(error) = player.lock().unwrap().stop() {
                             error!("Could not stop player: {error:?}");
                         }
+
+                    // Step 5. Fire an event named error at the media element.
+                    this.upcast::<EventTarget>().fire_event(cx, atom!("error"));
 
                     // Step 6. Reject pending play promises with promises and a "NotSupportedError"
                     // DOMException.
@@ -1866,8 +1894,9 @@ impl HTMLMediaElement {
                 current_fetch_context.cancel(CancelReason::Abort);
             }
 
-            // TODO Step 7.3. If the media element's assigned media provider object is a MediaSource
+            // Step 7.3. If the media element's assigned media provider object is a MediaSource
             // object, then detach it.
+            self.detach_media_source();
 
             // Step 7.4. Forget the media element's media-resource-specific tracks.
             self.AudioTracks(cx).clear();
@@ -2189,6 +2218,10 @@ impl HTMLMediaElement {
 
         self.current_seek_position.set(time);
 
+        // With a `MediaSource`, the data for the new position can be missing, which changes the
+        // readyState.
+        self.queue_media_source_data_changed();
+
         // Step 12. Wait until the user agent has established whether or not the media data for the
         // new playback position is available, and, if it is, until it has decoded enough data to
         // play back that position.
@@ -2506,7 +2539,7 @@ impl HTMLMediaElement {
 
     fn playback_end(&self, cx: &mut JSContext) {
         // Abort the following steps of the end of playback if seeking is in progress.
-        if self.seeking.get() {
+        if self.seeking.get() || !self.media_source_playback_end() {
             return;
         }
 
@@ -2782,8 +2815,10 @@ impl HTMLMediaElement {
     }
 
     fn playback_duration_changed(&self, duration: Option<Duration>) {
-        let duration = duration.map_or(f64::INFINITY, |duration| duration.as_secs_f64());
+        self.change_duration(duration.map_or(f64::INFINITY, |duration| duration.as_secs_f64()));
+    }
 
+    fn change_duration(&self, duration: f64) {
         if self.duration.get() == duration {
             return;
         }
@@ -2910,6 +2945,7 @@ impl HTMLMediaElement {
         // > then the user agent must wait for the steps to complete, and then must immediately rerun the steps.
         // > These steps are thus run as often as possible or needed.
         self.time_marches_on(cx, PlaybackPositionWasMoved::NormalPlayback);
+        self.update_media_source_ready_state(cx, /* stalled */ false);
 
         let media_position_state =
             MediaPositionState::new(self.duration.get(), self.playback_rate.get(), position);
@@ -2923,12 +2959,18 @@ impl HTMLMediaElement {
         );
     }
 
-    fn playback_seek_done(&self, cx: &JSContext, position: f64) {
+    fn playback_seek_done(&self, cx: &mut JSContext, position: f64) {
         // If the seek was initiated by script or by the user agent itself continue with the
         // following steps, otherwise abort.
         let delta = (position - self.current_seek_position.get()).abs();
         if !self.seeking.get() || delta > SEEK_POSITION_THRESHOLD {
             return;
+        }
+
+        // There is data at the new position. This matters after the end of the media, which set the
+        // readyState to HAVE_CURRENT_DATA. With a `MediaSource`, the buffered data decides.
+        if self.ready_state.get() == ReadyState::HaveCurrentData && !self.has_media_source() {
+            self.change_ready_state(cx, ReadyState::HaveEnoughData);
         }
 
         // <https://html.spec.whatwg.org/multipage/#dom-media-seek>
@@ -2946,17 +2988,18 @@ impl HTMLMediaElement {
         match *state {
             PlaybackState::Paused => {
                 media_session_playback_state = MediaSessionPlaybackState::Paused;
-                if self.ready_state.get() == ReadyState::HaveMetadata {
+                if self.ready_state.get() == ReadyState::HaveMetadata && !self.has_media_source() {
                     self.change_ready_state(cx, ReadyState::HaveEnoughData);
                 }
             },
             PlaybackState::Playing => {
                 media_session_playback_state = MediaSessionPlaybackState::Playing;
-                if self.ready_state.get() == ReadyState::HaveMetadata {
+                if self.ready_state.get() == ReadyState::HaveMetadata && !self.has_media_source() {
                     self.change_ready_state(cx, ReadyState::HaveEnoughData);
                 }
             },
             PlaybackState::Buffering => {
+                self.update_media_source_ready_state(cx, /* stalled */ true);
                 // Do not send the media session playback state change event
                 // in this case as a None_ state is expected to clean up the
                 // session.
@@ -2976,7 +3019,11 @@ impl HTMLMediaElement {
 
     fn seekable(&self) -> TimeRangesContainer {
         let mut seekable = TimeRangesContainer::default();
-        if let Some(ref player) = *self.player.borrow() {
+        if let Some(media_source) = self.media_source.get() {
+            if let Some(range) = media_source.seekable() {
+                let _ = seekable.add(range.start, range.end);
+            }
+        } else if let Some(ref player) = *self.player.borrow() {
             let ranges = player.lock().unwrap().seekable();
             for range in ranges {
                 let _ = seekable.add(range.start, range.end);
@@ -3359,19 +3406,24 @@ impl HTMLMediaElementMethods<crate::DomTypeHolder> for HTMLMediaElement {
     }
 
     /// <https://html.spec.whatwg.org/multipage/#dom-media-srcobject>
-    fn GetSrcObject(&self) -> Option<MediaStreamOrBlob> {
+    fn GetSrcObject(&self) -> Option<MediaStreamOrMediaSourceOrBlob> {
         (*self.src_object.borrow())
             .as_ref()
             .map(|src_object| match src_object {
-                SrcObject::Blob(blob) => MediaStreamOrBlob::Blob(DomRoot::from_ref(blob)),
+                SrcObject::Blob(blob) => {
+                    MediaStreamOrMediaSourceOrBlob::Blob(DomRoot::from_ref(blob))
+                },
+                SrcObject::MediaSource(media_source) => {
+                    MediaStreamOrMediaSourceOrBlob::MediaSource(DomRoot::from_ref(media_source))
+                },
                 SrcObject::MediaStream(stream) => {
-                    MediaStreamOrBlob::MediaStream(DomRoot::from_ref(stream))
+                    MediaStreamOrMediaSourceOrBlob::MediaStream(DomRoot::from_ref(stream))
                 },
             })
     }
 
     /// <https://html.spec.whatwg.org/multipage/#dom-media-srcobject>
-    fn SetSrcObject(&self, cx: &mut JSContext, value: Option<MediaStreamOrBlob>) {
+    fn SetSrcObject(&self, cx: &mut JSContext, value: Option<MediaStreamOrMediaSourceOrBlob>) {
         *self.src_object.borrow_mut() = value.map(|value| value.into());
         self.media_element_load_algorithm(cx);
     }
@@ -3595,7 +3647,11 @@ impl HTMLMediaElementMethods<crate::DomTypeHolder> for HTMLMediaElement {
     /// <https://html.spec.whatwg.org/multipage/#dom-media-buffered>
     fn Buffered(&self, cx: &mut JSContext) -> DomRoot<TimeRanges> {
         let mut buffered = TimeRangesContainer::default();
-        if let Some(ref player) = *self.player.borrow() {
+        if let Some(media_source) = self.media_source.get() {
+            for range in media_source.buffered() {
+                let _ = buffered.add(range.start, range.end);
+            }
+        } else if let Some(ref player) = *self.player.borrow() {
             let ranges = player.lock().unwrap().buffered();
             for range in ranges {
                 let _ = buffered.add(range.start, range.end);
@@ -3729,6 +3785,7 @@ impl VirtualMethods for HTMLMediaElement {
                 // the media element's media element load algorithm (Removing the src attribute does
                 // not do this, even if there are source elements present).
                 if !mutation.is_removal() {
+                    self.resolve_media_source_url(attr);
                     self.media_element_load_algorithm(cx);
                 }
             },
@@ -4396,6 +4453,9 @@ impl HTMLMediaElementEventHandler {
         }
 
         match event {
+            // With a `MediaSource`, these come from the source buffers.
+            PlayerEvent::DurationChanged(_) | PlayerEvent::MetadataUpdated(_)
+                if element.has_media_source() => {},
             PlayerEvent::DurationChanged(duration) => element.playback_duration_changed(duration),
             PlayerEvent::EndOfStream => element.playback_end(cx),
             PlayerEvent::EnoughData => element.playback_enough_data(),

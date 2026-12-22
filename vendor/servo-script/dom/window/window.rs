@@ -316,6 +316,7 @@ pub(crate) struct Window {
     layout: RefCell<Box<dyn Layout>>,
     navigator: MutNullableDom<Navigator>,
     crypto: MutNullableDom<crate::dom::crypto::Crypto>,
+    media_source_urls: crate::dom::mediasource::MediaSourceUrlStore,
     #[no_trace]
     image_cache_sender: Sender<ImageCacheResponseMessage>,
     window_proxy: MutNullableDom<WindowProxy>,
@@ -525,6 +526,11 @@ pub(crate) struct Window {
 }
 
 impl Window {
+    /// The `MediaSource` objects that have an object URL.
+    pub(crate) fn media_source_urls(&self) -> &crate::dom::mediasource::MediaSourceUrlStore {
+        &self.media_source_urls
+    }
+
     pub(crate) fn script_thread(&self) -> Rc<ScriptThread> {
         Weak::upgrade(&self.weak_script_thread)
             .expect("Weak reference should always be upgradable when a ScriptThread is running")
@@ -4265,6 +4271,7 @@ impl Window {
             image_cache_sender,
             navigator: Default::default(),
             crypto: Default::default(),
+            media_source_urls: Default::default(),
             location: Default::default(),
             window_proxy: Default::default(),
             document: Default::default(),

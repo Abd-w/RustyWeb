@@ -3,6 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 use std::ops::Range;
+use std::sync::Arc;
 use std::time::Duration;
 
 extern crate servo_media_streams as streams;
@@ -10,6 +11,7 @@ extern crate servo_media_traits;
 
 pub mod audio;
 pub mod context;
+pub mod media_source;
 pub mod metadata;
 pub mod video;
 
@@ -133,4 +135,20 @@ pub trait Player: Send + MediaInstance + MallocSizeOf {
     fn render_use_gl(&self) -> bool;
     fn set_audio_track(&self, stream_index: i32, enabled: bool) -> Result<(), PlayerError>;
     fn set_video_track(&self, stream_index: i32, enabled: bool) -> Result<(), PlayerError>;
+    /// Make the player get its data from Media Source Extensions instead of `push_data` or
+    /// `set_stream`, and return the place where scripts put this data.
+    /// This is called at most once, right after the player was created. The player:
+    /// - does not send `MetadataUpdated`, `DurationChanged`, `NeedData`, `EnoughData` or
+    ///   `SeekData`, or they are ignored: the media element takes the metadata and the duration
+    ///   from the returned object, right after each append;
+    /// - sends `StateChanged(Buffering)` when it has to stop because of missing data, and may go on
+    ///   by itself when the data arrives. The media element can call `pause` and `play` in between;
+    /// - sends `SeekDone` only when it can show the new position, which can be a long time after
+    ///   `seek` if the data for it is not there yet;
+    /// - sends `EndOfStream` only after `MediaSourceBackend::end_of_stream`.
+    fn media_source(&self) -> Result<Arc<dyn media_source::MediaSourceBackend>, PlayerError> {
+        Err(PlayerError::Backend(
+            "Media Source Extensions are not supported".to_owned(),
+        ))
+    }
 }

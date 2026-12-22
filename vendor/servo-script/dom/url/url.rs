@@ -22,7 +22,9 @@ use url::Url;
 use uuid::Uuid;
 
 use crate::dom::bindings::codegen::Bindings::URLBinding::URLMethods;
+use crate::dom::bindings::codegen::UnionTypes::BlobOrMediaSource;
 use crate::dom::bindings::error::{Error, ErrorResult, Fallible};
+use crate::dom::bindings::inheritance::Castable;
 use crate::dom::bindings::reflector::DomGlobal;
 use crate::dom::bindings::root::{DomRoot, MutNullableDom};
 use crate::dom::bindings::str::{DOMString, USVString};
@@ -30,6 +32,7 @@ use crate::dom::blob::Blob;
 use crate::dom::globalscope::GlobalScope;
 use crate::dom::url::urlhelper::UrlHelper;
 use crate::dom::url::urlsearchparams::URLSearchParams;
+use crate::dom::window::Window;
 
 /// <https://url.spec.whatwg.org/#url>
 #[dom_struct]
@@ -117,6 +120,16 @@ impl URL {
         // Step 10. Return result.
         result
     }
+
+    pub(crate) fn create_object_url_for_blob(global: &GlobalScope, blob: &Blob) -> DOMString {
+        // XXX: Second field is an unicode-serialized Origin, it is a temporary workaround
+        //      and should not be trusted. See issue https://github.com/servo/servo/issues/11722
+        let origin = global.origin();
+
+        let id = blob.get_blob_url_id();
+
+        DOMString::from(URL::unicode_serialization_blob_url(origin.immutable(), &id))
+    }
 }
 
 impl URLMethods<crate::DomTypeHolder> for URL {
@@ -193,14 +206,18 @@ impl URLMethods<crate::DomTypeHolder> for URL {
     }
 
     /// <https://w3c.github.io/FileAPI/#dfn-createObjectURL>
-    fn CreateObjectURL(global: &GlobalScope, blob: &Blob) -> DOMString {
-        // XXX: Second field is an unicode-serialized Origin, it is a temporary workaround
-        //      and should not be trusted. See issue https://github.com/servo/servo/issues/11722
-        let origin = global.origin();
-
-        let id = blob.get_blob_url_id();
-
-        DOMString::from(URL::unicode_serialization_blob_url(origin.immutable(), &id))
+    fn CreateObjectURL(global: &GlobalScope, object: BlobOrMediaSource) -> DOMString {
+        match object {
+            BlobOrMediaSource::Blob(blob) => URL::create_object_url_for_blob(global, &blob),
+            // A `MediaSource` cannot leave the script thread, so its entry is kept by the window.
+            BlobOrMediaSource::MediaSource(media_source) => {
+                let id = global.as_window().media_source_urls().add(&media_source);
+                DOMString::from(URL::unicode_serialization_blob_url(
+                    global.origin().immutable(),
+                    &id,
+                ))
+            },
+        }
     }
 
     /// <https://w3c.github.io/FileAPI/#dfn-revokeObjectURL>
@@ -214,6 +231,13 @@ impl URLMethods<crate::DomTypeHolder> for URL {
             url.fragment().is_none() &&
             let Ok(id) = parse_blob_url(&url)
         {
+            if global
+                .downcast::<Window>()
+                .is_some_and(|window| window.media_source_urls().remove(&id))
+            {
+                return;
+            }
+
             let resource_threads = global.resource_threads();
             let (tx, rx) = generic_channel::channel(global.time_profiler_chan().clone()).unwrap();
             let msg = FileManagerThreadMsg::RevokeBlobURL(id, origin, tx);

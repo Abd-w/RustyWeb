@@ -310,12 +310,12 @@ impl<L: Lang> Tr<'_, '_, L> {
 // SAFETY: the JIT frame and fixed call slot are live. The weak target only
 // identifies the prototype and is never dereferenced.
 unsafe extern "C" fn ready<L: Lang>(frame: *mut Frame<L>, slot: u32, target: *const Proto<L>, generation: u32) -> u32 {
-    let th = &*(*(*frame).interp).th;
+    let (lang, th) = (&*(*(*frame).interp).lang, &*(*(*frame).interp).th);
     if th.attention != 0 || th.frames.len() + 1 >= th.limit as usize || (L::SAFEPOINTS && th.entry_budget <= 1) {
         return 0;
     }
     let func = th.frames.last().unwrap_unchecked().base as usize + slot as usize;
-    let Callee::Closure(c) = L::callee(&th.stack[func]) else { return 0 };
+    let Callee::Closure(c) = lang.callee_in(&th.stack[func]) else { return 0 };
     (std::ptr::eq(Rc::as_ptr(&c.proto), target)
         && c.proto.tier.generation.get() == generation && !c.proto.debug.locked()) as u32
 }

@@ -17,6 +17,7 @@ mod lang;
 mod translate;
 
 use std::rc::Rc;
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering::Relaxed};
 
 use lumen_vm::bytecode::{call_closure, call_closure_with, Closure, FrameEntry};
 
@@ -85,30 +86,79 @@ impl Drop for Frame {
     }
 }
 
-thread_local! {
-    /// Direct calls are off: a second realm exists (calls may switch realms).
-    static NO_DIRECT: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+/// Some interpreter of the process has had a second realm: [`Lang::callee`], which cannot see
+/// which realm is active, then resolves nothing (see `JsLang::callee_in`).
+///
+/// [`Lang::callee`]: lumen_vm::bytecode::Lang::callee
+static MULTI_REALM: AtomicBool = AtomicBool::new(false);
+
+pub(super) fn any_multi_realm() -> bool {
+    MULTI_REALM.load(Relaxed)
 }
 
-/// A realm was registered (`live` realms now): from the second one on, JS calls on this thread take the engine's call path.
-pub(crate) fn realms_changed(live: usize) {
-    if live > 1 {
-        NO_DIRECT.with(|c| c.set(true));
-        invalidate_direct();
-        ANY_NO_DIRECT.store(true, std::sync::atomic::Ordering::Relaxed);
+/// The next call epoch. Every epoch is new, so call sites bound under another one rebind.
+static NEXT_EPOCH: AtomicU32 = AtomicU32::new(1);
+/// Bumped by [`invalidate_direct`]: the epochs interpreters keep for their realms are then stale.
+static EPOCH_GENERATION: AtomicU32 = AtomicU32::new(0);
+/// The epoch counter of every interpreter. Native code holds their addresses, so they are never freed.
+static EPOCHS: std::sync::Mutex<Vec<&'static AtomicU32>> = std::sync::Mutex::new(Vec::new());
+
+fn new_epoch() -> u32 {
+    NEXT_EPOCH.fetch_add(1, Relaxed)
+}
+
+/// [`direct_closure`] may answer differently for a function it resolved: native call sites
+/// resolve again.
+pub(crate) fn invalidate_direct() {
+    EPOCH_GENERATION.fetch_add(1, Relaxed);
+    for e in EPOCHS.lock().unwrap_or_else(|e| e.into_inner()).iter() {
+        e.store(new_epoch(), Relaxed);
     }
 }
 
-/// Bumped whenever [`direct_closure`] may answer differently for a function it resolved
-/// (`Lang::jit_call_epoch`: native call sites then resolve again).
-static CALL_EPOCH: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
-
-pub(crate) fn invalidate_direct() {
-    CALL_EPOCH.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+/// An interpreter's call epoch (`Lang::jit_call_epoch`), which names its active realm: a call
+/// site bound while one realm was active holds again whenever that realm is.
+///
+/// Realms are told apart by the address of their global scope. A site only binds functions whose
+/// scope chain ends in the active realm's global scope, and keeps them alive, so while a site is
+/// bound under an epoch the address cannot come to name another realm.
+struct CallEpoch {
+    now: &'static AtomicU32,
+    /// The epochs of the realms that were active since `generation`.
+    realms: std::collections::HashMap<usize, u32>,
+    generation: u32,
 }
 
-pub(super) fn call_epoch() -> *const u32 {
-    CALL_EPOCH.as_ptr()
+impl Default for CallEpoch {
+    fn default() -> CallEpoch {
+        let now: &'static AtomicU32 = Box::leak(Box::new(AtomicU32::new(new_epoch())));
+        EPOCHS.lock().unwrap_or_else(|e| e.into_inner()).push(now);
+        CallEpoch {
+            now,
+            realms: Default::default(),
+            generation: EPOCH_GENERATION.load(Relaxed),
+        }
+    }
+}
+
+impl CallEpoch {
+    fn switch(&mut self, from: usize, to: usize) {
+        if from == to {
+            return;
+        }
+        let generation = EPOCH_GENERATION.load(Relaxed);
+        if self.generation != generation {
+            self.generation = generation;
+            self.realms.clear();
+        }
+        self.realms.insert(from, self.now.load(Relaxed));
+        self.now.store(*self.realms.entry(to).or_insert_with(new_epoch), Relaxed);
+    }
+
+    fn renew(&mut self) {
+        self.realms.clear();
+        self.now.store(new_epoch(), Relaxed);
+    }
 }
 
 /// The interpreter's shared-loop state.
@@ -128,9 +178,30 @@ pub(crate) struct State {
     construct_next: bool,
     /// The debugger attached to JS on the shared loop (`debugger;` stops in it).
     pub(crate) debug: lumen_vm::bytecode::debug::DebugSlot<JsLang>,
+    epoch: CallEpoch,
 }
 
 impl State {
+    /// A realm was registered (`live` realms now). With the second one, functions of another
+    /// realm than the active one stop being entered directly, so what is bound is dropped.
+    pub(crate) fn realms_changed(&mut self, live: usize) {
+        if live > 1 {
+            MULTI_REALM.store(true, Relaxed);
+        }
+        if live == 2 {
+            self.epoch.renew();
+        }
+    }
+
+    /// The active realm's global scope changes from `from` to `to`.
+    pub(crate) fn realm_switched(&mut self, from: &Env, to: &Env) {
+        self.epoch.switch(Rc::as_ptr(from) as usize, Rc::as_ptr(to) as usize);
+    }
+
+    pub(super) fn call_epoch(&self) -> *const u32 {
+        self.epoch.now.as_ptr()
+    }
+
     #[inline]
     fn push_frame(&mut self, f: Frame) {
         self.cur_env = env_bits(&f.env);
@@ -307,7 +378,8 @@ impl<I: Iterator> ExactSizeIterator for ExactLen<I> {}
 
 /// The prototype a JS call of function object `o` enters directly on the shared loop (a new
 /// frame on the caller's thread, see [`enter_direct`]): an ordinary compiled function whose
-/// chunk translated. `None`: the call takes the engine's call path (`Interp::call`).
+/// chunk translated. `None`: the call takes the engine's call path (`Interp::call`). The caller
+/// checks that `o` belongs to the active realm ([`Interp::foreign_env`]).
 #[inline]
 pub(crate) fn direct_closure(o: &crate::value::Gc) -> Option<&Closure<JsLang>> {
     let b = o.try_borrow().ok()?;
@@ -315,7 +387,7 @@ pub(crate) fn direct_closure(o: &crate::value::Gc) -> Option<&Closure<JsLang>> {
         return None;
     };
     let w = u.direct.get() as usize;
-    let c = if w != 0 && !ANY_NO_DIRECT.load(std::sync::atomic::Ordering::Relaxed) {
+    let c = if w != 0 {
         // Bit 0: the chunk may be read through `f.arguments` (direct only while nothing can).
         if w & 1 != 0 && super::reflect::enabled() {
             return None;
@@ -328,18 +400,11 @@ pub(crate) fn direct_closure(o: &crate::value::Gc) -> Option<&Closure<JsLang>> {
     Some(unsafe { &*c })
 }
 
-/// Some thread has more than one realm (see [`NO_DIRECT`]): the closures cached in function
-/// objects are not trusted.
-static ANY_NO_DIRECT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-
 /// [`direct_closure`] without the cache; caches a closure that stays valid for the function
 /// object (its chunk never changes), tagged when `f.arguments` reflection could reach it.
 #[cold]
 #[inline(never)]
 fn resolve_direct_slow(u: &crate::value::UserCallable) -> Option<*const Closure<JsLang>> {
-    if NO_DIRECT.with(|c| c.get()) {
-        return None;
-    }
     let Some(Some(chunk)) = u.func.code.get() else {
         return None;
     };
@@ -894,4 +959,42 @@ fn instance(i: &mut Interp, ctor: &crate::value::Gc, proto: Value) -> crate::val
     };
     let capacity = i.learned_construct_capacity(ctor);
     crate::value::Object::new_with_capacity(Some(proto), capacity)
+}
+
+#[cfg(test)]
+mod tests {
+    use lumen_vm::bytecode::{Callee, Lang};
+
+    use super::*;
+    use crate::Engine;
+
+    #[test]
+    fn realms_keep_their_direct_calls_and_epochs() {
+        let mut e = Engine::new();
+        let i = &mut e.interp;
+        let other = i.create_realm();
+        // A function is entered directly once it has run compiled, hence the threshold.
+        i.tier_threshold = 0;
+        let src = "function f(x) { return x } function run() { for (let i = 0; i < 100; i++) f(i) } run(); run(); f";
+        let Ok(own) = i.eval_in_realm(&Value::Obj(i.global.clone()), src) else { panic!("own realm") };
+        let Ok(foreign) = i.eval_in_realm(&other, src) else { panic!("other realm") };
+
+        let lang = JsLang::of(i);
+        assert!(matches!(lang.callee_in(&own), Callee::Closure(_)));
+        assert!(matches!(lang.callee_in(&foreign), Callee::Other));
+
+        // SAFETY: epoch counters are never freed.
+        let epoch = |i: &Interp| unsafe { *i.vm_shared.call_epoch() };
+        let first = epoch(i);
+        let home = i.snapshot_realm();
+        let Value::Obj(global) = &other else { panic!("a realm's global") };
+        let away = i.realms[&(crate::value::Gc::as_ptr(global) as usize)].snapshot_clone();
+        i.restore_realm(&away);
+        assert_ne!(epoch(i), first);
+        assert!(matches!(JsLang::of(i).callee_in(&foreign), Callee::Closure(_)));
+        i.restore_realm(&home);
+        assert_eq!(epoch(i), first);
+        invalidate_direct();
+        assert_ne!(epoch(i), first);
+    }
 }

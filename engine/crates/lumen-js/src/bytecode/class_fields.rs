@@ -89,7 +89,9 @@ fn class_ctor(
         || f.is_async
         || i.depth >= i.depth_limit
         || matches!(i.tier, super::Tier::Interp)
-        || i.multi_realm()
+        || i.foreign_env(&u.env)
+        // What a derived constructor may not return is reported in its caller's realm.
+        || i.ctor_caller_realm.is_some()
         || (!i.proxies.is_empty() && i.proxies.contains_key(&key))
         || u.env.borrow().under_with()
     {

@@ -1573,6 +1573,18 @@ impl RealmState {
     }
 }
 
+/// The outermost scope of `env`'s chain. Every hop is kept alive transitively by `env` and
+/// nothing mutates the parent links, so the walk goes by raw pointer, without a refcount
+/// round-trip per hop.
+fn scope_root(env: &Env) -> *const RefCell<Scope> {
+    let mut cur = Rc::as_ptr(env);
+    // SAFETY: see above.
+    while let Some(p) = unsafe { (*cur).borrow().parent.as_ref().map(Rc::as_ptr) } {
+        cur = p;
+    }
+    cur
+}
+
 impl Interp {
     /// Snapshot the current realm's intrinsics so they can be swapped out and back.
     pub(crate) fn snapshot_realm(&self) -> RealmState {
@@ -1604,7 +1616,7 @@ impl Interp {
         self.deferred_ns_objs.select(settings);
         self.global = r.global.clone();
         self.global_this = r.global_this.clone();
-        self.global_env = r.global_env.clone();
+        self.set_global_env(r.global_env.clone());
         self.object_proto = r.object_proto.clone();
         self.function_proto = r.function_proto.clone();
         self.array_proto = r.array_proto.clone();
@@ -1616,6 +1628,29 @@ impl Interp {
         self.eval_fn = r.eval_fn.clone();
         self.extra_protos = r.extra_protos.clone();
         self.global_proxy = r.global_proxy.clone();
+    }
+
+    fn set_global_env(&mut self, env: Env) {
+        #[cfg(feature = "compiler")]
+        self.vm_shared.realm_switched(&self.global_env, &env);
+        self.global_env = env;
+    }
+
+    /// Whether a function closing over `env` belongs to another realm than the active one, or to
+    /// none that can be told: with more than one realm, only a function whose scope chain ends
+    /// in the active global scope runs without the realm switch of `call_inner`.
+    #[inline]
+    pub(crate) fn foreign_env(&self, env: &Env) -> bool {
+        self.multi_realm() && !std::ptr::eq(scope_root(env), Rc::as_ptr(&self.global_env))
+    }
+
+    /// [`foreign_env`](Interp::foreign_env) of a function object; true for anything but a user function.
+    #[inline]
+    pub(crate) fn foreign_function(&self, o: &Gc) -> bool {
+        match o.try_borrow().as_deref() {
+            Ok(Object { call: Callable::User(u), .. }) => self.foreign_env(&u.env),
+            _ => true,
+        }
     }
 
     /// The object used for global name resolution (distinct from a published global-this proxy).
@@ -1642,7 +1677,7 @@ impl Interp {
             let main = self.snapshot_realm();
             self.realms.insert(Gc::as_ptr(&main.global) as usize, main);
             #[cfg(feature = "compiler")]
-            crate::bytecode::shared::realms_changed(self.realms.len());
+            self.vm_shared.realms_changed(self.realms.len());
         }
         let saved = self.snapshot_realm();
         let saved_iter = self.iterator_sym.clone();
@@ -1689,7 +1724,7 @@ impl Interp {
         self.modules.select(settings);
         self.deferred_ns_objs.select(settings);
         self.global_this = Value::Obj(global.clone());
-        self.global_env = new_var_scope(None);
+        self.set_global_env(new_var_scope(None));
         self.error_protos = Default::default();
         self.extra_protos = Default::default();
         self.eval_fn = None;
@@ -1732,7 +1767,7 @@ impl Interp {
         let ptr = Gc::as_ptr(&global) as usize;
         self.realms.insert(ptr, realm_state);
         #[cfg(feature = "compiler")]
-        crate::bytecode::shared::realms_changed(self.realms.len());
+        self.vm_shared.realms_changed(self.realms.len());
         self.restore_realm(&saved);
         Value::Obj(global)
     }
@@ -7187,20 +7222,7 @@ impl Interp {
     /// its prototype chain.
     pub(crate) fn callee_realm_global(&self, obj: &Gc) -> Option<usize> {
         if let Callable::User(user) = &obj.borrow().call {
-            // Walk to the scope root by raw pointer — every hop is kept alive transitively by
-            // `env` (which the callee's `call` field owns) and nothing mutates the parent links,
-            // so this skips a refcount round-trip per hop on every construct/call that asks.
-            let root = {
-                let mut cur: *const RefCell<Scope> = Rc::as_ptr(&user.env);
-                loop {
-                    let parent = unsafe { (*cur).borrow().parent.as_ref().map(Rc::as_ptr) };
-                    match parent {
-                        Some(p) => cur = p,
-                        None => break,
-                    }
-                }
-                cur
-            };
+            let root = scope_root(&user.env);
             // The overwhelmingly common case: the callee closes over THIS realm's global scope.
             if root == Rc::as_ptr(&self.global_env) {
                 return None;

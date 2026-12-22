@@ -236,7 +236,7 @@ pub(super) type HDefaults<L> = unsafe extern "C" fn(*mut <L as Lang>::Value, u32
 pub(super) unsafe extern "C" fn h_bind<L: Lang>(f: *mut Frame<L>, site: *mut super::CallCell<L>, reg: u32, pc: u32) -> *const u8 {
     let (lang, _) = parts(f);
     let v = &*(*f).slots.add(reg as usize);
-    let cl = match L::callee(v) {
+    let cl = match lang.callee_in(v) {
         Callee::Closure(c) => c as *const Closure<L>,
         _ => return std::ptr::null(),
     };
@@ -250,7 +250,16 @@ pub(super) unsafe extern "C" fn h_bind<L: Lang>(f: *mut Frame<L>, site: *mut sup
     let twin = (0..super::CALL_WAYS).map(|k| (first + k) % super::CALL_WAYS).find(|&k| {
         ways[k].key != 0 && ways[k].epoch == epoch && Rc::ptr_eq(&(*ways[k].closure).proto, &(*cl).proto)
     });
+    // Pointer-wide: on 32-bit hosts the payload's upper half is padding.
+    let word = *((v as *const L::Value as *const u8).add(crate::value::VALUE_LAYOUT.payload_offset) as *const usize) as u64;
+    // This callee, bound under an older epoch: it takes its way back, which is no new callee.
+    let own = ways.iter().position(|w| w.key == word && w.epoch != epoch);
     let way = match twin {
+        _ if own.is_some() => {
+            let k = own.unwrap_unchecked();
+            ways[k].words = lang.jit_bind(v, proto(f), pc as usize);
+            k
+        }
         Some(k) if binds as usize >= super::CALL_WAYS => {
             ways[1].rebinds = (k as u32 + 1) % super::CALL_WAYS as u32;
             lang.jit_rebind(v, &mut ways[k].words, proto(f), pc as usize);
@@ -273,8 +282,7 @@ pub(super) unsafe extern "C" fn h_bind<L: Lang>(f: *mut Frame<L>, site: *mut sup
     c.pin = v.clone();
     c.closure = cl;
     c.epoch = epoch;
-    // Pointer-wide: on 32-bit hosts the payload's upper half is padding.
-    c.key = *((v as *const L::Value as *const u8).add(crate::value::VALUE_LAYOUT.payload_offset) as *const usize) as u64;
+    c.key = word;
     cl as *const u8
 }
 

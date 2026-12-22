@@ -667,7 +667,7 @@ pub(crate) fn run_plan_on(
     let (Value::Obj(c), Value::Obj(o)) = (ctor, this) else {
         return None;
     };
-    if i.multi_realm() || !i.ordinary_get_ptr(Gc::as_ptr(o) as usize) {
+    if i.multi_realm() && i.foreign_function(c) || !i.ordinary_get_ptr(Gc::as_ptr(o) as usize) {
         return None;
     }
     let plan = plan_for(i, c)?;
@@ -733,7 +733,7 @@ pub(crate) fn planned(i: &mut Interp, callee: &Value, new_target: &Value) -> Opt
             return Some(hit);
         }
     }
-    if i.multi_realm() {
+    if i.multi_realm() && (i.foreign_function(c) || !same && i.foreign_function(nt)) {
         return None;
     }
     let epoch = crate::value::proto_epoch();
@@ -792,7 +792,7 @@ fn new_index(c: &Gc) -> usize {
 fn new_entry_hit(i: &Interp, c: &Gc) -> Option<(Rc<CtorPlan>, Gc)> {
     let e = i.new_cache.get(new_index(c))?.as_ref()?;
     if e.callee.as_ptr() != Gc::as_ptr(c)
-        || i.multi_realm()
+        || i.multi_realm() && i.foreign_function(c)
         || matches!(i.tier, super::Tier::Interp)
         || !e.plan.guards_ok()
     {

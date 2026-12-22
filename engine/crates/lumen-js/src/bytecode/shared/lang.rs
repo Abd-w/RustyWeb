@@ -481,12 +481,20 @@ impl Lang for JsLang {
 
     #[inline]
     fn callee(v: &Value) -> Callee<'_, Self> {
-        if let Value::Obj(o) = v {
-            if let Some(c) = super::direct_closure(o) {
-                return Callee::Closure(c);
-            }
+        match v {
+            Value::Obj(o) if !super::any_multi_realm() => super::direct_closure(o).map_or(Callee::Other, Callee::Closure),
+            _ => Callee::Other,
         }
-        Callee::Other
+    }
+
+    #[inline]
+    fn callee_in<'a>(&self, v: &'a Value) -> Callee<'a, Self> {
+        match v {
+            Value::Obj(o) if !self.0.multi_realm() || !self.0.foreign_function(o) => {
+                super::direct_closure(o).map_or(Callee::Other, Callee::Closure)
+            }
+            _ => Callee::Other,
+        }
     }
 
     fn call_other(&mut self, th: &mut JsThread, call: NativeCall) -> Result<CallOther, Value> {
@@ -628,7 +636,7 @@ impl Lang for JsLang {
     }
 
     fn jit_call_epoch(&self) -> *const u32 {
-        super::call_epoch()
+        self.0.vm_shared.call_epoch()
     }
 
     #[cfg(feature = "jit")]
@@ -871,7 +879,7 @@ fn elem_set_num_native(
 /// `Lang::JIT_RESOLVE`: the closure native code calls directly for the value at `v`.
 unsafe extern "C" fn resolve_direct(v: *const u8) -> *const u8 {
     match &*(v as *const Value) {
-        Value::Obj(o) => super::direct_closure(o).map_or(std::ptr::null(), |c| c as *const _ as *const u8),
+        Value::Obj(o) if !super::any_multi_realm() => super::direct_closure(o).map_or(std::ptr::null(), |c| c as *const _ as *const u8),
         _ => std::ptr::null(),
     }
 }

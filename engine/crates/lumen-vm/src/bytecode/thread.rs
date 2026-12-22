@@ -560,7 +560,7 @@ fn invoke<L: Lang>(lang: &mut L, th: &mut Thread<L>, func: usize, mut nargs: usi
         Err(e)
     };
     loop {
-        match L::callee(&th.stack[func]) {
+        match lang.callee_in(&th.stack[func]) {
             Callee::Closure(c) => {
                 let c = c as *const Closure<L>;
                 if depth_ceiling(th.frames.len() as u32, th.max_depth).is_none() {
@@ -618,7 +618,7 @@ pub(super) fn call_at<L: Lang>(
     want: i32,
 ) -> Result<(), (L::Value, bool)> {
     loop {
-        match L::callee(&th.stack[func]) {
+        match lang.callee_in(&th.stack[func]) {
             Callee::Closure(c) => {
                 let c = c as *const Closure<L>;
                 // SAFETY: slot `func` holds the closure.

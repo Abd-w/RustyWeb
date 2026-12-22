@@ -328,7 +328,7 @@ impl Interp {
         state.collectable = true;
         self.realms.insert(gptr, state);
         #[cfg(feature = "compiler")]
-        crate::bytecode::shared::realms_changed(self.realms.len());
+        self.vm_shared.realms_changed(self.realms.len());
         self.restore_realm(&saved);
         Ok(proxy)
     }

@@ -540,7 +540,7 @@ impl Interp {
                 }
                 self.realms.insert(key, snapshot);
                 #[cfg(feature = "compiler")]
-                crate::bytecode::shared::realms_changed(self.realms.len());
+                self.vm_shared.realms_changed(self.realms.len());
             }
         }
         RealmHandle { owner, global, key }
@@ -657,10 +657,10 @@ impl Interp {
         target.collectable = false;
         self.realms.insert(previous.key, old);
         #[cfg(feature = "compiler")]
-        crate::bytecode::shared::realms_changed(self.realms.len());
+        self.vm_shared.realms_changed(self.realms.len());
         self.realms.insert(realm.key, target.snapshot_clone());
         #[cfg(feature = "compiler")]
-        crate::bytecode::shared::realms_changed(self.realms.len());
+        self.vm_shared.realms_changed(self.realms.len());
         self.restore_realm(&target);
         Ok(previous)
     }
@@ -701,7 +701,7 @@ impl Interp {
             }
             self.realms.insert(current_key, snapshot);
             #[cfg(feature = "compiler")]
-            crate::bytecode::shared::realms_changed(self.realms.len());
+            self.vm_shared.realms_changed(self.realms.len());
         }
 
         let target = self

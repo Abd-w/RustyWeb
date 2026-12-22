@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Media Source Extensions: playback</title>
+<!--
+Plays MP4 and then WebM from ../fixtures/mse/, which are appended in small pieces with pauses, and logs all events.
+Serve the folder above this one: python3 -m http.server -d media/tests, then open /pages/mse.html
+?muted starts without sound, ?slow appends too slowly, so that playback has to wait for data.
+-->
+<style>
+  video { width: 320px; border: 1px solid gray }
+  pre { font: 12px monospace }
+</style>
+<div id="players"></div>
+<pre id="log"></pre>
+<script>
+const start = performance.now();
+function log(...parts) {
+  const line = `${((performance.now() - start) / 1000).toFixed(3)} ${parts.join(" ")}`;
+  document.getElementById("log").append(line + "\n");
+  console.log(line);
+}
+
+function watch(name, target, events) {
+  for (const event of events)
+    target.addEventListener(event, () => log(name, event, name.endsWith("video") ? state(target) : ""));
+}
+
+function ranges(list) {
+  let text = "";
+  for (let i = 0; i < list.length; i++)
+    text += `[${list.start(i).toFixed(2)}-${list.end(i).toFixed(2)}]`;
+  return text || "[]";
+}
+
+function state(video) {
+  return `t=${video.currentTime.toFixed(2)} ready=${video.readyState} buffered=${ranges(video.buffered)}`
+    + (video.error ? ` error=${video.error.code}` : "");
+}
+
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+const once = (target, event) => new Promise(resolve => target.addEventListener(event, resolve, { once: true }));
+
+async function appendInPieces(buffer, url, size, pause) {
+  const data = await (await fetch(url)).arrayBuffer();
+  for (let offset = 0; offset < data.byteLength; offset += size) {
+    buffer.appendBuffer(new Uint8Array(data, offset, Math.min(size, data.byteLength - offset)));
+    await once(buffer, "updateend");
+    await sleep(pause);
+  }
+}
+
+async function play(name, tracks) {
+  const options = new URLSearchParams(location.search);
+  const video = document.createElement("video");
+  video.controls = true;
+  video.muted = options.has("muted");
+  document.getElementById("players").append(video);
+  watch(`${name} video`, video, ["loadstart", "durationchange", "loadedmetadata", "resize", "loadeddata", "canplay",
+    "canplaythrough", "play", "playing", "waiting", "seeking", "seeked", "pause", "ended", "error", "emptied", "stalled"]);
+
+  const source = new MediaSource();
+  watch(`${name} source`, source, ["sourceopen", "sourceended", "sourceclose"]);
+  watch(`${name} sourceBuffers`, source.sourceBuffers, ["addsourcebuffer", "removesourcebuffer"]);
+  watch(`${name} activeSourceBuffers`, source.activeSourceBuffers, ["addsourcebuffer", "removesourcebuffer"]);
+  const url = URL.createObjectURL(source);
+  video.src = url;
+  await once(source, "sourceopen");
+  URL.revokeObjectURL(url);
+
+  const played = video.play().then(() => log(name, "play() resolved"), error => log(name, "play() failed", error));
+  const pause = options.has("slow") ? 700 : 50;
+  await Promise.all(tracks.map(async ([type, file]) => {
+    log(name, type, "supported:", MediaSource.isTypeSupported(type));
+    const buffer = source.addSourceBuffer(type);
+    watch(`${name} ${file}`, buffer, ["abort", "error"]);
+    await appendInPieces(buffer, `../fixtures/mse/${file}`, 3000, pause);
+    log(name, file, "appended", ranges(buffer.buffered));
+  }));
+  source.endOfStream();
+  await played;
+  await sleep(500);
+  log(name, "seek to 2.5");
+  video.currentTime = 2.5;
+  await once(video, "seeked");
+  log(name, "sought", state(video));
+  if (video.paused)
+    await video.play();
+  await once(video, "ended");
+  log(name, "finished", state(video));
+}
+
+(async () => {
+  await play("mp4", [
+    ['video/mp4; codecs="avc1.64000C"', "video-low.mp4"],
+    ['audio/mp4; codecs="mp4a.40.2"', "sound.mp4"],
+  ]);
+  await play("webm", [
+    ['video/webm; codecs="vp9"', "video.webm"],
+    ['audio/webm; codecs="opus"', "sound.webm"],
+  ]);
+  log("DONE");
+  console.log("DONE");
+})().catch(error => {
+  log("failed:", error);
+  console.log("DONE with an error");
+});
+</script>

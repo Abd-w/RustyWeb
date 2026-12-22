@@ -1,0 +1,28 @@
+# Tests the media player in media/, on Linux only for now. It doesn't build Servo, so the page tests in tests/media.rs
+# are not part of this.
+name: Media player
+
+on:
+  pull_request:
+    paths: ["media/**", "Cargo.lock", ".github/workflows/media.yml", "rust-toolchain.toml"]
+  push:
+    branches: [main]
+    paths: ["media/**", "Cargo.lock", ".github/workflows/media.yml", "rust-toolchain.toml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - name: Tests
+        run: cargo test --locked --release -p rustyweb-media
+      - name: Lints
+        run: cargo clippy --locked --release -p rustyweb-media --all-targets -- -D warnings

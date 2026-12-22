@@ -1,3 +1,6 @@
+[workspace]
+members = ["media"]
+
 [package]
 name = "rustyweb"
 version = "0.1.0"
@@ -39,6 +42,13 @@ rfd = { version = "0.18", default-features = false, features = ["xdg-portal"] }
 rusqlite = { version = "0.38", features = ["bundled"] }
 rustls = { version = "0.23", default-features = false, features = ["aws-lc-rs"] }
 servo = { version = "0.9.0", features = ["brotli-compression-stream", "subtlecrypto", "webgl"] }
+# The player for sound and video, and the parts of Servo that it plugs into.
+rustyweb-media = { path = "media" }
+log = "0.4"
+malloc_size_of = { package = "servo-malloc-size-of", version = "0.9.0" }
+servo-base = "0.9.0"
+servo-media = "0.9.0"
+servo-media-dummy = "0.9.0"
 url = "2.5"
 winit = "0.30.13"
 
@@ -59,8 +69,29 @@ strip = "symbols"
 [profile.dev]
 debug = "line-tables-only"
 
+# Without this, a debug build is too slow to play a video.
+[profile.dev.package]
+rustyweb-media.opt-level = 2
+glycin-ng-rav1d.opt-level = 2
+opuscule.opt-level = 2
+rust_h264.opt-level = 2
+rusty_h264-accel.opt-level = 2
+rusty_h264-common.opt-level = 2
+rusty_h264-decoder.opt-level = 2
+rusty_vp9.opt-level = 2
+symphonia-bundle-flac.opt-level = 2
+symphonia-bundle-mp3.opt-level = 2
+symphonia-core.opt-level = 2
+vp8-decoder.opt-level = 2
+
 # Smaller and faster than `release`, but slower to build. Use this for a version you install.
 [profile.production]
 inherits = "release"
 lto = "thin"
 codegen-units = 1
+
+# Servo's own crates, with Media Source Extensions added.
+[patch.crates-io]
+servo-media-player = { path = "vendor/servo-media-player" }
+servo-script = { path = "vendor/servo-script" }
+servo-script-bindings = { path = "vendor/servo-script-bindings" }

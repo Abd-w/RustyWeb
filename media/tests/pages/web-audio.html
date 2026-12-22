@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Web Audio</title>
+<script src="checks.js"></script>
+<script>
+const tests = {
+  async clock(name) {
+    const context = new AudioContext();
+    const tone = new OscillatorNode(context);
+    tone.connect(context.destination);
+    tone.start();
+    await context.resume();
+    const started = performance.now();
+    const first = context.currentTime;
+    await wait(1000);
+    const passed = context.currentTime - first;
+    const real = (performance.now() - started) / 1000;
+    check(name, Math.abs(passed - real) < 0.15, `${passed.toFixed(3)} s in ${real.toFixed(3)} s`);
+    await context.suspend();
+    const stopped = context.currentTime;
+    await wait(200);
+    check(name, context.currentTime === stopped, "suspended");
+  },
+
+  async decode(name) {
+    const context = new AudioContext();
+    for (const file of ["hybrid.m4a", "plain.mp3", "sound.opus", "sound.flac", "sound.wav", "vorbis.ogg"]) {
+      const data = await (await fetch("/data/" + file)).arrayBuffer();
+      const buffer = await context.decodeAudioData(data);
+      const samples = buffer.getChannelData(0);
+      const loudest = samples.reduce((most, sample) => Math.max(most, Math.abs(sample)), 0);
+      check(name, buffer.duration > 0.09 && loudest > 0.05 && loudest <= 1.1,
+        `${file}: ${buffer.duration.toFixed(3)} s, ${buffer.numberOfChannels} channels, up to ${loudest.toFixed(2)}`);
+    }
+    const garbage = await context.decodeAudioData(new ArrayBuffer(5000)).then(() => false, () => true);
+    check(name, garbage, "garbage is refused");
+  },
+};
+run(tests);
+</script>

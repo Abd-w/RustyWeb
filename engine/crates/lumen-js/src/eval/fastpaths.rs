@@ -124,6 +124,16 @@ impl KeyList {
     }
 }
 
+/// The last key a literal added to a shape: objects of `shape` get `key` by moving to `child`.
+struct LiteralAdd {
+    key: Rc<str>,
+    shape: u32,
+    child: u32,
+}
+
+/// Entries of [`LangCaches::literal_adds`].
+const LITERAL_ADDS: usize = 64;
+
 /// Entries of [`LangCaches::key_lists`] and [`LangCaches::bare_chains`].
 const KEY_LISTS: usize = 256;
 const BARE_CHAINS: usize = 64;
@@ -170,6 +180,8 @@ pub(crate) struct LangCaches {
     /// Prototypes whose chain gives for-in nothing, direct-mapped by address, each with the
     /// proto epoch of the proof. The weak handles keep the addresses from being reused.
     bare_chains: RefCell<Vec<Option<(crate::value::WeakGc, u32)>>>,
+    /// Direct-mapped by key address and shape (see [`Interp::init_literal_prop`]).
+    literal_adds: RefCell<Vec<Option<LiteralAdd>>>,
     /// `constructor` on `Array.prototype`, and the constructor whose `@@species` was found
     /// untouched at a proto epoch (see `builtins::array_fast::default_species`).
     pub(crate) array_ctor: SlotCache,
@@ -917,6 +929,36 @@ impl Interp {
         );
         *self.lang.regexp_template.borrow_mut() = Some(props.clone());
         props
+    }
+
+    /// CreateDataProperty of the property `key: v` of an object literal under construction.
+    pub(crate) fn init_literal_prop(&self, o: &Gc, key: &Rc<str>, v: Value) {
+        let mut b = o.borrow_mut();
+        let prop = Property::plain(v);
+        // Index-like names belong to the element machinery.
+        if key.as_bytes().first().is_some_and(u8::is_ascii_digit) {
+            return b.props.insert(&**key, prop);
+        }
+        let shape = b.props.shape();
+        let mut adds = self.lang.literal_adds.borrow_mut();
+        if adds.is_empty() {
+            adds.resize_with(LITERAL_ADDS, || None);
+        }
+        let at = (key.as_ptr() as usize / 8 ^ shape as usize) % LITERAL_ADDS;
+        if let Some(add) = &adds[at] {
+            // The shape matched when it lacked the key, and shapes do not change.
+            if add.shape == shape && Rc::ptr_eq(&add.key, key) {
+                if !b.props.append_new(key.clone(), prop, add.child) {
+                    adds[at] = None;
+                }
+                return;
+            }
+        }
+        b.props.insert(&**key, prop);
+        let child = b.props.shape();
+        if child != shape && b.props.shape_is_shared() {
+            adds[at] = Some(LiteralAdd { key: key.clone(), shape, child });
+        }
     }
 
     /// `f` of the active realm's RegExp intrinsics; `None` before they are installed.

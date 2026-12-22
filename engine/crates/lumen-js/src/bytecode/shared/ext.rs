@@ -616,7 +616,7 @@ pub(super) unsafe extern "C" fn op_leaf(lang: *mut u8, proto: *const u8, pc: u32
         Op::InitProp(n, false) => {
             let Value::Obj(o) = &*regs else { return 1 };
             let v = std::mem::take(&mut *regs.add(1));
-            o.borrow_mut().props.insert(&*chunk.names[n as usize], crate::value::Property::plain(v));
+            i.init_literal_prop(o, &chunk.names[n as usize], v);
             return 0;
         }
         Op::CopyDataProps => {

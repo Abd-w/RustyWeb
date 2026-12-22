@@ -483,3 +483,21 @@ fn regexp_fast_paths_see_patched_methods() {
         ),
     ]);
 }
+
+#[test]
+fn literal_properties_after_a_spread_keep_order_and_values() {
+    check(&[
+        (
+            "[{...mk(), e: 5}, {...mk(), b: 9}, {...mk(), 1: 'i', e: 6}, {...{}, e: 1, a: 2}, {...{e: 1}, a: 2, e: 3}]",
+            r#"[{"a":1,"b":2,"c":3,"d":4,"e":5},{"a":1,"b":9,"c":3,"d":4},{"1":"i","a":1,"b":2,"c":3,"d":4,"e":6},{"e":1,"a":2},{"e":3,"a":2}]"#,
+        ),
+        (
+            "{ var o = {}; for (var k = 0; k < 90; k++) o['k' + k] = k; var c = {...o, e: 1}; return [Object.keys(c).length, c.e, c.k89, 'e' in o]; }",
+            "[91,1,89,false]",
+        ),
+        (
+            "{ var o = {...{get a() { return 1; }}, a: 2, b: 3}; o.a = 7; return [o, Object.getOwnPropertyDescriptor(o, 'b')]; }",
+            r#"[{"a":7,"b":3},{"value":3,"writable":true,"enumerable":true,"configurable":true}]"#,
+        ),
+    ]);
+}

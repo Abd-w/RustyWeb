@@ -4221,12 +4221,13 @@ impl Interp {
         if crate::native_ops::dynamic_code_disabled() {
             return Err(self.throw("EvalError", "dynamic code is not available in an AOT build"));
         }
-        let code = match arg {
-            Some(Value::Str(s)) => s.clone(),
-            Some(other) => return Ok(other.clone()),
-            None => return Ok(Value::Undefined),
-        };
-        self.perform_eval(&code, env, true)
+        let Some(arg) = arg else { return Ok(Value::Undefined) };
+        #[cfg(feature = "embed")]
+        let checked = self.code_to_eval(arg, true)?;
+        #[cfg(feature = "embed")]
+        let arg = checked.as_ref().unwrap_or(arg);
+        let Value::Str(code) = arg else { return Ok(arg.clone()) };
+        self.perform_eval(&code.clone(), env, true)
     }
 
     /// PerformEval: parse `code`, set up its variable + lexical environments, run
@@ -4280,6 +4281,10 @@ impl Interp {
         .map_err(|e| self.throw("SyntaxError", e.message))?;
         // The eval code's own source: its stack-trace frame is `eval at <caller> (…)`.
         let eval_src = crate::interpreter::stack_trace::take_parsed_source().map(|(s, _)| s);
+        #[cfg(feature = "embed")]
+        if let Some(src) = &eval_src {
+            self.inherit_host_data(src);
+        }
         // A direct `eval` inherits the caller's super-call context: a `super(...)` in the eval is an
         // early SyntaxError unless the eval sits directly inside a derived constructor body. (Caught
         // here, before any of the eval body runs, so side effects preceding the `super()` don't.)

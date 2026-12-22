@@ -1203,6 +1203,15 @@ pub struct Interp {
     pub(crate) host_heap: Option<Box<dyn crate::embed_heap::HostHeap>>,
     #[cfg(feature = "embed")]
     pub(crate) rejection_tracker: Option<crate::embed_jobs::RejectionTracker>,
+    /// Whether scripts may make code from text (see `embed_dynamic_code`).
+    #[cfg(feature = "embed")]
+    pub(crate) code_policy: Option<Rc<dyn crate::embed_dynamic_code::CodePolicy>>,
+    /// Handles `import()` (see [`crate::modules::host`]).
+    #[cfg(feature = "embed")]
+    pub(crate) host_import_hook: Option<crate::modules::host::HostImportHook>,
+    /// How many modules the host made.
+    #[cfg(feature = "embed")]
+    pub(crate) host_module_count: u64,
     /// Spare argument vectors for the tree-walker's calls (see `eval_call`).
     pub(crate) arg_bufs: Vec<Vec<Value>>,
     /// Own-data-property cache of record field reads by bound natives (`RecordHost::field`).
@@ -2183,6 +2192,12 @@ impl Interp {
             host_heap: None,
             #[cfg(feature = "embed")]
             rejection_tracker: None,
+            #[cfg(feature = "embed")]
+            code_policy: None,
+            #[cfg(feature = "embed")]
+            host_import_hook: None,
+            #[cfg(feature = "embed")]
+            host_module_count: 0,
             arg_bufs: Vec::new(),
             #[cfg(feature = "embed")]
             record_fields: Default::default(),

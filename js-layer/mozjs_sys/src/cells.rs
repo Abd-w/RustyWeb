@@ -5,6 +5,7 @@
 //! references, so each object and string that Servo gets to see is given a cell that keeps it.
 //! An object has one cell for as long as either side knows it.
 
+use std::any::Any;
 use std::cell::{Cell, OnceCell};
 use std::collections::HashMap;
 use std::ptr;
@@ -17,7 +18,7 @@ use crate::jsapi::{
 };
 use crate::{jsid as ids, jsval};
 
-const fn class(name: &'static std::ffi::CStr) -> JSClass {
+pub const fn class(name: &'static std::ffi::CStr) -> JSClass {
     JSClass { name: name.as_ptr(), flags: 0, cOps: ptr::null(), spec: ptr::null(), ext: ptr::null(), oOps: ptr::null() }
 }
 
@@ -46,6 +47,9 @@ pub struct ObjectCell {
     pub associated: usize,
     /// What Servo noted on a promise.
     pub user_input: JS::PromiseUserInputEventHandlingState,
+    /// What this crate keeps in the object. Script values in it would not be found: those belong
+    /// into `slots`.
+    pub held: Option<Box<dyn Any>>,
 }
 
 pub struct StringCell {
@@ -144,7 +148,7 @@ impl Cells {
         let shape = self.shape(class, realm);
         // SAFETY: see above.
         let slots = vec![jsval::UndefinedValue(); slot_count(unsafe { &*class })];
-        let mut cell = Box::new(ObjectCell { shape, value: value.clone(), slots, jit_info: ptr::null(), associated: 0, user_input: JS::PromiseUserInputEventHandlingState::DontCare });
+        let mut cell = Box::new(ObjectCell { shape, value: value.clone(), slots, jit_info: ptr::null(), associated: 0, user_input: JS::PromiseUserInputEventHandlingState::DontCare, held: None });
         let at = &mut *cell as *mut ObjectCell as *mut JSObject;
         let old = self.objects.insert(object_identity(value), cell);
         assert!(old.is_none(), "the object already has a class");
@@ -300,6 +304,14 @@ pub unsafe fn object_value(object: *mut JSObject) -> Value {
         return Value::Null;
     }
     (*(object as *mut ObjectCell)).value.clone()
+}
+
+/// What this crate keeps in `object`, if it is a `T`.
+///
+/// # Safety
+/// `object` has a live cell or is null.
+pub unsafe fn held<'a, T: 'static>(object: *mut JSObject) -> Option<&'a T> {
+    (*(object as *mut ObjectCell).as_ref()?.held.as_ref()?).downcast_ref()
 }
 
 /// The engine's value for a property key.

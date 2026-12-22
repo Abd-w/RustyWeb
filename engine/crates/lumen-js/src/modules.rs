@@ -20,6 +20,9 @@ use crate::value::{Object, Property, Value};
 use std::collections::HashMap;
 use std::rc::Rc;
 
+#[cfg(feature = "embed")]
+pub(crate) mod host;
+
 /// The module map belongs to an environment settings object, not to the VM.
 /// Graph operations use the explicitly entered realm; delayed entry points must
 /// enter their captured settings before accessing this map.
@@ -34,7 +37,9 @@ impl ModuleKey {
 impl From<String> for ModuleKey { fn from(url: String) -> Self { Self::typed(url, None) } }
 impl From<&str> for ModuleKey { fn from(url: &str) -> Self { Self::from(url.to_owned()) } }
 impl std::ops::Deref for ModuleKey { type Target = str; fn deref(&self)->&str { &self.url } }
-impl std::fmt::Display for ModuleKey { fn fmt(&self,f:&mut std::fmt::Formatter<'_>)->std::fmt::Result { std::fmt::Display::fmt(self.url.as_ref(),f) } }
+impl std::fmt::Display for ModuleKey { fn fmt(&self,f:&mut std::fmt::Formatter<'_>)->std::fmt::Result { 
+    // A module of a host has a number behind its URL (see `host`).
+    std::fmt::Display::fmt(self.url.split('\0').next().unwrap_or_default(),f) } }
 impl PartialEq<str> for ModuleKey { fn eq(&self,other:&str)->bool { self.module_type.is_none() && self.url.as_ref()==other } }
 impl PartialEq<&str> for ModuleKey { fn eq(&self,other:&&str)->bool { self.module_type.is_none() && self.url.as_ref()==*other } }
 pub(crate) trait ModuleLookup {
@@ -139,6 +144,8 @@ pub(crate) struct ModuleRec {
     body: Rc<Vec<Stmt>>,
     /// Evaluation metadata survives retirement of the one-shot initialization AST.
     has_tla: bool,
+    /// Its only export is the value `*default*`.
+    is_synthetic: bool,
     retired_eager_named: Option<Vec<ModuleKey>>,
     retired_eager_order: Option<Vec<ModuleKey>>,
     /// The source the body was parsed from, for its stack-trace frame (see `stack_trace`).
@@ -195,6 +202,27 @@ impl ModuleRec {
         if let Some(value) = &self.top_promise { visit(value); }
     }
     pub(crate) fn environment(&self) -> &Env { &self.env }
+
+    /// Say which modules the specifiers of the body name, and build the export tables with that.
+    fn set_dependencies(
+        &mut self,
+        resolved: HashMap<ModuleKey, ModuleKey>,
+        dep_keys: Vec<ModuleKey>,
+        deferred_deps: Vec<ModuleKey>,
+    ) {
+        let mut tables = build_export_tables(&self.body, &resolved);
+        if self.is_synthetic {
+            tables.local_exports.insert("default".into(), "*default*".into());
+        }
+        self.resolved = resolved;
+        self.dep_keys = dep_keys;
+        self.deferred_deps = deferred_deps;
+        self.local_exports = tables.local_exports;
+        self.imports = tables.imports;
+        self.indirect = tables.indirect;
+        self.star_as = tables.star_as;
+        self.stars = tables.stars;
+    }
 }
 
 /// The origin of a local name that is an import binding (so re-exports resolve to the source).
@@ -617,27 +645,7 @@ impl Interp {
         let mut resolved: HashMap<ModuleKey, ModuleKey> = HashMap::new();
         let mut dep_keys: Vec<ModuleKey> = Vec::new();
         let mut dep_srcs: Vec<(ModuleKey, String, Option<Rc<crate::ClassicScriptContext>>)> = Vec::new();
-        // A dependency evaluates lazily only if *every* clause naming it is an `import defer`.
-        let mut defer_specs: HashMap<ModuleKey, bool> = HashMap::new();
-        for stmt in body.iter() {
-            let (spec, defers) = match stmt {
-                Stmt::Import(decl) => (
-                    dep_map_key(&decl.source, decl.attr_type.as_deref()),
-                    !decl.specs.is_empty()
-                        && decl
-                            .specs
-                            .iter()
-                            .all(|s| matches!(s, ImportSpec::DeferNamespace(_))),
-                ),
-                Stmt::ExportNamed {
-                    source: Some(src), ..
-                }
-                | Stmt::ExportAll { source: src, .. } => (ModuleKey::from(src.as_ref()), false),
-                _ => continue,
-            };
-            let e = defer_specs.entry(spec).or_insert(true);
-            *e = *e && defers;
-        }
+        let defer_specs = deferred_specifiers(&body);
         for (spec, attr_type) in module_dependency_specifiers(&body) {
             // The map key carries the attribute: the same specifier imported plainly AND with
             // `with { type: ... }` is two different dependencies.
@@ -667,68 +675,17 @@ impl Interp {
             }
         }
 
-        // Create the scope + namespace object, then build the export tables. This record must exist
-        // before we recurse into dependencies so an import cycle resolves back to it.
-        let env = new_scope(Some(self.global_env.clone()));
-        // Top-level `this` in a module is `undefined` (not the global object).
-        env.borrow_mut().vars.insert(
-            "this".to_string(),
-            Binding::data(Value::Undefined, false, true),
-        );
-        let ns_obj = Object::new(None);
-        let ns = Value::Obj(ns_obj.clone());
-        self.modules.insert(key.clone(), ns.clone());
+        // This record must exist before we recurse into dependencies so an import cycle resolves
+        // back to it.
         let meta = self.build_import_meta_with_base(module_url, resolution_url);
-        // `import.meta` resolves lexically: a function exported from this module keeps seeing
-        // this module's object no matter who calls it.
-        crate::eval::bind(&env, "%importmeta%", meta.clone());
-
-        let mut tables = build_export_tables(&body, &resolved);
-        if let Some(value)=synthetic_default {
-            env.borrow_mut().vars.insert("*default*",Binding::data(value,false,true));
-            tables.local_exports.insert("default".into(),"*default*".into());
-        }
         let deferred_deps: Vec<ModuleKey> = resolved
             .iter()
             .filter(|(spec, _)| defer_specs.get(*spec).copied().unwrap_or(false))
             .map(|(_, canon)| canon.clone())
             .collect();
-        let failed=parse_error.is_some();
-        self.module_recs.insert(
-            key.clone(),
-            ModuleRec {
-                body: body.clone(),
-                has_tla: body_has_tla(&body),
-                retired_eager_named: None,
-                retired_eager_order: None,
-                src: module_src,
-                env: env.clone(),
-                ns,
-                meta,
-                dep_keys,
-                resolved,
-                local_exports: tables.local_exports,
-                imports: tables.imports,
-                indirect: tables.indirect,
-                star_as: tables.star_as,
-                stars: tables.stars,
-                linked: false,
-                evaluated: failed,
-                evaluating: false,
-                eval_error: parse_error,
-                deferred_deps,
-                top_promise: None,
-                started: false,
-                pending_async: 0,
-                async_order: None,
-                async_parents: Vec::new(),
-                dfs_index: None,
-                dfs_anc: 0,
-                on_stack: false,
-                cycle_root: None,
-            },
-        );
-
+        self.register_record(key, body, module_src, meta, synthetic_default, parse_error);
+        let rec = self.module_recs.get_mut(key).unwrap();
+        rec.set_dependencies(resolved, dep_keys, deferred_deps);
         added.push(key.clone());
 
         // Recurse: parse each dependency (fetched during specifier resolution above).
@@ -740,6 +697,71 @@ impl Interp {
             result?;
         }
         Ok(())
+    }
+
+    /// Create the scope and the namespace object of a module and its record, which names no
+    /// dependencies yet. `synthetic_default` is the only export of a module without a body.
+    fn register_record(
+        &mut self,
+        key: &ModuleKey,
+        body: Rc<Vec<Stmt>>,
+        src: Option<crate::srctext::Src>,
+        meta: Value,
+        synthetic_default: Option<Value>,
+        parse_error: Option<Value>,
+    ) {
+        let env = new_scope(Some(self.global_env.clone()));
+        // Top-level `this` in a module is `undefined` (not the global object).
+        env.borrow_mut().vars.insert(
+            "this".to_string(),
+            Binding::data(Value::Undefined, false, true),
+        );
+        let ns = Value::Obj(Object::new(None));
+        self.modules.insert(key.clone(), ns.clone());
+        // `import.meta` resolves lexically: a function exported from this module keeps seeing
+        // this module's object no matter who calls it.
+        crate::eval::bind(&env, "%importmeta%", meta.clone());
+
+        let is_synthetic = synthetic_default.is_some();
+        if let Some(value) = synthetic_default {
+            env.borrow_mut().vars.insert("*default*", Binding::data(value, false, true));
+        }
+        let has_tla = body_has_tla(&body);
+        self.module_recs.insert(
+            key.clone(),
+            ModuleRec {
+                body,
+                has_tla,
+                is_synthetic,
+                retired_eager_named: None,
+                retired_eager_order: None,
+                src,
+                env,
+                ns,
+                meta,
+                dep_keys: Vec::new(),
+                resolved: HashMap::new(),
+                local_exports: HashMap::new(),
+                imports: HashMap::new(),
+                indirect: HashMap::new(),
+                star_as: HashMap::new(),
+                stars: Vec::new(),
+                linked: false,
+                evaluated: parse_error.is_some(),
+                evaluating: false,
+                eval_error: parse_error,
+                deferred_deps: Vec::new(),
+                top_promise: None,
+                started: false,
+                pending_async: 0,
+                async_order: None,
+                async_parents: Vec::new(),
+                dfs_index: None,
+                dfs_anc: 0,
+                on_stack: false,
+                cycle_root: None,
+            },
+        );
     }
 
     // --- Link phase ---------------------------------------------------------------------------
@@ -1638,6 +1660,12 @@ impl Interp {
                     let rec = self.module_recs.get_mut(key).unwrap();
                     rec.dfs_anc = rec.dfs_anc.min(danc);
                 }
+                // A module of the same cycle that failed: nothing after it runs.
+                if let Some(err) = self.module_recs[&dep].eval_error.clone() {
+                    self.finish_scc(key, stack);
+                    self.async_module_rejected(key, err);
+                    return;
+                }
                 let dep_parked = {
                     let d = &self.module_recs[&dep];
                     d.async_order.is_some() && !d.evaluated
@@ -1995,6 +2023,10 @@ impl Interp {
         defer: bool,
         referrer: Option<Value>,
     ) -> Value {
+        #[cfg(feature = "embed")]
+        if let Some(promise) = self.host_import(specifier, attr_type) {
+            return promise;
+        }
         let promise = self.new_promise();
         let settings_key=Gc::as_ptr(&self.global) as usize;
         if attr_type==Some("css") && self.module_fetch_loaders.contains_key(&settings_key)
@@ -2285,6 +2317,28 @@ fn same_binding(a: &Resolution, b: &Resolution) -> bool {
 /// into URL fragments or specifier strings.
 pub(crate) fn dep_map_key(spec: &str, attr: Option<&str>) -> ModuleKey {
     ModuleKey::typed(spec.to_owned(), attr)
+}
+
+/// For each specifier of `body`, whether its module evaluates lazily: only if *every* clause
+/// naming it is an `import defer`.
+fn deferred_specifiers(body: &[Stmt]) -> HashMap<ModuleKey, bool> {
+    let mut specifiers = HashMap::new();
+    for stmt in body {
+        let (spec, defers) = match stmt {
+            Stmt::Import(decl) => (
+                dep_map_key(&decl.source, decl.attr_type.as_deref()),
+                !decl.specs.is_empty()
+                    && decl.specs.iter().all(|s| matches!(s, ImportSpec::DeferNamespace(_))),
+            ),
+            Stmt::ExportNamed { source: Some(src), .. } | Stmt::ExportAll { source: src, .. } => {
+                (ModuleKey::from(src.as_ref()), false)
+            }
+            _ => continue,
+        };
+        let e = specifiers.entry(spec).or_insert(true);
+        *e = *e && defers;
+    }
+    specifiers
 }
 
 /// Every module specifier this body imports/re-exports from (with duplicates).

@@ -32,20 +32,27 @@ pub unsafe fn JS_ClearPendingException(cx: *mut JSContext) {
     (*Cx::of(cx).0).exception = None;
 }
 
+/// The constructors' names in the order of `JSExnType`.
+const KINDS: [&str; 10] = [
+    "Error",
+    "InternalError",
+    "AggregateError",
+    "EvalError",
+    "RangeError",
+    "ReferenceError",
+    "SuppressedError",
+    "SyntaxError",
+    "TypeError",
+    "URIError",
+];
+
+/// The `JSExnType` for an error's name.
+pub fn exception_type(name: &str) -> i16 {
+    KINDS.iter().position(|kind| *kind == name).unwrap_or(0) as i16
+}
+
 /// The constructor's name for a `JSExnType`.
 fn kind(exn_type: i16) -> &'static str {
-    const KINDS: [&str; 10] = [
-        "Error",
-        "InternalError",
-        "AggregateError",
-        "EvalError",
-        "RangeError",
-        "ReferenceError",
-        "SuppressedError",
-        "SyntaxError",
-        "TypeError",
-        "URIError",
-    ];
     KINDS.get(exn_type as usize).copied().unwrap_or("Error")
 }
 

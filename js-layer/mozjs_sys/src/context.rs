@@ -2,12 +2,15 @@
 
 use std::cell::Cell;
 use std::ptr;
+use std::rc::Rc;
+use std::sync::Arc;
 
 use lumen_js::embed::{Ctx, JsFunction, RealmHandle, Value};
 use lumen_js::Engine;
 
-use crate::api::Tasks;
+use crate::api::{self, Hooks, ReferenceHooks, Settings, Tasks};
 use crate::cells::{self, Cells, RealmCell};
+use crate::glue::InvokeScriptPreparerHook;
 use crate::heap::ContextHeap;
 use crate::jsapi::{jsid, JSContext, JSGCCallback, JSGCStatus, JSObject, JSRuntime, JSTraceDataOp, JS};
 use crate::jsval;
@@ -40,6 +43,13 @@ pub struct Context {
     pub dead_realms: Vec<Box<RealmCell>>,
     pub gc_callback: (JSGCCallback, *mut std::ffi::c_void),
     pub tasks: Tasks,
+    pub script_hooks: Rc<Cell<ReferenceHooks>>,
+    pub module_hooks: Hooks,
+    /// Runs something that may leave an exception behind, which it reports.
+    pub script_preparer: InvokeScriptPreparerHook,
+    /// How deep the stack was each time that Servo hid what is on it.
+    pub hidden: Vec<usize>,
+    pub settings: Settings,
 }
 
 /// The context behind Servo's pointer.
@@ -76,9 +86,20 @@ impl Cx {
             dead_realms: Vec::new(),
             gc_callback: (None, ptr::null_mut()),
             tasks: Tasks::default(),
+            script_hooks: Rc::default(),
+            module_hooks: Hooks::default(),
+            script_preparer: None,
+            hidden: Vec::new(),
+            settings: Settings::default(),
         })));
         // SAFETY: the context is new.
-        unsafe { cx.engine().set_host_heap(Box::new(ContextHeap(cx))) };
+        unsafe {
+            let engine = cx.engine();
+            engine.set_host_heap(Box::new(ContextHeap(cx)));
+            engine.set_host_import_hook(Some(Rc::new(move |engine: &mut Ctx, import| api::import(cx, engine, import))));
+            let interrupt = (*cx.0).settings.interrupt.clone();
+            (*(&raw mut (*cx.0).engine)).set_yield_hook(interrupt, Arc::new(api::interrupted));
+        }
         CURRENT.set(cx.0);
         cx
     }
@@ -88,6 +109,12 @@ impl Cx {
         let cx = CURRENT.get();
         assert!(!cx.is_null(), "this thread has no context");
         Cx(cx)
+    }
+
+    /// The context of this thread, if it has one.
+    pub fn if_current() -> Option<Cx> {
+        let cx = CURRENT.get();
+        (!cx.is_null()).then_some(Cx(cx))
     }
 
     /// The context is about to go.
@@ -226,10 +253,23 @@ impl Cx {
         match result {
             Ok(value) => Some(value),
             Err(thrown) => {
-                self.throw(&thrown);
+                if !self.was_stopped() {
+                    self.throw(&thrown);
+                }
                 None
             }
         }
+    }
+
+    /// Whether the script that just returned was stopped, which leaves no exception behind. Once
+    /// the outermost script is gone, the next one can run.
+    pub unsafe fn was_stopped(self) -> bool {
+        let engine = self.engine();
+        let stopped = engine.is_stopping();
+        if stopped && engine.stack_depth() == 0 {
+            engine.end_stop();
+        }
+        stopped
     }
 
     /// Run `f` in the active realm and store its result for Servo: the value in `rval`, or the

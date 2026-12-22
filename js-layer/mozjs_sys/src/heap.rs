@@ -93,7 +93,8 @@ impl ContextHeap {
             while !root.is_null() {
                 // The variable follows its links.
                 let data = root.add(1);
-                if kind == JS::RootKind::Object as usize {
+                if kind == JS::RootKind::Object as usize || kind == JS::RootKind::Script as usize {
+                    // A script is held by an object (see `api/scripts.rs`).
                     trace_object(tracer, *(data as *const *mut JSObject));
                 } else if kind == JS::RootKind::Value as usize {
                     trace_value(tracer, *(data as *const JS::Value));

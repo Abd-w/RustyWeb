@@ -1,5 +1,6 @@
 //! Functions of Servo's that script can call.
 
+use std::any::Any;
 use std::cell::Cell;
 use std::rc::Rc;
 
@@ -75,6 +76,23 @@ pub unsafe fn new_object(cx: Cx, class: *const JSClass, proto: Value) -> *mut JS
     (*cx.0).cells.new_object(&value, class, cx.realm() as *mut JS::Realm)
 }
 
+/// An object that holds something of this crate, for Servo to pass on without looking inside. It
+/// starts with `slots`, and is not seen by scripts.
+pub unsafe fn new_holder(
+    cx: Cx,
+    class: *const JSClass,
+    realm: *mut RealmCell,
+    held: Box<dyn Any>,
+    slots: &[JS::Value],
+) -> *mut JSObject {
+    let value = cx.with(|ctx| ctx.new_object_with_proto(&Value::Null));
+    let object = (*cx.0).cells.new_object(&value, class, realm as *mut JS::Realm);
+    let cell = object as *mut ObjectCell;
+    (*cell).held = Some(held);
+    (*cell).slots = slots.to_vec();
+    object
+}
+
 /// Let one of Servo's functions handle a call from the engine.
 ///
 /// It gets one array: the callee, `this` or a marker for `new`, the arguments, and `new.target`
@@ -113,7 +131,6 @@ unsafe fn call(
         if done {
             Ok(from_js(vp[0]))
         } else {
-            // TODO: failing without an exception has to stop the script. This lets it be caught.
             Err((*cx.0).exception.take().map(|thrown| from_js(thrown)))
         }
     });
@@ -127,7 +144,10 @@ unsafe fn call(
             Ok(object)
         }
         Err(Some(thrown)) => Err(thrown),
-        Err(None) => Err(engine.make_error("Error", "the script was stopped")),
+        Err(None) => {
+            engine.stop_script();
+            Err(engine.make_error("Error", "the script was stopped"))
+        }
     }
 }
 

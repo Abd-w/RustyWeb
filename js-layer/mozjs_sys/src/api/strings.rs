@@ -225,6 +225,19 @@ pub unsafe fn StringIsArrayIndex1(units: *const u16, length: u32, index: *mut u3
     length != 0 && array_index(std::slice::from_raw_parts(units, length as usize), index)
 }
 
+/// The Latin-1 bytes of as many characters as fit into the buffer.
+pub unsafe fn JS_EncodeStringToBuffer(
+    _cx: *mut JSContext,
+    string: *mut JSString,
+    buffer: *mut c_char,
+    length: usize,
+) -> bool {
+    for (at, unit) in string_cell(string).units().iter().take(length).enumerate() {
+        *buffer.add(at) = *unit as c_char;
+    }
+    true
+}
+
 /// Every string is linear here: the engine has no parts to join.
 pub unsafe fn AtomToLinearString(atom: *mut crate::jsapi::JSAtom) -> *mut JSLinearString {
     atom as *mut JSLinearString

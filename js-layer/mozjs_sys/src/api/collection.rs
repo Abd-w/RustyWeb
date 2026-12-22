@@ -72,6 +72,11 @@ pub unsafe fn CallObjectTracer(tracer: *mut JSTracer, object: *mut Heap<*mut JSO
     trace_object(tracer, (*object).get());
 }
 
+/// A script is held by an object.
+pub unsafe fn CallScriptTracer(tracer: *mut JSTracer, script: *mut Heap<*mut JSScript>, _name: *const c_char) {
+    trace_object(tracer, (*script).get() as *mut JSObject);
+}
+
 pub unsafe fn CallObjectRootTracer(tracer: *mut JSTracer, object: *mut *mut JSObject, _name: *const c_char) {
     trace_object(tracer, *object);
 }

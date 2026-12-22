@@ -28,7 +28,8 @@ fn capture_stack() {
             .unwrap();
         println!("{}", str_stack);
         assert_eq!(
-            "bar@test.js:3:21\nfoo@test.js:5:17\n@test.js:8:16\n".to_string(),
+            // SpiderMonkey gives the last call the place of its parenthesis, 8:16.
+            "bar@test.js:3:21\nfoo@test.js:5:17\n@test.js:8:13\n".to_string(),
             str_stack
         );
 

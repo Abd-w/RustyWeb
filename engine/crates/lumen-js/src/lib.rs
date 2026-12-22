@@ -45,6 +45,8 @@ mod embed_objects;
 mod embed_builtins;
 #[cfg(feature = "embed")]
 mod embed_jobs;
+#[cfg(feature = "embed")]
+mod embed_dynamic_code;
 mod eval;
 mod native_ops;
 /// The engine's size-class caching allocator — allocation-bound workloads (one refcounted box
@@ -1222,6 +1224,7 @@ pub mod embed {
     }
     pub use crate::embed_builtins::{bigint_from_words, is_identifier, same_value, BufferMemory, BufferView, PrimitiveHint};
     pub use crate::embed_clone::{object_identity, CloneBrand, DomStringSet};
+    pub use crate::embed_dynamic_code::{CodeKind, CodePolicy, DynamicCode};
     pub use crate::embed_heap::HostHeap;
     pub use crate::embed_jobs::{HostJob, RejectionTracker};
     pub use crate::embed_objects::Descriptor;
@@ -1238,11 +1241,18 @@ pub mod embed {
     /// The context a [`NativeFn`] receives: a curated view of the interpreter. Only the
     /// audited embedder-safe methods are `pub`; the rest of the interpreter is `pub(crate)`.
     pub use crate::interpreter::{abrupt_value, Interp as Ctx};
+    /// Scripts and modules that the host loads itself, and the stack as data.
+    pub use crate::interpreter::stack_trace::host::{
+        precompile_script, HostData, HostScript, HostSource, ScriptCode, StackFrame, SyntaxFailure,
+    };
+    pub use crate::modules::host::{HostImport, HostImportHook, HostModule, HostModuleRequest};
     /// JS values. Matching/constructing the primitive variants is supported API; object
     /// internals stay opaque — an object handle is only usable through [`Ctx`] methods.
     /// A data-carrying native callable, unlike the bare-`fn` [`NativeFn`]. Register one with
     /// [`Ctx::new_native_fn`] when the host function must capture state (N-API callbacks).
     pub use crate::value::{NativeClosure, NativeFn, TaKind, Value};
+    /// How many objects this thread has.
+    pub use crate::value::live_objects;
 
     // The JS host of `lumen-bind`, errors, promises and async work (see `embed_convert`).
     pub use crate::embed_convert::{

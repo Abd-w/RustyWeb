@@ -617,9 +617,6 @@ pub(crate) fn enter_direct(i: &mut Interp, th: &mut JsThread, at: FrameEntry) ->
     if rest {
         chunk.seed_rest(i, slots, &argv);
     }
-    for &s in &chunk.var_force_resets {
-        slots[s as usize] = Value::Undefined;
-    }
     args[ns] = this_val;
     let bits = F_OWNED
         | F_DIRECT
@@ -640,8 +637,7 @@ fn fn_flags_of(u: &crate::value::UserCallable, chunk: &Chunk) -> u8 {
     let plain = chunk.activation_layout.is_none()
         && chunk.arguments_slot.is_none()
         && chunk.rest_slot.is_none()
-        && chunk.virt_base.is_none()
-        && chunk.var_force_resets.is_empty();
+        && chunk.virt_base.is_none();
     FN_KNOWN
         | if u.func.is_strict { FN_STRICT } else { 0 }
         | if u.func.is_arrow { FN_ARROW } else { 0 }
@@ -823,7 +819,6 @@ pub(super) fn bind_site(i: &Interp, callee: &Value, caller: &lumen_vm::bytecode:
     let site = caller.data.call_site(pc).map_or(NO_SITE, |p| SITE_PC | p as u32);
     let simple = chunk.activation_layout.is_none()
         && (chunk.virt_base.is_some() || (chunk.arguments_slot.is_none() && chunk.rest_slot.is_none()))
-        && chunk.var_force_resets.is_empty()
         && !i.class_info.contains_key(&fn_ptr)
         && chunk.n_params < (1 << SITE_COUNT_BITS)
         && chunk.n_slots < (1 << SITE_COUNT_BITS);

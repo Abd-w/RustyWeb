@@ -31,7 +31,6 @@ pub(super) fn operands(c: &Chunk) -> Result<(), String> {
         .iter()
         .chain(c.rest_slot.iter())
         .chain(c.virt_base.iter())
-        .chain(c.var_force_resets.iter())
     {
         slot(*s)?;
     }

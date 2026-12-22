@@ -1119,7 +1119,7 @@ fn compile_fresh_with(func: &Function, virt_ok: bool, escaped: &mut bool, force_
         crate::interpreter::collect_hoist_ops(&func.body(), func.is_strict, &[])
             .into_iter()
             .filter_map(|op| match op {
-                HoistOp::Fn(n, _) | HoistOp::AnnexB(n, _) | HoistOp::VarForce(n) => Some(n),
+                HoistOp::Fn(n, _) | HoistOp::AnnexB(n, _) => Some(n),
                 _ => None,
             })
             .collect();
@@ -1313,7 +1313,6 @@ fn compile_fresh_with(func: &Function, virt_ok: bool, escaped: &mut bool, force_
             for op in crate::interpreter::collect_hoist_ops(&body, func.is_strict, &[]) {
                 match op {
                     HoistOp::Var(n)
-                    | HoistOp::VarForce(n)
                     | HoistOp::Fn(n, _)
                     | HoistOp::AnnexB(n, _) => {
                         shadow.insert(n);
@@ -1380,8 +1379,6 @@ fn compile_fresh_with(func: &Function, virt_ok: bool, escaped: &mut bool, force_
     }
     // Function-scoped `var`s and hoisted function declarations from the shared hoist plan.
     let body = func.body();
-    // Captured names only `var`s have bound so far (still undefined at entry).
-    let mut var_only = std::collections::HashSet::new();
     for op in crate::interpreter::collect_hoist_ops(&body, func.is_strict, &[]) {
         match op {
             HoistOp::Var(name) => {
@@ -1389,46 +1386,13 @@ fn compile_fresh_with(func: &Function, virt_ok: bool, escaped: &mut bool, force_
                     if !c.env_has(&name) {
                         c.cap_inits.push(CapInit::Var(Rc::from(name.as_str())));
                         c.env_bind(&name, false);
-                        var_only.insert(name);
                     }
                 } else if c.lookup(&name).is_none() {
                     let slot = c.fresh_slot(&name);
                     c.scope_bind(&name, slot, false);
                 }
             }
-            HoistOp::VarForce(name) => {
-                if captured.contains(&name) {
-                    // Nothing bound yet (no parameter or earlier hoist of the name): the reset
-                    // to undefined is a plain `var` binding.
-                    if var_only.contains(&name) {
-                        continue;
-                    }
-                    if c.env_has(&name) || c.lookup(&name).is_some() {
-                        log_bail("fn", "for-head var resetting a captured parameter");
-                        return None;
-                    }
-                    c.cap_inits.push(CapInit::Var(Rc::from(name.as_str())));
-                    c.env_bind(&name, false);
-                    var_only.insert(name);
-                    continue;
-                }
-                let slot = match c.lookup(&name) {
-                    Some((s, _)) => s,
-                    None => {
-                        let s = c.fresh_slot(&name);
-                        c.scope_bind(&name, s, false);
-                        s
-                    }
-                };
-                if (slot as usize) < func.params.len() {
-                    if func.params[slot as usize].default.is_some() {
-                        return None; // reset would clobber the default (oracle order differs)
-                    }
-                    c.var_force_resets.push(slot);
-                }
-            }
             HoistOp::Fn(name, f) => {
-                var_only.remove(&name);
                 let fidx = c.funcs.len() as u16;
                 c.funcs.push(f.clone());
                 if captured.contains(&name) {
@@ -1469,10 +1433,7 @@ fn compile_fresh_with(func: &Function, virt_ok: bool, escaped: &mut bool, force_
             return None;
         }
     }
-    // A for-head `var` reset of a parameter rewrites an `arguments` element too.
-    if c.virt.as_ref().is_some_and(|v| {
-        v.escaped || (!v.rest && c.var_force_resets.iter().any(|&s| s < v.end))
-    }) {
+    if c.virt.as_ref().is_some_and(|v| v.escaped) {
         *escaped = true;
         return None;
     }
@@ -1498,7 +1459,6 @@ fn compile_fresh_with(func: &Function, virt_ok: bool, escaped: &mut bool, force_
     c.consts.shrink_to_fit();
     c.names.shrink_to_fit();
     c.slot_names.shrink_to_fit();
-    c.var_force_resets.shrink_to_fit();
     c.funcs.shrink_to_fit();
     c.classes.shrink_to_fit();
     c.cap_inits.shrink_to_fit();
@@ -1512,7 +1472,6 @@ fn compile_fresh_with(func: &Function, virt_ok: bool, escaped: &mut bool, force_
         slot_names: c.slot_names,
         n_params: c.n_params,
         arguments_slot: c.arguments_slot,
-        var_force_resets: c.var_force_resets,
         uses_this: c.uses_this,
         funcs: c.funcs,
         classes: c.classes,
@@ -1571,7 +1530,6 @@ struct Compiler {
     slot_names: Vec<Rc<str>>,
     n_params: usize,
     arguments_slot: Option<u16>,
-    var_force_resets: Vec<u16>,
     loops: Vec<LoopCtx>,
     /// Labels collected from an enclosing `Stmt::Labeled` chain, waiting to be attached to the next
     /// loop's `LoopCtx` (drained when that loop pushes its context).

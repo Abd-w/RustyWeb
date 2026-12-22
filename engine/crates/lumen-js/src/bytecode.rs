@@ -899,9 +899,6 @@ pub struct Chunk {
     /// parameterless synchronous functions for now, avoiding mapped-parameter aliasing while
     /// covering common variadic helpers.
     arguments_slot: Option<u16>,
-    /// Slots reset to undefined after parameter seeding (the tree-walker's `for`-head var
-    /// hoisting overwrites same-named params; replicated bug-for-bug — it is the oracle).
-    var_force_resets: Vec<u16>,
     uses_this: bool,
     /// Inner function templates for `MakeClosure`.
     funcs: Vec<Rc<Function>>,
@@ -1154,9 +1151,6 @@ fn seed_slots(i: &mut Interp, chunk: &Chunk, env: &Env, args: &[Value], slots: &
         reflect::stash_compiled(i, args, &[], slots.as_ptr());
     }
     chunk.seed_rest(i, slots, args);
-    for &s in &chunk.var_force_resets {
-        slots[s as usize] = Value::Undefined;
-    }
 }
 
 /// The shared-loop function of `chunk` when the chunk translates. Frames the legacy
@@ -1723,9 +1717,6 @@ unsafe fn enter_frame(
         reflect::stash_compiled(i, &slots[..seed], &arg_slice[seed..], slots.as_ptr());
     }
     chunk.seed_rest(i, slots, arg_slice);
-    for &s in &chunk.var_force_resets {
-        slots[s as usize] = Value::Undefined;
-    }
     std::ptr::write(&mut f.env, Some(env));
     std::ptr::write(&mut f.chunk, Some(c.chunk));
     f.pc = 0;
@@ -3789,9 +3780,6 @@ impl VmFrame {
         slots.extend_from_slice(&args[..seed]);
         slots.resize(chunk.n_slots, Value::Undefined);
         chunk.seed_rest(i, &mut slots, args);
-        for &s in &chunk.var_force_resets {
-            slots[s as usize] = Value::Undefined;
-        }
         VmFrame {
             chunk,
             env,

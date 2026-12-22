@@ -298,9 +298,6 @@ fn call_compiled_prepared(
         while slots.len() < chunk.n_slots {
             slots.push(Value::Undefined);
         }
-        for &s in &chunk.var_force_resets {
-            slots[s as usize] = Value::Undefined;
-        }
         let r = drive_vm(
             i,
             chunk,

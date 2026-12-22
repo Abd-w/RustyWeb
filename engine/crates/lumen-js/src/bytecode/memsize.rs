@@ -82,7 +82,6 @@ impl Chunk {
         b.pools = vec_bytes(&self.consts, s)
             + vec_bytes(&self.names, s)
             + vec_bytes(&self.slot_names, s)
-            + vec_bytes(&self.var_force_resets, s)
             + vec_bytes(&self.funcs, s)
             + vec_bytes(&self.classes, s)
             + vec_bytes(&self.cap_inits, s);

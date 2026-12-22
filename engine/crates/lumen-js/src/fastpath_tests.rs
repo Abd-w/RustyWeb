@@ -602,3 +602,26 @@ true
         Completion::Throw { name, message } => panic!("{name}: {message}"),
     }
 }
+
+#[test]
+fn var_in_a_loop_head_keeps_the_parameter_of_its_name() {
+    let mut e = Engine::new();
+    let src = r###"
+function a(p,m){ var c=m.k(); for(var m of c){ if(m) return m } return 0 }
+function b(p,m){ var c=m.k().filter(m=>m); for(var m of c){ if(m) return m } return 0 }
+function c(p,m){ var r=m; for(var m in {x:1}){} return [r,m] }
+function d(m){ var r=m; for(var m=1;m<2;m++){} return [r,m] }
+function e(m){ var r=m; { var m=3 } return [r,m] }
+function f(m){ var r=m; var [m]=[4]; return [r,m] }
+function g(m){ var r=m; for (var {m} of [{m:4}]); return [r,m] }
+function h(m){ var r=m; for (var m of [4]) (()=>m)(); return [r,m] }
+var o={k(){return [5]}};
+var out = [];
+for (var F of [()=>a(1,o),()=>b(1,o),()=>c(1,2),()=>d(1),()=>e(1),()=>f(1),()=>g(1),()=>h(1)]) for (var i=0;i<2;i++) out.push(JSON.stringify(F()));
+out.join(' ')
+"###;
+    match e.eval(src, false).expect("parse") {
+        Completion::Value(v) => assert_eq!(v, r###"5 5 5 5 [2,"x"] [2,"x"] [1,2] [1,2] [1,3] [1,3] [1,4] [1,4] [1,4] [1,4] [1,4] [1,4]"###),
+        Completion::Throw { name, message } => panic!("{name}: {message}"),
+    }
+}

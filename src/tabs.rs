@@ -23,6 +23,12 @@ pub struct Tab {
     pub url: Option<Url>,
     /// Where the tab is going, until it gets there.
     pub requested: Option<Url>,
+    /// What the page has asked a website for, until that answers. Servo goes nowhere else before.
+    pub awaited: Option<Url>,
+    /// The same for a page that the user left with the back button. Servo opens it all the same.
+    pub unwanted: Option<Url>,
+    /// When the user last asked for an address here.
+    pub went_at: Option<Instant>,
     /// An address that turned out to be a file, until the tab has left it again.
     pub leaving: Option<Url>,
     pub title: String,
@@ -52,6 +58,9 @@ impl Tab {
             page: None,
             url,
             requested: None,
+            awaited: None,
+            unwanted: None,
+            went_at: None,
             leaving: None,
             title: String::new(),
             title_unsaved: false,
@@ -88,6 +97,17 @@ impl Tab {
                 url.split_once("://").map_or(url, |(_, rest)| rest)
             }
         }
+    }
+
+    /// Whether the page is on its way to somewhere, so that Servo ignores further addresses.
+    pub fn is_under_way(&self) -> bool {
+        self.requested.is_some() || self.awaited.is_some() || self.unwanted.is_some()
+    }
+
+    /// Whether to show that something loads.
+    pub fn is_busy(&self) -> bool {
+        self.loading
+            || (self.page.is_some() && (self.requested.is_some() || self.awaited.is_some()))
     }
 
     pub fn put_off_sleep(&mut self) {

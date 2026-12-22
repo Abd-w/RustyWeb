@@ -419,7 +419,7 @@ fn screenshot_items(ui: &mut Ui, commands: &mut Vec<Command>) {
     };
     item("Save visible page", "Ctrl+Shift+S", Shot::SaveVisible);
     item("Save full page", "", Shot::SaveFull);
-    item("Copy to clipboard", "", Shot::CopyVisible);
+    item("Copy visible page", "", Shot::CopyVisible);
 }
 
 fn main_menu(ui: &mut Ui, page: &PageState, commands: &mut Vec<Command>) {

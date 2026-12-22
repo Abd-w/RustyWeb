@@ -57,6 +57,13 @@ pub enum PageEvent {
     /// Servo cannot show what is at this address, which the page has.
     CannotShow(Url),
     Form(FormAnswer),
+    /// The page asks for another address, which can be the next step of a redirect.
+    Asked {
+        url: Url,
+        redirected: bool,
+    },
+    /// A new page has begun to arrive.
+    Started,
     /// The page has dealt with the input that [`PageEvents::await_input`] named.
     InputHandled,
     /// What the search in the page says. `None` if the page could not run it.
@@ -157,6 +164,9 @@ impl WebViewDelegate for PageEvents {
 
     fn notify_load_status_changed(&self, page: WebView, status: LoadStatus) {
         let loading = matches!(status, LoadStatus::Started | LoadStatus::HeadParsed);
+        if status == LoadStatus::Started {
+            self.push(page.clone(), PageEvent::Started);
+        }
         if status != LoadStatus::Started && page.page_title().is_none_or(|title| title.is_empty()) {
             self.push(page.clone(), PageEvent::Untitled);
         }
@@ -176,9 +186,11 @@ impl WebViewDelegate for PageEvents {
             }
             return;
         }
+        let redirected = request.is_redirect;
         if request.method != Method::GET {
             self.posted.borrow_mut().insert(page.id());
             self.arrives_at(page.id(), &url);
+            self.push(page, PageEvent::Asked { url, redirected });
             return;
         }
         self.posted.borrow_mut().remove(&page.id());
@@ -186,6 +198,7 @@ impl WebViewDelegate for PageEvents {
         if !is_file || self.pages.borrow().contains(&url) {
             // The parts of the new page load before Servo reports its address.
             self.arrives_at(page.id(), &url);
+            self.push(page, PageEvent::Asked { url, redirected });
             return;
         }
         let referrer = request.referrer_url.clone().map(|url| url.into_url());

@@ -5,8 +5,8 @@ use std::time::{Duration, Instant};
 
 use egui::color_picker::{Alpha, color_picker_color32};
 use egui::{
-    Align2, Area, Color32, Context, Frame, Id, Key, Margin, Order, Pos2, Rect, ScrollArea, Sense,
-    Sides, Ui,
+    Align2, Area, Color32, Context, Event, Frame, Id, Key, Margin, Modifiers, Order, Pos2, Rect,
+    ScrollArea, Sense, Sides, Ui,
 };
 use servo::{
     AllowOrDenyRequest, AuthenticationRequest, ColorPicker, ContextMenu, ContextMenuAction,
@@ -19,10 +19,12 @@ use url::Url;
 
 use crate::browser::Answers;
 use crate::command::Command;
-use crate::panels::answers;
+use crate::panels::{answers, select_all};
 use crate::theme;
 
 const MAX_LIST_HEIGHT: f32 = 320.0;
+/// After this time without typing, the next letter starts a new word.
+const TYPING_TIME: Duration = Duration::from_secs(1);
 
 /// How long a click counts as the reason for a new tab. A website can need a while to answer first.
 const CLICK_TIME: Duration = Duration::from_secs(5);
@@ -94,7 +96,7 @@ pub struct Popup {
 
 enum Kind {
     Dialog(SimpleDialog),
-    Select(SelectElement),
+    Select(SelectElement, TypeAhead),
     Color(ColorPicker, Color32),
     Menu(ContextMenu),
     /// The page wants to warn that leaving it loses something.
@@ -130,7 +132,7 @@ impl Popup {
         let id = control.id();
         let kind = match control {
             EmbedderControl::SimpleDialog(dialog) => Kind::Dialog(dialog),
-            EmbedderControl::SelectElement(select) => Kind::Select(select),
+            EmbedderControl::SelectElement(select) => Kind::Select(select, TypeAhead::default()),
             EmbedderControl::ColorPicker(picker) => {
                 let color = picker.current_color().map_or(Color32::BLACK, |color| {
                     Color32::from_rgb(color.red, color.green, color.blue)
@@ -191,7 +193,7 @@ impl Popup {
     }
 
     pub fn is_select(&self) -> bool {
-        matches!(self.kind, Kind::Select(_))
+        matches!(self.kind, Kind::Select(..))
     }
 
     pub fn is_menu(&self) -> bool {
@@ -199,19 +201,24 @@ impl Popup {
     }
 
     /// Draws the popup and gives the user's answer to the page. Returns `None` once it is closed.
-    /// `has_keys` is whether the keyboard belongs to the page, and not to the toolbar.
+    /// `free` is the part of the page that the toolbar does not cover. `has_keys` is whether the
+    /// keyboard belongs to the page, and not to the toolbar.
     pub fn show(
         mut self,
         ctx: &Context,
+        page_origin: Pos2,
         page: Rect,
         has_keys: bool,
         answers: &mut Answers,
         commands: &mut Vec<Command>,
     ) -> Option<Self> {
-        let page_origin = page.min;
         let answer = match &mut self.kind {
-            Kind::Dialog(question) => show_dialog(ctx, page, &self.site, question, has_keys),
-            Kind::Select(select) => show_select(ctx, page_origin, select, !self.shown),
+            Kind::Dialog(question) => {
+                show_dialog(ctx, page, &self.site, question, has_keys, !self.shown)
+            }
+            Kind::Select(select, typed) => {
+                show_select(ctx, page_origin, select, typed, !self.shown)
+            }
             Kind::Color(picker, color) => show_color(ctx, page_origin, picker.position(), color),
             Kind::Menu(menu) => show_menu(ctx, page_origin, menu),
             Kind::Leave(_) => show_leave(ctx, page, has_keys),
@@ -226,7 +233,7 @@ impl Popup {
         match (self.kind, answer) {
             (Kind::Dialog(dialog), Answer::Accept) => dialog.confirm(),
             (Kind::Dialog(dialog), _) => dialog.dismiss(),
-            (Kind::Select(mut select), Answer::Choose(option)) => {
+            (Kind::Select(mut select, typed), Answer::Choose(option)) => {
                 let mut selected = select.selected_options();
                 if !select.allow_select_multiple() {
                     selected = vec![option];
@@ -238,13 +245,13 @@ impl Popup {
                 select.select(selected);
                 if select.allow_select_multiple() {
                     return Some(Self {
-                        kind: Kind::Select(select),
+                        kind: Kind::Select(select, typed),
                         ..self
                     });
                 }
                 select.submit();
             }
-            (Kind::Select(select), _) => select.submit(),
+            (Kind::Select(select, _), _) => select.submit(),
             (Kind::Color(mut picker, color), Answer::Accept) => {
                 picker.select(Some(RgbColor {
                     red: color.r(),
@@ -254,7 +261,10 @@ impl Popup {
                 picker.submit();
             }
             (Kind::Color(picker, _), _) => picker.submit(),
-            (Kind::Menu(menu), Answer::Menu(action)) => menu.select(action),
+            (Kind::Menu(menu), Answer::Menu(action)) => {
+                answers.pastes = matches!(action, ContextMenuAction::Paste);
+                menu.select(action);
+            }
             (Kind::Menu(menu), Answer::Save(url)) => {
                 menu.dismiss();
                 commands.push(Command::SaveAs(url));
@@ -319,6 +329,7 @@ fn show_dialog(
     site: &str,
     question: &mut SimpleDialog,
     has_keys: bool,
+    opening: bool,
 ) -> Option<Answer> {
     let mut answer = None;
     dialog(ctx, page, |ui| {
@@ -342,6 +353,9 @@ fn show_dialog(
             );
             if field.changed() {
                 prompt.set_current_value(&value);
+            }
+            if opening {
+                select_all(ui.ctx(), field.id, &value);
             }
             if has_keys && ui.memory(|memory| memory.focused().is_none()) {
                 field.request_focus();
@@ -487,20 +501,72 @@ fn show_color(
     })
 }
 
+/// What the user has typed to find an option, as in the lists of other browsers.
+#[derive(Default)]
+struct TypeAhead {
+    text: String,
+    typed_at: Option<Instant>,
+    /// The option that has the keyboard.
+    at: Option<usize>,
+}
+
+impl TypeAhead {
+    fn is_typing(&self, now: Instant) -> bool {
+        !self.text.is_empty() && self.typed_at.is_some_and(|time| now < time + TYPING_TIME)
+    }
+
+    /// Returns the option to go to. `options` are those that the user can choose, in their order.
+    fn typed(&mut self, new: &str, options: &[(usize, &str)], now: Instant) -> Option<usize> {
+        if !self.is_typing(now) {
+            self.text.clear();
+        }
+        self.typed_at = Some(now);
+        self.text += &new.to_lowercase();
+        let mut letters = self.text.chars();
+        let first = letters.next()?;
+        // The same letter again and again goes through all options that start with it.
+        let is_repeated = letters.all(|letter| letter == first);
+        let text = if is_repeated {
+            first.to_string()
+        } else {
+            self.text.clone()
+        };
+        let here = (options.iter()).position(|(id, _)| Some(*id) == self.at);
+        // More letters can still mean the option from before.
+        let start = here.map_or(0, |here| here + usize::from(is_repeated));
+        let (before, after) = options.split_at(start);
+        after
+            .iter()
+            .chain(before)
+            .find(|(_, label)| label.trim_start().to_lowercase().starts_with(&text))
+            .map(|(id, _)| *id)
+    }
+}
+
 /// `opening` moves the keyboard to the selected option, so the arrow keys start there.
 fn show_select(
     ctx: &Context,
     page_origin: Pos2,
     select: &SelectElement,
+    typed: &mut TypeAhead,
     opening: bool,
 ) -> Option<Answer> {
     let selected = select.selected_options();
-    let option = |ui: &mut Ui, option: &SelectElementOption| {
+    let wanted = if opening {
+        selected.first().copied()
+    } else {
+        find_option(ctx, select, typed)
+    };
+    let mut focused = None;
+    let mut option = |ui: &mut Ui, option: &SelectElementOption| {
         ui.add_enabled_ui(!option.is_disabled, |ui| {
             let response = ui.selectable_label(selected.contains(&option.id), &option.label);
-            if opening && selected.first() == Some(&option.id) {
+            if wanted == Some(option.id) {
                 response.request_focus();
                 response.scroll_to_me(Some(egui::Align::Center));
+            }
+            if response.has_focus() {
+                focused = Some(option.id);
             }
             response.clicked()
         })
@@ -508,7 +574,7 @@ fn show_select(
         .then_some(Answer::Choose(option.id))
     };
 
-    show_list(ctx, page_origin, select.position(), MAX_LIST_HEIGHT, |ui| {
+    let answer = show_list(ctx, page_origin, select.position(), MAX_LIST_HEIGHT, |ui| {
         let mut answer = None;
         for entry in select.options() {
             match entry {
@@ -527,7 +593,38 @@ fn show_select(
             }
         }
         answer
-    })
+    });
+    typed.at = focused.or(typed.at);
+    answer
+}
+
+/// The option that starts with what the user types, if they do.
+fn find_option(ctx: &Context, select: &SelectElement, typed: &mut TypeAhead) -> Option<usize> {
+    let now = Instant::now();
+    if typed.is_typing(now) {
+        // The option would take the space for a click.
+        ctx.input_mut(|input| input.consume_key(Modifiers::NONE, Key::Space));
+    }
+    let new: String = ctx.input(|input| {
+        let texts = input.events.iter().map(|event| match event {
+            Event::Text(text) => text.as_str(),
+            _ => "",
+        });
+        texts.collect()
+    });
+    if new.is_empty() || (new.trim().is_empty() && !typed.is_typing(now)) {
+        return None;
+    }
+    let mut options = Vec::new();
+    for entry in select.options() {
+        let entries = match entry {
+            SelectElementOptionOrOptgroup::Option(entry) => std::slice::from_ref(entry),
+            SelectElementOptionOrOptgroup::Optgroup { options, .. } => options,
+        };
+        let enabled = entries.iter().filter(|entry| !entry.is_disabled);
+        options.extend(enabled.map(|entry| (entry.id, entry.label.as_str())));
+    }
+    typed.typed(&new, &options, now)
 }
 
 fn show_menu(ctx: &Context, page_origin: Pos2, menu: &ContextMenu) -> Option<Answer> {
@@ -635,6 +732,33 @@ fn show_list(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn typing_finds_an_option() {
+        let options = [
+            (0, "Austria"),
+            (1, "Belgium"),
+            (2, "Bosnia"),
+            (4, " New York"),
+            (5, "Norway"),
+        ];
+        let mut typed = TypeAhead::default();
+        let now = Instant::now();
+        assert_eq!(typed.typed("n", &options, now), Some(4));
+        typed.at = Some(4);
+        assert_eq!(typed.typed("o", &options, now), Some(5));
+        let later = now + TYPING_TIME;
+        typed.at = Some(5);
+        assert_eq!(typed.typed("b", &options, later), Some(1));
+        typed.at = Some(1);
+        assert_eq!(typed.typed("b", &options, later), Some(2));
+        typed.at = Some(2);
+        assert_eq!(typed.typed("B", &options, later), Some(1));
+        let later = later + TYPING_TIME;
+        assert_eq!(typed.typed("new", &options, later), Some(4));
+        assert_eq!(typed.typed(" y", &options, later), Some(4));
+        assert_eq!(typed.typed("x", &options, later), None);
+    }
 
     #[test]
     fn a_page_opens_one_tab_per_click() {

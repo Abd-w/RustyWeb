@@ -370,6 +370,8 @@ impl Player {
         state.audio.clear();
         state.pictures.clear();
         state.last_picture = None;
+        // Measured by the time from before, the pictures of an earlier place would all be too late to decode.
+        state.now = None;
         state.read_again();
         self.shared.sound().clear(time);
         // While the lock is held, so that the reader cannot see the interruption without its reason.

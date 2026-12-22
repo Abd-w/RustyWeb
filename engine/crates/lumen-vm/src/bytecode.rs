@@ -32,7 +32,7 @@ pub use insn::{decode, Insn, Insns};
 pub use lang::{
     CallOther, Callee, ExtCtx, ExtFlow, ForPart, FrameEntry, IterStep, Lang, NativeCall, NativeRet, Site, VmError,
 };
-pub use math::{F32Op, F64Op, IntArgs, IntMath, MathCall, MathFn, MathOp, MathTable};
+pub use math::{F32Op, F64Op, FnTable, IntArgs, IntMath, MathCall, MathFn, MathOp, MathTable};
 pub use op::{flags, ArithOp, Aux, CmpOp, Format, Op, OpInfo, CAPTURE_REG, CAPTURE_UPVAL, CMP_NEGATE, EXT_BASE};
 pub use proto::{kind_key, Fold, FoldUses, Moved, Inlined, LeafOp, Operand, Storage, Builder, Closure, Label, Parts, Proto, VerifyError, IC_WAYS, MAX_REGS};
 pub use run::Exit;

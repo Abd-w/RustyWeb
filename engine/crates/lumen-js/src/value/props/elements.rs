@@ -86,6 +86,30 @@ impl Props {
         Ok(n)
     }
 
+    /// The storage half of `pop()` on a plain array whose own `length` is a writable data property:
+    /// its last element, removed, and `length` lowered. `None`: not that simple, nothing changed.
+    #[inline]
+    pub(crate) fn pop_array_element(&mut self) -> Option<Value> {
+        let slot = self.find("length")?;
+        let lp = &self.entries[slot];
+        let n = lp.num_value().filter(|&n| lp.writable() && n >= 1.0 && (n as u32) as f64 == n)?;
+        let v = self.pop_last_element(n as u32 - 1)?;
+        self.entries[slot].set_num_over_num(n - 1.0);
+        Some(v)
+    }
+
+    /// Whether the packed elements, if any, include no hole.
+    #[inline]
+    pub(crate) fn packed_without_holes(&self) -> bool {
+        self.elems.packed_vec().is_none_or(|p| p.all_plain())
+    }
+
+    /// Whether an array's `length` is its only named property.
+    #[inline]
+    pub(crate) fn only_length(&self) -> bool {
+        self.named_len() == 1
+    }
+
     /// The own property for canonical index `n`, without hashing. `None` only means "not in the
     /// dense map" — the caller must fall back to the string-keyed path, not conclude absence.
     #[inline]

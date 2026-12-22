@@ -42,12 +42,12 @@ pub(crate) fn set_add_owned(i: &mut Interp, this: &Value, key: Value) -> Result<
     Ok(())
 }
 
-pub(super) fn map_set(i: &mut Interp, this: Value, args: &[Value]) -> Result<Value, Value> {
+pub(in crate::builtins) fn map_set(i: &mut Interp, this: Value, args: &[Value]) -> Result<Value, Value> {
     map_set_owned(i, &this, arg(args, 0), arg(args, 1))?;
     Ok(this)
 }
 
-pub(super) fn set_add(i: &mut Interp, this: Value, args: &[Value]) -> Result<Value, Value> {
+pub(in crate::builtins) fn set_add(i: &mut Interp, this: Value, args: &[Value]) -> Result<Value, Value> {
     set_add_owned(i, &this, arg(args, 0))?;
     Ok(this)
 }

@@ -92,6 +92,42 @@ struct Intrinsics {
     step_enabled: bool,
 }
 
+/// The string keys every object of one shape has, when none of them is an integer (those sort
+/// first) and none a private name.
+struct KeyList {
+    shape: u32,
+    /// The `entries` slot of each key; `None` when key `k` is in slot `k`.
+    slots: Option<Box<[u32]>>,
+    /// The keys as a for-in snapshot: an internal array (never exposed to JS) of the key
+    /// strings, then the shape id (see `bytecode::for_in::step`).
+    snapshot: Gc,
+    len: usize,
+    /// The proto epoch and `Object.prototype` at which assigning these keys to a fresh plain
+    /// object was found to create data properties (see [`Interp::assign_props_fast`]).
+    assign_ok: Cell<(u32, usize)>,
+}
+
+impl KeyList {
+    /// The slots of the keys, in key order.
+    fn slots(&self) -> impl ExactSizeIterator<Item = usize> + '_ {
+        (0..self.len).map(|k| self.slots.as_ref().map_or(k, |s| s[k] as usize))
+    }
+
+    /// Whether every key is an enumerable property of `props` (an object of this shape).
+    fn all_enumerable(&self, props: &Props) -> bool {
+        self.slots().all(|s| props.entry_at(s).is_some_and(|p| p.enumerable()))
+    }
+
+    fn keys(&self) -> impl ExactSizeIterator<Item = Value> + use<> {
+        let snapshot = self.snapshot.clone();
+        (0..self.len).map(move |k| snapshot.borrow().props.packed_elements().expect("packed keys")[k].unpack())
+    }
+}
+
+/// Entries of [`LangCaches::key_lists`] and [`LangCaches::bare_chains`].
+const KEY_LISTS: usize = 256;
+const BARE_CHAINS: usize = 64;
+
 /// Per-interpreter memo state for the fast paths (see the module docs).
 #[derive(Default)]
 pub(crate) struct LangCaches {
@@ -118,8 +154,20 @@ pub(crate) struct LangCaches {
     iter_template: RefCell<Option<(Props, [u32; 3])>>,
     /// `__ai_target` / `__ai_index` / `__ai_kind` on a stepped iterator (any shape).
     ai_slots: [SlotCache; 3],
-    /// For-in own-key lists per shape: `(slot, key)` of every string-keyed named property.
-    for_in: RefCell<FastMap<u32, Rc<[(u32, Value)]>>>,
+    /// The enumerable string keys per shape, direct-mapped by shape id (see [`KeyList`]).
+    key_lists: RefCell<Vec<Option<Rc<KeyList>>>>,
+    /// Prototypes whose chain gives for-in nothing, direct-mapped by address, each with the
+    /// proto epoch of the proof. The weak handles keep the addresses from being reused.
+    bare_chains: RefCell<Vec<Option<(crate::value::WeakGc, u32)>>>,
+    /// `constructor` on `Array.prototype`, and the constructor whose `@@species` was found
+    /// untouched at a proto epoch (see `builtins::array_fast::default_species`).
+    pub(crate) array_ctor: SlotCache,
+    pub(crate) array_species: RefCell<Option<(u32, crate::value::WeakGc)>>,
+    /// `@@isConcatSpreadable` on `Array.prototype` and `Object.prototype` (expected absent).
+    spreadable: [SlotCache; 2],
+    /// `@@hasInstance` on `Function.prototype`, and on superclass constructors (expected absent).
+    pub(crate) has_instance: SlotCache,
+    pub(crate) super_has_instance: SlotCache,
     /// A fresh RegExp object's property map (own `lastIndex` = 0).
     regexp_template: RefCell<Option<Props>>,
     /// Compiled programs by literal site: keyed by the chunk's source/flags name pointers
@@ -192,6 +240,22 @@ impl Interp {
         let k: Rc<str> = Interp::sym_key(sym).into();
         *c = Some((ptr, k.clone()));
         Some(k)
+    }
+
+    /// Whether an ordinary Array of this realm with no own `@@isConcatSpreadable` is spread by
+    /// `concat`: nothing on its prototype chain says otherwise.
+    pub(crate) fn concat_spreads_arrays(&self) -> bool {
+        let Some(key) = crate::builtins::well_known_key(self, "isConcatSpreadable") else {
+            return false;
+        };
+        let absent = |o: &Gc, c: &SlotCache| {
+            o.try_borrow().is_ok_and(|b| b.ic_plain.get() && c.get(&b.props, &key).is_none())
+        };
+        let (ap, op) = (&self.array_proto, &self.object_proto);
+        absent(ap, &self.lang.spreadable[0])
+            && absent(op, &self.lang.spreadable[1])
+            && ap.borrow().proto.as_ref().is_some_and(|p| Gc::ptr_eq(p, op))
+            && op.borrow().proto.is_none()
     }
 
     /// `(values, next, aip)` addresses of the current realm's iteration intrinsics.
@@ -546,26 +610,8 @@ impl Interp {
         if !b.ic_plain.get() || !matches!(b.exotic, Exotic::None | Exotic::Array) {
             return None;
         }
-        let mut cur = b.proto.clone();
-        let mut depth = 0;
-        while let Some(p) = cur {
-            depth += 1;
-            if depth > 16 || Gc::ptr_eq(&p, o) {
-                return None;
-            }
-            let pb = p.try_borrow().ok()?;
-            if !pb.ic_plain.get() || !matches!(pb.exotic, Exotic::None | Exotic::Array) {
-                return None;
-            }
-            if has_elements(&pb.props) {
-                return None;
-            }
-            for (k, prop) in pb.props.iter_named() {
-                if prop.enumerable() && !Interp::is_sym_key(k) && !Interp::is_private_key(k) {
-                    return None;
-                }
-            }
-            cur = pb.proto.clone();
+        if !self.bare_chain(b.proto.as_ref()) {
+            return None;
         }
         if has_elements(&b.props) {
             // Index keys first (ascending), then named keys: the reflection order, filtered.
@@ -583,56 +629,187 @@ impl Interp {
         self.named_enum_keys(&b)
     }
 
-    /// `Object.keys(o)` of a plain ordinary object without elements: its own enumerable string
-    /// keys from the per-shape key list (no key strings built). `None` = generic path.
-    pub(crate) fn object_keys_fast(&self, o: &Gc) -> Option<Vec<Value>> {
-        #[cfg(feature = "embed")]
-        if self.is_window_proxy(o) {
+    /// [`Interp::for_in_keys_fast`] of an object without elements whose string keys are all
+    /// enumerable, as the shared snapshot of its shape.
+    pub(crate) fn for_in_snapshot(&self, o: &Gc) -> Option<Gc> {
+        let b = o.try_borrow().ok()?;
+        if !b.ic_plain.get()
+            || !matches!(b.exotic, Exotic::None)
+            || !self.bare_chain(b.proto.as_ref())
+            || has_elements(&b.props)
+        {
             return None;
         }
+        let list = self.key_list(&b.props)?;
+        list.all_enumerable(&b.props).then(|| list.snapshot.clone())
+    }
+
+    /// Whether the prototype chain starting at `proto` holds only ordinary objects without
+    /// enumerable string keys, so that for-in finds nothing there. The proof marks each object
+    /// as a prototype, whose changes then move the epoch it is remembered with.
+    #[inline]
+    fn bare_chain(&self, proto: Option<&Gc>) -> bool {
+        let Some(p) = proto else { return true };
+        let epoch = crate::value::proto_epoch();
+        let at = Gc::as_ptr(p) as usize;
+        if let Some(Some((w, e))) = self.lang.bare_chains.borrow().get(Self::chain_slot(at)) {
+            if *e == epoch && epoch != u32::MAX && w.as_ptr() as usize == at {
+                return true;
+            }
+        }
+        self.prove_bare_chain(p, epoch)
+    }
+
+    #[inline(always)]
+    fn chain_slot(at: usize) -> usize {
+        (at >> 5 ^ at >> 11) % BARE_CHAINS
+    }
+
+    #[inline(never)]
+    fn prove_bare_chain(&self, proto: &Gc, epoch: u32) -> bool {
+        let mut cur = Some(proto.clone());
+        let mut depth = 0;
+        while let Some(p) = cur {
+            depth += 1;
+            if depth > 16 {
+                return false;
+            }
+            let Ok(pb) = p.try_borrow() else { return false };
+            if !pb.ic_plain.get()
+                || !matches!(pb.exotic, Exotic::None | Exotic::Array)
+                || has_elements(&pb.props)
+            {
+                return false;
+            }
+            for (k, prop) in pb.props.iter_named() {
+                if prop.enumerable() && !Interp::is_sym_key(k) && !Interp::is_private_key(k) {
+                    return false;
+                }
+            }
+            pb.props.mark_proto();
+            cur = pb.proto.clone();
+        }
+        let mut memo = self.lang.bare_chains.borrow_mut();
+        if memo.is_empty() {
+            memo.resize_with(BARE_CHAINS, || None);
+        }
+        memo[Self::chain_slot(Gc::as_ptr(proto) as usize)] = Some((Gc::downgrade(proto), epoch));
+        true
+    }
+
+    /// `Object.keys(o)` of a plain ordinary object without elements: its own enumerable string
+    /// keys from the per-shape key list (no key strings built). `None` = generic path.
+    pub(crate) fn object_keys_fast(&self, o: &Gc) -> Option<Value> {
         let b = o.try_borrow().ok()?;
         if !b.ic_plain.get() || !matches!(b.exotic, Exotic::None) || has_elements(&b.props) {
             return None;
         }
-        self.named_enum_keys(&b)
+        let list = self.key_list(&b.props)?;
+        Some(if list.all_enumerable(&b.props) {
+            self.make_array_iter(list.keys())
+        } else {
+            self.make_array(self.named_enum_keys(&b)?)
+        })
     }
 
     /// The enumerable string-keyed named properties of `b` (no elements), in order, from the
-    /// per-shape `(slot, key)` list. `None` when a named key is an integer (it sorts first).
+    /// per-shape key list. `None` when a named key is an integer (it sorts first).
     fn named_enum_keys(&self, b: &crate::value::Object) -> Option<Vec<Value>> {
-        let shape = b.props.shape();
-        let list = {
-            let hit = self.lang.for_in.borrow().get(&shape).cloned();
-            match hit {
-                Some(l) => l,
-                None => {
-                    let mut l: Vec<(u32, Value)> = Vec::new();
-                    for (slot, (k, _)) in b.props.iter_named().enumerate() {
-                        if Interp::is_sym_key(k) || Interp::is_private_key(k) {
-                            continue;
-                        }
-                        if crate::value::canonical_index(k).is_some() {
-                            return None; // named integer keys sort first: generic order
-                        }
-                        l.push((slot as u32, Value::Str(crate::value::key_value(k))));
-                    }
-                    let l: Rc<[(u32, Value)]> = l.into();
-                    let mut m = self.lang.for_in.borrow_mut();
-                    if m.len() >= 1024 {
-                        m.clear();
-                    }
-                    m.insert(shape, l.clone());
-                    l
-                }
-            }
-        };
-        let mut out = Vec::with_capacity(list.len());
-        for (slot, key) in list.iter() {
-            if b.props.entry_at(*slot as usize)?.enumerable() {
-                out.push(key.clone());
+        let list = self.key_list(&b.props)?;
+        let mut out = Vec::with_capacity(list.len);
+        for (slot, key) in list.slots().zip(list.keys()) {
+            if b.props.entry_at(slot)?.enumerable() {
+                out.push(key);
             }
         }
         Some(out)
+    }
+
+    /// The key list of `props`' shape. `None` when a named key is an integer or private.
+    #[inline]
+    fn key_list(&self, props: &Props) -> Option<Rc<KeyList>> {
+        let shape = props.shape();
+        if let Some(Some(l)) = self.lang.key_lists.borrow().get(shape as usize % KEY_LISTS) {
+            if l.shape == shape {
+                return Some(l.clone());
+            }
+        }
+        self.make_key_list(props)
+    }
+
+    #[inline(never)]
+    fn make_key_list(&self, props: &Props) -> Option<Rc<KeyList>> {
+        let shape = props.shape();
+        let (mut slots, mut keys) = (Vec::new(), Vec::new());
+        for (slot, (k, _)) in props.iter_named().enumerate() {
+            if Interp::is_sym_key(k) {
+                continue;
+            }
+            if Interp::is_private_key(k) || crate::value::canonical_index(k).is_some() {
+                return None;
+            }
+            slots.push(slot as u32);
+            keys.push(Value::Str(crate::value::key_value(k)));
+        }
+        let len = keys.len();
+        keys.push(Value::Num(shape as f64));
+        let direct = slots.last().is_none_or(|&s| s as usize + 1 == len);
+        let list = Rc::new(KeyList {
+            shape,
+            slots: (!direct).then(|| slots.into()),
+            // No prototype: the cache must not keep a realm alive.
+            snapshot: Object::new_array_from_vec(None, keys),
+            len,
+            assign_ok: Cell::new((u32::MAX, 0)),
+        });
+        let mut lists = self.lang.key_lists.borrow_mut();
+        if lists.is_empty() {
+            lists.resize_with(KEY_LISTS, || None);
+        }
+        lists[shape as usize % KEY_LISTS] = Some(list.clone());
+        Some(list)
+    }
+
+    /// The copy CopyDataProperties makes of `source` when it is exactly `source`'s shape with
+    /// its values: an ordinary object without elements whose properties are all writable,
+    /// enumerable, configurable data properties.
+    fn copyable(&self, sb: &Object) -> Option<Rc<KeyList>> {
+        if !sb.ic_plain.get()
+            || !matches!(sb.exotic, Exotic::None)
+            || !sb.props.can_instantiate_inline()
+            || has_elements(&sb.props)
+            || !sb.props.all_plain()
+        {
+            return None;
+        }
+        self.key_list(&sb.props)
+    }
+
+    /// CopyDataProperties(target, source, []) into an object `target` nothing else refers to
+    /// yet and that has no properties: the object to use in its place, made in one piece.
+    /// `None` = not this case.
+    pub(crate) fn copy_into_fresh(&self, target: &Gc, source: &Gc) -> Option<Gc> {
+        if !Gc::is_unique(target) {
+            return None;
+        }
+        let tb = target.try_borrow().ok()?;
+        if !self.is_blank(&tb) {
+            return None;
+        }
+        let sb = source.try_borrow().ok()?;
+        self.copyable(&sb)?;
+        Some(Object::new_from_template(tb.proto.clone(), &sb.props, sb.props.plain_values()))
+    }
+
+    /// An ordinary extensible object without any property.
+    fn is_blank(&self, o: &Object) -> bool {
+        o.ic_plain.get()
+            && o.extensible
+            && matches!(o.exotic, Exotic::None)
+            && matches!(o.call, crate::value::Callable::None)
+            && o.props.shape() == 0
+            && o.props.can_instantiate_inline()
+            && !has_elements(&o.props)
     }
 
     /// CopyDataProperties(target, source, []) into a still-empty ordinary `target` from an
@@ -644,45 +821,13 @@ impl Interp {
         if Gc::ptr_eq(target, source) {
             return false;
         }
-        let Ok(sb) = source.try_borrow() else {
+        let (Ok(sb), Ok(mut tb)) = (source.try_borrow(), target.try_borrow_mut()) else {
             return false;
         };
-        if !sb.ic_plain.get() || !matches!(sb.exotic, Exotic::None) {
+        if !self.is_blank(&tb) || self.copyable(&sb).is_none() {
             return false;
         }
-        let Ok(mut tb) = target.try_borrow_mut() else {
-            return false;
-        };
-        if !tb.ic_plain.get()
-            || !tb.extensible
-            || !matches!(tb.exotic, Exotic::None)
-            || tb.props.shape() != 0
-            || tb.props.values().next().is_some()
-            || !tb.props.can_instantiate_inline()
-        {
-            return false;
-        }
-        if !sb.props.can_instantiate_inline() || has_elements(&sb.props) {
-            return false;
-        }
-        let mut n = 0usize;
-        for (k, p) in sb.props.iter_named() {
-            if p.accessor()
-                || !p.enumerable()
-                || !p.writable()
-                || !p.configurable()
-                || Interp::is_private_key(k)
-                || crate::value::canonical_index(k).is_some()
-            {
-                return false;
-            }
-            n += 1;
-        }
-        let values: Vec<Value> = sb.props.iter_named().map(|(_, p)| p.value()).collect();
-        if values.len() != n {
-            return false;
-        }
-        tb.props = sb.props.instantiate_plain(values.into_iter());
+        tb.props = sb.props.instantiate_plain(sb.props.plain_values());
         true
     }
 
@@ -692,34 +837,58 @@ impl Interp {
     ///
     /// [`copy_data_props_fast`]: Interp::copy_data_props_fast
     pub(crate) fn assign_props_fast(&self, target: &Gc, source: &Gc) -> bool {
-        {
-            let (Ok(tb), Ok(sb)) = (target.try_borrow(), source.try_borrow()) else {
+        self.assign_creates(target, source) && self.copy_data_props_fast(target, source)
+    }
+
+    /// [`Interp::assign_props_fast`] for a `target` nothing else refers to: what to use in its
+    /// place.
+    pub(crate) fn assign_into_fresh(&self, target: &Gc, source: &Gc) -> Option<Gc> {
+        if !self.assign_creates(target, source) {
+            return None;
+        }
+        self.copy_into_fresh(target, source)
+    }
+
+    /// See [`Interp::assign_props_fast`].
+    fn assign_creates(&self, target: &Gc, source: &Gc) -> bool {
+        let (Ok(tb), Ok(sb)) = (target.try_borrow(), source.try_borrow()) else {
+            return false;
+        };
+        // The usual target is a plain object: the answer is remembered with the source's keys.
+        let op = Gc::as_ptr(&self.object_proto) as usize;
+        let plain = tb.proto.as_ref().is_some_and(|p| Gc::as_ptr(p) as usize == op);
+        let list = if plain { self.key_list(&sb.props) } else { None };
+        let epoch = crate::value::proto_epoch();
+        if list.as_ref().is_some_and(|l| epoch != u32::MAX && l.assign_ok.get() == (epoch, op)) {
+            return true;
+        }
+        let mut cur = tb.proto.clone();
+        let mut depth = 0;
+        while let Some(p) = cur {
+            depth += 1;
+            if depth > 8 || Gc::ptr_eq(&p, source) || Gc::ptr_eq(&p, target) {
+                return false;
+            }
+            let Ok(pb) = p.try_borrow() else {
                 return false;
             };
-            let mut cur = tb.proto.clone();
-            let mut depth = 0;
-            while let Some(p) = cur {
-                depth += 1;
-                if depth > 8 || Gc::ptr_eq(&p, source) || Gc::ptr_eq(&p, target) {
-                    return false;
-                }
-                let Ok(pb) = p.try_borrow() else {
-                    return false;
-                };
-                if !pb.ic_plain.get() || !matches!(pb.exotic, Exotic::None) {
-                    return false;
-                }
-                for (k, _) in sb.props.iter_named() {
-                    if let Some(pp) = pb.props.get(k) {
-                        if pp.accessor() || !pp.writable() {
-                            return false;
-                        }
+            if !pb.ic_plain.get() || !matches!(pb.exotic, Exotic::None) {
+                return false;
+            }
+            for (k, _) in sb.props.iter_named() {
+                if let Some(pp) = pb.props.get(k) {
+                    if pp.accessor() || !pp.writable() {
+                        return false;
                     }
                 }
-                cur = pb.proto.clone();
             }
+            pb.props.mark_proto();
+            cur = pb.proto.clone();
         }
-        self.copy_data_props_fast(target, source)
+        if let Some(l) = list {
+            l.assign_ok.set((epoch, op));
+        }
+        true
     }
 
     /// A fresh RegExp object for the compiled `re`: its only own property is `lastIndex` (0,
@@ -794,6 +963,7 @@ impl Interp {
 }
 
 /// Whether `props` holds any element (packed or dense-region entry).
+#[inline]
 fn has_elements(props: &Props) -> bool {
-    props.get_index(0).is_some() || props.values().count() != props.iter_named().count()
+    !props.can_instantiate_inline() && (props.get_index(0).is_some() || props.values().count() != props.iter_named().count())
 }

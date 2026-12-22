@@ -241,6 +241,32 @@ fn species_is_default_array(i: &Interp, ctor: &Gc) -> bool {
     matches!(gb.call, Callable::Native(f) if f as usize == nf_species_getter as NativeFn as usize)
 }
 
+/// Whether ArraySpeciesCreate for an Array of this realm without an own `constructor` makes a
+/// plain Array: `Array.prototype.constructor` is the constructor [`species_is_default_array`]
+/// accepts. That proof holds until the constructor's properties change (see
+/// `value::proto_epoch`).
+pub(super) fn default_species(i: &Interp) -> bool {
+    let ap = i.array_proto.borrow();
+    let Some(p) = i.lang.array_ctor.get(&ap.props, "constructor") else {
+        return false;
+    };
+    let epoch = crate::value::proto_epoch();
+    if let Some((e, ctor)) = &*i.lang.array_species.borrow() {
+        if *e == epoch && epoch != u32::MAX && p.holds_weak(ctor) {
+            return true;
+        }
+    }
+    let Value::Obj(c) = (if p.accessor() { Value::Undefined } else { p.value() }) else {
+        return false;
+    };
+    let ok = species_is_default_array(i, &c);
+    if ok {
+        c.borrow().props.mark_proto();
+        *i.lang.array_species.borrow_mut() = Some((epoch, Gc::downgrade(&c)));
+    }
+    ok
+}
+
 /// ArraySpeciesCreate(original, len), except that the default outcome (a fresh ordinary Array,
 /// unreachable from JS until the caller returns it) is reported as `None` so the caller can
 /// accumulate elements natively. `Some(a)` is the (possibly species-constructed) result the
@@ -615,7 +641,7 @@ pub(super) fn array_some_every_impl(
 
 /// Strict equality with no side effects (no coercion exists for `===`).
 #[inline]
-fn strict_eq(a: &Value, b: &Value) -> bool {
+pub(super) fn strict_eq(a: &Value, b: &Value) -> bool {
     match (a, b) {
         (Value::Num(x), Value::Num(y)) => x == y,
         (Value::Str(x), Value::Str(y)) => {

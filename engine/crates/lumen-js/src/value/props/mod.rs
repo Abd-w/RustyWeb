@@ -359,6 +359,17 @@ impl Props {
         !self.elems.is_present() && !self.elem_mode.get()
     }
 
+    /// Whether every named property is a writable, enumerable, configurable data property.
+    #[inline]
+    pub(crate) fn all_plain(&self) -> bool {
+        self.entries.iter().all(Property::is_plain)
+    }
+
+    /// The values of a map of only plain data properties, in slot order.
+    pub(crate) fn plain_values(&self) -> impl ExactSizeIterator<Item = Value> + '_ {
+        self.entries.iter().map(Property::value)
+    }
+
     /// An instance of this template with its shape but no entries yet (see
     /// [`Props::fill_plain`]).
     #[inline]

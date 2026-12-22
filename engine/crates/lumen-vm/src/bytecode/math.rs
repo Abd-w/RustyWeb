@@ -165,14 +165,17 @@ pub struct MathCall {
 }
 
 /// A language's math functions by the address of their native code.
-pub struct MathTable {
+pub type MathTable = FnTable<MathFn>;
+
+/// Something known about native functions, by the address of their code.
+pub struct FnTable<T> {
     /// Open addressing; the length is a power of two.
-    slots: Box<[(usize, Option<MathFn>)]>,
+    slots: Box<[(usize, Option<T>)]>,
 }
 
-impl MathTable {
-    pub fn new(fns: &[(usize, MathFn)]) -> MathTable {
-        let mut slots: Box<[(usize, Option<MathFn>)]> = vec![(0, None); (fns.len() * 4).next_power_of_two()].into();
+impl<T: Copy> FnTable<T> {
+    pub fn new(fns: &[(usize, T)]) -> FnTable<T> {
+        let mut slots: Box<[(usize, Option<T>)]> = vec![(0, None); (fns.len() * 4).next_power_of_two()].into();
         for &(addr, f) in fns {
             let mut k = Self::start(addr, slots.len());
             while slots[k].1.is_some() && slots[k].0 != addr {
@@ -180,7 +183,7 @@ impl MathTable {
             }
             slots[k] = (addr, Some(f));
         }
-        MathTable { slots }
+        FnTable { slots }
     }
 
     #[inline(always)]
@@ -189,7 +192,7 @@ impl MathTable {
     }
 
     #[inline]
-    pub fn get(&self, addr: usize) -> Option<&MathFn> {
+    pub fn get(&self, addr: usize) -> Option<&T> {
         let mut k = Self::start(addr, self.slots.len());
         loop {
             match &self.slots[k] {

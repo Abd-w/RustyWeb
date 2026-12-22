@@ -498,7 +498,14 @@ impl Lang for JsLang {
     }
 
     fn call_other(&mut self, th: &mut JsThread, call: NativeCall) -> Result<CallOther, Value> {
+        if leaf_call(&mut self.0, th, call.func, call.nargs) {
+            return Ok(CallOther::Return(1));
+        }
         if let Some(nargs) = forward_call(th, &call) {
+            // `hasOwnProperty.call(o, k)`
+            if leaf_call(&mut self.0, th, call.func, nargs) {
+                return Ok(CallOther::Return(1));
+            }
             return Ok(CallOther::Retry { nargs });
         }
         let callee = th.slot(call.func).clone();
@@ -734,6 +741,7 @@ impl Lang for JsLang {
             ext::OP_LEAF => {
                 super::ext::op_leaf(self as *mut Self as *mut u8, p as *const _ as *const u8, pc as u32, regs as *mut u8) == 0
             }
+            ext::OP_SLOTS => super::ext::slots_leaf(&mut self.0, p, pc, a, regs),
             _ => false,
         }
     }
@@ -917,6 +925,20 @@ fn forward_call(th: &mut JsThread, call: &NativeCall) -> Option<usize> {
         }
         _ => None,
     }
+}
+
+/// Make the call of slot `func` with `nargs` arguments when it is of a native with a direct path
+/// that takes it (see `builtins::leaf`): the result is then on top, in slot `func`.
+#[inline]
+fn leaf_call(i: &mut Interp, th: &mut JsThread, func: usize, nargs: usize) -> bool {
+    let Some(leaf) = i.leaf_native(th.slot(func)).and_then(|f| crate::builtins::leaf::leaf_fn(f as usize)) else {
+        return false;
+    };
+    let w = th.window_mut(func - 1, func + 1 + nargs);
+    let Some(v) = leaf(i, w) else { return false };
+    w[1] = v;
+    th.set_top(func + 1);
+    true
 }
 
 /// `Lang::JIT_RESOLVE`: the closure native code calls directly for the value at `v`.

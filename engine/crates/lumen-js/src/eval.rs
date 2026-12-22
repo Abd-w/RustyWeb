@@ -2429,6 +2429,29 @@ impl Interp {
     /// `[[HasProperty]]`: the trap-aware `in` check. Handles a proxy anywhere on the chain (its `has`
     /// trap, or forwarding to the target's own `[[HasProperty]]`), TypedArray index slots, then the
     /// ordinary own-property + prototype walk.
+    /// [[HasProperty]] of ordinary objects and arrays all the way (no proxy, host object,
+    /// namespace, typed array or wrapper: those clear `ic_plain` or are exotic): the entries walk
+    /// alone. `None`: something else is on the chain.
+    #[inline]
+    pub(crate) fn has_property_plain(o: &Gc, key: &str) -> Option<bool> {
+        // Walked by raw pointer: every level is kept alive by `o` for the duration.
+        let mut cur: *const crate::value::ObjCell = Gc::as_ptr(o);
+        loop {
+            // SAFETY: see above.
+            let b = unsafe { (*cur).try_borrow() }.ok()?;
+            if !matches!(b.exotic, crate::value::Exotic::None | crate::value::Exotic::Array) || !b.ic_plain.get() {
+                return None;
+            }
+            if b.props.contains(key) {
+                return Some(true);
+            }
+            match b.proto.as_ref() {
+                Some(p) => cur = Gc::as_ptr(p),
+                None => return Some(false),
+            }
+        }
+    }
+
     pub(crate) fn js_has_property(&mut self, obj: &Value, key: &str) -> Result<bool, Abrupt> {
         let o = match obj {
             Value::Obj(o) => o,
@@ -2469,30 +2492,8 @@ impl Interp {
                 };
             }
         }
-        // Ordinary objects and arrays all the way (no proxy, namespace, typed array, wrapper —
-        // those clear `ic_plain` or are exotic): [[HasProperty]] is the entries walk alone.
-        // Walked by raw pointer: every level is kept alive by `o` for the duration.
-        {
-            let mut cur: *const crate::value::ObjCell = Gc::as_ptr(o);
-            loop {
-                let Ok(b) = (unsafe { (*cur).try_borrow() }) else {
-                    break;
-                };
-                if !(matches!(
-                    b.exotic,
-                    crate::value::Exotic::None | crate::value::Exotic::Array
-                ) && b.ic_plain.get())
-                {
-                    break;
-                }
-                if b.props.contains(key) {
-                    return Ok(true);
-                }
-                match b.proto.as_ref() {
-                    Some(p) => cur = Gc::as_ptr(p),
-                    None => return Ok(false),
-                }
-            }
+        if let Some(has) = Interp::has_property_plain(o, key) {
+            return Ok(has);
         }
         let o = o.clone();
         // A deferred namespace evaluates on [[HasProperty]] with a string key.
@@ -7319,71 +7320,78 @@ impl Interp {
         r: &Value,
         cache: &std::cell::Cell<crate::bytecode::IcState>,
     ) -> Option<bool> {
-        let key = crate::builtins::well_known_key(self, "hasInstance");
         // The cached RHS shape proves no own @@hasInstance appeared, while the inherited
         // intrinsic is read live.
         let cached = cache.get();
-        if self.inline_ic_safe.get() && cached.depth == 0 {
-            if let (Some(key), Value::Obj(rhs)) = (key.as_deref(), r) {
-                let canonical = self
-                    .function_proto
-                    .borrow()
-                    .props
-                    .get(key)
-                    .filter(|property| !property.accessor())
-                    .map(|p| p.value())
-                    .is_some_and(|value| {
-                        matches!(
-                            value,
-                            Value::Obj(ref function)
-                                if matches!(
-                                    function.borrow().call,
-                                    Callable::Native(native)
-                                        if native as usize
-                                            == crate::builtins::default_has_instance
-                                                as *const () as usize
-                                )
-                        )
-                    });
-                let target = if canonical {
-                    let b = rhs.borrow();
-                    (b.is_constructor
-                        && !matches!(b.call, Callable::Bound(_))
-                        && matches!(b.exotic, Exotic::None)
-                        && b.ic_plain.get()
-                        && b.props.shape() == cached.recv_shape
-                        && b.proto
-                            .as_ref()
-                            .is_some_and(|p| Gc::ptr_eq(p, &self.function_proto)))
-                    .then(|| {
-                        b.props
-                            .entry_at(cached.slot as usize)
-                            .and_then(|property| (!property.accessor()).then(|| property.value()))
-                    })
-                    .flatten()
-                } else {
-                    None
-                };
-                if let Some(Value::Obj(target)) = target {
-                    // OrdinaryHasInstance: a primitive is never an instance.
-                    let Value::Obj(lhs) = l else {
-                        return Some(false);
-                    };
-                    let mut cur = Some(lhs.clone());
-                    while let Some(object) = cur {
-                        let next = object.borrow().proto.clone();
-                        match next {
-                            Some(proto) if Gc::ptr_eq(&proto, &target) => {
-                                return Some(true);
-                            }
-                            Some(proto) => cur = Some(proto),
-                            None => return Some(false),
-                        }
-                    }
-                }
+        let Value::Obj(rhs) = r else { return None };
+        if cached.depth != 0 {
+            return None;
+        }
+        let target = {
+            let b = rhs.try_borrow().ok()?;
+            if !b.is_constructor
+                || matches!(b.call, Callable::Bound(_))
+                || !matches!(b.exotic, Exotic::None)
+                || !b.ic_plain.get()
+                || b.props.shape() != cached.recv_shape
+                || !self.inherits_has_instance(b.proto.as_ref())
+            {
+                return None;
+            }
+            let p = b.props.entry_at(cached.slot as usize)?;
+            match p.value() {
+                Value::Obj(target) if !p.accessor() => target,
+                _ => return None,
+            }
+        };
+        // OrdinaryHasInstance: a primitive is never an instance.
+        let Value::Obj(lhs) = l else {
+            return Some(false);
+        };
+        // Walked by raw pointer: every level is kept alive by `lhs`.
+        let mut cur: *const crate::value::ObjCell = Gc::as_ptr(lhs);
+        loop {
+            // SAFETY: see above. A proxy or a host object is never `ic_plain`.
+            let b = unsafe { (*cur).try_borrow() }.ok()?;
+            if !b.ic_plain.get() {
+                return None;
+            }
+            match &b.proto {
+                Some(p) if Gc::ptr_eq(p, &target) => return Some(true),
+                Some(p) => cur = Gc::as_ptr(p),
+                None => return Some(false),
             }
         }
-        None
+    }
+
+    /// Whether a constructor whose prototype is `proto` (`Function.prototype`, or superclasses
+    /// up to it) inherits the intrinsic `Function.prototype[@@hasInstance]`.
+    #[inline]
+    fn inherits_has_instance(&self, proto: Option<&Gc>) -> bool {
+        const HOPS: usize = 8;
+        let Some(key) = self.wk_syms.get(2).map(|(_, _, key)| key) else { return false };
+        let Some(mut p) = proto.map(Gc::as_ptr) else { return false };
+        for _ in 0..HOPS {
+            // SAFETY: each level is held by the one before it, the first by the constructor.
+            let Ok(b) = (unsafe { (*p).try_borrow() }) else { return false };
+            if !b.ic_plain.get() || !matches!(b.exotic, Exotic::None) {
+                return false;
+            }
+            if std::ptr::eq(p, Gc::as_ptr(&self.function_proto)) {
+                let Some(prop) = self.lang.has_instance.get(&b.props, key) else { return false };
+                return !prop.accessor()
+                    && matches!(prop.value(), Value::Obj(f) if matches!(f.borrow().call, Callable::Native(f)
+                        if f as usize == crate::builtins::default_has_instance as crate::value::NativeFn as usize));
+            }
+            if self.lang.super_has_instance.get(&b.props, key).is_some() {
+                return false;
+            }
+            match &b.proto {
+                Some(next) => p = Gc::as_ptr(next),
+                None => return false,
+            }
+        }
+        false
     }
 
     /// Execute `instanceof` through a narrow ordinary-constructor cache. Filling is
@@ -7406,9 +7414,7 @@ impl Interp {
                     && !matches!(b.call, Callable::Bound(_))
                     && matches!(b.exotic, Exotic::None)
                     && b.ic_plain.get()
-                    && b.proto
-                        .as_ref()
-                        .is_some_and(|p| Gc::ptr_eq(p, &self.function_proto))
+                    && self.inherits_has_instance(b.proto.as_ref())
                     && !b.props.contains(key)
                 {
                     b.props.prototype_slot().and_then(|slot| {

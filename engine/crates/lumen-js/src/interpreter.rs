@@ -4403,19 +4403,22 @@ impl Interp {
             return None;
         };
         let st = cache.get();
-        // Depth 0 or 1 with no flag bits (`IC_GETTER`/`IC_ARR_KEYCHK` are bits 5 and 6;
-        // `IC_EMPTY`, `IC_ABSENT` and `IC_CREATE` are all >= 0x80).
-        if st.depth > 1 {
+        // Depth 0 or 1, perhaps held by an Array or `Array.prototype` (`arr.length`,
+        // `arr.push`): `IC_GETTER` is bit 5, and `IC_EMPTY`, `IC_ABSENT` and `IC_CREATE` are all
+        // >= 0x80. An array state is only made for names that are no index.
+        let arrays = st.depth & crate::bytecode::IC_ARR_KEYCHK != 0;
+        let depth = st.depth & !crate::bytecode::IC_ARR_KEYCHK;
+        if depth > 1 {
             return None;
         }
+        let ordinary = |b: &Object| {
+            (matches!(b.exotic, Exotic::None) || arrays && matches!(b.exotic, Exotic::Array)) && b.ic_plain.get()
+        };
         let b = o.borrow();
-        if !matches!(b.exotic, Exotic::None)
-            || !b.ic_plain.get()
-            || b.props.shape() != st.recv_shape
-        {
+        if b.props.shape() != st.recv_shape || !ordinary(&b) {
             return None;
         }
-        if st.depth == 0 {
+        if depth == 0 {
             let p = b.props.entry_at(st.slot as usize)?;
             return (!p.accessor()).then(|| p.value());
         }
@@ -4424,10 +4427,7 @@ impl Interp {
         // SAFETY: the receiver (alive through `base`) keeps its prototype alive, and no code
         // runs during the read; `ic_shape_probe` walks the chain the same way.
         let hb = unsafe { (*hp).borrow() };
-        if !matches!(hb.exotic, Exotic::None)
-            || !hb.ic_plain.get()
-            || hb.props.shape() != st.holder_shape
-        {
+        if hb.props.shape() != st.holder_shape || !ordinary(&hb) {
             return None;
         }
         let p = hb.props.entry_at(st.slot as usize)?;

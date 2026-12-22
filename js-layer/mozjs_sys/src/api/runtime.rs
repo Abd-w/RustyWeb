@@ -7,6 +7,9 @@ use crate::jsapi::{JSContext, JSObject, JSRuntime, JS};
 pub unsafe fn JS_Init() -> bool {
     // No browser has proper tail calls: scripts see every caller in a stack trace.
     lumen_js::set_tail_calls(false);
+    // Measured with Speedometer 3 and Octane: pages run as fast as without machine code, and long
+    // computations nearly as fast as with all of it.
+    lumen_js::set_jit_for_pages(64);
     true
 }
 

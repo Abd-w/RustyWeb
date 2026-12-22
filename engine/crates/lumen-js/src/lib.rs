@@ -193,6 +193,16 @@ pub(crate) fn host_now_ms() -> Option<f64> {
 
 pub use lumen_os::jitmem::{install_native_backend as install_native_jit_backend, NativeBackend};
 
+/// Compile the scripts of this process as suits web pages: on a second thread, and only code that
+/// ran for `patience` times as long as usual. `LUMEN_VM_JIT` still has the last word.
+pub fn set_jit_for_pages(patience: u32) {
+    use lumen_vm::bytecode::jit;
+    jit::set_patience(patience);
+    if std::env::var_os("LUMEN_VM_JIT").is_none() {
+        jit::JitMode::set_process_default(Some(jit::JitMode::Background));
+    }
+}
+
 /// Owner-local JIT policy of the shared loop (see [`Engine::set_jit_mode`]).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum JitMode {

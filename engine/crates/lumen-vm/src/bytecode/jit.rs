@@ -664,6 +664,19 @@ pub enum JitMode {
 /// [`JitMode::set_process_default`]'s choice: 0 none, else 1 + the mode's index.
 static PROCESS_MODE: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
 
+/// See [`set_patience`].
+static PATIENCE: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(1);
+
+/// Let code get `times` as hot as usual before it is compiled. A web page runs a lot of code for a
+/// short time, which rarely returns what its compilation took.
+pub fn set_patience(times: u32) {
+    PATIENCE.store(times.max(1), Ordering::Relaxed);
+}
+
+fn patience() -> u32 {
+    PATIENCE.load(Ordering::Relaxed)
+}
+
 impl JitMode {
     /// What [`JitMode::from_env`] returns from now on, in place of `LUMEN_VM_JIT`; `None` goes
     /// back to the variable. For embedders without a process environment (wasm32) and
@@ -1492,7 +1505,7 @@ pub(super) fn on_entry<L: Lang>(lang: &mut L, th: &mut Thread<L>, p: &Proto<L>) 
     }
     let mode = lang.jit_mode();
     let calls = p.tier.calls.get();
-    let hot = calls >= FN_CALLS_PER_OP.saturating_mul(p.code.len() as u32);
+    let hot = calls >= FN_CALLS_PER_OP.saturating_mul(p.code.len() as u32).saturating_mul(patience());
     let due = match mode {
         JitMode::Traces => calls >= METHOD_CALLS
             && (!p.tier.has_code.get() || p.inlined.is_some())
@@ -2092,14 +2105,14 @@ fn compile_from<L: Lang>(lang: &mut L, p: &Proto<L>, regs: &[L::Value], header: 
         return;
     }
     let now = p.tier.calls.get().wrapping_add(p.tier.ticks.get());
-    if !j.hint.eager.get() && j.compiles.get() == 0 && p.inlined.is_none() && (now as usize) < p.code.len().saturating_sub(LARGE_WORDS) * LARGE_HEAT {
+    if !j.hint.eager.get() && j.compiles.get() == 0 && p.inlined.is_none() && (now as usize) < p.code.len().saturating_sub(LARGE_WORDS) * LARGE_HEAT * patience() as usize {
         return;
     }
     // The browser compiles the compiler too, the first time it runs: one loop has to be worth that.
     static USED: AtomicBool = AtomicBool::new(!cfg!(target_family = "wasm"));
     if !j.hint.eager.get() {
         let heat = if USED.load(Ordering::Relaxed) { LOOP_HEAT } else { FIRST_LOOP_HEAT };
-        if header.is_some() && (now < heat || p.superseded()) || Pause::active() {
+        if header.is_some() && (now < heat.saturating_mul(patience()) || p.superseded()) || Pause::active() {
             return;
         }
     }

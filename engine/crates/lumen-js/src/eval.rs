@@ -8357,8 +8357,17 @@ pub(crate) fn num_binary(op: &str, a: f64, b: f64) -> Option<Value> {
 
 #[inline]
 pub(crate) fn to_int32(n: f64) -> i32 {
-    // Truncation toward zero is exact below 2^31 in magnitude (NaN fails the compare); up to
-    // 2^63 the low 32 bits of the truncated i64 are the modular reduction.
+    // Up to 2^63 in magnitude the low 32 bits of the truncated i64 are the modular reduction.
+    #[cfg(target_arch = "x86_64")]
+    {
+        use std::arch::x86_64::*;
+        // SAFETY: SSE2 is part of x86-64. Out of range and NaN give `i64::MIN`.
+        let t = unsafe { _mm_cvttsd_si64(_mm_set_sd(n)) };
+        if t != i64::MIN {
+            return t as i32;
+        }
+    }
+    // Below 2^31 (NaN fails the compare) the direct conversion is cheaper elsewhere.
     let m = n.abs();
     if m < 2147483648.0 {
         return n as i32;

@@ -208,6 +208,24 @@ pub trait Lang: Sized + 'static {
     }
 
     fn from_bool(b: bool) -> Self::Value;
+    /// `*slot = Lang::from_num(n)`. A language whose value is a tag and a payload stores both at
+    /// once here: the next whole read of the register waits for parts stored on their own, and
+    /// the compiler takes a value apart that was built before the store.
+    ///
+    /// # Safety
+    /// `slot` points to an initialized register.
+    #[inline(always)]
+    unsafe fn put_num(slot: *mut Self::Value, n: f64) {
+        super::step::put::<Self>(slot, Self::from_num(n));
+    }
+    /// `*slot = Lang::from_bool(b)`, see [`Lang::put_num`].
+    ///
+    /// # Safety
+    /// `slot` points to an initialized register.
+    #[inline(always)]
+    unsafe fn put_bool(slot: *mut Self::Value, b: bool) {
+        super::step::put::<Self>(slot, Self::from_bool(b));
+    }
     /// `v` has no drop glue and clones as a bit copy (nil, booleans, numbers): the loop then
     /// overwrites and copies it without the per-tag drop and clone code.
     #[inline(always)]
@@ -711,6 +729,20 @@ pub trait Lang: Sized + 'static {
     #[inline(always)]
     unsafe fn ext_fast_for(&self, insn: &Insn, regs: *mut Self::Value, consts: *const Self::Value) -> bool {
         Self::ext_fast(insn, regs, consts)
+    }
+
+    /// The interpreter offers extension instructions to [`Lang::ext_quick`] first.
+    const EXT_QUICK: bool = false;
+    /// Run extension instruction `op` when it is two words long and needs only its operands `a`,
+    /// `b`, `c` and the registers: `true` when it did the op, `false` to decline having changed
+    /// nothing. The hooks below get the same instruction next.
+    ///
+    /// # Safety
+    /// As for [`Lang::ext_leaf`].
+    #[inline(always)]
+    unsafe fn ext_quick(op: u8, [a, b, c]: [usize; 3], regs: *mut Self::Value) -> bool {
+        let _ = (op, a, b, c, regs);
+        false
     }
 
     /// The interpreter offers extension instructions to [`Lang::ext_leaf`] after the fast hooks

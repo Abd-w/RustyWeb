@@ -183,6 +183,29 @@ unsafe fn settle<L: Lang>(th: &mut Thread<L>, regs: &mut *mut L::Value, a: usize
     Ok(())
 }
 
+/// `*dst = x op y` for operands [`arith_fast`] takes; `false` when it declines.
+///
+/// # Safety
+/// `dst` points to an initialized register; it may be an operand.
+#[inline(always)]
+pub(super) unsafe fn arith_to<L: Lang>(dst: *mut L::Value, op: ArithOp, x: *const L::Value, y: *const L::Value) -> bool {
+    if let (Some(p), Some(q)) = (L::num(&*x), L::num(&*y)) {
+        if let Some(z) = L::arith_num(op, p, q) {
+            L::put_num(dst, z);
+            return true;
+        }
+    }
+    if L::HAS_INT {
+        if let (Some(p), Some(q)) = (L::int(&*x), L::int(&*y)) {
+            if let Some(z) = L::arith_int(op, p, q) {
+                put::<L>(dst, z);
+                return true;
+            }
+        }
+    }
+    false
+}
+
 /// `x op y` on numbers (then integers) without calling back.
 #[inline(always)]
 pub(super) fn arith_fast<L: Lang>(op: ArithOp, x: &L::Value, y: &L::Value) -> Option<L::Value> {
@@ -326,7 +349,7 @@ pub(super) unsafe fn neg<L: Lang>(
 ) -> Done<L::Value> {
     let x = &*(*regs).add(b);
     if let Some(n) = L::num(x) {
-        put::<L>((*regs).add(a), L::from_num(-n));
+        L::put_num((*regs).add(a), -n);
         return Ok(());
     }
     let x = x.clone();
@@ -370,7 +393,7 @@ pub(super) unsafe fn compare<L: Lang>(
 ) -> Done<L::Value> {
     let (x, y) = (&*(*regs).add(b), &*(*regs).add(c));
     if let Some(t) = cmp_fast::<L>(op, x, y) {
-        put::<L>((*regs).add(a), L::from_bool(t));
+        L::put_bool((*regs).add(a), t);
         return Ok(());
     }
     let v = cmp_slow(lang, th, at(), op, x.clone(), y.clone());

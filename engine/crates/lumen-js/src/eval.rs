@@ -5089,6 +5089,21 @@ impl Interp {
             }
         }
 
+        // Static initializers can make instances.
+        self.gc_pin(&ctor_obj);
+        self.class_info.insert(
+            Gc::as_ptr(&ctor_obj) as usize,
+            ClassInfo {
+                fields: inst_fields,
+                field_env: inst_env,
+                derived,
+                instance_initializers: instance_inits,
+                private_members: priv_members,
+                field_code: crate::interpreter::class_fields::FieldCode::new(),
+                plan: Default::default(),
+            },
+        );
+
         for (block, key, init, transforms) in static_els {
             let scope = new_scope(Some(static_env.clone()));
             bind(&scope, "this", ctor_val.clone());
@@ -5154,20 +5169,6 @@ impl Interp {
             }
             ctor_obj.borrow_mut().props.insert(key, Property::plain(v));
         }
-
-        self.gc_pin(&ctor_obj);
-        self.class_info.insert(
-            Gc::as_ptr(&ctor_obj) as usize,
-            ClassInfo {
-                fields: inst_fields,
-                field_env: inst_env,
-                derived,
-                instance_initializers: instance_inits,
-                private_members: priv_members,
-                field_code: crate::interpreter::class_fields::FieldCode::new(),
-                plan: Default::default(),
-            },
-        );
 
         // Class decorators apply after the body is built; a callable return replaces the class.
         let mut class_value = ctor_val;

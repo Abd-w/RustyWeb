@@ -625,3 +625,25 @@ out.join(' ')
         Completion::Throw { name, message } => panic!("{name}: {message}"),
     }
 }
+
+#[test]
+fn static_initializers_can_make_instances() {
+    let mut e = Engine::new();
+    let src = r###"
+var out = [], log = (...a) => out.push(a.join(" "));
+class A { static I = new A(); a = 1; b; c = {}; #p = 5; get p(){return this.#p} constructor(){ this.d = this.a + this.#p } }
+log(JSON.stringify(A.I), A.I.p, JSON.stringify(new A));
+class B { static { B.x = new B } static y = new B; z = 3; static w = B.x.z + B.y.z; #m(){return 7} q = this.#m(); }
+log(B.x.z, B.y.z, B.w, B.x.q);
+class C extends A { static I2 = new C; e = 2 } log(JSON.stringify(C.I2));
+function f(){ return class { static s = new this; k = 1 } } log(f().s.k);
+out.join("\n")
+"###;
+    match e.eval(src, false).expect("parse") {
+        Completion::Value(v) => assert_eq!(v, r###"{"a":1,"c":{},"d":6} 5 {"a":1,"c":{},"d":6}
+3 3 6 7
+{"a":1,"c":{},"d":6,"e":2}
+1"###),
+        Completion::Throw { name, message } => panic!("{name}: {message}"),
+    }
+}

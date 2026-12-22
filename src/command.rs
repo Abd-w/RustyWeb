@@ -7,6 +7,7 @@ use winit::keyboard::{Key, KeyCode, ModifiersState, NamedKey, PhysicalKey};
 
 use crate::input::latin_letter;
 use crate::screenshot::Shot;
+use crate::settings::Settings;
 use crate::store::ClearRange;
 use crate::tabs::TabId;
 
@@ -71,6 +72,20 @@ pub enum Command {
     Screenshot(Shot),
     ShowFile(PathBuf),
     Zoom(Zoom),
+
+    Find,
+    /// Goes to the next match, or to the previous one.
+    FindNext(bool),
+    CloseFind,
+    ToggleFullscreen,
+    Home,
+    ToggleSettings,
+    CloseSettings,
+    ChangeSettings(Box<Settings>),
+    ImportBookmarks,
+    ExportBookmarks,
+    /// Whether to leave a page that could lose something.
+    AnswerLeave(bool),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -89,7 +104,10 @@ impl Command {
     /// Whether holding the key down does this again and again. For most commands that would undo or
     /// repeat something by accident, such as closing one tab after the other.
     pub fn repeats(&self) -> bool {
-        matches!(self, Self::NextTab | Self::PreviousTab | Self::Zoom(_))
+        matches!(
+            self,
+            Self::NextTab | Self::PreviousTab | Self::Zoom(_) | Self::FindNext(_)
+        )
     }
 }
 
@@ -119,6 +137,9 @@ pub fn from_key(key: &Key, physical: PhysicalKey, modifiers: ModifiersState) -> 
             NamedKey::BrowserBack => Command::Back,
             NamedKey::BrowserForward => Command::Forward,
             NamedKey::F5 | NamedKey::BrowserRefresh => Command::Reload,
+            NamedKey::F3 => Command::FindNext(!shift),
+            NamedKey::F11 => Command::ToggleFullscreen,
+            NamedKey::Home if alt => Command::Home,
             NamedKey::F6 => Command::FocusAddress,
             NamedKey::Tab if ctrl && shift => Command::PreviousTab,
             NamedKey::Tab if ctrl => Command::NextTab,
@@ -157,6 +178,9 @@ pub fn from_key(key: &Key, physical: PhysicalKey, modifiers: ModifiersState) -> 
         ('h', false) => Command::ToggleHistory,
         ('j', false) => Command::ToggleDownloads,
         ('s', true) => Command::Screenshot(Shot::SaveVisible),
+        ('f', false) => Command::Find,
+        ('g', _) => Command::FindNext(!shift),
+        (',', false) => Command::ToggleSettings,
         _ => return None,
     })
 }
@@ -230,6 +254,29 @@ mod tests {
         ));
         assert!(press("t", KeyCode::KeyT, SHIFT).is_none());
         assert!(press("s", KeyCode::KeyS, CTRL).is_none());
+    }
+
+    #[test]
+    fn keys_find_text_and_open_the_settings() {
+        let named =
+            |key, modifiers| from_key(&Key::Named(key), PhysicalKey::Code(KeyCode::F3), modifiers);
+        assert!(matches!(
+            named(NamedKey::F3, ModifiersState::empty()),
+            Some(Command::FindNext(true))
+        ));
+        assert!(matches!(
+            named(NamedKey::F3, SHIFT),
+            Some(Command::FindNext(false))
+        ));
+        assert!(named(NamedKey::Home, ModifiersState::empty()).is_none());
+        assert!(matches!(
+            press("f", KeyCode::KeyF, CTRL),
+            Some(Command::Find)
+        ));
+        assert!(matches!(
+            press(",", KeyCode::Comma, CTRL),
+            Some(Command::ToggleSettings)
+        ));
     }
 
     #[test]

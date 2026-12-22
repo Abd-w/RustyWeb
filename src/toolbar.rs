@@ -32,6 +32,8 @@ pub struct PageState<'a> {
     pub bookmarks_bar: bool,
     /// `None` as long as nothing was downloaded.
     pub downloads: Option<Summary>,
+    /// The address of the web search, see [`address::to_url`].
+    pub search: &'a str,
 }
 
 #[derive(Default)]
@@ -56,6 +58,11 @@ impl Toolbar {
     pub fn leave(&mut self) {
         self.focus_requested = false;
         self.close_suggestions();
+    }
+
+    /// Whether the keyboard belongs to the address field, or is about to.
+    pub fn wants_keys(&self, ctx: &egui::Context) -> bool {
+        self.focus_requested || ctx.memory(|memory| memory.has_focus(address_id()))
     }
 
     fn set_address(&mut self, page: &PageState, longest_host: usize) {
@@ -236,7 +243,7 @@ impl Toolbar {
                 if !self.edited && page.address.is_some_and(address::is_cut) {
                     commands.push(Command::Reload);
                 } else {
-                    commands.extend(address::to_url(&self.address).map(Command::Go));
+                    commands.extend(address::to_url(&self.address, page.search).map(Command::Go));
                 }
                 return;
             }
@@ -295,7 +302,7 @@ impl Toolbar {
         if let Some(index) = clicked {
             let url = std::mem::take(&mut self.suggestions[index].url);
             self.close_suggestions();
-            commands.extend(address::to_url(&url).map(Command::Go));
+            commands.extend(address::without_search(&url).map(Command::Go));
         } else if ui.input(|input| input.pointer.any_pressed())
             && !list.response.contains_pointer()
             && !response.contains_pointer()
@@ -476,11 +483,20 @@ fn main_menu(ui: &mut Ui, page: &PageState, commands: &mut Vec<Command>) {
     }
     ui.separator();
 
+    if item(ui, true, "Find in page", "Ctrl+F") {
+        commands.push(Command::Find);
+    }
     screenshot_items(ui, commands);
+    if item(ui, true, "Full screen", "F11") {
+        commands.push(Command::ToggleFullscreen);
+    }
     ui.separator();
 
     if item(ui, true, "Clear browsing data…", "Ctrl+Shift+Del") {
         commands.push(Command::AskToClear);
+    }
+    if item(ui, true, "Settings", "Ctrl+,") {
+        commands.push(Command::ToggleSettings);
     }
 }
 

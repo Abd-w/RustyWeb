@@ -5,8 +5,9 @@ use std::time::{Duration, Instant, SystemTime};
 
 use chrono::{DateTime, Local, NaiveDate};
 use egui::{
-    Align, Align2, Area, Button, Context, Frame, Id, Key, Layout, Margin, Modal, ModalResponse,
-    Order, Rect, RichText, ScrollArea, Sense, Sides, TextEdit, TextWrapMode, Ui, Vec2, WidgetText,
+    Align, Align2, Area, Button, Context, Event, Frame, Id, Key, Layout, Margin, Modal,
+    ModalResponse, Order, Rect, RichText, ScrollArea, Sense, Sides, TextEdit, TextWrapMode, Ui,
+    Vec2, WidgetText,
 };
 use url::Url;
 
@@ -297,6 +298,11 @@ pub enum Dialog {
         active: usize,
         tab: Option<TabId>,
     },
+    /// The page says that it loses something if the user leaves it.
+    Leave {
+        site: String,
+        closes_window: bool,
+    },
 }
 
 impl Dialog {
@@ -317,6 +323,7 @@ impl Dialog {
 
     /// Returns whether the dialog stays open.
     pub fn show(&mut self, ctx: &Context, commands: &mut Vec<Command>) -> bool {
+        let mut leave = None;
         let modal = dialog(ctx, "browser dialog", |ui| match self {
             Self::Clear { range, site_data } => show_clear(ui, range, site_data, commands),
             Self::Edit {
@@ -344,8 +351,42 @@ impl Dialog {
                     commands.push(Command::StopAndClose(*tab));
                 })
             }
+            Self::Leave {
+                site,
+                closes_window,
+            } => {
+                let title = if *closes_window {
+                    "Close RustyWeb?"
+                } else {
+                    "Leave this page?"
+                };
+                let text = format!("{site}: Changes you made may not be saved.");
+                // The key that sent the address to go to may still be down.
+                let is_enter = |event: &Event| {
+                    matches!(
+                        event,
+                        Event::Key {
+                            key: Key::Enter,
+                            pressed: true,
+                            repeat: false,
+                            ..
+                        }
+                    )
+                };
+                // With the keyboard on a button, the key belongs to that.
+                let enter = ui.memory(|memory| memory.focused().is_none())
+                    && ui.input(|input| input.events.iter().any(is_enter));
+                leave = Some(enter);
+                show_question(ui, title, &text, ("Leave", "Stay"), || leave = Some(true)) || enter
+            }
         });
-        !modal.inner && !modal.should_close()
+        let is_done = modal.inner || modal.should_close();
+        if let Some(leave) = leave
+            && is_done
+        {
+            commands.push(Command::AnswerLeave(leave));
+        }
+        !is_done
     }
 }
 
@@ -545,6 +586,7 @@ impl Notice {
                             return ui.button("OK").clicked();
                         }
                         ui.horizontal(|ui| {
+                            ui.set_max_width(page.width() - 60.0);
                             ui.label(&self.text);
                             if let Some((name, _)) = &self.action {
                                 ui.add_space(6.0);

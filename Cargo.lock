@@ -6104,6 +6104,7 @@ dependencies = [
  "rusqlite",
  "rustls",
  "rustls-platform-verifier",
+ "serde_json",
  "servo",
  "tokio",
  "tower-service",

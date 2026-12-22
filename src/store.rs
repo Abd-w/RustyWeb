@@ -258,6 +258,21 @@ impl Store {
         });
     }
 
+    /// Adds many bookmarks, and returns how many of them are new. Those that are there already keep
+    /// their title.
+    pub fn import_bookmarks(&mut self, bookmarks: &[(String, String)]) -> rusqlite::Result<usize> {
+        self.try_write(|tx| {
+            let mut insert = tx.prepare_cached(
+                "INSERT INTO bookmark (title, url) VALUES (?1, ?2) ON CONFLICT (url) DO NOTHING",
+            )?;
+            let mut added = 0;
+            for (title, url) in bookmarks {
+                added += insert.execute([&clean_title(title), url])?;
+            }
+            Ok(added)
+        })
+    }
+
     pub fn rename_bookmark(&mut self, id: i64, title: &str) {
         self.write("renaming a bookmark", |tx| {
             tx.prepare_cached("UPDATE bookmark SET title = ?2 WHERE id = ?1")?
@@ -1335,6 +1350,23 @@ mod tests {
         assert_eq!(store.session(), (tabs[..1].to_vec(), 0));
         store.save_session(&[], 0);
         assert_eq!(store.session(), (vec![], 0));
+    }
+
+    #[test]
+    fn imported_bookmarks_do_not_replace_others() {
+        let mut store = Store::in_memory();
+        store.add_bookmark("My name", "https://a.example/");
+        let pair = |title: &str, url: &str| (title.to_owned(), url.to_owned());
+        let file = [
+            pair("Other name", "https://a.example/"),
+            pair("  B\n b ", "https://b.example/"),
+            pair("Twice", "https://b.example/"),
+            pair("", "https://c.example/"),
+        ];
+        assert_eq!(store.import_bookmarks(&file).unwrap(), 2);
+        assert_eq!(store.import_bookmarks(&file).unwrap(), 0);
+        let titles: Vec<String> = store.bookmarks().into_iter().map(|b| b.title).collect();
+        assert_eq!(titles, ["My name", "B b", ""]);
     }
 
     #[test]

@@ -21,6 +21,8 @@ pub enum Icon {
     Page,
     Download,
     Folder,
+    Up,
+    Down,
 }
 
 /// A square button without a frame. The hit target is `size` wide and high.
@@ -159,6 +161,8 @@ pub fn paint(painter: &Painter, icon: Icon, rect: Rect, color: Color32) {
                 stroke,
             ));
         }
+        Icon::Up => line(&[at(0.1, 0.7), at(0.5, 0.3), at(0.9, 0.7)]),
+        Icon::Down => line(&[at(0.1, 0.3), at(0.5, 0.7), at(0.9, 0.3)]),
         Icon::Page => {
             let middle = at(0.5, 0.5);
             let radius = rect.width() * 0.46;

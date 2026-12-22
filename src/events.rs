@@ -5,20 +5,24 @@ use std::collections::HashSet;
 
 use hyper::{Method, StatusCode};
 use servo::{
-    AllowOrDenyRequest, ConsoleLogLevel, CreateNewWebViewRequest, Cursor, EmbedderControl,
-    EmbedderControlId, LoadStatus, MediaSessionEvent, MediaSessionPlaybackState, NavigationRequest,
-    WebResourceLoad, WebResourceResponse, WebView, WebViewDelegate, WebViewId,
+    AllowOrDenyRequest, AuthenticationRequest, ConsoleLogLevel, CreateNewWebViewRequest, Cursor,
+    EmbedderControl, EmbedderControlId, JSValue, LoadStatus, MediaSessionEvent,
+    MediaSessionPlaybackState, NavigationRequest, Notification, PermissionFeature,
+    PermissionRequest, WebResourceLoad, WebResourceResponse, WebView, WebViewDelegate, WebViewId,
 };
 use url::Url;
 
+use crate::cookies::Visited;
 use crate::{file_names, screenshot};
 
 /// How the lines begin that `downloads.js` writes. A name and an address follow.
 const SAVE_LINE: &str = "rustyweb-save\n";
 
 pub enum PageEvent {
-    /// The title or the link status changed.
+    /// The title changed.
     Changed,
+    /// The address of the link under the mouse changed.
+    Status,
     Loading(bool),
     Navigated,
     Favicon,
@@ -50,6 +54,16 @@ pub enum PageEvent {
     Untitled,
     /// Servo cannot show what is at this address, which the page has.
     CannotShow(Url),
+    /// What the search in the page says. `None` if the page could not run it.
+    Found(Option<JSValue>),
+    /// Whether the page loses nothing if the user leaves it.
+    MayLeave(bool),
+    SignIn(AuthenticationRequest),
+    AskPermission(PermissionRequest),
+    Notification {
+        title: String,
+        body: String,
+    },
 }
 
 /// Collects what the pages report. Servo calls this in the middle of its own work, so the browser
@@ -64,6 +78,8 @@ pub struct PageEvents {
     /// The pages that are files on this computer. Only these can lead to other such files, or show
     /// them: Servo itself lets every website do that.
     local: RefCell<HashSet<WebViewId>>,
+    /// The websites that pages have loaded something from since the cookies were last saved.
+    pub visited: RefCell<Visited>,
 }
 
 impl PageEvents {
@@ -140,6 +156,7 @@ impl WebViewDelegate for PageEvents {
     fn load_web_resource(&self, page: WebView, load: WebResourceLoad) {
         let request = load.request();
         let url = request.url.as_url().clone();
+        self.visited.borrow_mut().add(&url);
         if !request.is_for_main_frame {
             if url.scheme() == "file" && !self.is_local(page.id()) {
                 // Not `cancel`, after which a page with such a frame would load forever.
@@ -182,7 +199,7 @@ impl WebViewDelegate for PageEvents {
     }
 
     fn notify_status_text_changed(&self, page: WebView, _: Option<String>) {
-        self.push(page, PageEvent::Changed);
+        self.push(page, PageEvent::Status);
     }
 
     fn notify_favicon_changed(&self, page: WebView) {
@@ -218,6 +235,25 @@ impl WebViewDelegate for PageEvents {
 
     fn request_unload(&self, page: WebView, request: AllowOrDenyRequest) {
         self.push(page, PageEvent::AskToLeave(request));
+    }
+
+    fn request_authentication(&self, page: WebView, request: AuthenticationRequest) {
+        self.push(page, PageEvent::SignIn(request));
+    }
+
+    /// Servo has a switch for each of these features. Only the one for notifications is on: this
+    /// build has nothing that could tell where the user is, film them, or keep the screen on.
+    fn request_permission(&self, page: WebView, request: PermissionRequest) {
+        if matches!(request.feature(), PermissionFeature::Notifications) {
+            self.push(page, PageEvent::AskPermission(request));
+        } else {
+            request.deny();
+        }
+    }
+
+    fn show_notification(&self, page: WebView, notification: Notification) {
+        let Notification { title, body, .. } = notification;
+        self.push(page, PageEvent::Notification { title, body });
     }
 
     fn notify_closed(&self, page: WebView) {

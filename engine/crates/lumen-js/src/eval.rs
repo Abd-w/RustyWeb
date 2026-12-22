@@ -3788,13 +3788,18 @@ impl Interp {
         let Some(target) = Self::promise_target(promise) else {
             return false;
         };
-        {
+        #[allow(unused)]
+        let was_tracked = {
             let mut object = target.borrow_mut();
             let Callable::Promise(slot) = &mut object.call else {
                 unreachable!()
             };
             slot.handled = true;
-            slot.tracked = false;
+            std::mem::replace(&mut slot.tracked, false)
+        };
+        #[cfg(feature = "embed")]
+        if was_tracked && self.track_rejection(&Value::Obj(target.clone()), true) {
+            return true;
         }
         self.unhandled_rejections
             .remove(&(Gc::as_ptr(&target) as usize));
@@ -3908,6 +3913,8 @@ impl Interp {
             let rest = s.rest.take().map_or_else(Vec::new, |v| *v);
             (first, rest, s.realm_key, unhandled)
         };
+        #[cfg(feature = "embed")]
+        let unhandled = unhandled && !self.track_rejection(&Value::Obj(promise.clone()), false);
         if unhandled {
             // Reported in rejection order, not the map's (seeded) hash order.
             static SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
@@ -4214,12 +4221,13 @@ impl Interp {
         if crate::native_ops::dynamic_code_disabled() {
             return Err(self.throw("EvalError", "dynamic code is not available in an AOT build"));
         }
-        let code = match arg {
-            Some(Value::Str(s)) => s.clone(),
-            Some(other) => return Ok(other.clone()),
-            None => return Ok(Value::Undefined),
-        };
-        self.perform_eval(&code, env, true)
+        let Some(arg) = arg else { return Ok(Value::Undefined) };
+        #[cfg(feature = "embed")]
+        let checked = self.code_to_eval(arg, true)?;
+        #[cfg(feature = "embed")]
+        let arg = checked.as_ref().unwrap_or(arg);
+        let Value::Str(code) = arg else { return Ok(arg.clone()) };
+        self.perform_eval(&code.clone(), env, true)
     }
 
     /// PerformEval: parse `code`, set up its variable + lexical environments, run
@@ -4273,6 +4281,10 @@ impl Interp {
         .map_err(|e| self.throw("SyntaxError", e.message))?;
         // The eval code's own source: its stack-trace frame is `eval at <caller> (…)`.
         let eval_src = crate::interpreter::stack_trace::take_parsed_source().map(|(s, _)| s);
+        #[cfg(feature = "embed")]
+        if let Some(src) = &eval_src {
+            self.inherit_host_data(src);
+        }
         // A direct `eval` inherits the caller's super-call context: a `super(...)` in the eval is an
         // early SyntaxError unless the eval sits directly inside a derived constructor body. (Caught
         // here, before any of the eval body runs, so side effects preceding the `super()` don't.)
@@ -5551,7 +5563,13 @@ impl Interp {
                                 &mut src.borrow_mut().call,
                                 Callable::Promise(fwd),
                             );
+                            #[cfg(feature = "embed")]
+                            let tracked = matches!(&slot, Callable::Promise(slot) if slot.tracked);
                             dst.borrow_mut().call = slot;
+                            #[cfg(feature = "embed")]
+                            if tracked && self.track_rejection(&Value::Obj(src.clone()), true) {
+                                self.track_rejection(&this, false);
+                            }
                             // The executor can reject synchronously before this
                             // graft. Reporting and later handling must use the
                             // public subclass instance whose slot now owns it.

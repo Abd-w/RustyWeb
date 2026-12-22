@@ -1,0 +1,29 @@
+[package]
+name = "mozjs_sys"
+# The version that Servo 0.9.0 asks for: this crate takes the place of that one.
+version = "153.8.0-0"
+description = "The SpiderMonkey interface that Servo uses, on RustyWeb's own JavaScript engine"
+edition = "2021"
+license = "MPL-2.0"
+publish = false
+build = "build.rs"
+
+[lib]
+name = "mozjs_sys"
+doctest = false
+
+# Servo and the mozjs crate name these features. The new engine has nothing to switch.
+[features]
+crown = []
+debugmozjs = []
+intl = []
+jit = []
+jitspew = []
+libz-rs = []
+libz-sys = []
+oom_with_hook = []
+profilemozjs = []
+
+[dependencies]
+libc = "0.2"
+lumen-js = { path = "../../engine/crates/lumen-js", features = ["embed"] }

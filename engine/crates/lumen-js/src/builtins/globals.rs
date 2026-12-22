@@ -129,7 +129,10 @@ pub(super) fn install_globals(it: &mut Interp) {
             return Err(i.make_error("EvalError", "dynamic code is not available in an AOT build"));
         }
         crate::bytecode::reflect::native_transparent(i);
-        let code = match arg(args, 0) {
+        let arg = arg(args, 0);
+        #[cfg(feature = "embed")]
+        let arg = ab(i.code_to_eval(&arg, false))?.unwrap_or(arg);
+        let code = match arg {
             Value::Str(s) => s,
             other => return Ok(other),
         };

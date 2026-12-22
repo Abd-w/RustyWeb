@@ -41,6 +41,9 @@ use super::Interp;
 use crate::ast::{FnSource, Function, NO_POS};
 use crate::srctext::Src;
 use crate::value::{Callable, Exotic, Gc, Object, Property, Value, WeakGc};
+#[cfg(feature = "embed")]
+pub(crate) mod host;
+
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -318,6 +321,8 @@ pub(crate) struct SourceInfo {
     /// `columnOffset`).
     offsets: (i32, i32),
     classic_script: Option<Rc<crate::ClassicScriptContext>>,
+    #[cfg(feature = "embed")]
+    host: Option<host::HostData>,
 }
 
 /// The source registry, keyed by the address of a source's `Rc<str>` text (the `src` every
@@ -335,6 +340,11 @@ impl Sources {
         let live = self.map.get(&key).is_some_and(|e| e.src.strong_count() > 0);
         if !live {
             if self.map.len() >= self.prune_at {
+                // Those with data of the host wait for the next collection: dropping that data
+                // runs code of the host.
+                #[cfg(feature = "embed")]
+                self.map.retain(|_, e| e.src.strong_count() > 0 || e.host.is_some());
+                #[cfg(not(feature = "embed"))]
                 self.map.retain(|_, e| e.src.strong_count() > 0);
                 self.prune_at = (self.map.len() * 2).max(64);
             }
@@ -348,6 +358,8 @@ impl Sources {
                     table: None,
                     offsets: (0, 0),
                     classic_script: None,
+                    #[cfg(feature = "embed")]
+                    host: None,
                 },
             );
         }
@@ -1000,6 +1012,11 @@ impl Interp {
         let Some(limit) = self.stack_trace_limit() else {
             return Value::Undefined;
         };
+        self.capture_frames(skip, limit)
+    }
+
+    /// [`Interp::capture_trace`] with a limit of the caller's own.
+    fn capture_frames(&self, skip: Option<(usize, bool)>, limit: usize) -> Value {
         let frames: Vec<&FnFrame> = self.fn_frames.iter().collect();
         let n = frames.len();
         let mut skipping = match skip {
@@ -1537,7 +1554,10 @@ impl Interp {
     /// The source text the innermost frame's call-site positions are offsets into: a function
     /// frame's source, or a script/eval pseudo frame's.
     pub(crate) fn innermost_source(&self) -> Option<Src> {
-        let fr = self.fn_frames.last()?;
+        Self::frame_source(self.fn_frames.last()?)
+    }
+
+    fn frame_source(fr: &FnFrame) -> Option<Src> {
         if fr.fn_ptr == 0 {
             return fr.extra.as_ref()?.script.as_ref().map(|sf| sf.src.clone());
         }

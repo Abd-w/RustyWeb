@@ -24,7 +24,7 @@ impl Interp {
         if func.code.get().is_none() {
             let n = func.calls.get().saturating_add(1);
             func.calls.set(n);
-            if n > self.tier_threshold || func.scan_flags() & crate::ast::SCAN_HAS_LOOP != 0 {
+            if self.eager_coroutines || n > self.tier_threshold || func.scan_flags() & crate::ast::SCAN_HAS_LOOP != 0 {
                 let compiled = crate::bytecode::compile(func);
                 if compiled.is_some() {
                     func.release_body();

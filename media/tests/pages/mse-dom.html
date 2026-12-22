@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Media Source Extensions: checks</title>
+<!--
+Checks the DOM objects without looking at any picture, and logs PASS or FAIL for each check.
+Serve the folder above this one: python3 -m http.server -d media/tests, then open /pages/mse-dom.html
+-->
+<pre id="log"></pre>
+<script>
+const low = 'video/mp4; codecs="avc1.64000C"', webm = 'video/webm; codecs="vp9"', sound = 'audio/mp4; codecs="mp4a.40.2"';
+let failed = 0;
+
+function log(line) {
+  document.getElementById("log").append(line + "\n");
+  console.log(line);
+}
+function equal(actual, expected, what) {
+  actual = JSON.stringify(actual);
+  expected = JSON.stringify(expected);
+  if (actual !== expected) {
+    failed++;
+    log(`FAIL ${what}: ${actual} instead of ${expected}`);
+  }
+}
+function throws(name, action, what) {
+  try {
+    action();
+  } catch (error) {
+    return equal(error.name, name, what);
+  }
+  equal("nothing", name, what);
+}
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+function once(target, event) {
+  return new Promise((resolve, reject) => {
+    target.addEventListener(event, resolve, { once: true });
+    setTimeout(() => reject(new Error(`no ${event} event`)), 8000);
+  });
+}
+const files = {};
+const load = async name => files[name] ??= await (await fetch(`../fixtures/mse/${name}`)).arrayBuffer();
+function ranges(list) {
+  const all = [];
+  for (let i = 0; i < list.length; i++)
+    all.push([list.start(i), list.end(i)].map(time => Math.round(time * 100) / 100));
+  return all;
+}
+function record(events, name, target, types) {
+  for (const type of types)
+    target.addEventListener(type, () => events.push(name ? `${name} ${type}` : type));
+}
+const bufferEvents = ["updatestart", "update", "updateend", "abort", "error"];
+const videoEvents = ["loadstart", "loadedmetadata", "loadeddata", "canplay", "canplaythrough", "play", "playing",
+  "waiting", "seeking", "seeked", "ended", "error", "emptied"];
+
+async function open(tag = "video") {
+  const video = document.createElement(tag);
+  const source = new MediaSource();
+  video.src = URL.createObjectURL(source);
+  await once(source, "sourceopen");
+  return { video, source };
+}
+async function append(buffer, data) {
+  buffer.appendBuffer(data);
+  await once(buffer, "updateend");
+}
+
+const tests = {
+  async "a new object"() {
+    const source = new MediaSource();
+    equal([source.readyState, source.sourceBuffers.length, source.activeSourceBuffers.length], ["closed", 0, 0], "state");
+    equal(Number.isNaN(source.duration), true, "duration");
+    throws("InvalidStateError", () => source.duration = 5, "set duration");
+    throws("InvalidStateError", () => source.addSourceBuffer(low), "addSourceBuffer");
+    throws("InvalidStateError", () => source.endOfStream(), "endOfStream");
+    throws("InvalidStateError", () => source.setLiveSeekableRange(0, 1), "setLiveSeekableRange");
+  },
+
+  async isTypeSupported() {
+    for (const type of [low, webm, sound, "video/mp4", "audio/webm"])
+      equal(MediaSource.isTypeSupported(type), true, type);
+    for (const type of ["", "video", "video/ogg", "audio/wav", 'video/mp4; codecs="nothing"'])
+      equal(MediaSource.isTypeSupported(type), false, type);
+  },
+
+  async "attach and detach"() {
+    const { video, source } = await open();
+    equal([source.readyState, video.networkState, video.readyState], ["open", 2, 0], "attached");
+    const events = [];
+    record(events, "source", source, ["sourceopen", "sourceclose"]);
+    record(events, "list", source.sourceBuffers, ["addsourcebuffer", "removesourcebuffer"]);
+    const buffer = source.addSourceBuffer(low);
+    equal(source.sourceBuffers[0] === buffer, true, "list");
+    video.removeAttribute("src");
+    video.load();
+    equal([source.readyState, source.sourceBuffers.length], ["closed", 0], "detached");
+    throws("InvalidStateError", () => buffer.appendBuffer(new Uint8Array(1)), "append to a detached buffer");
+    throws("InvalidStateError", () => buffer.buffered, "buffered of a detached buffer");
+    await sleep(50);
+    equal(events, ["list addsourcebuffer", "list removesourcebuffer", "source sourceclose"], "events");
+    // It can be used again.
+    video.src = URL.createObjectURL(source);
+    await once(source, "sourceopen");
+    equal(source.readyState, "open", "attached again");
+  },
+
+  async "URLs"() {
+    const source = new MediaSource();
+    const url = URL.createObjectURL(source);
+    equal(url.startsWith("blob:"), true, "scheme");
+    const video = document.createElement("video");
+    video.src = url;
+    URL.revokeObjectURL(url);
+    await once(source, "sourceopen");
+    const other = document.createElement("video");
+    other.src = url;
+    await once(other, "error");
+    equal(other.error.code, 4, "revoked");
+    // One that is open cannot be attached a second time.
+    other.src = URL.createObjectURL(source);
+    await once(other, "error");
+    equal([other.error.code, source.readyState], [4, "open"], "attached twice");
+  },
+
+  async srcObject() {
+    const video = document.createElement("video");
+    const source = new MediaSource();
+    video.srcObject = source;
+    equal(video.srcObject === source, true, "getter");
+    await once(source, "sourceopen");
+    video.srcObject = null;
+    equal(source.readyState, "closed", "detached");
+  },
+
+  async "a source element"() {
+    const video = document.createElement("video");
+    const source = new MediaSource();
+    const child = document.createElement("source");
+    child.src = URL.createObjectURL(source);
+    child.type = low;
+    video.append(child);
+    await once(source, "sourceopen");
+  },
+
+  async "append events and states"() {
+    const { video, source } = await open();
+    const events = [];
+    record(events, "", video, videoEvents);
+    const buffer = source.addSourceBuffer(low);
+    record(events, "active", source.activeSourceBuffers, ["addsourcebuffer"]);
+    record(events, "buffer", buffer, bufferEvents);
+    const data = await load("video-low.mp4");
+    buffer.appendBuffer(data.slice(0, 100));
+    equal([buffer.updating, events.length], [true, 0], "updating");
+    throws("InvalidStateError", () => buffer.appendBuffer(data), "append while updating");
+    throws("InvalidStateError", () => source.endOfStream(), "endOfStream while updating");
+    throws("InvalidStateError", () => source.duration = 3, "duration while updating");
+    throws("InvalidStateError", () => buffer.mode = "sequence", "mode while updating");
+    await once(buffer, "updateend");
+    equal([buffer.updating, video.readyState, source.activeSourceBuffers.length], [false, 0, 0], "partial append");
+    equal(events, ["buffer updatestart", "buffer update", "buffer updateend"], "partial append events");
+    throws("InvalidStateError", () => buffer.timestampOffset = 1, "offset inside of a segment");
+    events.length = 0;
+    await append(buffer, data.slice(100));
+    equal(ranges(buffer.buffered), [[0.08, 4.08]], "buffered");
+    equal(ranges(video.buffered), [[0.08, 4.08]], "video.buffered");
+    equal([video.videoWidth, video.videoHeight, source.activeSourceBuffers.length], [160, 90, 1], "metadata");
+    equal([video.readyState, video.duration, source.duration], [4, null, null], "after the append");
+    equal(ranges(video.seekable), [[0, 4.08]], "seekable");
+    await sleep(50);
+    equal(events.filter(event => !event.startsWith("buffer")),
+      ["active addsourcebuffer", "loadedmetadata", "loadeddata", "canplay", "canplaythrough"], "events");
+    source.endOfStream();
+    equal([source.readyState, Math.round(video.duration * 100)], ["ended", 408], "ended");
+    throws("InvalidStateError", () => source.endOfStream(), "endOfStream twice");
+    buffer.timestampOffset = 5;
+    equal(source.readyState, "open", "open again");
+  },
+
+  async "a view into a larger buffer"() {
+    const { source } = await open();
+    const buffer = source.addSourceBuffer(low);
+    const data = new Uint8Array(await load("video-low.mp4"));
+    const larger = new Uint8Array(data.length + 30);
+    larger.set(data, 10);
+    await append(buffer, new DataView(larger.buffer, 10, data.length));
+    equal(ranges(buffer.buffered), [[0.08, 4.08]], "buffered");
+  },
+
+  async "abort, remove and the append window"() {
+    const { source } = await open();
+    const buffer = source.addSourceBuffer(low);
+    const events = [];
+    record(events, "", buffer, bufferEvents);
+    const data = await load("video-low.mp4");
+    throws("TypeError", () => buffer.remove(0, 1), "remove without a duration");
+    buffer.appendBuffer(data);
+    buffer.abort();
+    equal(buffer.updating, false, "aborted");
+    await once(buffer, "updateend");
+    equal([events, ranges(buffer.buffered)], [["updatestart", "abort", "updateend"], []], "abort");
+
+    buffer.appendWindowEnd = 3;
+    buffer.appendWindowStart = 1;
+    throws("TypeError", () => buffer.appendWindowEnd = 1, "empty window");
+    throws("TypeError", () => buffer.appendWindowStart = 3, "empty window");
+    await append(buffer, data);
+    equal(ranges(buffer.buffered), [[1.08, 3]], "append window");
+    buffer.abort();
+    equal([buffer.appendWindowStart, buffer.appendWindowEnd], [0, null], "window after abort()");
+
+    await append(buffer, data);
+    throws("TypeError", () => buffer.remove(-1, 2), "remove");
+    throws("TypeError", () => buffer.remove(2, 2), "remove");
+    events.length = 0;
+    buffer.remove(1.5, 2.5);
+    throws("InvalidStateError", () => buffer.abort(), "abort while removing");
+    await once(buffer, "updateend");
+    equal(events, ["updatestart", "update", "updateend"], "remove events");
+    equal(ranges(buffer.buffered), [[0.08, 1.52], [3.08, 4.08]], "after remove()");
+    source.duration = 10;
+    throws("InvalidStateError", () => source.duration = 2, "duration before the end of the data");
+    buffer.remove(0, Infinity);
+    await once(buffer, "updateend");
+    equal(ranges(buffer.buffered), [], "after removing all");
+    source.duration = 2;
+    equal(source.duration, 2, "duration");
+  },
+
+  async "offset, sequence mode and changeType"() {
+    const { source } = await open();
+    const buffer = source.addSourceBuffer(low);
+    buffer.timestampOffset = 10;
+    await append(buffer, await load("video-low.mp4"));
+    equal(ranges(buffer.buffered), [[10.08, 14.08]], "offset");
+    buffer.mode = "sequence";
+    await append(buffer, await load("video-low.mp4"));
+    equal(ranges(buffer.buffered), [[10.08, 18.08]], "sequence");
+    equal(Math.round(buffer.timestampOffset * 100), 1400, "offset after sequence");
+    throws("NotSupportedError", () => buffer.changeType("video/ogg"), "changeType");
+    buffer.changeType(webm);
+    buffer.mode = "segments";
+    buffer.timestampOffset = 0;
+    await append(buffer, await load("video.webm"));
+    equal(ranges(buffer.buffered), [[0, 4], [10.08, 18.08]], "changeType");
+  },
+
+  async "two buffers"() {
+    const { video, source } = await open();
+    const events = [];
+    record(events, "", video, ["loadedmetadata"]);
+    const pictures = source.addSourceBuffer(low), tones = source.addSourceBuffer(sound);
+    await append(tones, await load("sound.mp4"));
+    equal([video.readyState, ranges(video.buffered)], [0, [[0, 4.02]]], "one is not enough");
+    await append(pictures, await load("video-low.mp4"));
+    equal([video.readyState, ranges(video.buffered)], [4, [[0.08, 4.02]]], "both");
+    throws("QuotaExceededError", () => source.addSourceBuffer(low), "a third one");
+    source.removeSourceBuffer(tones);
+    throws("NotFoundError", () => source.removeSourceBuffer(tones), "remove twice");
+    equal([source.sourceBuffers.length, source.activeSourceBuffers.length], [1, 1], "removed");
+    equal(ranges(video.buffered), [[0.08, 4.08]], "after the removal");
+  },
+
+  async "errors in the data"() {
+    const { video, source } = await open();
+    const buffer = source.addSourceBuffer(low);
+    await append(buffer, await load("video-low.mp4"));
+    const events = [];
+    record(events, "buffer", buffer, bufferEvents);
+    record(events, "video", video, ["error"]);
+    record(events, "source", source, ["sourceended"]);
+    // A box cannot be shorter than its header.
+    buffer.appendBuffer(new Uint8Array([0, 0, 0, 3, 0, 0, 0, 3]));
+    await once(video, "error").catch(() => {});
+    await sleep(50);
+    equal(events.toSorted(), ["buffer error", "buffer updateend", "buffer updatestart", "source sourceended", "video error"],
+      "events");
+    equal([source.readyState, video.error?.code, buffer.updating], ["ended", 3, false], "state");
+    throws("InvalidStateError", () => buffer.appendBuffer(new Uint8Array(1)), "append after an error");
+  },
+
+  async "end with an error"() {
+    const { video, source } = await open();
+    source.addSourceBuffer(low);
+    source.endOfStream("network");
+    await once(video, "error");
+    equal(video.error.code, 4, "before the metadata");
+  },
+
+  async "live streams"() {
+    const { video, source } = await open();
+    source.duration = Infinity;
+    source.setLiveSeekableRange(10, 20);
+    throws("TypeError", () => source.setLiveSeekableRange(5, 4), "range");
+    equal([video.duration, ranges(video.seekable)], [null, [[10, 20]]], "seekable");
+    source.clearLiveSeekableRange();
+    equal(ranges(video.seekable), [], "cleared");
+  },
+
+  async "playback, waiting for data and seeking"() {
+    const { video, source } = await open();
+    const buffer = source.addSourceBuffer(low);
+    const events = [];
+    record(events, "", video, videoEvents);
+    const data = await load("video-low.mp4");
+    await append(buffer, data);
+    const window = [2.5, 4.5];
+    buffer.remove(window[0], window[1]);
+    await once(buffer, "updateend");
+    equal(ranges(buffer.buffered), [[0.08, 2.52]], "buffered");
+    await video.play();
+    equal(events, ["loadedmetadata", "loadeddata", "canplay", "canplaythrough", "play", "playing"], "start");
+    events.length = 0;
+    await once(video, "waiting");
+    equal([video.readyState, Math.abs(video.currentTime - 2.45) < 0.15], [2, true], `waiting at ${video.currentTime}`);
+    await sleep(200);
+    equal([events, video.paused], [["waiting"], false], "waits");
+    await append(buffer, data);
+    source.endOfStream();
+    await once(video, "ended");
+    equal(events, ["waiting", "canplay", "playing", "canplaythrough", "ended"], "goes on");
+    equal([video.ended, video.currentTime === video.duration], [true, true], "ended");
+
+    events.length = 0;
+    video.currentTime = 1;
+    equal(video.seeking, true, "seeking");
+    await once(video, "seeked");
+    equal([Math.round(video.currentTime), video.readyState], [1, 4], "sought back");
+
+    // To a place without data.
+    events.length = 0;
+    buffer.timestampOffset = 20;
+    source.duration = 30;
+    video.currentTime = 20.5;
+    await sleep(100);
+    equal([video.seeking, video.readyState, events], [true, 1, ["seeking"]], "sought ahead");
+    await append(buffer, data);
+    if (video.seeking)
+      await once(video, "seeked");
+    await sleep(50);
+    equal([video.seeking, video.readyState, events], [false, 4, ["seeking", "canplay", "canplaythrough", "seeked"]], "found");
+  },
+};
+
+(async () => {
+  const only = new URLSearchParams(location.search).get("only");
+  for (const [name, test] of Object.entries(tests)) {
+    if (only && !name.includes(only))
+      continue;
+    const before = failed;
+    try {
+      await test();
+    } catch (error) {
+      failed++;
+      log(`FAIL ${name}: ${error} ${error.stack ?? ""}`);
+    }
+    log(`${failed === before ? "PASS" : "FAILED"} ${name}`);
+  }
+  log(`DONE, ${failed} failed checks`);
+})();
+</script>

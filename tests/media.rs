@@ -1,0 +1,173 @@
+//! Opens pages without a window, and plays real files in them with the player of the browser.
+//!
+//! The pages are in `media/tests/pages`. Each logs a line for every check, and "DONE" at the end.
+
+use std::cell::{Cell, RefCell};
+use std::io::{BufRead, BufReader, Write};
+use std::net::{TcpListener, TcpStream};
+use std::path::{Component, Path};
+use std::rc::Rc;
+use std::thread;
+use std::time::{Duration, Instant};
+
+use dpi::PhysicalSize;
+use servo::{
+    ConsoleLogLevel, Preferences, RenderingContext, ServoBuilder, SoftwareRenderingContext,
+    WebView, WebViewBuilder, WebViewDelegate,
+};
+
+#[path = "../src/media/mod.rs"]
+mod media;
+
+const TIME: Duration = Duration::from_secs(60);
+
+/// Servo can only be started once in a program, so all pages are in one test.
+#[test]
+fn pages_play_files() {
+    let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
+    media::install();
+    let port = serve();
+    let context = Rc::new(SoftwareRenderingContext::new(PhysicalSize::new(640, 480)).unwrap());
+    context.make_current().unwrap();
+    let mut preferences = Preferences::default();
+    preferences.network_http_proxy_uri = String::new();
+    let servo = ServoBuilder::default().preferences(preferences).build();
+
+    let pages = std::env::var("PAGES")
+        .unwrap_or_else(|_| "files.html web-audio.html mse-dom.html mse.html?muted".into());
+    let mut failures = Vec::new();
+    for page in pages.split_whitespace() {
+        let log = Rc::new(Log::default());
+        let address = if page.contains("://") {
+            page.into()
+        } else {
+            format!("http://127.0.0.1:{port}/pages/{page}")
+        };
+        let webview = WebViewBuilder::new(&servo, context.clone())
+            .delegate(log.clone())
+            .url(url::Url::parse(&address).unwrap())
+            .build();
+        let start = Instant::now();
+        while !log.is_done.get() && start.elapsed() < TIME {
+            servo.spin_event_loop();
+            thread::sleep(Duration::from_millis(1));
+        }
+        println!("{page}: {:.1?}", start.elapsed());
+        if !log.is_done.get() {
+            failures.push(format!("{page}: not done after {TIME:?}"));
+        }
+        failures.extend(
+            log.failures
+                .take()
+                .into_iter()
+                .map(|text| format!("{page}: {text}")),
+        );
+        drop(webview);
+    }
+    assert!(failures.is_empty(), "{failures:#?}");
+}
+
+#[derive(Default)]
+struct Log {
+    is_done: Cell<bool>,
+    failures: RefCell<Vec<String>>,
+}
+
+impl WebViewDelegate for Log {
+    fn notify_new_frame_ready(&self, webview: WebView) {
+        webview.paint();
+    }
+
+    fn show_console_message(&self, _: WebView, level: ConsoleLogLevel, message: String) {
+        println!("  {message}");
+        if message.contains("FAIL") || matches!(level, ConsoleLogLevel::Error) {
+            self.failures.borrow_mut().push(message.clone());
+        }
+        if message.starts_with("DONE") {
+            self.is_done.set(true);
+        }
+    }
+
+    fn notify_crashed(&self, _: WebView, reason: String, _: Option<String>) {
+        self.failures.borrow_mut().push(format!("crash: {reason}"));
+        self.is_done.set(true);
+    }
+}
+
+/// Serves `media/tests`. Paths below `/whole/` ignore range requests, as simple servers do.
+fn serve() -> u16 {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    thread::spawn(move || {
+        for stream in listener.incoming().flatten() {
+            thread::spawn(move || {
+                // The browser closes the connection when it has enough.
+                let _ = answer(stream);
+            });
+        }
+    });
+    port
+}
+
+fn answer(mut stream: TcpStream) -> std::io::Result<()> {
+    let mut path = String::new();
+    let mut range = None;
+    for line in BufReader::new(stream.try_clone()?).lines() {
+        let line = line?;
+        if line.is_empty() {
+            break;
+        }
+        if let Some(rest) = line.strip_prefix("GET ") {
+            path = rest.split([' ', '?']).next().unwrap_or_default().into();
+        }
+        if let Some((name, value)) = line.split_once(':')
+            && name.eq_ignore_ascii_case("range")
+        {
+            range = value
+                .trim()
+                .strip_prefix("bytes=")
+                .and_then(|range| range.split('-').next()?.parse::<usize>().ok());
+        }
+    }
+    let path = path.trim_start_matches('/');
+    let (path, range) = match path.strip_prefix("whole/") {
+        Some(path) => (path, None),
+        None => (path, range),
+    };
+    let is_inside = Path::new(path)
+        .components()
+        .all(|part| matches!(part, Component::Normal(_)));
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("media/tests");
+    let body = is_inside
+        .then(|| std::fs::read(root.join(path)).ok())
+        .flatten();
+    let Some(body) = body else {
+        return stream.write_all(
+            b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+        );
+    };
+    let kind = match path.rsplit('.').next().unwrap_or_default() {
+        "html" => "text/html",
+        "js" => "text/javascript",
+        "mp4" => "video/mp4",
+        "webm" => "video/webm",
+        "mp3" => "audio/mpeg",
+        "wav" => "audio/wav",
+        _ => "application/octet-stream",
+    };
+    let len = body.len();
+    let start = range.unwrap_or(0).min(len);
+    let status = match range {
+        Some(_) => format!(
+            "206 Partial Content\r\nContent-Range: bytes {start}-{}/{len}",
+            len.saturating_sub(1)
+        ),
+        None => "200 OK".into(),
+    };
+    write!(
+        stream,
+        "HTTP/1.1 {status}\r\nContent-Type: {kind}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+        len - start
+    )?;
+    stream.write_all(&body[start..])
+}

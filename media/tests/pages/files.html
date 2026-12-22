@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Files</title>
+<body></body>
+<script src="checks.js"></script>
+<script>
+function open(name, kind = "video", root = "/data/") {
+  const element = document.createElement(kind);
+  element.src = root + name;
+  document.body.append(element);
+  return element;
+}
+
+/// How many different colours are in the picture that is seen.
+function colours(video) {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 16;
+  const context = canvas.getContext("2d");
+  context.drawImage(video, 0, 0, 16, 16);
+  const pixels = new Uint32Array(context.getImageData(0, 0, 16, 16).data.buffer);
+  return new Set(pixels).size;
+}
+
+function picture(video) {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 32;
+  const context = canvas.getContext("2d");
+  context.drawImage(video, 0, 0, 32, 32);
+  return context.getImageData(0, 0, 32, 32).data.join();
+}
+
+async function playsToTheEnd(name, kind, root) {
+  const element = open(name, kind, root);
+  await event(element, "canplaythrough");
+  const { duration } = element;
+  if (kind === "video") {
+    check(name, element.videoWidth > 0 && colours(element) > 8, `${element.videoWidth}x${element.videoHeight}`);
+  }
+  const started = performance.now();
+  await element.play();
+  await event(element, "ended");
+  const took = (performance.now() - started) / 1000;
+  check(name, element.ended && Math.abs(took - duration) < 0.6 && Math.abs(element.currentTime - element.duration) < 0.1,
+    `${duration.toFixed(2)} s in ${took.toFixed(2)} s, ended: ${element.ended}, at ${element.currentTime} of ${element.duration}`);
+  element.remove();
+}
+
+const tests = {
+  async formats() {
+    const video = ["plain.mp4", "fragments.mp4", "sidx.mp4", "vp9.mp4", "av1.mp4", "vp8.webm", "vp9.webm", "h264.mkv"];
+    const audio = ["hybrid.m4a", "plain.mp3", "cbr.mp3", "sound.opus", "sound.flac", "sound.wav", "vorbis.ogg", "adts.aac"];
+    await Promise.all([
+      ...video.map((name) => playsToTheEnd(name, "video").catch((error) => check(name, false, error))),
+      ...audio.map((name) => playsToTheEnd(name, "audio").catch((error) => check(name, false, error))),
+    ]);
+  },
+
+  async withoutRanges(name) {
+    await playsToTheEnd("plain.mp4", "video", "/whole/data/");
+    const video = open("plain.mp4", "video", "/whole/data/");
+    await event(video, "canplaythrough");
+    video.currentTime = video.duration / 2;
+    await event(video, "seeked");
+    check(name, true, "seek");
+    video.remove();
+  },
+
+  async blob(name) {
+    const blob = await (await fetch("/data/vp9.webm")).blob();
+    const video = document.createElement("video");
+    video.src = URL.createObjectURL(blob);
+    await video.play();
+    await event(video, "ended");
+    check(name, colours(video) > 8);
+  },
+
+  async seek(name) {
+    const video = open("plain.mp4");
+    await event(video, "canplaythrough");
+    const first = picture(video);
+    video.currentTime = video.duration * 0.7;
+    check(name, video.seeking, "seeking");
+    await event(video, "seeked");
+    check(name, !video.seeking && Math.abs(video.currentTime - video.duration * 0.7) < 0.01, "time");
+    check(name, picture(video) !== first, "other picture");
+    check(name, video.paused, "still paused");
+    video.currentTime = 0;
+    await event(video, "seeked");
+    check(name, picture(video) === first, "first picture again");
+    video.remove();
+  },
+
+  async pauseAndGoOn(name) {
+    const video = open("plain.mp4");
+    await video.play();
+    await wait(300);
+    video.pause();
+    await wait(100);
+    const time = video.currentTime;
+    await wait(300);
+    check(name, time > 0.1 && video.currentTime === time, `at ${time}`);
+    await video.play();
+    await event(video, "ended");
+    check(name, video.ended);
+    // play() after the end starts again.
+    await video.play();
+    await wait(200);
+    check(name, !video.ended && video.currentTime < video.duration - 0.1, `again at ${video.currentTime}`);
+    await event(video, "ended");
+    // So does a seek back and play().
+    video.currentTime = 0;
+    await event(video, "seeked");
+    await video.play();
+    await event(video, "ended");
+    check(name, true, "after a seek from the end");
+    video.remove();
+  },
+
+  async loop(name) {
+    const video = open("vp9.webm");
+    video.loop = true;
+    let back = 0;
+    let last = 0;
+    video.addEventListener("timeupdate", () => {
+      if (video.currentTime < last) back++;
+      last = video.currentTime;
+    });
+    await video.play();
+    await wait(video.duration * 2500 + 500);
+    check(name, back >= 2 && !video.paused, `${back} rounds`);
+    video.remove();
+  },
+
+  async settings(name) {
+    const video = open("plain.mp4");
+    video.volume = 0.3;
+    video.muted = true;
+    video.playbackRate = 2;
+    await event(video, "canplaythrough");
+    const started = performance.now();
+    await video.play();
+    await event(video, "ended");
+    const took = (performance.now() - started) / 1000;
+    check(name, Math.abs(took - video.duration / 2) < 0.4, `${took.toFixed(2)} s for ${video.duration.toFixed(2)} s`);
+    video.remove();
+  },
+
+  async ranges(name) {
+    const video = open("plain.mp4");
+    await event(video, "canplaythrough");
+    await wait(200);
+    check(name, video.buffered.length === 1 && video.buffered.end(0) > video.duration * 0.99, "buffered");
+    check(name, video.seekable.length === 1 && video.seekable.end(0) === video.duration, "seekable");
+    video.remove();
+  },
+
+  async broken(name) {
+    const video = open("expected.txt");
+    await event(video, "error");
+    check(name, video.error.code === MediaError.MEDIA_ERR_SRC_NOT_SUPPORTED, video.error.code);
+    video.src = "/data/plain.mp4";
+    await video.play();
+    await event(video, "ended");
+    check(name, video.error === null, "plays another file after that");
+    video.remove();
+  },
+
+  async many(name) {
+    for (let round = 0; round < 10; round++) {
+      const videos = Array.from({ length: 6 }, () => open("vp8.webm"));
+      if (round % 2) await Promise.all(videos.map((video) => event(video, "loadeddata")));
+      videos.forEach((video) => {
+        video.play().catch(() => {});
+        video.src = "";
+        video.remove();
+      });
+    }
+    check(name, true);
+  },
+};
+run(tests);
+</script>

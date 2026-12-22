@@ -2,7 +2,7 @@
 
 use super::*;
 
-pub(super) fn backtrack_error(i: &mut Interp, _: crate::regex::BacktrackLimit) -> Value {
+pub(crate) fn backtrack_error(i: &mut Interp, _: crate::regex::BacktrackLimit) -> Value {
     let abort = crate::regex::take_abort();
     if abort != crate::regex::Abort::None {
         return i.regex_abort_error(abort);

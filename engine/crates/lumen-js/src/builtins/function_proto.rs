@@ -228,19 +228,18 @@ fn create_dynamic_function(i: &mut Interp, args: &[Value], prefix: &str) -> Resu
     if crate::native_ops::dynamic_code_disabled() {
         return Err(i.make_error("EvalError", "dynamic code is not available in an AOT build"));
     }
-    let (params, body): (String, crate::lstr::LStr) = if args.is_empty() {
-        (String::new(), crate::lstr::LStr::from(""))
-    } else {
-        // The parameters are stringified left to right BEFORE the body.
-        let mut params = String::new();
-        for (n, a) in args[..args.len() - 1].iter().enumerate() {
-            if n > 0 {
-                params.push(',');
-            }
-            params.push_str(&ab(i.to_string(a))?);
+    // The parameters are stringified left to right BEFORE the body.
+    let mut params: Vec<String> = Vec::new();
+    let mut body = crate::lstr::LStr::from("");
+    if let Some((last, first)) = args.split_last() {
+        for a in first {
+            params.push(ab(i.to_string(a))?.to_string());
         }
-        (params, ab(i.to_string(args.last().unwrap()))?)
-    };
+        body = ab(i.to_string(last))?;
+    }
+    #[cfg(feature = "embed")]
+    i.check_dynamic_function(args, &params, &body, prefix)?;
+    let params = params.join(",");
     // The parameter text must parse as FormalParameters ON ITS OWN — a "/*" or "//" in it must
     // not be able to swallow the synthesized ") {" (spec: ParseText(P, FormalParameters)).
     if !params.is_empty() {
@@ -261,6 +260,10 @@ fn create_dynamic_function(i: &mut Interp, args: &[Value], prefix: &str) -> Resu
             // CreateDynamicFunction reports a body that does not parse at creation.
             f.ensure_body()
                 .map_err(|e| i.make_error("SyntaxError", e.message))?;
+            #[cfg(feature = "embed")]
+            if let crate::ast::FnSource::Range { src, .. } = &f.source {
+                i.inherit_host_data(src);
+            }
             let env = i.global_env.clone();
             let func = i.make_function(f, env);
             // GetPrototypeFromConstructor(new.target, ...): a cross-realm `new other.Function()`

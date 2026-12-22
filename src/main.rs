@@ -19,6 +19,7 @@ mod files;
 mod icons;
 mod input;
 mod instance;
+mod media;
 mod memory;
 mod panels;
 mod popup;
@@ -82,6 +83,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         .install_default()
         .expect("no other crypto provider is installed");
 
+    media::install();
     let event_loop = EventLoop::<Wake>::with_user_event().build()?;
     let waker = Waker(event_loop.create_proxy());
     #[cfg(unix)]

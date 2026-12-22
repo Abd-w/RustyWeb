@@ -27,7 +27,7 @@ pub(crate) mod function_proto;
 pub(crate) use function_proto::nf_function_call;
 mod globals;
 mod host;
-mod json;
+pub(crate) mod json;
 pub(crate) fn parse_json_module_default(i:&mut Interp,text:&str)->Result<Value,Value> {
     json::parse_module_default(i,text)
 }
@@ -38,7 +38,7 @@ mod promise;
 pub(crate) use promise::{make_aggregate_error_value, promise_then_is_silent};
 pub(crate) mod proxy;
 pub(crate) mod reflect;
-mod regexp;
+pub(crate) mod regexp;
 mod shadowrealm;
 mod string_code_point;
 mod string_substring;
@@ -1959,7 +1959,7 @@ fn proxy_uncallable(i: &mut Interp, _t: Value, _a: &[Value]) -> Result<Value, Va
 /// that's an object (subclassing / Reflect.construct), else the named intrinsic prototype. Safe to
 /// call from any native constructor: outside a `new`, `new_target` is Undefined so the default wins.
 /// CanBeHeldWeakly: an object, or a non-registered (collectable) symbol.
-fn can_be_held_weakly(i: &Interp, v: &Value) -> bool {
+pub(crate) fn can_be_held_weakly(i: &Interp, v: &Value) -> bool {
     match v {
         Value::Obj(_) => true,
         Value::Sym(s) => {

@@ -11,7 +11,7 @@
     // The text of two elements belongs together only if nothing but these is between them.
     const INLINE = new Set(('a abbr acronym b bdi bdo big cite code data del dfn em font i ins kbd ' +
         'label mark nobr q s samp slot small span strike strong sub sup time tt u var wbr').split(' '));
-    const UNSEEN = new Set(['script', 'style', 'noscript', 'template', 'textarea', 'select', 'title',
+    const UNSEEN = new Set(['script', 'style', 'noscript', 'template', 'textarea', 'option', 'title',
         'iframe', 'object', 'audio', 'video', 'canvas']);
     const BREAK = '\0';
 

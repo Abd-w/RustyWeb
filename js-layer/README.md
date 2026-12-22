@@ -4,8 +4,8 @@ Servo talks to SpiderMonkey through two crates: `mozjs`, which is Rust, and `moz
 functions. This workspace has a `mozjs_sys` of our own that links no C++. It provides the same functions on the engine in
 [`../engine`](../engine), so Servo and `mozjs` can stay as they are.
 
-It is not finished, and the browser does not use it yet. Scripts and modules run, with promises, binary data, structured
-clone, garbage collection, and the proxies and windows of the DOM. Next, Servo's own script code has to run on it.
+It is not finished, and the browser is still built with SpiderMonkey. With this layer it opens pages, plays media and runs
+nearly all of the web apps in Speedometer 3, which then take about twice as long as with SpiderMonkey.
 
 ## How it works
 
@@ -63,6 +63,25 @@ cargo test
 
 Most of `tests/tests/` is the test suite of `mozjs` 0.28.0. `collection`, `modules`, `promises`, `proxies`, `scripts`
 and `structured_clone` are our own, and drive the layer the way Servo does.
+
+### In the browser
+
+Build or test the browser with the layer from the folder above. This changes `Cargo.lock`, which should stay as it is in
+the repository.
+
+```sh
+cargo run --release --config 'patch.crates-io.mozjs_sys.path="js-layer/mozjs_sys"'
+```
+
+`tests/pages/dom.html` checks what Servo asks of the engine: windows, events, frames, workers, messages, modules, custom
+elements and memory. Serve its folder, then run it on either engine:
+
+```sh
+python3 -m http.server 8123 --directory tests/pages &
+PAGES=http://127.0.0.1:8123/dom.html cargo test --release --test media -- --nocapture
+```
+
+One check throws an error on purpose, so the test itself reports a failure. The page says "DONE" and no "FAIL".
 
 ## Known gaps
 

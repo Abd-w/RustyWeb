@@ -217,6 +217,10 @@ impl Downloads {
                 item.name = file_name(&saved.path);
                 item.path = saved.path;
                 item.state = State::Done { size: saved.size };
+                if item.source.url.scheme() == "data" {
+                    // This address is the whole file, and nothing needs it any more.
+                    item.source.url.set_path("");
+                }
             }
             Err(Failure::Error(error)) => item.state = State::Failed(error),
             Err(Failure::Cancelled) => {

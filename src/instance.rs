@@ -41,7 +41,7 @@ pub enum Start {
 /// Finds out if this browser may use the profile, and gives `address` to the one that does.
 pub fn start(profile: &Path, address: &str) -> Start {
     let deadline = Instant::now() + PATIENCE;
-    let lock = fs::create_dir_all(profile).and_then(|()| {
+    let lock = create_private(profile).and_then(|()| {
         OpenOptions::new()
             .create(true)
             .truncate(false)
@@ -169,6 +169,15 @@ fn new_key() -> io::Result<String> {
     Ok(bytes.iter().map(|byte| format!("{byte:02x}")).collect())
 }
 
+/// Servo's file with the cookies is readable for everyone, so the folder must not be.
+fn create_private(folder: &Path) -> io::Result<()> {
+    let mut builder = fs::DirBuilder::new();
+    builder.recursive(true);
+    #[cfg(unix)]
+    std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
+    builder.create(folder)
+}
+
 /// On Windows, the profile is in a folder that only the user can read.
 fn write_private(path: &Path, text: &str) -> io::Result<()> {
     // Not over an old file, which could have other permissions.
@@ -256,10 +265,14 @@ mod tests {
 
     #[cfg(unix)]
     #[test]
-    fn only_the_user_can_read_the_key() {
+    fn only_the_user_can_read_the_profile() {
         use std::os::unix::fs::PermissionsExt;
 
         let profile = profile("private");
+        fs::remove_dir(&profile).unwrap();
+        create_private(&profile).unwrap();
+        let folder = fs::metadata(&profile).unwrap();
+        assert_eq!(folder.permissions().mode() & 0o777, 0o700);
         let _requests = listen(&profile, Box::new(NoWaker)).unwrap();
         let file = fs::metadata(profile.join(CONTACT_FILE)).unwrap();
         assert_eq!(file.permissions().mode() & 0o777, 0o600);

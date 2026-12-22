@@ -6,8 +6,8 @@ use std::collections::HashSet;
 use hyper::{Method, StatusCode};
 use servo::{
     AllowOrDenyRequest, ConsoleLogLevel, CreateNewWebViewRequest, Cursor, EmbedderControl,
-    EmbedderControlId, LoadStatus, MediaSessionEvent, MediaSessionPlaybackState, WebResourceLoad,
-    WebResourceResponse, WebView, WebViewDelegate, WebViewId,
+    EmbedderControlId, LoadStatus, MediaSessionEvent, MediaSessionPlaybackState, NavigationRequest,
+    WebResourceLoad, WebResourceResponse, WebView, WebViewDelegate, WebViewId,
 };
 use url::Url;
 
@@ -61,6 +61,9 @@ pub struct PageEvents {
     pages: RefCell<HashSet<Url>>,
     /// The pages that are answers to a form. Asking for one again would not send the form.
     posted: RefCell<HashSet<WebViewId>>,
+    /// The pages that are files on this computer. Only these can lead to other such files, or show
+    /// them: Servo itself lets every website do that.
+    local: RefCell<HashSet<WebViewId>>,
 }
 
 impl PageEvents {
@@ -80,6 +83,30 @@ impl PageEvents {
     pub fn was_posted(&self, page: WebViewId) -> bool {
         self.posted.borrow().contains(&page)
     }
+
+    pub fn is_local(&self, page: WebViewId) -> bool {
+        self.local.borrow().contains(&page)
+    }
+
+    pub fn set_local(&self, page: WebViewId, is_local: bool) {
+        if is_local {
+            self.local.borrow_mut().insert(page);
+        } else {
+            self.local.borrow_mut().remove(&page);
+        }
+    }
+
+    /// Remembers whether a page is a file. An empty page has the rights of the one that opened it.
+    fn arrives_at(&self, page: WebViewId, url: &Url) {
+        if url.scheme() != "about" {
+            self.set_local(page, url.scheme() == "file");
+        }
+    }
+
+    pub fn forget(&self, page: WebViewId) {
+        self.posted.borrow_mut().remove(&page);
+        self.local.borrow_mut().remove(&page);
+    }
 }
 
 impl WebViewDelegate for PageEvents {
@@ -87,8 +114,18 @@ impl WebViewDelegate for PageEvents {
         self.push(page, PageEvent::FrameReady);
     }
 
-    fn notify_url_changed(&self, page: WebView, _: Url) {
+    fn notify_url_changed(&self, page: WebView, url: Url) {
+        self.arrives_at(page.id(), &url);
         self.push(page, PageEvent::Navigated);
+    }
+
+    /// Servo asks this for links and scripts, but not for addresses from the user.
+    fn request_navigation(&self, page: WebView, request: NavigationRequest) {
+        if request.url.scheme() == "file" && !self.is_local(page.id()) {
+            request.deny();
+        } else {
+            request.allow();
+        }
     }
 
     fn notify_load_status_changed(&self, page: WebView, status: LoadStatus) {
@@ -102,17 +139,25 @@ impl WebViewDelegate for PageEvents {
     /// Servo calls this before every request, and the answer decides what the page gets.
     fn load_web_resource(&self, page: WebView, load: WebResourceLoad) {
         let request = load.request();
+        let url = request.url.as_url().clone();
         if !request.is_for_main_frame {
+            if url.scheme() == "file" && !self.is_local(page.id()) {
+                // Not `cancel`, after which a page with such a frame would load forever.
+                let refusal = WebResourceResponse::new(url).status_code(StatusCode::FORBIDDEN);
+                load.intercept(refusal).finish();
+            }
             return;
         }
         if request.method != Method::GET {
             self.posted.borrow_mut().insert(page.id());
+            self.arrives_at(page.id(), &url);
             return;
         }
         self.posted.borrow_mut().remove(&page.id());
-        let url = request.url.as_url().clone();
         let is_file = file_names::is_file(&url) || file_names::may_be_file(&url);
         if !is_file || self.pages.borrow().contains(&url) {
+            // The parts of the new page load before Servo reports its address.
+            self.arrives_at(page.id(), &url);
             return;
         }
         let referrer = request.referrer_url.clone().map(|url| url.into_url());

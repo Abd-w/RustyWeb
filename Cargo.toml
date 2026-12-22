@@ -42,6 +42,9 @@ servo = { version = "0.9.0", features = ["brotli-compression-stream", "subtlecry
 url = "2.5"
 winit = "0.30.13"
 
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
 [target.'cfg(windows)'.dependencies]
 # Render through ANGLE (Direct3D), as Servo's own Windows shell does.
 servo = { version = "0.9.0", features = ["no-wgl"] }

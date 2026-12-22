@@ -5,6 +5,7 @@ use std::path::PathBuf;
 use url::Url;
 use winit::keyboard::{Key, KeyCode, ModifiersState, NamedKey, PhysicalKey};
 
+use crate::input::latin_letter;
 use crate::screenshot::Shot;
 use crate::store::ClearRange;
 use crate::tabs::TabId;
@@ -84,6 +85,14 @@ const ZOOM_LEVELS: [f32; 15] = [
     0.3, 0.5, 0.67, 0.75, 0.8, 0.9, 1.0, 1.1, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0, 4.0,
 ];
 
+impl Command {
+    /// Whether holding the key down does this again and again. For most commands that would undo or
+    /// repeat something by accident, such as closing one tab after the other.
+    pub fn repeats(&self) -> bool {
+        matches!(self, Self::NextTab | Self::PreviousTab | Self::Zoom(_))
+    }
+}
+
 impl Zoom {
     pub fn apply(self, current: f32) -> f32 {
         // The margin is for levels that lost some precision inside Servo.
@@ -161,14 +170,7 @@ fn letter(key: &Key, physical: PhysicalKey) -> Option<char> {
     {
         return Some(character.to_ascii_lowercase());
     }
-    let PhysicalKey::Code(code) = physical else {
-        return None;
-    };
-    let name = format!("{code:?}");
-    name.strip_prefix("Key")?
-        .chars()
-        .next()
-        .map(|letter| letter.to_ascii_lowercase())
+    latin_letter(physical)
 }
 
 /// Digits go by the place of the key too: on a French keyboard they need Shift.

@@ -5,6 +5,7 @@ use egui::{
     Area, Button, Frame, Id, Key, Margin, Modifiers, Order, Panel, Popup, PopupCloseBehavior, Pos2,
     Rect, Response, RichText, Sense, Stroke, StrokeKind, TextEdit, Ui, Vec2,
 };
+use url::Url;
 
 use crate::address;
 use crate::command::{Command, Zoom};
@@ -19,7 +20,9 @@ const BUTTON: f32 = 32.0;
 const SUGGESTIONS: usize = 7;
 
 /// What the toolbar shows about the page.
-pub struct PageState {
+pub struct PageState<'a> {
+    /// `None` for the start page.
+    pub address: Option<&'a Url>,
     pub can_go_back: bool,
     pub can_go_forward: bool,
     /// `None` for the start page, which cannot be a bookmark.
@@ -55,12 +58,10 @@ impl Toolbar {
         self.close_suggestions();
     }
 
-    pub fn is_edited(&self) -> bool {
-        self.edited
-    }
-
-    pub fn set_address(&mut self, address: &str) {
-        address.clone_into(&mut self.address);
+    fn set_address(&mut self, page: &PageState, longest_host: usize) {
+        self.address = page
+            .address
+            .map_or_else(String::new, |url| address::shown(url, longest_host));
     }
 
     /// Goes back to showing the address of the page.
@@ -155,6 +156,13 @@ impl Toolbar {
                 .rect_stroke(rect, 8.0, outline, StrokeKind::Inside);
         }
 
+        if !self.edited {
+            // The whole address is there to copy or change, but at rest its host must be in view.
+            let fits = (rect.width() / 9.0) as usize;
+            let longest_host = fits.saturating_sub(12).max(16);
+            self.set_address(page, if focused { usize::MAX } else { longest_host });
+        }
+
         // These keys belong to the list while it is open, so the text field must not see them.
         if focused && !self.suggestions.is_empty() {
             let pressed =
@@ -214,6 +222,9 @@ impl Toolbar {
             field.request_focus();
         }
         if focus_requested || field.gained_focus() {
+            if !self.edited {
+                self.set_address(page, usize::MAX);
+            }
             let everything =
                 CCursorRange::two(CCursor::new(0), CCursor::new(self.address.chars().count()));
             output.state.cursor.set_char_range(Some(everything));
@@ -222,7 +233,11 @@ impl Toolbar {
         if field.lost_focus() {
             if ui.input(|input| input.key_pressed(Key::Enter)) {
                 self.close_suggestions();
-                commands.extend(address::to_url(&self.address).map(Command::Go));
+                if !self.edited && page.address.is_some_and(address::is_cut) {
+                    commands.push(Command::Reload);
+                } else {
+                    commands.extend(address::to_url(&self.address).map(Command::Go));
+                }
                 return;
             }
             if ui.input(|input| input.key_pressed(Key::Escape)) {

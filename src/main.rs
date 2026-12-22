@@ -18,6 +18,8 @@ mod panels;
 mod popup;
 mod reports;
 mod screenshot;
+#[cfg(unix)]
+mod signals;
 mod store;
 mod tab_strip;
 mod tabs;
@@ -40,7 +42,12 @@ use crate::instance::{Request, Start};
 fn main() -> Result<(), Box<dyn Error>> {
     let profile = store::profile_dir();
     // The first argument, if any, is the address to open.
-    let address = std::env::args().nth(1).unwrap_or_default();
+    let address = std::env::args_os().nth(1).unwrap_or_default();
+    // The browser that opens a file may have been started in another folder.
+    let address = match std::path::absolute(&address) {
+        Ok(path) if path.exists() => path.to_string_lossy().into_owned(),
+        _ => address.to_string_lossy().into_owned(),
+    };
     let lock = match instance::start(&profile, &address) {
         Start::Alone(lock) => lock,
         Start::HandedOver => return Ok(()),
@@ -57,12 +64,21 @@ fn main() -> Result<(), Box<dyn Error>> {
         }
     };
 
+    #[cfg(unix)]
+    let signals = signals::Signals::hold();
     rustls::crypto::aws_lc_rs::default_provider()
         .install_default()
         .expect("no other crypto provider is installed");
 
-    let event_loop = EventLoop::<ServoWake>::with_user_event().build()?;
+    let event_loop = EventLoop::<Wake>::with_user_event().build()?;
     let waker = Waker(event_loop.create_proxy());
+    #[cfg(unix)]
+    signals.on_quit({
+        let proxy = event_loop.create_proxy();
+        move || {
+            let _ = proxy.send_event(Wake::Quit);
+        }
+    });
     // Without the lock, the contact file could belong to another browser.
     let requests = lock.as_ref().and_then(|_| {
         instance::listen(&profile, Box::new(waker.clone()))
@@ -104,7 +120,7 @@ impl App {
     }
 }
 
-impl ApplicationHandler<ServoWake> for App {
+impl ApplicationHandler<Wake> for App {
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
         if self.browser.is_none() {
             let waker = Box::new(self.waker.clone());
@@ -113,7 +129,14 @@ impl ApplicationHandler<ServoWake> for App {
         }
     }
 
-    fn user_event(&mut self, event_loop: &ActiveEventLoop, _: ServoWake) {
+    fn user_event(&mut self, event_loop: &ActiveEventLoop, wake: Wake) {
+        if let Wake::Quit = wake {
+            if let Some(browser) = &mut self.browser {
+                browser.quit(event_loop);
+            }
+            event_loop.exit();
+            return;
+        }
         if let Some(browser) = &mut self.browser {
             browser.update(event_loop);
         }
@@ -138,12 +161,17 @@ impl ApplicationHandler<ServoWake> for App {
     }
 }
 
-/// Sent from Servo's threads when it has work for the main thread.
+/// Sent from other threads when they have work for the main thread.
 #[derive(Debug)]
-struct ServoWake;
+enum Wake {
+    Work,
+    /// The system wants the browser to end.
+    #[cfg_attr(not(unix), expect(dead_code))]
+    Quit,
+}
 
 #[derive(Clone)]
-struct Waker(EventLoopProxy<ServoWake>);
+struct Waker(EventLoopProxy<Wake>);
 
 impl EventLoopWaker for Waker {
     fn clone_box(&self) -> Box<dyn EventLoopWaker> {
@@ -152,6 +180,6 @@ impl EventLoopWaker for Waker {
 
     fn wake(&self) {
         // This fails only when the event loop has closed, and then there is nothing to wake.
-        let _ = self.0.send_event(ServoWake);
+        let _ = self.0.send_event(Wake::Work);
     }
 }

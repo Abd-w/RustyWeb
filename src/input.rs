@@ -14,7 +14,7 @@ pub fn keyboard_event(event: &KeyEvent, modifiers: ModifiersState) -> KeyboardEv
             ElementState::Pressed => KeyState::Down,
             ElementState::Released => KeyState::Up,
         },
-        key(&event.logical_key),
+        page_key(&event.logical_key, event.physical_key, modifiers),
         match event.physical_key {
             PhysicalKey::Code(physical) => code(physical),
             PhysicalKey::Unidentified(_) => Code::Unidentified,
@@ -29,6 +29,30 @@ pub fn keyboard_event(event: &KeyEvent, modifiers: ModifiersState) -> KeyboardEv
         event.repeat,
         false,
     )
+}
+
+/// With Ctrl, Servo looks for Latin letters, such as the C of Ctrl+C. A Russian keyboard has none,
+/// so the place of the key counts there.
+fn page_key(logical: &keyboard::Key, physical: PhysicalKey, modifiers: ModifiersState) -> Key {
+    if modifiers.control_key()
+        && !modifiers.alt_key()
+        && let keyboard::Key::Character(text) = logical
+        && !text.is_ascii()
+        && let Some(letter) = latin_letter(physical)
+    {
+        return Key::Character(letter.to_string());
+    }
+    key(logical)
+}
+
+/// The letter that a US keyboard has in this place, in lower case.
+pub fn latin_letter(physical: PhysicalKey) -> Option<char> {
+    let PhysicalKey::Code(code) = physical else {
+        return None;
+    };
+    let name = format!("{code:?}");
+    let letter = name.strip_prefix("Key")?.chars().next()?;
+    Some(letter.to_ascii_lowercase())
 }
 
 fn key(key: &keyboard::Key) -> Key {
@@ -146,6 +170,24 @@ mod tests {
             key(&keyboard::Key::Named(Winit::Space)),
             Key::Character(" ".into())
         );
+    }
+
+    #[test]
+    fn shortcuts_of_pages_work_without_latin_letters() {
+        let press = |text: &str, code, modifiers| {
+            page_key(
+                &keyboard::Key::Character(text.into()),
+                PhysicalKey::Code(code),
+                modifiers,
+            )
+        };
+        let is = |text: &str| Key::Character(text.into());
+        const CTRL: ModifiersState = ModifiersState::CONTROL;
+        assert_eq!(press("с", KeyCode::KeyC, CTRL), is("c"));
+        assert_eq!(press("с", KeyCode::KeyC, ModifiersState::empty()), is("с"));
+        // On a French keyboard, the key in the place of Q is A.
+        assert_eq!(press("a", KeyCode::KeyQ, CTRL), is("a"));
+        assert_eq!(press("é", KeyCode::Digit2, CTRL), is("é"));
     }
 
     #[test]

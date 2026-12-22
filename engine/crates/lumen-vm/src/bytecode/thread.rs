@@ -2,6 +2,8 @@
 //! start right after its arguments, so a call copies nothing), the call-frame stack, the handler
 //! stack, and the coroutine transfer state. A coroutine is a whole parked `Thread`.
 
+use std::ptr;
+
 use super::jit::{self, Outcome};
 use super::run::{dispatch, enter, finish_native, native, other, pop_return, ret_move, Exit};
 use super::{Closure, Lang, NativeCall, NativeRet, CallOther, Callee, Proto, VmError};
@@ -540,6 +542,66 @@ pub unsafe fn call_closure_with<L: Lang>(
     }
     th.floor = floor;
     r
+}
+
+/// Where the arguments of a [`call_resolved`] go on the idle thread `th`: `nargs` slots holding
+/// default values, which need no drop.
+///
+/// # Safety
+/// No frame is on `th`; the call follows, with these `nargs`.
+#[inline(always)]
+pub unsafe fn resolved_args<L: Lang>(th: &mut Thread<L>, nargs: usize) -> *mut L::Value {
+    debug_assert!(th.frames.is_empty() && th.top == 0 && th.floor == 0);
+    th.ensure(2 + nargs);
+    th.stack.as_mut_ptr().add(2)
+}
+
+/// Call closure `c`, the one function value `f` holds, on an idle thread, with the receiver
+/// `this` below the function value ([`Lang::CALL_RECEIVER`]) and the `nargs` arguments written
+/// at [`resolved_args`]; its first result goes to `out`. The cheapest way in for a native that
+/// resolved its callee: nothing is looked up and no result stays on the thread. (Arguments and
+/// result go straight from slot to slot: a value passed inside a closure or a `Result` is taken
+/// apart and put together again, and each reload then waits for the partial stores.)
+///
+/// # Safety
+/// `c` is the closure [`Lang::callee`] finds in `f`; the arguments were written.
+#[inline(always)]
+pub unsafe fn call_resolved<L: Lang>(
+    lang: &mut L,
+    th: &mut Thread<L>,
+    c: *const Closure<L>,
+    this: L::Value,
+    f: L::Value,
+    nargs: usize,
+    out: &mut L::Value,
+) -> Result<(), L::Value> {
+    let s = th.stack.as_mut_ptr();
+    s.write(this);
+    s.add(1).write(f);
+    th.top = 2 + nargs;
+    let error = match enter(lang, th, c, 1, nargs, 1) {
+        Ok(nat) => {
+            th.nest += 1;
+            match dispatch(lang, th, 0, None, nat) {
+                Ok(_) => {
+                    th.nest -= 1;
+                    th.top = 0;
+                    th.floor = 0;
+                    *out = ptr::replace(th.stack.as_mut_ptr().add(1), Default::default());
+                    return Ok(());
+                }
+                Err(e) => {
+                    th.nest -= 1;
+                    e
+                }
+            }
+        }
+        Err(e) => e,
+    };
+    th.clear(0, (2 + nargs).min(th.stack.len()));
+    th.top = 0;
+    th.floor = 0;
+    Err(error)
 }
 
 /// [`call`] keeping only the first result.

@@ -81,6 +81,12 @@ pub(super) fn has_get(
     if let Some(v) = own_elem(o, k) {
         return Ok(Some(v));
     }
+    has_get_slow(i, ov, k)
+}
+
+/// [`has_get`] of an element that is not an own plain data element.
+#[inline(never)]
+fn has_get_slow(i: &mut Interp, ov: &Value, k: usize) -> Result<Option<Value>, Value> {
     ab(i.poll_native(k))?;
     let key = k.to_string();
     if !ab(i.js_has_property(ov, &key))? {

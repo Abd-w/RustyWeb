@@ -268,7 +268,10 @@ impl Lang for JsLang {
     }
     #[inline(always)]
     fn from_num(n: f64) -> Value {
-        Value::Num(n)
+        // One full-width store wherever it goes, so that a later move of the register does not
+        // wait for a tag and a payload stored apart.
+        // SAFETY: tag 4 is a number (see `Value`).
+        unsafe { crate::value::value_from_words(4, n.to_bits()) }
     }
     #[inline(always)]
     fn from_bool(b: bool) -> Value {

@@ -136,7 +136,6 @@ pub type NativeFn = fn(&mut Interp, Value, &[Value]) -> Result<Value, Value>;
 pub type NativeClosure = dyn Fn(&mut Interp, Value, &[Value]) -> Result<Value, Value>;
 
 // The store-forwarding-friendly `Value` word helpers (see `lumen_vm::value`).
-#[cfg(feature = "embed")]
 pub(crate) use lumen_vm::value::from_words as value_from_words;
 pub(crate) use lumen_vm::value::push as push_value;
 

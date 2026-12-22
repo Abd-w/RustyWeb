@@ -64,6 +64,10 @@ fn main() {
             }
         })
         .collect();
+    // As a browser runs scripts: no proper tail calls (V8 has none).
+    if std::env::var("LUMEN_TAIL_CALLS").is_ok_and(|v| v == "off") {
+        lumen_js::set_tail_calls(false);
+    }
     let mut engine = Engine::new();
     if let Some(t) = tier {
         engine.set_tier(t);

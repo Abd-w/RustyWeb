@@ -2205,7 +2205,7 @@ fn run_vm_frames<const ONE: bool>(
                 && i.tco_ok
                 && tail_nest_exceeded(i)
                 && stack[at - 1].is_callable()
-                && !shared::in_direct_frame(i)
+                && !shared::returns_to_loop(i)
             {
                 // Native code's generic call-out (no frame to release here): an ordinary call
                 // while shallow; past `TAIL_NEST` the call is handed to the caller's trampoline

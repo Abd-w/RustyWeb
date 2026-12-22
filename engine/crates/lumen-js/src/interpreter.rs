@@ -7051,6 +7051,19 @@ impl Interp {
             drop(callee);
             return self.call_native_fast(f, this, args);
         }
+        #[cfg(feature = "compiler")]
+        if let Some(mut call) = crate::bytecode::shared::NestedCall::new(self, &callee, args.len()) {
+            let slots = call.args();
+            let mut out = Value::Undefined;
+            // SAFETY: the slots are the arguments', and the call is for this callee.
+            unsafe {
+                for (k, arg) in args.iter().enumerate() {
+                    slots.add(k).write(arg.clone());
+                }
+                call.run(self, callee, this, &mut out)?;
+            }
+            return Ok(out);
+        }
         self.depth += 1;
         if self.depth > self.max_depth || self.stack_guard() {
             self.depth -= 1;
@@ -7066,8 +7079,27 @@ impl Interp {
             Some(c) => crate::bytecode::call_compiled(self, callee, this, args, c),
             None => self.call_inner(callee, this, args),
         };
-        // Trampoline: a proper tail call unwound out of the callee re-dispatches here, in the
-        // same stack frame, so mutual tail recursion runs in constant stack space.
+        r = self.run_parked_tail(r);
+        self.depth -= 1;
+        r
+    }
+
+    /// [`run_parked_tail`](Interp::run_parked_tail) after a `bytecode::shared::NestedCall`,
+    /// whose frame has given back its recursion depth.
+    #[cold]
+    #[inline(never)]
+    pub(crate) fn finish_tail(&mut self, out: &mut Value) -> Result<(), Abrupt> {
+        self.depth += 1;
+        let r = self.run_parked_tail(Ok(std::mem::take(out)));
+        self.depth -= 1;
+        *out = r?;
+        Ok(())
+    }
+
+    /// Trampoline: a proper tail call unwound out of the callee re-dispatches here, in the
+    /// same stack frame, so mutual tail recursion runs in constant stack space.
+    #[inline]
+    pub(crate) fn run_parked_tail(&mut self, mut r: Result<Value, Abrupt>) -> Result<Value, Abrupt> {
         while r.is_ok() {
             match self.pending_tail.take() {
                 Some(bx) => {
@@ -7085,7 +7117,6 @@ impl Interp {
                 None => break,
             }
         }
-        self.depth -= 1;
         r
     }
 

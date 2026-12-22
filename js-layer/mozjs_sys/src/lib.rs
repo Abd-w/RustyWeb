@@ -11,7 +11,9 @@
 mod api;
 mod cells;
 mod context;
+mod heap;
 mod jsimpls;
+mod natives;
 mod statics;
 
 pub mod glue;
@@ -27,7 +29,7 @@ pub use crate::generated::root as jsapi;
 #[doc(hidden)]
 #[allow(dead_code)]
 mod generated {
-    #![allow(unnecessary_transmutes)]
+    #![allow(unnecessary_transmutes, unpredictable_function_pointer_comparisons)]
     include!("generated/jsapi.rs");
 }
 

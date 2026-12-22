@@ -5,11 +5,19 @@
 
 use std::io::Write;
 
+mod collection;
+mod conversions;
+mod errors;
+mod objects;
+mod properties;
 mod realms;
 mod runtime;
 mod scripts;
+mod strings;
 
-pub(crate) use {realms::*, runtime::*, scripts::*};
+pub(crate) use {
+    collection::*, conversions::*, errors::*, objects::*, properties::*, realms::*, runtime::*, scripts::*, strings::*,
+};
 
 /// Called by the functions that have no implementation yet.
 #[cold]

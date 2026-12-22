@@ -1,9 +1,8 @@
 //! Starting and stopping the engine, and its settings.
 
-use std::ffi::c_void;
-
-use crate::context::Context;
-use crate::jsapi::{JSContext, JSGCParamKey, JSRuntime, JSTraceDataOp, JS};
+use crate::cells::ObjectCell;
+use crate::context::Cx;
+use crate::jsapi::{JSContext, JSObject, JSRuntime, JS};
 
 pub unsafe fn JS_Init() -> bool {
     true
@@ -12,24 +11,22 @@ pub unsafe fn JS_Init() -> bool {
 pub unsafe fn JS_ShutDown() {}
 
 pub unsafe fn JS_NewContext(_max_bytes: u32, parent: *mut JSRuntime) -> *mut JSContext {
-    Box::into_raw(Context::new(parent)) as *mut JSContext
+    Cx::new(parent).raw()
 }
 
 pub unsafe fn JS_DestroyContext(cx: *mut JSContext) {
-    drop(Box::from_raw(cx as *mut Context));
+    let cx = Cx::of(cx);
+    let objects: Vec<*mut ObjectCell> = (*cx.0).cells.objects().collect();
+    for object in objects {
+        crate::heap::finalize(object as *mut JSObject);
+    }
+    super::collection::forget_owner(cx.raw());
+    drop(Box::from_raw(cx.0));
 }
 
 /// A context is its own runtime here.
 pub unsafe fn JS_GetRuntime(cx: *mut JSContext) -> *mut JSRuntime {
     cx as *mut JSRuntime
-}
-
-/// SpiderMonkey's heap settings. The engine sizes its heap itself.
-pub unsafe fn JS_SetGCParameter(_cx: *mut JSContext, _key: JSGCParamKey, _value: u32) {}
-
-pub unsafe fn JS_AddExtraGCRootsTracer(cx: *mut JSContext, trace: JSTraceDataOp, data: *mut c_void) -> bool {
-    Context::of(cx).tracers.push((trace, data));
-    true
 }
 
 /// The engine finds the end of the native stack itself.
@@ -47,5 +44,5 @@ pub unsafe fn InitSelfHostedCode(_cx: *mut JSContext, _cache: JS::SelfHostedCach
 }
 
 pub unsafe fn SetWarningReporter(cx: *mut JSContext, reporter: JS::WarningReporter) -> JS::WarningReporter {
-    std::mem::replace(&mut Context::of(cx).warning_reporter, reporter)
+    std::mem::replace(&mut (*Cx::of(cx).0).warning_reporter, reporter)
 }

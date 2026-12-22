@@ -102,6 +102,9 @@ fn main() {
                 continue;
             }
             let Declared { name, link, signature } = f;
+            // Rust cannot define C's variable arguments. Where they are pointers, the systems we
+            // build for pass them like the named ones, and no caller has more than two.
+            let signature = signature.replace("...", "a: *const std::ffi::c_char, b: *const std::ffi::c_char");
             if implemented.contains(&name) {
                 *uses.entry(name.clone()).or_default() += 1;
                 let args = arguments(&signature).join(", ");

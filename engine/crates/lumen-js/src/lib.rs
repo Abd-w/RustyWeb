@@ -37,6 +37,10 @@ mod embed_convert;
 mod embed_clone;
 #[cfg(feature = "embed")]
 mod embed_realms;
+#[cfg(feature = "embed")]
+mod embed_heap;
+#[cfg(feature = "embed")]
+mod embed_objects;
 mod eval;
 mod native_ops;
 /// The engine's size-class caching allocator — allocation-bound workloads (one refcounted box
@@ -1213,12 +1217,16 @@ pub mod embed {
         crate::value::canonical_index(key)
     }
     pub use crate::embed_clone::{object_identity, CloneBrand, DomStringSet};
+    pub use crate::embed_heap::HostHeap;
+    pub use crate::embed_objects::Descriptor;
     pub use crate::embed_realms::{
         HostGlobalThisError, HostRealmDisposeError, HostRealmEvalError, HostRealmScopeError,
         RealmHandle, WindowProxyDisposition, WindowProxyError, WindowProxyOperation,
         WindowProxyPolicy, WindowProxyResult,
     };
     pub use crate::host::{OpState, ResourceId, ResourceTable};
+    /// Strings to and from UTF-16 code units: the engine keeps lone surrogates in its own way.
+    pub use crate::jstr::{from_units, units};
     pub use crate::interpreter::SharedBufferHandle;
     pub use crate::interpreter::MAX_BUFFER_BYTES;
     /// The context a [`NativeFn`] receives: a curated view of the interpreter. Only the

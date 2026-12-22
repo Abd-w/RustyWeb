@@ -209,6 +209,11 @@ pub fn BigIntValue(s: &BigInt) -> JSVal {
     BuildJSVal(ValueTag::BIGINT, bits)
 }
 
+/// The marker that takes the place of `this` in a call with `new`.
+pub(crate) fn MagicValue(why: crate::jsapi::JSWhyMagic) -> JSVal {
+    BuildJSVal(ValueTag::MAGIC, why as u32 as u64)
+}
+
 #[inline(always)]
 pub fn PrivateValue(o: *const c_void) -> JSVal {
     let ptrBits = o as usize as u64;

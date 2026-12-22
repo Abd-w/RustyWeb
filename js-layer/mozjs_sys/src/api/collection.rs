@@ -2,7 +2,7 @@
 
 use std::ffi::{c_char, c_void};
 
-use crate::cells::ObjectCell;
+use crate::cells::{realm_of, ObjectCell, RealmCell};
 use crate::context::Cx;
 use crate::heap::{is_collecting, trace_bigint, trace_id, trace_object, trace_string, trace_value};
 use crate::jsapi::{
@@ -65,8 +65,12 @@ pub unsafe fn RemoveAssociatedMemory(object: *mut JSObject, bytes: usize, _use: 
     (*(object as *mut ObjectCell)).associated -= bytes;
 }
 
-/// Everything a realm needs is traced with its objects.
-pub unsafe fn JS_GlobalObjectTraceHook(_tracer: *mut JSTracer, _global: *mut JSObject) {}
+/// The trace function of the classes of globals. The one for this global came with its realm.
+pub unsafe fn JS_GlobalObjectTraceHook(tracer: *mut JSTracer, global: *mut JSObject) {
+    if let Some(trace) = (*(realm_of(global) as *mut RealmCell)).trace_global {
+        trace(tracer, global);
+    }
+}
 
 pub unsafe fn CallObjectTracer(tracer: *mut JSTracer, object: *mut Heap<*mut JSObject>, _name: *const c_char) {
     trace_object(tracer, (*object).get());

@@ -380,6 +380,10 @@ impl Operation<'_> {
 
     unsafe fn perform(&self, operation: &WindowProxyOperation) -> Result<WindowProxyResult, Value> {
         use {WindowProxyOperation as Op, WindowProxyResult as Done};
+        let target = target_of(self.proxy());
+        if !target.is_null() && (*class_of(target)).flags & JSCLASS_IS_GLOBAL != 0 {
+            super::provide_classes(self.cx, realm_of(target) as *mut RealmCell);
+        }
         Ok(match operation {
             Op::Get { key, receiver } => Done::Get(self.get(key, receiver)?),
             Op::Set { key, value, receiver } => Done::Set(self.set(key, value, receiver)?),

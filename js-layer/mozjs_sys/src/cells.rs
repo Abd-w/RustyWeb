@@ -109,6 +109,10 @@ pub struct RealmCell {
     /// What scripts see in place of the global, if Servo gave it such an object.
     pub window_proxy: *mut JSObject,
     pub principals: *mut JSPrincipals,
+    /// Traces what Servo's side of the global refers to.
+    pub trace_global: crate::jsapi::JSTraceOp,
+    /// Whether scripts still have to get accessors for the classes that Servo makes on demand.
+    pub lacks_classes: bool,
 }
 
 /// The cells of one context.

@@ -5,7 +5,7 @@ use std::io;
 use super::bytes::Bytes;
 use super::input::Input;
 use super::{Demuxer, ParseError, Parsed, codec, scale, to_micros};
-use crate::{Codec, Micros, Packet, PcmFormat, Track};
+use crate::{Codec, Look, Micros, Packet, PcmFormat, Track};
 
 pub(super) struct Wav {
     input: Input,
@@ -114,6 +114,7 @@ impl Wav {
                 setup: Vec::new(),
                 width: 0,
                 height: 0,
+                look: Look::default(),
                 sample_rate: format.sample_rate,
                 channels: format.channels,
             }],

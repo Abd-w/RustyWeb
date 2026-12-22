@@ -5,7 +5,7 @@ use std::sync::Arc;
 use super::table::{PCM_FRAMES, Sample, SampleTable, Tables};
 use crate::container::bytes::Bytes;
 use crate::container::{MAX_PACKET, ParseError, Parsed, codec, scale, to_micros};
-use crate::{Codec, Micros, PcmFormat, Track};
+use crate::{Codec, Look, Micros, PcmFormat, Track, Transfer, Turn};
 
 /// The most samples that one fragment may describe. The boxes can claim any number of samples without a byte for each,
 /// so something must bound the memory. This is more than an hour of video and sound.
@@ -236,7 +236,8 @@ fn parse_trak(trak: &[u8], movie_timescale: u32, fragmented: bool) -> Parsed<Opt
     let wide = full_box(&mut tkhd)?.0 == 1;
     tkhd.take(if wide { 16 } else { 8 })?;
     let id = tkhd.u32()?;
-    tkhd.take(if wide { 12 } else { 8 } + 52)?;
+    tkhd.take(if wide { 12 } else { 8 } + 16)?;
+    let turn = parse_turn(tkhd.take(36)?)?;
     // These are 16.16 fixed-point numbers.
     let size = (tkhd.u32()?, tkhd.u32()?);
 
@@ -263,7 +264,7 @@ fn parse_trak(trak: &[u8], movie_timescale: u32, fragmented: bool) -> Parsed<Opt
     let mut pcm_frame = 0;
     for (kind, entry) in children(stsd.0).take(1024) {
         let entry = if video {
-            parse_video_entry(kind, entry, id, size)
+            parse_video_entry(kind, entry, id, size, turn)
         } else {
             parse_sound_entry(kind, entry, id)
         };
@@ -377,7 +378,39 @@ fn name(kind: [u8; 4]) -> String {
     kind.escape_ascii().to_string()
 }
 
-fn parse_video_entry(kind: [u8; 4], entry: &[u8], id: u32, size: (u32, u32)) -> Parsed<Entry> {
+/// Reads the direction out of a transformation matrix. Anything else that it does is left out, as in other browsers.
+fn parse_turn(matrix: &[u8]) -> Parsed<Turn> {
+    let mut bytes = Bytes(matrix);
+    let mut next = || bytes.u32().map(|value| (value as i32).signum());
+    let (a, b, _, c, d) = (next()?, next()?, next()?, next()?, next()?);
+    Ok(match (a, b, c, d) {
+        (0, 1, -1, 0) => Turn::Right,
+        (-1, 0, 0, -1) => Turn::Half,
+        (0, -1, 1, 0) => Turn::Left,
+        _ => Turn::None,
+    })
+}
+
+/// The transfer function in a `colr` box, or in the `vpcC` box of VP9.
+fn parse_transfer(boxes: &[u8]) -> Transfer {
+    let colr = child(boxes, b"colr").and_then(|colr| match colr {
+        [b'n', b'c', b'l', b'x' | b'c', _, _, high, low, ..] => {
+            Some(u16::from_be_bytes([*high, *low]).into())
+        }
+        _ => None,
+    });
+    // After the version, the flags, the profile, the level, the depth and the primaries.
+    let vpcc = || child(boxes, b"vpcC").and_then(|vpcc| vpcc.get(8).map(|&code| code.into()));
+    Transfer::from_code(colr.or_else(vpcc).unwrap_or(0))
+}
+
+fn parse_video_entry(
+    kind: [u8; 4],
+    entry: &[u8],
+    id: u32,
+    size: (u32, u32),
+    turn: Turn,
+) -> Parsed<Entry> {
     let codec = match &kind {
         b"avc1" | b"avc3" => Codec::H264,
         b"vp08" => Codec::Vp8,
@@ -406,7 +439,7 @@ fn parse_video_entry(kind: [u8; 4], entry: &[u8], id: u32, size: (u32, u32)) -> 
         Codec::Av1 => child(boxes, b"av1C").unwrap_or_default().to_vec(),
         _ => Vec::new(),
     };
-    let (width, height) = display_size(coded, size, child(boxes, b"pasp"))?;
+    let (width, height) = turn.apply(display_size(coded, size, child(boxes, b"pasp"))?);
     Ok(Entry {
         track: Track {
             id,
@@ -414,6 +447,10 @@ fn parse_video_entry(kind: [u8; 4], entry: &[u8], id: u32, size: (u32, u32)) -> 
             setup,
             width,
             height,
+            look: Look {
+                turn,
+                transfer: parse_transfer(boxes),
+            },
             sample_rate: 0,
             channels: 0,
         },
@@ -584,6 +621,7 @@ fn parse_sound_entry(kind: [u8; 4], entry: &[u8], id: u32) -> Parsed<Entry> {
             setup,
             width: 0,
             height: 0,
+            look: Look::default(),
             sample_rate,
             channels,
         },

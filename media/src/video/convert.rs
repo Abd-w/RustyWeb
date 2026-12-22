@@ -2,13 +2,53 @@
 
 use std::thread;
 
+use super::light::Tone;
 use super::{Matrix, Picture, Plane, Subsampling};
+use crate::Turn;
 
 /// Below this many pixels, starting threads takes longer than it saves.
 const PIXELS_PER_THREAD: usize = 1 << 20;
 
-/// Converts a picture to 8-bit BGRA without gaps between the rows. All pixels are opaque.
+/// Converts a picture to 8-bit BGRA without gaps between the rows, upright and for a normal screen. All pixels are
+/// opaque.
 pub fn to_bgra(picture: &Picture, out: &mut Vec<u8>) {
+    if picture.look.turn == Turn::None {
+        return to_bgra_lying(picture, out);
+    }
+    let mut lying = Vec::new();
+    to_bgra_lying(picture, &mut lying);
+    out.resize(lying.len(), 0);
+    let size = (picture.width as usize, picture.height as usize);
+    turn(
+        lying.as_chunks().0,
+        size,
+        picture.look.turn,
+        out.as_chunks_mut().0,
+    );
+}
+
+fn turn(pixels: &[[u8; 4]], (width, height): (usize, usize), turn: Turn, out: &mut [[u8; 4]]) {
+    // Small squares at a time, because going down a column needs a new part of the memory for each pixel.
+    const SQUARE: usize = 16;
+    let (out_width, _) = turn.apply((width, height));
+    for top in (0..height).step_by(SQUARE) {
+        for left in (0..width).step_by(SQUARE) {
+            for y in top..height.min(top + SQUARE) {
+                for x in left..width.min(left + SQUARE) {
+                    let (to_x, to_y) = match turn {
+                        Turn::None => (x, y),
+                        Turn::Right => (height - 1 - y, x),
+                        Turn::Half => (width - 1 - x, height - 1 - y),
+                        Turn::Left => (y, width - 1 - x),
+                    };
+                    out[to_y * out_width + to_x] = pixels[y * width + x];
+                }
+            }
+        }
+    }
+}
+
+fn to_bgra_lying(picture: &Picture, out: &mut Vec<u8>) {
     let (width, height) = (picture.width as usize, picture.height as usize);
     // This keeps the old bytes when the size stays the same, because all of them are overwritten.
     out.resize(width * height * 4, 0);
@@ -44,6 +84,8 @@ struct Converter<'a> {
     chroma_width: usize,
     chroma_height: usize,
     factors: Factors,
+    /// Only for HDR.
+    tone: Option<&'static Tone>,
 }
 
 /// Fixed-point factors. Results have 6 bits after the point. Each factor is applied as the high half of a 16-bit
@@ -103,6 +145,7 @@ impl<'a> Converter<'a> {
             chroma_width,
             chroma_height,
             factors: Factors::new(picture.matrix, picture.full_range),
+            tone: Tone::new(picture.look.transfer),
         }
     }
 
@@ -151,6 +194,9 @@ impl<'a> Converter<'a> {
                 self.convert_identity(y, u, v, out);
             } else {
                 self.convert_row(y, u, v, out);
+                if let Some(tone) = self.tone {
+                    tone.adapt(out);
+                }
             }
         }
     }
@@ -237,6 +283,7 @@ fn plane_row(plane: &Plane, row: usize, width: usize) -> &[u8] {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::Look;
 
     fn flat(y: u8, u: u8, v: u8, matrix: Matrix, full_range: bool) -> Picture {
         let plane = |value, size: usize, stride| Plane {
@@ -251,6 +298,7 @@ mod tests {
             subsampling: Subsampling::Yuv420,
             matrix,
             full_range,
+            look: Look::default(),
         }
     }
 
@@ -298,6 +346,39 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn turned_pictures_are_upright() {
+        // Larger than the squares that are turned at a time, and not a multiple of them.
+        let (width, height) = (37, 18);
+        let mut picture = flat(0, 128, 128, Matrix::Bt709, true);
+        (picture.width, picture.height) = (width as u32, height as u32);
+        let grey = |x: usize, y: usize| (x * 6 + y) as u8;
+        picture.planes = [
+            Plane {
+                data: (0..height)
+                    .flat_map(|y| (0..width).map(move |x| grey(x, y)))
+                    .collect(),
+                stride: width,
+            },
+            Plane::default(),
+            Plane::default(),
+        ];
+        let mut out = Vec::new();
+        let mut corners = |turn| {
+            picture.look.turn = turn;
+            to_bgra(&picture, &mut out);
+            let (width, height) = picture.shown_size();
+            let (right, bottom) = (width as usize - 1, height as usize - 1);
+            let at = |x, y| out[(y * (right + 1) + x) * 4];
+            [at(0, 0), at(right, 0), at(right, bottom), at(0, bottom)]
+        };
+        let (a, b, c, d) = (grey(0, 0), grey(36, 0), grey(36, 17), grey(0, 17));
+        assert_eq!(corners(Turn::None), [a, b, c, d]);
+        assert_eq!(corners(Turn::Right), [d, a, b, c]);
+        assert_eq!(corners(Turn::Half), [c, d, a, b]);
+        assert_eq!(corners(Turn::Left), [b, c, d, a]);
     }
 
     #[test]

@@ -4,7 +4,7 @@ use std::io::{self, Cursor, Read, Seek, SeekFrom};
 
 use rustyweb_media::container::segment::{SegmentEvent, SegmentKind, SegmentParser};
 use rustyweb_media::container::{Demuxer, Source, open};
-use rustyweb_media::{Codec, Packet};
+use rustyweb_media::{Codec, Look, Packet, Transfer, Turn};
 
 struct Memory(Cursor<Vec<u8>>);
 
@@ -55,12 +55,23 @@ struct TrackBoxes<'a> {
     video: bool,
     descriptions: &'a [[u8; 4]],
     edits: &'a [[u32; 3]],
+    /// The first five numbers of the transformation matrix.
+    matrix: [i32; 5],
+    /// Boxes after the fields of each description of video.
+    more: Vec<u8>,
     tables: Vec<Vec<u8>>,
 }
 
 fn trak(track: &TrackBoxes) -> Vec<u8> {
     let mut tkhd = numbers(&[0, 0, 0, track.id, 0, 0]);
-    tkhd.extend([0; 52]);
+    tkhd.extend([0; 16]);
+    tkhd.extend(
+        track
+            .matrix
+            .iter()
+            .flat_map(|part| (part << 16).to_be_bytes()),
+    );
+    tkhd.extend([0; 16]);
     tkhd.extend(numbers(&[64 << 16, 48 << 16]));
     let entries: Vec<_> = track
         .descriptions
@@ -72,6 +83,7 @@ fn trak(track: &TrackBoxes) -> Vec<u8> {
                 entry.extend([0; 16]);
                 entry.extend([0, 64, 0, 48]);
                 entry.extend([0; 50]);
+                entry.extend(&track.more);
             } else {
                 entry.extend([0; 8]);
                 entry.extend([0, 1, 0, 16, 0, 0, 0, 0]);
@@ -118,6 +130,42 @@ fn moov(tracks: &[TrackBoxes], more: &[u8]) -> Vec<u8> {
 }
 
 #[test]
+fn direction_and_light_in_mp4() {
+    let colr = |transfer| mp4_box(b"colr", &[b"nclx", &[0, 9, 0, transfer, 0, 9, 0]]);
+    let vpcc = |transfer| mp4_box(b"vpcC", &[&[1, 0, 0, 0, 2, 51, 0xa2, 9, transfer, 9, 0, 0]]);
+    let cases = [
+        ([1, 0, 0, 0, 1], Turn::None, vec![], Transfer::Sdr),
+        ([0, 1, 0, -1, 0], Turn::Right, colr(1), Transfer::Sdr),
+        ([-1, 0, 0, 0, -1], Turn::Half, colr(16), Transfer::Pq),
+        ([0, -1, 0, 1, 0], Turn::Left, vpcc(18), Transfer::Hlg),
+        ([0, 0, 0, 0, 0], Turn::None, vpcc(16), Transfer::Pq),
+    ];
+    for (matrix, turn, more, transfer) in cases {
+        let track = TrackBoxes {
+            id: 1,
+            video: true,
+            descriptions: &[*b"vp09"],
+            edits: &[],
+            matrix,
+            more,
+            tables: vec![
+                mp4_box(b"stts", &[&numbers(&[0, 1, 1, 40])]),
+                mp4_box(b"stsc", &[&numbers(&[0, 1, 1, 1, 1])]),
+                mp4_box(b"stsz", &[&numbers(&[0, 0, 1, 1])]),
+                mp4_box(b"stco", &[&numbers(&[0, 1, 16])]),
+            ],
+        };
+        let mut file = mp4_box(b"ftyp", &[]);
+        file.extend(mp4_box(b"mdat", &[&[1]]));
+        file.extend(moov(&[track], &[]));
+        let demuxer = open_bytes(file).unwrap();
+        let track = &demuxer.tracks()[0];
+        assert_eq!(track.look, Look { turn, transfer });
+        assert_eq!((track.width, track.height), turn.apply((64, 48)));
+    }
+}
+
+#[test]
 fn unusual_sample_tables() {
     // Two chunks of three samples each, with sizes 1 to 6, 40 ticks apart.
     let data: Vec<u8> = (0..21).collect();
@@ -157,6 +205,8 @@ fn unusual_sample_tables() {
             video: true,
             descriptions: &[*b"vp09", *b"vp08"],
             // Nothing for half a second, and then the track without its first 40 ms.
+            matrix: [1, 0, 0, 0, 1],
+            more: Vec::new(),
             edits: &[[500, u32::MAX, 1 << 16], [200, 40, 1 << 16]],
             tables,
         };
@@ -200,6 +250,8 @@ fn tables_that_promise_too_much() {
         id: 1,
         video: true,
         descriptions: &[*b"vp09"],
+        matrix: [1, 0, 0, 0, 1],
+        more: Vec::new(),
         edits: &[],
         tables: vec![
             mp4_box(b"stts", &[&numbers(&[0, 1, count, 1])]),
@@ -252,6 +304,8 @@ fn fragments_without_times() {
         id: 1,
         video: true,
         descriptions: &[*b"vp09"],
+        matrix: [1, 0, 0, 0, 1],
+        more: Vec::new(),
         edits: &[],
         tables: Vec::new(),
     };
@@ -437,6 +491,7 @@ fn rubbish_between_clusters() {
                 element(0x54b0, &[2]),
                 element(0x54ba, &[1]),
                 element(0x54b2, &[3]),
+                element(0x55b0, &element(0x55ba, &[16])),
             ]
             .concat(),
         ),
@@ -466,6 +521,7 @@ fn rubbish_between_clusters() {
     let mut demuxer = open_bytes(file).unwrap();
     let track = &demuxer.tracks()[0];
     assert_eq!((track.width, track.height), (100, 50));
+    assert_eq!(track.look.transfer, Transfer::Pq);
     let packets = all_packets(&mut *demuxer);
     let found: Vec<_> = packets.iter().map(|packet| packet.data.clone()).collect();
     assert_eq!(found, [[1], [2], [3]]);

@@ -84,7 +84,7 @@ debug = "line-tables-only"
 # Without this, a debug build is too slow to play a video.
 [profile.dev.package]
 rustyweb-media.opt-level = 2
-glycin-ng-rav1d.opt-level = 2
+av1oxide.opt-level = 2
 opuscule.opt-level = 2
 rust_h264.opt-level = 2
 rusty_h264-accel.opt-level = 2
@@ -102,8 +102,9 @@ inherits = "release"
 lto = "thin"
 codegen-units = 1
 
-# Servo's own crates, with Media Source Extensions added.
+# Servo's own crates with Media Source Extensions added, and a VP9 decoder that uses several processor cores.
 [patch.crates-io]
+rusty_vp9 = { path = "vendor/rusty_vp9" }
 servo-media-player = { path = "vendor/servo-media-player" }
 servo-script = { path = "vendor/servo-script" }
 servo-script-bindings = { path = "vendor/servo-script-bindings" }

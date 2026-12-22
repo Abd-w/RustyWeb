@@ -3,7 +3,7 @@
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use super::{DecodeError, Picture, VideoDecoder};
-use crate::Micros;
+use crate::{Look, Micros, Transfer};
 
 /// A file that causes this many panics is made to cause them.
 const MAX_PANICS: u32 = 4;
@@ -24,6 +24,8 @@ type Make = dyn Fn() -> Result<Box<dyn Engine>, DecodeError> + Send;
 type Starts = dyn Fn(&[u8]) -> bool + Send;
 
 pub(super) struct Contained {
+    /// What the file says. The video itself can say more.
+    look: Look,
     make: Box<Make>,
     /// Whether decoding can start at a packet.
     starts: Box<Starts>,
@@ -36,10 +38,12 @@ pub(super) struct Contained {
 impl Contained {
     /// Makes the first decoder at once, to find out whether it can decode this video.
     pub(super) fn new(
+        look: Look,
         make: impl Fn() -> Result<Box<dyn Engine>, DecodeError> + Send + 'static,
         starts: impl Fn(&[u8]) -> bool + Send + 'static,
     ) -> Result<Self, DecodeError> {
         Ok(Self {
+            look,
             engine: Some(make()?),
             make: Box::new(make),
             starts: Box::new(starts),
@@ -64,6 +68,15 @@ impl Contained {
                 self.waits = true;
                 self.panics += 1;
                 Err(DecodeError("the decoder failed on damaged video".into()))
+            }
+        }
+    }
+
+    fn add_look(&self, pictures: &mut [Picture]) {
+        for picture in pictures {
+            picture.look.turn = self.look.turn;
+            if picture.look.transfer == Transfer::Sdr {
+                picture.look.transfer = self.look.transfer;
             }
         }
     }
@@ -100,15 +113,20 @@ impl VideoDecoder for Contained {
             Some(engine) => engine,
             None => (self.make)()?,
         };
-        self.run(engine, |engine| engine.decode(data, pts, pictures))?
+        let before = pictures.len();
+        let result = self.run(engine, |engine| engine.decode(data, pts, pictures));
+        self.add_look(&mut pictures[before..]);
+        result?
     }
 
     fn finish(&mut self, pictures: &mut Vec<Picture>) {
         if let Some(engine) = self.engine.take() {
             // Decoders cannot go on after the end, so the next packet gets a new one.
+            let before = pictures.len();
             if self.run(engine, |engine| engine.finish(pictures)).is_ok() {
                 self.discard();
             }
+            self.add_look(&mut pictures[before..]);
         }
     }
 
@@ -163,6 +181,7 @@ mod tests {
             subsampling: crate::video::Subsampling::Yuv420,
             matrix: crate::video::Matrix::Bt601,
             full_range: false,
+            look: Look::default(),
         }
     }
 
@@ -178,7 +197,12 @@ mod tests {
     }
 
     fn fragile() -> Contained {
-        Contained::new(|| Ok(Box::new(Fragile)), |packet| packet[0] == 1).unwrap()
+        Contained::new(
+            Look::default(),
+            || Ok(Box::new(Fragile)),
+            |packet| packet[0] == 1,
+        )
+        .unwrap()
     }
 
     #[test]

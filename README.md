@@ -54,13 +54,13 @@ and import and export of bookmarks.
 | | |
 |---|---|
 | Files | MP4, MOV, WebM, Matroska, Ogg, MP3, AAC, FLAC, WAV |
-| Video | H.264, VP8, VP9, and AV1 up to about 720p |
+| Video | H.264, VP8, VP9, AV1 |
 | Sound | AAC, HE-AAC, Opus, Vorbis, MP3, FLAC, PCM |
 | Streaming sites | Media Source Extensions with MP4 and WebM |
 
-Not there yet: H.265, protected (DRM) video, camera and microphone, HDR colours (they look washed out), and turning
-videos that a phone recorded upright. Decoding uses the processor only, so 4K is too slow. Sound needs PulseAudio, or
-PipeWire with its PulseAudio service, which every common desktop has.
+Not there yet: H.265, protected (DRM) video, camera and microphone. HDR video is shown in the colours of a normal
+screen. Decoding uses the processor only: 4K needs four fast cores, and in H.264 it is too slow. Sound needs PulseAudio,
+or PipeWire with its PulseAudio service, which every common desktop has.
 
 ## Keyboard shortcuts
 
@@ -125,7 +125,7 @@ workflow does the same on GitHub.
 | `src/instance.rs` | Passes an address to the browser that is already running |
 | `src/media/` | Connects Servo to the media player |
 | `media/` | The media player: files, decoders, sound output, streaming. It does not need Servo, so it builds in a minute |
-| `vendor/` | Three Servo crates with our changes, which add Media Source Extensions and keep logins from sandboxed pages |
+| `vendor/` | Crates with our changes: three of Servo, which add Media Source Extensions and keep logins from sandboxed pages, and a VP9 decoder that uses several processor cores for 4K |
 
 The profile is in `~/.local/share/rustyweb` on Linux and `%LOCALAPPDATA%\RustyWeb` on Windows. Set `RUSTYWEB_PROFILE`
 to use another folder, for example for a test.

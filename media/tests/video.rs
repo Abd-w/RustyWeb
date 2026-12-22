@@ -3,7 +3,7 @@
 //! `data/make-video.py` makes the files.
 
 use rustyweb_media::video::{Picture, Subsampling, VideoDecoder, open, to_bgra};
-use rustyweb_media::{Codec, Micros, Track};
+use rustyweb_media::{Codec, Look, Micros, Track};
 
 macro_rules! sample {
     ($name:literal, $kind:literal) => {
@@ -44,7 +44,7 @@ const ALL: [Sample; 8] = [
 mod samples {
     //! The least that can read the files. The real readers are in `rustyweb_media::container`, with their own tests.
 
-    use super::{Codec, Micros, Track};
+    use super::{Codec, Look, Micros, Track};
 
     pub type Packets = Vec<(Micros, Vec<u8>)>;
 
@@ -55,6 +55,7 @@ mod samples {
             setup,
             width: 0,
             height: 0,
+            look: Look::default(),
             sample_rate: 0,
             channels: 0,
         }

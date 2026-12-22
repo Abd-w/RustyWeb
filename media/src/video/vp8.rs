@@ -1,7 +1,7 @@
 use super::contain::Engine;
 use super::planes::copy_plane;
 use super::{DecodeError, MAX_PIXELS, Matrix, Picture, Subsampling};
-use crate::Micros;
+use crate::{Look, Micros};
 
 pub(super) struct Vp8(vp8_decoder::Decoder);
 
@@ -47,6 +47,7 @@ impl Engine for Vp8 {
             // VP8 has no other.
             matrix: Matrix::Bt601,
             full_range: false,
+            look: Look::default(),
         });
         Ok(())
     }

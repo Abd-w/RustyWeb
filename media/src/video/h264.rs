@@ -15,7 +15,7 @@ use super::h264_headers::{
 };
 use super::planes::{narrow_plane, whole_plane};
 use super::{DecodeError, Picture, Plane, Subsampling, matrix_from_code};
-use crate::Micros;
+use crate::{Look, Micros, Transfer};
 
 /// The `avcC` record.
 #[derive(Debug)]
@@ -373,16 +373,16 @@ fn from_broad(frame: Frame, pts: Micros, sps: &Sps) -> Picture {
     let planes = if sps.chroma_format == 0 {
         // The decoder makes up colour planes, all of the same value.
         let y = if depth > 8 {
-            narrow_plane(&frame.y, width * 2, width, height, depth)
+            narrow_plane(&frame.y, width * 2, width, height, depth, Transfer::Sdr)
         } else {
             whole_plane(frame.y, width)
         };
         [y, Plane::default(), Plane::default()]
     } else if depth > 8 {
         [
-            narrow_plane(&frame.y, width * 2, width, height, depth),
-            narrow_plane(&frame.u, across * 2, across, down, depth),
-            narrow_plane(&frame.v, across * 2, across, down, depth),
+            narrow_plane(&frame.y, width * 2, width, height, depth, Transfer::Sdr),
+            narrow_plane(&frame.u, across * 2, across, down, depth, Transfer::Sdr),
+            narrow_plane(&frame.v, across * 2, across, down, depth, Transfer::Sdr),
         ]
     } else {
         [
@@ -410,6 +410,7 @@ fn picture(
         subsampling,
         matrix: matrix_from_code(sps.matrix, height),
         full_range: sps.full_range,
+        look: Look::default(),
     }
 }
 

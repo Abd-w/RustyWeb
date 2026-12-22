@@ -9,7 +9,7 @@ use super::bytes::Bytes;
 use super::codec::{self, FlacInfo};
 use super::input::Input;
 use super::{Demuxer, MAX_PACKET, PREROLL, ParseError, bisect, scale, to_micros};
-use crate::{Codec, Micros, Packet, Track};
+use crate::{Codec, Look, Micros, Packet, Track};
 
 const MAX_SEEK_TABLE: u64 = 16 << 20;
 
@@ -201,6 +201,7 @@ impl Flac {
                 setup,
                 width: 0,
                 height: 0,
+                look: Look::default(),
                 sample_rate: info.sample_rate,
                 channels: info.channels,
             }],

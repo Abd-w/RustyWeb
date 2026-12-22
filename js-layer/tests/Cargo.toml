@@ -1,0 +1,14 @@
+[package]
+name = "js-layer-tests"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+encoding_rs = "0.8.35"
+mozjs = { version = "=0.28.0", default-features = false, features = ["intl", "libz-sys"] }
+mozjs_sys = { version = "=153.8.0-0", default-features = false }
+
+[features]
+# Named by the tests; it was a debug build of the C++ engine.
+debugmozjs = []

@@ -1,0 +1,83 @@
+[package]
+name = "lumen-js"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+# A from-scratch JavaScript engine. No dependencies — std only — so it builds in ~1s and links no
+# native code (the opposite of V8). It is the eventual replacement for the `v8` backend in the `js`
+# crate; today it covers the language core and is driven by the test262 conformance loop. See the
+# `js` crate's `backend-lumen` feature for how it slots in.
+
+[dependencies]
+lumen-codegen = { path = "../lumen-codegen", optional = true }
+lumen-common = { path = "../lumen-common", features = ["deflate"] }
+lumen-os = { path = "../lumen-os" }
+# `Instant` that works on wasm32-unknown-unknown (std's panics there); std's own elsewhere.
+web-time = "1"
+# The shared VM core; see docs/lumen-vm.md.
+lumen-vm = { path = "../lumen-vm" }
+# The language-neutral binding framework (`#[lumen_bind::op]`, `#[class]`, `#[module]`); the
+# JS host lives in `embed_convert`. Only pulled in by the `embed` feature.
+lumen-bind = { path = "../lumen-bind", optional = true }
+
+[dev-dependencies]
+lumen-common = { path = "../lumen-common", features = ["test-support"] }
+lumen-bind = { path = "../lumen-bind" }
+
+[features]
+default = ["compiler", "intl", "typed", "jit"]
+compiler = []
+# Native code for hot functions (the shared JIT). Without it scripts run in the bytecode loop.
+jit = ["compiler", "dep:lumen-codegen"]
+# The typed tier's TypeScript/JSDoc analysis (`lumen::typescript::analyze`, the checker behind
+# `lumen typed`). TypeScript *syntax* is always parsed; this adds the type checker. Off for a
+# small build (release-small, mobile).
+typed = ["compiler"]
+# ECMA-402 (`Intl`) and the CLDR data tables backing it — the single largest contributor to
+# binary size. Disable (`--no-default-features`) for a small build: the `Intl` global is absent
+# and the `toLocale*` methods degrade to their locale-independent forms (like engines built
+# without i18n support).
+intl = []
+# The curated embedder surface (`lumen::embed`: Ctx, host state, define_global, event-loop
+# hooks) used by the lumen-host/lumen-runtime crates. Off by default: everything under it is a
+# public-API commitment on a published crate, gated until it stabilizes with those crates.
+# Includes the JS host of `lumen-bind` (`lumen::embed::JsHost`).
+embed = ["dep:lumen-bind"]
+# `lumen:parallel` run/spawn with heap-graph handoff between engines. Implies `embed`.
+parallel = ["embed"]
+# Exposes internal compilation stages (`lumen::bench_api`) for the `internals` benchmark. Not a
+# stability commitment — for measurement only.
+bench = ["compiler"]
+# Exact allocation counters in `fastalloc` for the `LUMEN_MEM_STATS=1` report (live / peak /
+# free-list-cached bytes). They sit on the allocation fast path, so they are off by default; the
+# rest of the report (OS counters, system-heap summary, the engine's per-category walk) works
+# without this feature.
+mem-stats = ["lumen-common/mem-stats", "lumen-vm/mem-stats"]
+# Call tracing (`lumen::calltrace`: exact per-call-path counts and times for an embedder's
+# profiler). Its hooks sit on every function entry and exit outside JIT code, so they are
+# compiled out unless this feature is on.
+profiler = []
+
+[lints]
+workspace = true
+
+# Std-only benchmark harness (see benches/support/harness.rs) — no third-party bench crate.
+[[bench]]
+name = "engine"
+harness = false
+
+[[bench]]
+name = "collections"
+harness = false
+
+[[bench]]
+name = "graph_transfer"
+harness = false
+required-features = ["parallel", "bench"]
+
+# Internal-stage benchmarks (lexer/parser/snapshot). Needs the `bench` feature for `bench_api`.
+[[bench]]
+name = "internals"
+harness = false
+required-features = ["bench"]

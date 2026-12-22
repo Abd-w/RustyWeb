@@ -1,0 +1,46 @@
+# RustyWeb's JavaScript engine
+
+This engine is meant to replace SpiderMonkey, the C++ engine inside Servo. The browser does not use it yet: it is a
+Cargo workspace of its own, and RustyWeb's build does not compile it.
+
+## Where it comes from
+
+It is a fork of [Lumen](https://github.com/GerardSmit/lumen) at commit `91100715` (16 December 2026), under the MIT
+licence in [LICENSE](LICENSE). Lumen's commits from 19 December broke function `arguments` objects and some compiled
+code when we tested them, so check for that before taking later changes.
+
+These parts of Lumen were left out: the Python, Luau and other languages, the Node runtime, the HTML and CSS crates,
+and the parts of `lumen-common` that only they used. That also removed its optional C dependency (zstd). The crates
+keep their Lumen names, so that fixes are easy to compare in both directions.
+
+| Crate | What it holds |
+|---|---|
+| `lumen-js` | Parser, compiler, built-in objects and the embedding API |
+| `lumen-vm` | Heap, garbage collector, bytecode loop and JIT |
+| `lumen-codegen` | Machine code output |
+| `lumen-common`, `lumen-os` | Shared tables and algorithms, and access to the operating system |
+| `lumen-bind` | Macros that expose Rust functions and types to JavaScript |
+| `test262-runner`, `lumen-difftest` | Test tools |
+
+`docs/` holds Lumen's own design notes. Some of them mention parts that are not here.
+
+## Test it
+
+Run these in `engine/`:
+
+```sh
+cargo test --profile ci --workspace --exclude test262-runner
+```
+
+The [standard JavaScript tests](https://github.com/tc39/test262) take about four minutes. Point `TEST262` at a checkout
+of the commit that `.github/workflows/engine.yml` names:
+
+```sh
+TEST262=/path/to/test262 T262_KNOWN_FAILURES=test262-known-failures.txt \
+  cargo run --release -p test262-runner -- language built-ins annexB intl402 staging
+```
+
+That fails when a test fails that `test262-known-failures.txt` does not list. After a fix, remove the lines it names, or
+add `T262_UPDATE=1` to write the list again.
+
+To run one file: `cargo run --release -p lumen-js --bin lumen -- file.js`.

@@ -1,0 +1,46 @@
+# Tests the JavaScript engine in engine/, on Linux only for now.
+name: JavaScript engine
+
+on:
+  pull_request:
+    paths: ["engine/**", ".github/workflows/engine.yml", "rust-toolchain.toml"]
+  push:
+    branches: [main]
+    paths: ["engine/**", ".github/workflows/engine.yml", "rust-toolchain.toml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: engine
+
+jobs:
+  unit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: The engine's own tests
+        run: cargo test --locked --profile ci --no-fail-fast --workspace --exclude test262-runner
+
+  test262:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      TEST262_COMMIT: 3bdf15a6e251c469fea90cc613486b84272785a7
+    steps:
+      - uses: actions/checkout@v4
+      - name: Get the standard JavaScript tests
+        run: |
+          git init -q "$RUNNER_TEMP/test262"
+          git -C "$RUNNER_TEMP/test262" fetch -q --depth 1 https://github.com/tc39/test262 "$TEST262_COMMIT"
+          git -C "$RUNNER_TEMP/test262" checkout -q FETCH_HEAD
+      - name: Standard JavaScript tests
+        run: |
+          TEST262="$RUNNER_TEMP/test262" T262_KNOWN_FAILURES=test262-known-failures.txt \
+            cargo run --locked --release -p test262-runner -- language built-ins annexB intl402 staging

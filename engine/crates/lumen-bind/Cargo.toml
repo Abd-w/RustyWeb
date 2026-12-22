@@ -1,0 +1,26 @@
+# Lumen's language-neutral native-binding framework: `#[op]`, `#[class]` + `#[methods]` and
+# `#[module]` describe a Rust fn / struct / module once; every engine (JS in `lumen`, Python in
+# `lumen-py`) implements the `Host` trait once and exposes every declaration. See the crate docs
+# for the syntax and the porting guide.
+[package]
+name = "lumen-bind"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+lumen-common = { path = "../lumen-common" }
+lumen-bind-macros = { path = "macros" }
+
+[features]
+# The macros record each parameter's, result's and constant's static type ([`Ty`]) in the
+# descriptors; without it every type reads as `Ty::Any`.
+types = []
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+lumen-bind = { path = ".", features = ["types"] }
+lumen-js = { path = "../lumen-js", default-features = false, features = ["embed", "compiler"] }

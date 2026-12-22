@@ -28,6 +28,12 @@ impl PageClipboard {
         self.pasting.set(Some((page, Instant::now())));
     }
 
+    /// The clipboard now holds something that is not meant for a page. One that did not read what the
+    /// user pasted just before could otherwise still do so.
+    pub fn forget_paste(&self) {
+        self.pasting.set(None);
+    }
+
     /// Runs `work` with the clipboard, which opens when it is first used.
     fn with<T>(&self, work: impl FnOnce(&mut Clipboard) -> Result<T, arboard::Error>) -> Option<T> {
         let mut system = self.system.borrow_mut();

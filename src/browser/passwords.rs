@@ -216,6 +216,11 @@ impl Passwords {
         since.is_some_and(|time| time >= SETTLE_TIME)
     }
 
+    /// Whether the button in the toolbar was last drawn for this website.
+    fn is_on_screen(&self, site: &str) -> bool {
+        self.site.as_ref().is_some_and(|(shown, _)| shown == site)
+    }
+
     /// The button for the toolbar, if this page is one for it.
     pub fn key_button(&mut self, page: WebViewId, url: Option<&Url>) -> Option<KeyButton> {
         if !self.exists {
@@ -866,6 +871,7 @@ impl Browser {
 
     fn copy_secret(&mut self, what: &str, text: Secret) {
         self.passwords.copied = None;
+        self.clipboard.forget_paste();
         clipboard::set(&mut self.egui.egui_winit, &text);
         self.passwords.copied = Some(Copied {
             text,
@@ -912,6 +918,10 @@ impl Browser {
         let Some(site) = autofill::origin(&url) else {
             return;
         };
+        // The user chose a login for the website that was on screen, and this may be the next one.
+        if !self.passwords.is_on_screen(&site) {
+            return;
+        }
         let Some(vault) = self.passwords.unlocked() else {
             return;
         };
@@ -1377,6 +1387,10 @@ mod tests {
         assert!(!is_settled("https://evil.example.com/"));
         assert!(!is_settled("https://example.com/b"));
         assert!(!is_settled("about:blank"));
+        assert!(!passwords.is_on_screen("https://example.com"));
+        assert!(!passwords.has_settled(autofill::site_of("https://example.com/c")));
+        assert!(passwords.is_on_screen("https://example.com"));
+        assert!(!passwords.is_on_screen("https://evil.example.com"));
     }
 
     #[cfg(unix)]

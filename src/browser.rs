@@ -12,7 +12,7 @@ use egui_glow::{CallbackFn, EguiGlow};
 use euclid::{Point2D, Rect, Scale, Size2D};
 use servo::user_contents::{UserScript, UserStyleSheet};
 use servo::{
-    CompositionEvent, CompositionState, CookieSource, DevicePoint, EmbedderControl,
+    CompositionEvent, CompositionState, CookieSource, DeviceIntRect, DevicePoint, EmbedderControl,
     EmbedderControlId, EventLoopWaker, Image, ImeEvent, InputEvent, JSValue, KeyboardEvent,
     MouseButton as PageMouseButton, MouseButtonAction, MouseButtonEvent, MouseLeftViewportEvent,
     MouseMoveEvent, OffscreenRenderingContext, Opts, PixelFormat, Preferences, RenderingContext,
@@ -25,7 +25,7 @@ use winit::event::{
     ElementState, Ime, KeyEvent, MouseButton, MouseScrollDelta, Touch, TouchPhase, WindowEvent,
 };
 use winit::event_loop::{ActiveEventLoop, ControlFlow};
-use winit::keyboard::{Key as WinitKey, ModifiersState, NamedKey};
+use winit::keyboard::{Key as WinitKey, ModifiersState, NamedKey, PhysicalKey};
 use winit::raw_window_handle::{HasDisplayHandle, HasWindowHandle};
 use winit::window::{Fullscreen, Icon, Window, WindowAttributes};
 
@@ -35,7 +35,7 @@ use crate::events::{PageEvent, PageEvents};
 use crate::fetch::{Network, Place, Update};
 use crate::files::FileDialogs;
 use crate::panels::{self, Dialog, HISTORY_LIMIT, HistoryPanel, Notice};
-use crate::popup::Popup;
+use crate::popup::{Popup, TabGate};
 use crate::reports::{Report, Reports};
 use crate::screenshot::{self, Capture, Progress, Shot};
 use crate::store::{self, Bookmark, ClearRange, Store};
@@ -69,6 +69,10 @@ const BLINK_TIME: Duration = Duration::from_secs(5);
 const PROGRESS_STEP: Duration = Duration::from_millis(400);
 /// If this file exists in the profile, the user has hidden the bookmarks bar.
 const BAR_HIDDEN_FILE: &str = "bookmarks-bar-hidden";
+/// This file is in the profile while it is not certain that the restored page works.
+const RESTORING_FILE: &str = "restoring";
+/// If the browser runs for this long, the restored page did not crash it.
+const RESTORED_AFTER: Duration = Duration::from_secs(10);
 
 /// Finds out if a page would lose something by going to sleep: a playing video or sound, or text
 /// that the user typed.
@@ -97,6 +101,7 @@ const CANNOT_SHOW: &str = r"
 // rendering contexts that draw to it.
 pub struct Browser {
     popups: Vec<Popup>,
+    tab_gate: TabGate,
     files: FileDialogs,
     capture: Option<Capture>,
     tabs: Tabs,
@@ -121,15 +126,20 @@ pub struct Browser {
     reveal_tab: bool,
     /// Whether the keyboard belongs to the page rather than to the toolbar.
     page_focused: bool,
-    /// Whether a mouse button went down on the page and has not come up yet.
-    page_pressed: bool,
+    /// The mouse buttons that went down on the page and have not come up yet.
+    page_buttons: HashSet<MouseButton>,
     page_touches: HashSet<u64>,
+    /// The keys that went down on the page and have not come up yet.
+    page_keys: HashSet<PhysicalKey>,
     /// Whether the last click asked for a link to open in the background.
     background_click: bool,
     /// The last click, until it is repeated to open a list, see [`Browser::reopen_select`].
     repeatable_click: Option<PhysicalPosition<f64>>,
-    /// The text field on the page that currently takes input method (IME) text.
-    ime_field: Option<EmbedderControlId>,
+    /// The text field on the page that takes input method (IME) text, and where it is. The page
+    /// keeps it while the user is in the toolbar.
+    ime_field: Option<(EmbedderControlId, DeviceIntRect)>,
+    /// Whether the input method is on for the page. egui turns it on and off for the toolbar.
+    page_ime: bool,
     fullscreen: bool,
     minimized: bool,
     mouse: PhysicalPosition<f64>,
@@ -141,6 +151,7 @@ pub struct Browser {
     captures: u64,
     save_session_at: Option<Instant>,
     save_titles_at: Option<Instant>,
+    restored_at: Option<Instant>,
     /// When the text cursor of the toolbar stops blinking, which would otherwise redraw the window
     /// twice a second for as long as nothing happens.
     blink_until: Instant,
@@ -230,6 +241,7 @@ impl Browser {
 
         let mut browser = Self {
             popups: Vec::new(),
+            tab_gate: TabGate::default(),
             files: FileDialogs::default(),
             capture: None,
             tabs: Tabs::default(),
@@ -249,11 +261,13 @@ impl Browser {
             page_changed: true,
             reveal_tab: true,
             page_focused: true,
-            page_pressed: false,
+            page_buttons: HashSet::new(),
             page_touches: HashSet::new(),
+            page_keys: HashSet::new(),
             background_click: false,
             repeatable_click: None,
             ime_field: None,
+            page_ime: false,
             fullscreen: false,
             minimized: false,
             mouse: PhysicalPosition::default(),
@@ -263,6 +277,7 @@ impl Browser {
             captures: 0,
             save_session_at: None,
             save_titles_at: None,
+            restored_at: None,
             blink_until: Instant::now(),
             blinking: true,
             repaint_at,
@@ -319,8 +334,30 @@ impl Browser {
             }
             self.tabs.add(tab);
         }
-        if !self.tabs.is_empty() {
-            self.tabs.select(self.tabs.at(active));
+        if self.tabs.is_empty() {
+            return;
+        }
+        self.tabs.select(self.tabs.at(active));
+
+        let marker = self.profile.join(RESTORING_FILE);
+        if marker.exists() {
+            // The last start ended right here. Opening the same page could go on like that forever.
+            let id = self.tabs.add(Tab::new(None));
+            self.tabs.select(id);
+            self.notice = Some(Notice::lasting(
+                "RustyWeb stopped right after its last start. Your tabs are here, but they load \
+                 only when you select them.",
+            ));
+        }
+        if let Err(error) = std::fs::write(marker, "") {
+            eprintln!("could not note that the tabs are being restored: {error}");
+        }
+        self.restored_at = Some(Instant::now() + RESTORED_AFTER);
+    }
+
+    fn restored(&mut self) {
+        if self.restored_at.take().is_some() {
+            let _ = std::fs::remove_file(self.profile.join(RESTORING_FILE));
         }
     }
 
@@ -407,11 +444,10 @@ impl Browser {
 
         // These belonged to the page that was on screen before.
         self.capture = None;
-        self.page_pressed = false;
+        self.page_buttons.clear();
         self.page_touches.clear();
-        if self.ime_field.take().is_some() {
-            self.window.set_ime_allowed(false);
-        }
+        self.page_keys.clear();
+        self.ime_field = None;
 
         self.toolbar.stop_editing();
         if self.tabs.active().address().is_none() {
@@ -492,6 +528,7 @@ impl Browser {
         };
         if let Some(page) = &tab.page {
             self.popups.retain(|popup| popup.page != page.id());
+            self.events.forget(page.id());
         }
         drop(tab);
         if self.tabs.is_empty() {
@@ -525,11 +562,20 @@ impl Browser {
         }
     }
 
+    /// Saves the tabs and exits without a question, since the system does not wait for an answer.
+    pub fn quit(&mut self, event_loop: &ActiveEventLoop) {
+        if !self.is_closing(event_loop) {
+            self.save_session();
+        }
+    }
+
     fn leave_fullscreen(&mut self) {
         if self.fullscreen {
             self.page().exit_fullscreen();
             self.fullscreen = false;
             self.window.set_fullscreen(None);
+            // It says how to leave.
+            self.notice = None;
         }
     }
 
@@ -927,7 +973,7 @@ impl Browser {
                         let id = tab.id;
                         self.restart_tab(id, Some(url));
                     } else {
-                        tab.requested = Some(url.clone());
+                        // Without its address in the toolbar, since the old page is still there.
                         page.load(url);
                     }
                 }
@@ -1058,6 +1104,9 @@ impl Browser {
         if self.save_titles_at.is_some_and(|time| time <= now) {
             self.save_titles();
         }
+        if self.restored_at.is_some_and(|time| time <= now) {
+            self.restored();
+        }
         if let Some(mut capture) = self.capture.take_if(|capture| capture.deadline <= now) {
             let progress = capture.time_is_up(|| self.picture_on_screen());
             self.capture = Some(capture);
@@ -1075,6 +1124,7 @@ impl Browser {
             *repaint_at,
             self.save_session_at,
             self.save_titles_at,
+            self.restored_at,
             self.capture.as_ref().map(|capture| capture.deadline),
             self.tabs.next_sleep(),
         ];
@@ -1144,6 +1194,11 @@ impl Browser {
             PageEvent::Crashed => {
                 tab.crashed = true;
                 tab.loading = false;
+                // Nobody waits for the answers any more.
+                self.popups.retain(|popup| popup.page != page.id());
+                if is_active {
+                    self.leave_fullscreen();
+                }
             }
             PageEvent::CanSleep(can_sleep) => {
                 if can_sleep && !is_active && !tab.playing {
@@ -1157,22 +1212,18 @@ impl Browser {
                     self.fullscreen = fullscreen;
                     self.window
                         .set_fullscreen(fullscreen.then_some(Fullscreen::Borderless(None)));
+                    if fullscreen {
+                        // A page could otherwise draw a toolbar of its own that looks real.
+                        self.notice = Some(Notice::new("Press Esc to leave full screen"));
+                    }
                 }
             }
             PageEvent::ShowControl(control) => match *control {
                 EmbedderControl::InputMethod(field) => {
-                    if is_active && self.page_focused {
-                        self.ime_field = Some(field.id());
-                        let offset = self.page_offset();
-                        let position = field.position();
-                        self.window.set_ime_allowed(true);
-                        self.window.set_ime_cursor_area(
-                            PhysicalPosition::new(
-                                position.min.x + offset.x as i32,
-                                position.min.y + offset.y as i32,
-                            ),
-                            PhysicalSize::new(position.width(), position.height()),
-                        );
+                    if is_active {
+                        self.ime_field = Some((field.id(), field.position()));
+                        // The next frame turns it on again, at the new place.
+                        self.page_ime = false;
                     }
                 }
                 EmbedderControl::FilePicker(picker) => {
@@ -1185,10 +1236,7 @@ impl Browser {
             },
             PageEvent::HideControl(control) => {
                 self.files.forget(control);
-                if self.ime_field == Some(control) {
-                    self.ime_field = None;
-                    self.window.set_ime_allowed(false);
-                }
+                self.ime_field.take_if(|(field, _)| *field == control);
                 if let Some(place) = self.popups.iter().position(|popup| popup.has_id(control)) {
                     let popup = self.popups.remove(place);
                     if is_active && popup.is_select() {
@@ -1197,11 +1245,21 @@ impl Browser {
                 }
             }
             PageEvent::OpenPage(request) => {
+                if !self.tab_gate.opens(page.id(), Instant::now()) {
+                    if is_active {
+                        let text = "This page tried to open another tab";
+                        self.notice = Some(Notice::new(text));
+                        self.window.request_redraw();
+                    }
+                    return;
+                }
                 let builder = request.builder(self.page_context.clone());
                 let mut opened = Tab::new(None);
                 let opened_page = self.build_page(builder);
                 opened_page.set_focused(false);
                 opened_page.hide();
+                let is_local = self.events.is_local(page.id());
+                self.events.set_local(opened_page.id(), is_local);
                 opened.page = Some(opened_page);
                 opened.loading = true;
                 if is_active {
@@ -1320,6 +1378,7 @@ impl Browser {
         if tab.url == url {
             return;
         }
+        self.tab_gate.page_changed(page.id());
         tab.url = url;
         tab.crashed = false;
         tab.title_unsaved = true;
@@ -1352,6 +1411,25 @@ impl Browser {
         self.window.set_title(&format!("{title} - {APP_NAME}"));
     }
 
+    /// Turns the input method on for a text field of the page, or off. This comes after egui has
+    /// done the same for the toolbar.
+    fn update_ime(&mut self, field: Option<DeviceIntRect>) {
+        if self.page_ime == field.is_some() {
+            return;
+        }
+        self.page_ime = field.is_some();
+        if let Some(field) = field {
+            let offset = self.page_offset();
+            self.window.set_ime_allowed(true);
+            self.window.set_ime_cursor_area(
+                PhysicalPosition::new(field.min.x + offset.x as i32, field.min.y + offset.y as i32),
+                PhysicalSize::new(field.width(), field.height()),
+            );
+        } else if !self.egui.egui_winit.allow_ime() {
+            self.window.set_ime_allowed(false);
+        }
+    }
+
     /// Opens a `<select>` list again that the page closed right after opening it.
     ///
     /// Servo opens the list when the mouse button goes down, and only then moves the focus to the
@@ -1362,7 +1440,7 @@ impl Browser {
             return;
         };
         let mut actions = [MouseButtonAction::Down, MouseButtonAction::Up];
-        if self.page_pressed {
+        if !self.page_buttons.is_empty() {
             // The button is still down, and coming up is what the user does next.
             actions.reverse();
         }
@@ -1424,6 +1502,13 @@ impl Browser {
             }
             WindowEvent::Focused(focused) => self.page().set_focused(*focused),
             WindowEvent::ModifiersChanged(modifiers) => self.modifiers = modifiers.state(),
+            // When the window gets the focus, winit reports the keys that are already down. They were
+            // meant for another window, such as the Enter that started the browser.
+            WindowEvent::KeyboardInput {
+                event,
+                is_synthetic: true,
+                ..
+            } if event.state == ElementState::Pressed && !is_modifier(event) => return,
             WindowEvent::KeyboardInput { event, .. } => {
                 if event.state == ElementState::Pressed && self.shortcut(event, event_loop) {
                     return;
@@ -1478,14 +1563,17 @@ impl Browser {
     /// Handles the browser's own keys. Returns whether the key was one of them.
     fn shortcut(&mut self, event: &KeyEvent, event_loop: &ActiveEventLoop) -> bool {
         if self.fullscreen && event.logical_key == WinitKey::Named(NamedKey::Escape) {
-            self.page().exit_fullscreen();
+            // Without waiting for the page, which may be busy forever.
+            self.leave_fullscreen();
             return true;
         }
         let command = command::from_key(&event.logical_key, event.physical_key, self.modifiers);
         let Some(command) = command else {
             return false;
         };
-        self.run(command, event_loop);
+        if !event.repeat || command.repeats() {
+            self.run(command, event_loop);
+        }
         true
     }
 
@@ -1546,12 +1634,22 @@ impl Browser {
         // Servo remembers which modifier keys are down, so it must see all changes, even while the
         // user types in the toolbar. Otherwise it would take a later click for a Ctrl+click.
         if let WindowEvent::KeyboardInput { event, .. } = event
-            && let WinitKey::Named(
-                NamedKey::Control | NamedKey::Shift | NamedKey::Alt | NamedKey::Super,
-            ) = event.logical_key
+            && is_modifier(event)
         {
             page.notify_input_event(InputEvent::Keyboard(self.keyboard_event(event)));
             return self.page_focused;
+        }
+
+        // A key belongs to whatever it went down on, even if the keyboard then goes elsewhere. The
+        // page that opens after Enter in the address field must not see that key.
+        if let WindowEvent::KeyboardInput { event, .. } = event
+            && event.state == ElementState::Released
+        {
+            let is_for_page = self.page_keys.remove(&event.physical_key);
+            if is_for_page {
+                page.notify_input_event(InputEvent::Keyboard(self.keyboard_event(event)));
+            }
+            return is_for_page;
         }
 
         if self.capture.as_ref().is_some_and(Capture::is_scrolling)
@@ -1573,7 +1671,7 @@ impl Browser {
                     state: ElementState::Released,
                     button,
                     ..
-                } if std::mem::take(&mut self.page_pressed) => {
+                } if self.page_buttons.remove(button) => {
                     let button = input::mouse_button(*button);
                     self.send_mouse_button(MouseButtonAction::Up, button, self.mouse);
                     return true;
@@ -1590,7 +1688,7 @@ impl Browser {
                 let was_on_page = !dragging && self.mouse_on_page();
                 self.mouse = *position;
                 let on_page = !dragging && self.mouse_on_page();
-                if on_page || self.page_pressed {
+                if on_page || !self.page_buttons.is_empty() {
                     let point = self.to_page(*position).into();
                     page.notify_input_event(InputEvent::MouseMove(MouseMoveEvent::new(point)));
                 } else if was_on_page {
@@ -1600,7 +1698,7 @@ impl Browser {
                 }
                 // The toolbar must see when the mouse leaves it, but redrawing the window for every
                 // movement over the page would be a waste.
-                if (was_on_page && on_page) || self.page_pressed {
+                if (was_on_page && on_page) || !self.page_buttons.is_empty() {
                     self.unseen_move = Some(event.clone());
                     return true;
                 }
@@ -1618,12 +1716,13 @@ impl Browser {
                     self.page_focused = false;
                     return false;
                 }
-                if !pressed && !self.page_pressed {
+                if !pressed && !self.page_buttons.remove(button) {
                     return false;
                 }
-                self.page_pressed = pressed;
                 if pressed {
+                    self.page_buttons.insert(*button);
                     self.downloads.gate.user_acted();
+                    self.tab_gate.user_acted(page.id(), Instant::now());
                     self.background_click = false;
                     self.repeatable_click = (*button == MouseButton::Left).then_some(self.mouse);
                     self.focus_page();
@@ -1668,10 +1767,14 @@ impl Browser {
             }
             WindowEvent::Touch(touch) => self.touch_page(&page, touch),
             WindowEvent::KeyboardInput { event, .. } if self.page_focused => {
-                if event.state == ElementState::Pressed && !event.repeat {
+                if !event.repeat {
                     self.downloads.gate.user_acted();
+                    self.tab_gate.user_acted(page.id(), Instant::now());
+                    self.page_keys.insert(event.physical_key);
                 }
-                page.notify_input_event(InputEvent::Keyboard(self.keyboard_event(event)));
+                if self.page_keys.contains(&event.physical_key) {
+                    page.notify_input_event(InputEvent::Keyboard(self.keyboard_event(event)));
+                }
                 true
             }
             WindowEvent::Ime(ime) if self.page_focused => {
@@ -1705,6 +1808,7 @@ impl Browser {
         if touch.phase == TouchPhase::Started && self.on_page(touch.location) {
             self.page_touches.insert(touch.id);
             self.downloads.gate.user_acted();
+            self.tab_gate.user_acted(page.id(), Instant::now());
             self.focus_page();
         }
         if !self.page_touches.contains(&touch.id) {
@@ -1769,11 +1873,8 @@ impl Browser {
 
         let tab = self.tabs.active();
         let page = self.page().clone();
-        if !self.toolbar.is_edited() {
-            self.toolbar
-                .set_address(tab.address().map_or("", Url::as_str));
-        }
         let state = PageState {
+            address: tab.address(),
             can_go_back: page.can_go_back(),
             can_go_forward: page.can_go_forward(),
             bookmarked: tab.url.as_ref().map(|url| {
@@ -1794,6 +1895,15 @@ impl Browser {
         }
         let crashed = tab.crashed;
         let page_cursor = (self.mouse_on_page() && !self.page_is_blocked()).then(|| page.cursor());
+
+        let ime_field = self.ime_field.filter(|_| self.page_focused);
+        if ime_field.is_some() {
+            // Otherwise egui would turn it off when the user leaves the toolbar for the page.
+            self.egui.egui_winit.set_allow_ime(false);
+        }
+        // A key that is meant for the toolbar must not answer a question of the page.
+        let popup_has_keys =
+            self.page_focused && self.dialog.is_none() && self.downloads.question.is_none();
 
         make_current(&self.page_context);
         let mut commands = Vec::new();
@@ -1855,14 +1965,15 @@ impl Browser {
             // One popup at a time: a page can ask for several.
             if let Some(index) = self.popups.iter().position(|popup| popup.page == page.id()) {
                 let popup = self.popups.remove(index);
-                let is_menu = popup.is_menu();
-                if let Some(open) = popup.show(ctx, self.page_rect.min, &mut commands) {
+                let (is_menu, is_select) = (popup.is_menu(), popup.is_select());
+                if let Some(open) = popup.show(ctx, self.page_rect, popup_has_keys, &mut commands) {
                     self.popups.insert(index, open);
                 } else {
                     // A link opened from the menu of a page goes to the background.
                     self.background_click = is_menu;
-                    if is_menu {
+                    if is_menu || is_select {
                         self.downloads.gate.user_acted();
+                        self.tab_gate.user_acted(page.id(), Instant::now());
                     }
                 }
             }
@@ -1878,6 +1989,7 @@ impl Browser {
             }
         });
         self.reveal_tab = false;
+        self.update_ime(ime_field.map(|(_, place)| place));
 
         make_current(&self.page_context);
         self.window_context.prepare_for_rendering();
@@ -1893,6 +2005,10 @@ impl Browser {
 
 impl Drop for Browser {
     fn drop(&mut self) {
+        // After a panic, the restored page may be the reason.
+        if !std::thread::panicking() {
+            self.restored();
+        }
         self.downloads.stop();
         make_current(&self.page_context);
         self.egui.destroy();
@@ -1939,6 +2055,14 @@ fn show_page(
         });
     }
     changed || resized
+}
+
+/// Whether an event is about a key that changes what other keys do.
+fn is_modifier(event: &KeyEvent) -> bool {
+    matches!(
+        event.logical_key,
+        WinitKey::Named(NamedKey::Control | NamedKey::Shift | NamedKey::Alt | NamedKey::Super)
+    )
 }
 
 fn make_current(context: &OffscreenRenderingContext) {

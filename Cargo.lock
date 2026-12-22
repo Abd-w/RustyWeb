@@ -6096,6 +6096,7 @@ dependencies = [
  "hyper-util",
  "image",
  "keyboard-types",
+ "libc",
  "memchr",
  "memmap2",
  "percent-encoding",

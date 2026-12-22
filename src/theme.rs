@@ -127,26 +127,52 @@ fn visuals(theme: Theme, palette: &Palette) -> Visuals {
     visuals
 }
 
-/// Uses the font of Windows itself, followed by its fonts for scripts that one does not cover.
+/// The system's own fonts, and whether each is for the main text. The others are for scripts that it
+/// does not cover, as in titles of Chinese pages.
+#[cfg(windows)]
+const FONTS: &[(&str, bool)] = &[
+    (r"C:\Windows\Fonts\segoeui.ttf", true),
+    (r"C:\Windows\Fonts\malgun.ttf", false),
+    (r"C:\Windows\Fonts\msyh.ttc", false),
+];
+
+/// Each system has these in another folder, and those that do not exist are skipped.
+#[cfg(not(windows))]
+const FONTS: &[(&str, bool)] = &[
+    // Debian and Ubuntu
+    ("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", false),
+    (
+        "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
+        false,
+    ),
+    // Fedora
+    ("/usr/share/fonts/dejavu-sans-fonts/DejaVuSans.ttf", false),
+    (
+        "/usr/share/fonts/google-noto-sans-cjk-vf-fonts/NotoSansCJK-VF.ttc",
+        false,
+    ),
+    // Arch
+    ("/usr/share/fonts/TTF/DejaVuSans.ttf", false),
+    ("/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc", false),
+    // Common on all of them
+    ("/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc", false),
+];
+
 fn fonts() -> egui::FontDefinitions {
     let mut fonts = egui::FontDefinitions::default();
     let names = fonts
         .families
         .entry(egui::FontFamily::Proportional)
         .or_default();
-    for (name, path, first) in [
-        ("Segoe UI", r"C:\Windows\Fonts\segoeui.ttf", true),
-        ("Malgun Gothic", r"C:\Windows\Fonts\malgun.ttf", false),
-        ("Microsoft YaHei", r"C:\Windows\Fonts\msyh.ttc", false),
-    ] {
+    for &(path, first) in FONTS {
         if let Some(data) = map_file(path) {
             fonts
                 .font_data
-                .insert(name.to_owned(), Arc::new(egui::FontData::from_static(data)));
+                .insert(path.to_owned(), Arc::new(egui::FontData::from_static(data)));
             if first {
-                names.insert(0, name.to_owned());
+                names.insert(0, path.to_owned());
             } else {
-                names.push(name.to_owned());
+                names.push(path.to_owned());
             }
         }
     }
@@ -157,7 +183,8 @@ fn fonts() -> egui::FontDefinitions {
 /// and this way only the parts that are used take up memory.
 fn map_file(path: &str) -> Option<&'static [u8]> {
     let file = File::open(path).ok()?;
-    // SAFETY: Windows protects its own fonts, so nothing changes or shortens the file meanwhile.
+    // SAFETY: only the system can write to these files, and an update replaces them with new ones, so
+    // nothing changes or shortens the file meanwhile.
     let map = unsafe { Mmap::map(&file) }.ok()?;
     Some(Box::leak(Box::new(map)))
 }

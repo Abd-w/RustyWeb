@@ -2,7 +2,7 @@
 Type=Application
 Name=RustyWeb
 Comment=Browse the web
-Exec=rustyweb %U
+Exec=rustyweb %u
 Icon=rustyweb
 Terminal=false
 Categories=Network;WebBrowser;

@@ -1,8 +1,13 @@
 //! Boxes that a page asks the browser to show: script dialogs, `<select>` lists, colour pickers and
 //! context menus.
 
+use std::time::{Duration, Instant};
+
 use egui::color_picker::{Alpha, color_picker_color32};
-use egui::{Align2, Area, Color32, Context, Frame, Id, Key, Order, Pos2, ScrollArea, Sides, Ui};
+use egui::{
+    Align2, Area, Color32, Context, Frame, Id, Key, Margin, Order, Pos2, Rect, ScrollArea, Sense,
+    Sides, Ui,
+};
 use servo::{
     AllowOrDenyRequest, ColorPicker, ContextMenu, ContextMenuAction, ContextMenuElementInformation,
     ContextMenuItem, DeviceIntRect, EmbedderControl, EmbedderControlId, RgbColor, SelectElement,
@@ -12,9 +17,60 @@ use servo::{
 use url::Url;
 
 use crate::command::Command;
-use crate::panels::dialog;
 
 const MAX_LIST_HEIGHT: f32 = 320.0;
+
+/// How long a click counts as the reason for a new tab. A website can need a while to answer first.
+const CLICK_TIME: Duration = Duration::from_secs(5);
+/// Clicks on several links can come faster than the page reacts to them.
+const MAX_CLICKS: u8 = 3;
+
+/// Lets a page open one tab for each click or key press, and none without.
+pub struct TabGate<Page = WebViewId>(Option<Clicks<Page>>);
+
+struct Clicks<Page> {
+    page: Page,
+    unused: u8,
+    last: Instant,
+}
+
+impl<Page> Default for TabGate<Page> {
+    fn default() -> Self {
+        Self(None)
+    }
+}
+
+impl<Page: Copy + PartialEq> TabGate<Page> {
+    pub fn user_acted(&mut self, page: Page, now: Instant) {
+        let unused = self.unused(page, now);
+        self.0 = Some(Clicks {
+            page,
+            unused: (unused + 1).min(MAX_CLICKS),
+            last: now,
+        });
+    }
+
+    /// Returns whether the page may open a tab now, and uses up a click.
+    pub fn opens(&mut self, page: Page, now: Instant) -> bool {
+        let is_allowed = self.unused(page, now) > 0;
+        if is_allowed && let Some(clicks) = &mut self.0 {
+            clicks.unused -= 1;
+        }
+        is_allowed
+    }
+
+    /// The page went elsewhere, and the new one was not clicked yet.
+    pub fn page_changed(&mut self, page: Page) {
+        self.0.take_if(|clicks| clicks.page == page);
+    }
+
+    fn unused(&self, page: Page, now: Instant) -> u8 {
+        self.0
+            .as_ref()
+            .filter(|clicks| clicks.page == page && now < clicks.last + CLICK_TIME)
+            .map_or(0, |clicks| clicks.unused)
+    }
+}
 
 pub struct Popup {
     pub page: WebViewId,
@@ -90,18 +146,21 @@ impl Popup {
     }
 
     /// Draws the popup and gives the user's answer to the page. Returns `None` once it is closed.
+    /// `has_keys` is whether the keyboard belongs to the page, and not to the toolbar.
     pub fn show(
         mut self,
         ctx: &Context,
-        page_origin: Pos2,
+        page: Rect,
+        has_keys: bool,
         commands: &mut Vec<Command>,
     ) -> Option<Self> {
+        let page_origin = page.min;
         let answer = match &mut self.kind {
-            Kind::Dialog(question) => show_dialog(ctx, question),
+            Kind::Dialog(question) => show_dialog(ctx, page, question, has_keys),
             Kind::Select(select) => show_select(ctx, page_origin, select, !self.shown),
             Kind::Color(picker, color) => show_color(ctx, page_origin, picker.position(), color),
             Kind::Menu(menu) => show_menu(ctx, page_origin, menu),
-            Kind::Leave(_) => show_leave(ctx),
+            Kind::Leave(_) => show_leave(ctx, page, has_keys),
         };
         self.shown = true;
         let Some(answer) = answer else {
@@ -152,9 +211,41 @@ impl Popup {
     }
 }
 
-fn show_dialog(ctx: &Context, question: &mut SimpleDialog) -> Option<Answer> {
+/// Shows a box in the middle of the page. The toolbar and the tabs stay free, since a page can show
+/// one box after the other, and the user must always be able to close the tab.
+fn dialog(ctx: &Context, page: Rect, contents: impl FnOnce(&mut Ui)) {
+    Area::new(Id::new("page dialog"))
+        .order(Order::Middle)
+        .fixed_pos(page.min)
+        .constrain(false)
+        .show(ctx, |ui| {
+            ui.allocate_rect(page, Sense::click());
+            ui.painter()
+                .rect_filled(page, 0.0, Color32::from_black_alpha(100));
+        });
+    Area::new(Id::new("page dialog box"))
+        .order(Order::Foreground)
+        .pivot(Align2::CENTER_CENTER)
+        .fixed_pos(page.center())
+        .constrain_to(page)
+        .show(ctx, |ui| {
+            Frame::window(ui.style())
+                .inner_margin(Margin::same(18))
+                .show(ui, |ui| {
+                    ui.set_width((page.width() - 70.0).min(360.0));
+                    contents(ui);
+                });
+        });
+}
+
+fn show_dialog(
+    ctx: &Context,
+    page: Rect,
+    question: &mut SimpleDialog,
+    has_keys: bool,
+) -> Option<Answer> {
     let mut answer = None;
-    dialog(ctx, "page dialog", |ui| {
+    dialog(ctx, page, |ui| {
         ui.strong("This page says");
         ui.add_space(4.0);
         ScrollArea::vertical()
@@ -176,7 +267,7 @@ fn show_dialog(ctx: &Context, question: &mut SimpleDialog) -> Option<Answer> {
             if field.changed() {
                 prompt.set_current_value(&value);
             }
-            if ui.memory(|memory| memory.focused().is_none()) {
+            if has_keys && ui.memory(|memory| memory.focused().is_none()) {
                 field.request_focus();
             }
         }
@@ -185,7 +276,8 @@ fn show_dialog(ctx: &Context, question: &mut SimpleDialog) -> Option<Answer> {
             ui,
             |_| {},
             |ui| {
-                if ui.button("OK").clicked() || ui.input(|input| input.key_pressed(Key::Enter)) {
+                let enter = has_keys && ui.input(|input| input.key_pressed(Key::Enter));
+                if ui.button("OK").clicked() || enter {
                     answer = Some(Answer::Accept);
                 }
                 if !matches!(question, SimpleDialog::Alert(_)) && ui.button("Cancel").clicked() {
@@ -194,15 +286,15 @@ fn show_dialog(ctx: &Context, question: &mut SimpleDialog) -> Option<Answer> {
             },
         );
     });
-    if ctx.input(|input| input.key_pressed(Key::Escape)) {
+    if has_keys && ctx.input(|input| input.key_pressed(Key::Escape)) {
         answer = Some(Answer::Dismiss);
     }
     answer
 }
 
-fn show_leave(ctx: &Context) -> Option<Answer> {
+fn show_leave(ctx: &Context, page: Rect, has_keys: bool) -> Option<Answer> {
     let mut answer = None;
-    dialog(ctx, "page dialog", |ui| {
+    dialog(ctx, page, |ui| {
         ui.strong("Leave this page?");
         ui.add_space(4.0);
         ui.label("Changes you made may not be saved.");
@@ -220,7 +312,7 @@ fn show_leave(ctx: &Context) -> Option<Answer> {
             },
         );
     });
-    let escape = ctx.input(|input| input.key_pressed(Key::Escape));
+    let escape = has_keys && ctx.input(|input| input.key_pressed(Key::Escape));
     answer.or(escape.then_some(Answer::Dismiss))
 }
 
@@ -386,4 +478,35 @@ fn show_list(
         ctx.input(|input| input.pointer.any_pressed()) && !area.response.contains_pointer();
     let dismissed = pressed_elsewhere || ctx.input(|input| input.key_pressed(Key::Escape));
     area.inner.or(dismissed.then_some(Answer::Dismiss))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_page_opens_one_tab_per_click() {
+        let mut gate = TabGate::default();
+        let (page, other) = (1, 2);
+        let now = Instant::now();
+        assert!(!gate.opens(page, now));
+        gate.user_acted(page, now);
+        assert!(!gate.opens(other, now));
+        assert!(gate.opens(page, now));
+        assert!(!gate.opens(page, now));
+
+        for _ in 0..10 {
+            gate.user_acted(page, now);
+        }
+        for _ in 0..MAX_CLICKS {
+            assert!(gate.opens(page, now));
+        }
+        assert!(!gate.opens(page, now));
+
+        gate.user_acted(page, now);
+        assert!(!gate.opens(page, now + CLICK_TIME));
+        gate.user_acted(page, now);
+        gate.page_changed(page);
+        assert!(!gate.opens(page, now));
+    }
 }

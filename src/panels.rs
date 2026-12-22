@@ -16,7 +16,7 @@ use crate::store::{Bookmark, ClearRange, Visit};
 use crate::tab_strip::one_line;
 use crate::tabs::TabId;
 use crate::toolbar::display_url;
-use crate::{downloads, theme};
+use crate::{address, downloads, theme};
 
 /// How many visits the history panel shows. The search covers all of them.
 pub const HISTORY_LIMIT: usize = 1000;
@@ -576,7 +576,14 @@ pub fn show_link(ctx: &Context, page: Rect, address: &str) {
                 .inner_margin(Margin::symmetric(8, 4))
                 .show(ui, |ui| {
                     ui.set_max_width(page.width() * 0.6);
-                    let text = RichText::new(one_line(address)).size(12.0);
+                    let longest_host = (page.width() * 0.6 / 7.0) as usize;
+                    let address = match Url::parse(address) {
+                        Ok(url) if url.has_host() => {
+                            address::shown(&url, longest_host.saturating_sub(12).max(16))
+                        }
+                        _ => address.to_owned(),
+                    };
+                    let text = RichText::new(one_line(&address)).size(12.0);
                     ui.add(egui::Label::new(text).truncate());
                 });
         });

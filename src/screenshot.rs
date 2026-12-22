@@ -62,6 +62,8 @@ struct FullPage {
     height: f64,
     window_height: f64,
     scroll: f64,
+    /// The lower end of what is in the picture.
+    covered: f64,
     picture: Option<RgbaImage>,
 }
 
@@ -142,6 +144,7 @@ impl Capture {
                     height: height.max(window_height),
                     window_height,
                     scroll: 0.0,
+                    covered: 0.0,
                     picture: None,
                 });
                 self.scroll_to(0.0);
@@ -196,7 +199,11 @@ impl FullPage {
         imageops::replace(picture, image, 0, top);
 
         let covered = self.scroll + self.window_height;
-        let complete = covered >= self.height - 1.0
+        // A page can refuse to scroll further, or lie about where it is.
+        let stuck = covered.is_nan() || covered < self.covered + 1.0;
+        self.covered = covered;
+        let complete = stuck
+            || covered >= self.height - 1.0
             || top + i64::from(image.height()) >= i64::from(picture.height());
         (!complete).then_some(covered)
     }
@@ -308,6 +315,7 @@ mod tests {
             height,
             window_height: 50.0,
             scroll: 0.0,
+            covered: 0.0,
             picture: None,
         }
     }
@@ -332,6 +340,14 @@ mod tests {
     #[test]
     fn a_short_page_needs_one_part() {
         assert_eq!(page(50.0).add(&window(1)), None);
+    }
+
+    #[test]
+    fn a_page_that_does_not_scroll_stops() {
+        let mut full = page(1000.0);
+        assert_eq!(full.add(&window(1)), Some(50.0));
+        // It stays at the top.
+        assert_eq!(full.add(&window(1)), None);
     }
 
     #[test]

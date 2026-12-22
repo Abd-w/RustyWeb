@@ -2,9 +2,42 @@
 
 use std::path::Path;
 
-use url::{Host, Url};
+use url::{Host, Position, Url};
 
 const SEARCH_URL: &str = "https://duckduckgo.com/html/";
+
+/// A `data:` address can hold a whole file, and laying out all of it takes gigabytes.
+const LONGEST_SHOWN: usize = 4096;
+
+/// Whether [`shown`] leaves out the end of an address.
+pub fn is_cut(url: &Url) -> bool {
+    url.as_str().len() > LONGEST_SHOWN
+}
+
+/// An address as the user sees it. In `https://bank.com@evil.com/`, the first name is a login that
+/// means nothing, so it is left out. A host longer than `longest_host` loses its start, since the
+/// end says whose it is.
+pub fn shown(url: &Url, longest_host: usize) -> String {
+    let start = if url.host().is_some() {
+        format!("{}://", url.scheme())
+    } else {
+        String::new()
+    };
+    let mut text = match url.host_str() {
+        Some(host) if host.len() > longest_host => {
+            let cut = host.ceil_char_boundary(host.len() - longest_host);
+            format!("{start}…{}", &host[cut..])
+        }
+        Some(host) => format!("{start}{host}"),
+        None => start,
+    };
+    let rest = match url.host() {
+        Some(_) => &url[Position::AfterHost..],
+        None => url.as_str(),
+    };
+    text.extend(rest.chars().take(LONGEST_SHOWN));
+    text
+}
 
 /// Returns `None` only when there is nothing to load.
 pub fn to_url(input: &str) -> Option<Url> {
@@ -77,10 +110,36 @@ fn search(terms: &str) -> Url {
 
 #[cfg(test)]
 mod tests {
-    use super::to_url;
+    use super::*;
 
     fn check(input: &str, expected: &str) {
         assert_eq!(to_url(input).unwrap().as_str(), expected, "input: {input}");
+    }
+
+    #[test]
+    fn the_shown_address_names_the_real_host() {
+        let show = |url: &str| shown(&Url::parse(url).unwrap(), 12);
+        for same in [
+            "https://a.com:81/b?c#d",
+            "http://[::1]/",
+            "file:///tmp/a%20b",
+            "about:blank",
+            "data:text/html,a@b",
+        ] {
+            assert_eq!(show(same), same);
+        }
+        assert_eq!(
+            show("https://bank.com:x@evil.com/y@z"),
+            "https://evil.com/y@z"
+        );
+        assert_eq!(
+            show("https://www.bank.com.a.evil.com:81/"),
+            "https://…m.a.evil.com:81/"
+        );
+        assert_eq!(
+            show(&format!("data:,{}", "a".repeat(10_000))).len(),
+            LONGEST_SHOWN
+        );
     }
 
     #[test]

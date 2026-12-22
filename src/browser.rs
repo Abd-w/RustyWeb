@@ -585,12 +585,16 @@ impl Browser {
     }
 
     /// Gives a tab a new page. One that never got anything to show, or that waits for a website,
-    /// ignores further addresses. The new page cannot go back to the ones before.
+    /// ignores further addresses.
     fn restart_tab(&mut self, id: TabId, url: Option<Url>) {
         let Some(tab) = self.tabs.get_mut(id) else {
             return;
         };
         let page = tab.page.take();
+        if let Some(page) = &page {
+            let next = url.as_ref().unwrap_or(&self.home_url);
+            tab.keep_history(self.events.history(page.id()), Some(next));
+        }
         tab.url = None;
         tab.title.clear();
         tab.favicon = None;
@@ -716,6 +720,8 @@ impl Browser {
                 if self.page().can_go_back() {
                     self.stop_waiting();
                     self.page().go_back(1);
+                } else if let Some(url) = self.tabs.active_mut().earlier.pop() {
+                    self.go_to_earlier(url);
                 }
             }
             Command::Forward => {
@@ -923,6 +929,14 @@ impl Browser {
         if let Some(url) = tab.awaited.take() {
             tab.unwanted = Some(url);
         }
+    }
+
+    /// Goes back to a page that Servo has forgotten, see [`Tab::earlier`].
+    fn go_to_earlier(&mut self, url: Url) {
+        let earlier = std::mem::take(&mut self.tabs.active_mut().earlier);
+        let id = self.tabs.active().id;
+        self.restart_tab(id, Some(url).filter(|url| !self.is_home(url)));
+        self.tabs.active_mut().earlier = earlier;
     }
 
     /// Loads an address in the current tab.
@@ -1472,6 +1486,9 @@ impl Browser {
             }
             PageEvent::CanSleep(can_sleep) => {
                 if can_sleep && !is_active && !tab.playing {
+                    let history = self.events.history(page.id());
+                    let next = history.last().cloned();
+                    tab.keep_history(history, next.as_ref());
                     tab.page = None;
                     tab.loading = false;
                     self.tidy.soon();
@@ -2252,7 +2269,7 @@ impl Browser {
         let page = self.page().clone();
         let state = PageState {
             address: tab.address(),
-            can_go_back: page.can_go_back(),
+            can_go_back: page.can_go_back() || !tab.earlier.is_empty(),
             can_go_forward: page.can_go_forward(),
             bookmarked: tab.url.as_ref().map(|url| {
                 self.bookmarks

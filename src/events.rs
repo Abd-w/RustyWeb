@@ -1,7 +1,7 @@
 //! What pages report to the browser.
 
 use std::cell::{Cell, RefCell};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use hyper::{Method, StatusCode};
 use servo::{
@@ -90,6 +90,8 @@ pub struct PageEvents {
     /// The pages that are files on this computer. Only these can lead to other such files, or show
     /// them: Servo itself lets every website do that.
     local: RefCell<HashSet<WebViewId>>,
+    /// The addresses of the pages that Servo can go back to, and at the end the one that is open.
+    histories: RefCell<HashMap<WebViewId, Vec<Url>>>,
     awaited: Cell<Option<InputEventId>>,
     /// The websites that pages have loaded something from since the cookies were last saved.
     pub visited: RefCell<Visited>,
@@ -140,6 +142,15 @@ impl PageEvents {
     pub fn forget(&self, page: WebViewId) {
         self.posted.borrow_mut().remove(&page);
         self.local.borrow_mut().remove(&page);
+        self.histories.borrow_mut().remove(&page);
+    }
+
+    /// Forgets and returns where this page has been.
+    pub fn history(&self, page: WebViewId) -> Vec<Url> {
+        self.histories
+            .borrow_mut()
+            .remove(&page)
+            .unwrap_or_default()
     }
 }
 
@@ -151,6 +162,11 @@ impl WebViewDelegate for PageEvents {
     fn notify_url_changed(&self, page: WebView, url: Url) {
         self.arrives_at(page.id(), &url);
         self.push(page, PageEvent::Navigated);
+    }
+
+    fn notify_history_changed(&self, page: WebView, mut entries: Vec<Url>, current: usize) {
+        entries.truncate(current + 1);
+        self.histories.borrow_mut().insert(page.id(), entries);
     }
 
     /// Servo asks this for links and scripts, but not for addresses from the user.

@@ -27,6 +27,9 @@ pub struct Tab {
     pub awaited: Option<Url>,
     /// The same for a page that the user left with the back button. Servo opens it all the same.
     pub unwanted: Option<Url>,
+    /// What the back button goes to after the pages that Servo knows of. It forgets them when the tab
+    /// gets a new page.
+    pub earlier: Vec<Url>,
     /// When the user last asked for an address here.
     pub went_at: Option<Instant>,
     /// An address that turned out to be a file, until the tab has left it again.
@@ -60,6 +63,7 @@ impl Tab {
             requested: None,
             awaited: None,
             unwanted: None,
+            earlier: Vec::new(),
             went_at: None,
             leaving: None,
             title: String::new(),
@@ -108,6 +112,14 @@ impl Tab {
     pub fn is_busy(&self) -> bool {
         self.loading
             || (self.page.is_some() && (self.requested.is_some() || self.awaited.is_some()))
+    }
+
+    /// Keeps where the page has been before it goes away. `next` is what the tab opens instead.
+    pub fn keep_history(&mut self, history: Vec<Url>, next: Option<&Url>) {
+        let pages = history.into_iter().filter(|url| url.scheme() != "about");
+        self.earlier.extend(pages);
+        // The same page again is not a step back.
+        self.earlier.pop_if(|last| Some(&*last) == next);
     }
 
     pub fn put_off_sleep(&mut self) {
@@ -345,6 +357,20 @@ mod tests {
 
     fn names(tabs: &Tabs) -> String {
         tabs.iter().map(Tab::name).collect::<Vec<_>>().join(" ")
+    }
+
+    #[test]
+    fn a_new_page_keeps_the_way_back() {
+        let url = |name: &str| Url::parse(&format!("https://{name}.example/")).unwrap();
+        let blank = Url::parse("about:blank").unwrap();
+        let mut tab = tab("b");
+        tab.keep_history(vec![blank, url("a"), url("b")], Some(&url("c")));
+        assert_eq!(tab.earlier, [url("a"), url("b")]);
+        // This one never got there.
+        tab.keep_history(Vec::new(), Some(&url("c")));
+        assert_eq!(tab.earlier, [url("a"), url("b")]);
+        tab.keep_history(vec![url("c")], Some(&url("c")));
+        assert_eq!(tab.earlier, [url("a"), url("b")]);
     }
 
     #[test]

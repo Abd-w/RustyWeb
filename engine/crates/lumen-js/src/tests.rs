@@ -12830,3 +12830,56 @@ fn forwarded_calls_keep_arguments_receiver_and_errors() {
         ""
     );
 }
+
+/// Reads and writes through a proxy to a plain target skip the generic walk: receivers, handlers
+/// that change, invariants and the traps a forwarded write calls must stay observable.
+#[test]
+fn proxy_shortcuts_keep_receivers_traps_and_invariants() {
+    assert_eq!(
+        run(r#"
+            const bad = new Set();
+            const is = (got, want) => { if (got !== want) bad.add(got + ' != ' + want) };
+            const thrown = f => { try { f() } catch (e) { return e.name } };
+            const pinned = Object.defineProperty({}, 'x', { value: 1 });
+            const liar = new Proxy(pinned, {
+                get() { return 2 }, set() { return true }, has() { return false }, ownKeys() { return [] }
+            });
+            const keysOf = (target, keys) => Reflect.ownKeys(new Proxy(target, { ownKeys: () => keys })).join();
+            for (let n = 0; n < 50; n++) {
+                const o = { a: n, get me() { return this === p } }, seen = [];
+                const p = new Proxy(o, {
+                    get(t, k, r) { return Reflect.get(t, k, r) },
+                    set(t, k, v, r) { return Reflect.set(t, k, v, r) }
+                });
+                is(p.a, n); is(p.me, true); is(p.none, undefined);
+                p.a = 'x'; p.b = 'y'; is(o.a + o.b, 'xy');
+                const watched = new Proxy(o, {
+                    set(t, k, v, r) { return Reflect.set(t, k, v, r) },
+                    getOwnPropertyDescriptor(t, k) { seen.push('own ' + k); return Reflect.getOwnPropertyDescriptor(t, k) },
+                    defineProperty(t, k, d) { seen.push('define ' + k); return Reflect.defineProperty(t, k, d) }
+                });
+                watched.a = 1; is(seen.join(), 'own a,define a'); is(o.a, 1);
+                const other = {}, elsewhere = new Proxy(other, {});
+                is(Reflect.set(o, 'a', 2, elsewhere), true); is(o.a, 1); is(other.a, 2);
+                is(Reflect.set(o, 'a', 2, 5), false);
+                is(Reflect.set(Object.freeze([1]), '0', 2), false);
+
+                const list = new Proxy([1, 2, 3], {});
+                list.push(4); list[0] = 9; is(list.join(), '9,2,3,4'); list.length = 1; is(list.length, 1);
+
+                class Handler { get(t, k) { return 'proto ' + k } }
+                const h = new Handler, q = new Proxy({}, h);
+                is(q.a, 'proto a'); h.get = () => 'own'; is(q.a, 'own');
+                delete h.get; Handler.prototype.get = undefined; is(q.a, undefined);
+
+                is(thrown(() => liar.x), 'TypeError'); is(thrown(() => { liar.x = 3 }), 'TypeError');
+                is(thrown(() => 'x' in liar), 'TypeError'); is(thrown(() => Object.keys(liar)), 'TypeError');
+                is(liar.y, 2);
+                is(keysOf({}, ['b', 'a']), 'b,a');
+                is(thrown(() => keysOf({}, ['a', 'a'])), 'TypeError');
+                is(thrown(() => keysOf(Object.freeze({ a: 1 }), ['a', 'b'])), 'TypeError');
+            }
+            [...bad].join('; ')"#),
+        ""
+    );
+}

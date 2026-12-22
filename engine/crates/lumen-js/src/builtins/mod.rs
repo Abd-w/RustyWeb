@@ -366,6 +366,23 @@ pub(crate) fn intl_delegate(
     ab(i.call(f, inst, call_args))
 }
 
+/// Whether the few `keys` an `ownKeys` trap returned are distinct and those of an extensible
+/// plain `target` whose non-configurable properties are among them.
+fn own_keys_unpinned(target: &Value, keys: &[crate::eval::KeyStr]) -> bool {
+    let Value::Obj(target) = target else {
+        return false;
+    };
+    let target = target.borrow();
+    if keys.len() > 16 || !target.ic_plain.get() || !target.extensible {
+        return false;
+    }
+    let distinct = keys.iter().enumerate().all(|(n, key)| keys[..n].iter().all(|k| **k != **key));
+    distinct
+        && target.props.keys().into_iter().all(|key| {
+            target.props.get(&key).is_none_or(|p| p.configurable()) || keys.iter().any(|k| **k == *key)
+        })
+}
+
 /// Proxy `[[OwnPropertyKeys]]`: the trap result (must be a list of strings/symbols) or the target's
 /// own keys.
 pub(crate) fn proxy_own_keys(
@@ -386,7 +403,7 @@ pub(crate) fn proxy_own_keys(
             return Err(i.make_error("TypeError", "ownKeys trap must return an array-like object"));
         }
         let keys = ab(i.create_list_from_arraylike(&res))?;
-        let mut key_strs: Vec<String> = Vec::with_capacity(keys.len());
+        let mut key_strs: Vec<crate::eval::KeyStr> = Vec::with_capacity(keys.len());
         for k in &keys {
             if !matches!(k, Value::Str(_) | Value::Sym(_)) {
                 return Err(i.make_error(
@@ -394,7 +411,10 @@ pub(crate) fn proxy_own_keys(
                     "ownKeys trap result must contain only strings and symbols",
                 ));
             }
-            key_strs.push(ab(i.to_property_key(k))?.into_string());
+            key_strs.push(ab(i.to_property_key(k))?);
+        }
+        if own_keys_unpinned(target, &key_strs) {
+            return Ok(keys);
         }
         // No duplicate keys.
         let result_set: std::collections::HashSet<&str> =
@@ -989,6 +1009,13 @@ pub(crate) fn proxy_target_property(
     target: &Value,
     key: &str,
 ) -> Result<Option<Property>, Value> {
+    // A plain object's property is its descriptor.
+    if let Value::Obj(object) = target {
+        let object = object.borrow();
+        if object.ic_plain.get() {
+            return Ok(object.props.get(key).map(|property| property.clone()));
+        }
+    }
     let descriptor = proxy_target_own_property(i, target, key)?;
     if matches!(descriptor, Value::Undefined) {
         return Ok(None);
@@ -1130,9 +1157,7 @@ pub(crate) fn proxy_gopd_value(
             "proxy 'getOwnPropertyDescriptor' trap is not callable",
         ));
     }
-    let key_val = i
-        .sym_from_key(key)
-        .unwrap_or_else(|| Value::from_string(key.to_string()));
+    let key_val = i.trap_key(key);
     let res = ab(i.call(trap, handler.clone(), &[target.clone(), key_val]))?;
     let target_descriptor = proxy_target_own_property(i, target, key)?;
     let target_exists = !matches!(target_descriptor, Value::Undefined);
@@ -1289,9 +1314,7 @@ fn proxy_key_enumerable(
 ) -> Result<bool, Value> {
     let trap = ab(i.proxy_trap(handler, "getOwnPropertyDescriptor"))?;
     if trap.is_callable() {
-        let kv = i
-            .sym_from_key(key)
-            .unwrap_or_else(|| Value::from_string(key.to_string()));
+        let kv = i.trap_key(key);
         let res = ab(i.call(trap, handler.clone(), &[target.clone(), kv]))?;
         if matches!(res, Value::Undefined) {
             return Ok(false);

@@ -13,6 +13,7 @@ mod constructor_body;
 mod generator_body;
 mod heap_snapshot;
 pub(crate) mod name_cache;
+mod proxy_ops;
 pub(crate) mod ta_meta;
 mod this_binding;
 pub(crate) use bindings::BindingLayout;
@@ -1346,6 +1347,8 @@ pub struct Interp {
     pub(crate) deferred_ns: crate::fasthash::FastMap<usize, crate::modules::DeferredModuleKey>,
     /// [`Interp::fast_get_str`]'s own-property memo.
     pub(crate) str_key_ic: StrKeyIc,
+    /// Caches of the proxy operations.
+    proxy_traps: proxy_ops::ProxyTraps,
     /// module key → its (single) deferred namespace object.
     pub(crate) deferred_ns_objs: crate::modules::SettingsModuleMap<Value>,
     /// Mapped `arguments` objects: object ptr → (function scope, per-index parameter name — None
@@ -2252,6 +2255,7 @@ impl Interp {
             annexb_fn_sync: Default::default(),
             deferred_ns: Default::default(),
             str_key_ic: StrKeyIc::new(),
+            proxy_traps: proxy_ops::ProxyTraps::new(),
             deferred_ns_objs: Default::default(),
             mapped_arguments: Default::default(),
             legacy_fn_cache: Default::default(),
@@ -4027,7 +4031,7 @@ impl Interp {
     /// exotic receiver, non-index number) — never "absent".
     #[inline]
     /// `o[key]` for a String `key` that is not an array index, when `o` and every object on
-    /// its prototype chain up to the one holding `key` are plain (no exotic behavior, no side
+    /// its prototype chain up to the one holding `key` are plain (ordinary or arrays, no side
     /// table) and the property found is a data property. `None` = take the generic path.
     ///
     /// Own hits are memoized by (shape id, key string identity) in a small direct-mapped
@@ -4043,7 +4047,7 @@ impl Interp {
         }
         {
             let b = o.try_borrow().ok()?;
-            if !b.ic_plain.get() || !matches!(b.exotic, Exotic::None) {
+            if !b.ic_plain.get() || !matches!(b.exotic, Exotic::None | Exotic::Array) {
                 return None;
             }
             let slot = self.str_key_slot(&b.props, lkey);
@@ -4056,7 +4060,7 @@ impl Interp {
         loop {
             let next = {
                 let b = cur.try_borrow().ok()?;
-                if !b.ic_plain.get() || !matches!(b.exotic, Exotic::None) {
+                if !b.ic_plain.get() || !matches!(b.exotic, Exotic::None | Exotic::Array) {
                     return None;
                 }
                 if let Some(slot) = b.props.slot_of(key) {
@@ -4288,6 +4292,11 @@ impl Interp {
             }
         }
         let k = self.to_property_key(key)?;
+        if let Value::Obj(o) = base {
+            if let Some(r) = self.proxy_get(o, &k, base) {
+                return r;
+            }
+        }
         self.get_member(base, &k)
     }
 
@@ -4522,6 +4531,9 @@ impl Interp {
     ) -> Result<Value, Abrupt> {
         match base {
             Value::Obj(o) => {
+                if let Some(r) = self.proxy_get(o, name, base) {
+                    return r;
+                }
                 // A getter resolved by an earlier read at this site: call it directly.
                 if let Some(g) = self.try_ic_getter(o, name, cache) {
                     return self.call(g, base.clone(), &[]);
@@ -5600,31 +5612,7 @@ impl Interp {
                 // Proxy: invoke the `get` trap, or forward to the target.
                 if !self.proxies.is_empty() {
                     if let Some((target, handler)) = self.proxy_at(ptr) {
-                        #[cfg(feature="embed")]
-                        if let Some(result)=crate::embed_convert::indexed_wrapper_get(self,&o,&target,&handler,key,&receiver) {
-                            let result=result?;
-                            self.proxy_get_invariant(&target,key,&result)?;
-                            return Ok(result);
-                        }
-                        let trap = self.proxy_trap(&handler, "get")?;
-                        if matches!(trap, Value::Undefined | Value::Null) {
-                            // Forward to the target's [[Get]], preserving the original Receiver.
-                            return self.get_member_recv(&target, key, receiver);
-                        }
-                        if !trap.is_callable() {
-                            return Err(self.throw("TypeError", "proxy 'get' trap is not callable"));
-                        }
-                        let res = self.call(
-                            trap,
-                            handler,
-                            &[
-                                target.clone(),
-                                self.sym_from_key(key).unwrap_or_else(|| Value::str(key)),
-                                receiver.clone(),
-                            ],
-                        )?;
-                        self.proxy_get_invariant(&target, key, &res)?;
-                        return Ok(res);
+                        return self.proxy_get_through(&o, target, handler, key, &receiver);
                     }
                 }
                 // TypedArray integer-index reads come from the backing buffer, not the property map.
@@ -5751,33 +5739,10 @@ impl Interp {
                 }
             }
             if let Some((target, handler)) = self.proxy_at(ptr) {
-                #[cfg(feature="embed")]
-                if let Some(result)=crate::embed_convert::indexed_wrapper_get(self,&obj,&target,&handler,key,receiver) {
-                    let result=result?;
-                    self.proxy_get_invariant(&target,key,&result)?;
-                    return Ok(result);
-                }
                 if matches!(handler, Value::Null) {
                     return Err(self.throw("TypeError", "cannot perform 'get' on a revoked proxy"));
                 }
-                let trap = self.proxy_trap(&handler, "get")?;
-                if matches!(trap, Value::Undefined | Value::Null) {
-                    return self.get_member_recv(&target, key, receiver.clone());
-                }
-                if !trap.is_callable() {
-                    return Err(self.throw("TypeError", "proxy 'get' trap is not callable"));
-                }
-                let res = self.call(
-                    trap,
-                    handler,
-                    &[
-                        target.clone(),
-                        self.sym_from_key(key).unwrap_or_else(|| Value::str(key)),
-                        receiver.clone(),
-                    ],
-                )?;
-                self.proxy_get_invariant(&target, key, &res)?;
-                return Ok(res);
+                return self.proxy_get_through(&obj, target, handler, key, receiver);
             }
             // Clone only the fields the branches read (value / accessor-get), not the whole
             // Property — data reads are the hot path and were paying for three Rc bumps.
@@ -6134,30 +6099,7 @@ impl Interp {
         // Proxy: invoke the `set` trap, or forward to the target.
         if !self.proxies.is_empty() {
             if let Some((target, handler)) = self.proxy_at(ptr) {
-                let trap = self.proxy_trap(&handler, "set")?;
-                if matches!(trap, Value::Undefined | Value::Null) {
-                    // Forward to the target's [[Set]], preserving the original Receiver.
-                    return self.set_member_recv(&target, key, value, receiver);
-                }
-                if !trap.is_callable() {
-                    return Err(self.throw("TypeError", "proxy 'set' trap is not callable"));
-                }
-                let ok = self.call(
-                    trap,
-                    handler,
-                    &[
-                        target.clone(),
-                        self.sym_from_key(key).unwrap_or_else(|| Value::str(key)),
-                        value.clone(),
-                        receiver.clone(),
-                    ],
-                )?;
-                // A successful `set` can't contradict a non-configurable property on the target.
-                let success = self.to_boolean(&ok);
-                if success {
-                    self.proxy_set_invariant(&target, key, &value)?;
-                }
-                return Ok(success);
+                return self.proxy_set_through(target, handler, key, value, receiver);
             }
         }
         // TypedArray integer-index writes go straight to the backing buffer; a canonical-numeric key
@@ -6197,28 +6139,7 @@ impl Interp {
                 if matches!(handler, Value::Null) {
                     return Err(self.throw("TypeError", "cannot perform 'set' on a revoked proxy"));
                 }
-                let trap = self.proxy_trap(&handler, "set")?;
-                if matches!(trap, Value::Undefined | Value::Null) {
-                    return self.set_member_recv(&target, key, value, receiver);
-                }
-                if !trap.is_callable() {
-                    return Err(self.throw("TypeError", "proxy 'set' trap is not callable"));
-                }
-                let ok = self.call(
-                    trap,
-                    handler,
-                    &[
-                        target.clone(),
-                        self.sym_from_key(key).unwrap_or_else(|| Value::str(key)),
-                        value.clone(),
-                        receiver.clone(),
-                    ],
-                )?;
-                let success = self.to_boolean(&ok);
-                if success {
-                    self.proxy_set_invariant(&target, key, &value)?;
-                }
-                return Ok(success);
+                return self.proxy_set_through(target, handler, key, value, receiver);
             }
             // A TypedArray reached via the prototype chain: its integer-indexed elements are its own
             // properties, so the search must stop here (never consulting the TA prototype's
@@ -7155,14 +7076,6 @@ impl Interp {
         } else {
             Ok(())
         }
-    }
-
-    /// GetMethod(handler, name) for a proxy internal method. Every proxy forwarding step goes
-    /// through here, so a chain of trap-less proxies hits the stack guard instead of overflowing.
-    #[inline]
-    pub(crate) fn proxy_trap(&mut self, handler: &Value, name: &str) -> Result<Value, Abrupt> {
-        self.check_native_stack()?;
-        self.get_member(handler, name)
     }
 
     /// The bare `fn` behind `callee` when a call can skip the generic dispatch chain: a plain
@@ -9329,64 +9242,6 @@ impl Interp {
     }
 
     // ----- program / statement execution ------------------------------------------------------
-
-    /// Proxy `[[Get]]` invariant: a non-configurable non-writable data property on the target must be
-    /// reported with its actual value; a non-configurable accessor with no getter must report
-    /// undefined. (`Abrupt` carries the thrown TypeError.)
-    fn proxy_get_invariant(
-        &mut self,
-        target: &Value,
-        key: &str,
-        result: &Value,
-    ) -> Result<(), Abrupt> {
-        let prop =
-            crate::builtins::proxy_target_property(self, target, key).map_err(Abrupt::Throw)?;
-        if let Some(p) = prop {
-            if !p.configurable() {
-                let bad = if p.accessor() {
-                    matches!(p.getter(), None | Some(Value::Undefined))
-                        && !matches!(result, Value::Undefined)
-                } else {
-                    !p.writable() && !crate::builtins::same_value_pub(result, &p.value())
-                };
-                if bad {
-                    return Err(self.throw(
-                        "TypeError",
-                        "proxy 'get' trap violated an invariant for a non-configurable property",
-                    ));
-                }
-            }
-        }
-        Ok(())
-    }
-
-    /// Proxy `[[Set]]` invariant: a `true` result can't contradict a non-configurable non-writable
-    /// data property (value must match) or a non-configurable accessor with no setter.
-    pub(crate) fn proxy_set_invariant(
-        &mut self,
-        target: &Value,
-        key: &str,
-        value: &Value,
-    ) -> Result<(), Abrupt> {
-        let prop =
-            crate::builtins::proxy_target_property(self, target, key).map_err(Abrupt::Throw)?;
-        if let Some(p) = prop {
-            if !p.configurable() {
-                let bad = if p.accessor() {
-                    matches!(p.setter(), None | Some(Value::Undefined))
-                } else {
-                    !p.writable() && !crate::builtins::same_value_pub(value, &p.value())
-                };
-                if bad {
-                    return Err(self.throw(
-                        "TypeError",
-                        "proxy 'set' trap violated an invariant for a non-configurable property",
-                    ));
-                }
-            }
-        }
-        Ok(())
-    }
 
     pub(crate) fn run_program(&mut self, body: &[Stmt]) -> Result<Value, Value> {
         if !cfg!(feature = "compiler") {

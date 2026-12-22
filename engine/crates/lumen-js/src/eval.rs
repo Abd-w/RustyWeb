@@ -2511,9 +2511,7 @@ impl Interp {
                 return Err(self.throw("TypeError", "proxy 'has' trap is not callable"));
             }
             // The trap receives the original property key — a symbol stays a symbol.
-            let key_val = self
-                .sym_from_key(key)
-                .unwrap_or_else(|| Value::from_string(key.to_string()));
+            let key_val = self.trap_key(key);
             let res = self.call(trap, handler, &[target.clone(), key_val])?;
             let present = self.to_boolean(&res);
             if !present {
@@ -6384,9 +6382,7 @@ impl Interp {
         if !trap.is_callable() {
             return Err(self.throw("TypeError", "proxy 'deleteProperty' trap is not callable"));
         }
-        let kv = self
-            .sym_from_key(key)
-            .unwrap_or_else(|| Value::from_string(key.to_string()));
+        let kv = self.trap_key(key);
         let res = self.call(trap, handler, &[target.clone(), kv])?;
         if !self.to_boolean(&res) {
             return Ok(false);

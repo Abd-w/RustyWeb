@@ -13,7 +13,7 @@
 use std::sync::Arc;
 
 use euclid::{Size2D, UnknownUnit};
-use net_traits::image_cache::Image as CachedImage;
+use net_traits::image_cache::{Image as CachedImage, PendingImageId, VectorImage};
 use paint_api::{CrossProcessPaintApi, SerializableImageData};
 use pixels::{PixelFormat, RasterImage};
 use rustc_hash::FxHashMap;
@@ -58,6 +58,8 @@ pub(crate) struct MaskImageCache {
     /// The address of the document, used to recognize references to its own elements.
     document_url: ServoUrl,
     images: FxHashMap<MaskImageCacheKey, CachedMaskImage>,
+    /// The size in which each vector image was last seen.
+    last_vector_image_sizes: FxHashMap<PendingImageId, DeviceIntSize>,
     /// The number of display lists which have been built so far.
     display_list_count: u64,
 }
@@ -75,6 +77,7 @@ impl MaskImageCache {
             paint_api,
             document_url,
             images: Default::default(),
+            last_vector_image_sizes: Default::default(),
             display_list_count: 0,
         }
     }
@@ -251,7 +254,7 @@ impl DisplayListBuilder<'_> {
 
     /// Returns `None` if this layer should be ignored.
     fn resolve_mask_layer(
-        &self,
+        &mut self,
         fragment_builder: &BuilderForBoxFragment,
         style: &ComputedValues,
         node: Option<OpaqueNode>,
@@ -334,21 +337,36 @@ impl DisplayListBuilder<'_> {
             )),
             ResolvedImage::Image { image, .. } => match image {
                 CachedImage::Raster(image) => LayerContent::Image(image),
-                CachedImage::Vector(image) => node
-                    .and_then(|node| {
-                        self.image_resolver.rasterize_vector_image(
-                            image.id,
-                            self.tile_size_in_device_pixels(&layer),
-                            node,
-                            image.svg_id,
-                        )
-                    })
-                    .map_or(LayerContent::Nothing, |image| {
-                        LayerContent::Image(Arc::new(image))
-                    }),
+                CachedImage::Vector(image) => {
+                    let size = self.tile_size_in_device_pixels(&layer);
+                    node.and_then(|node| self.rasterize_vector_image(&image, size, node))
+                        .map_or(LayerContent::Nothing, |image| {
+                            LayerContent::Image(Arc::new(image))
+                        })
+                },
             },
         };
         Some(layer)
+    }
+
+    /// Get the pixels of a vector image. Until those for `size` are ready, this gives the ones for
+    /// the last size, so that the element doesn't flicker while its size changes.
+    fn rasterize_vector_image(
+        &mut self,
+        image: &VectorImage,
+        size: DeviceIntSize,
+        node: OpaqueNode,
+    ) -> Option<RasterImage> {
+        let last_sizes = &mut self.mask_image_cache.last_vector_image_sizes;
+        let rasterize = |size| {
+            self.image_resolver
+                .rasterize_vector_image(image.id, size, node, image.svg_id)
+        };
+        if let Some(raster_image) = rasterize(size) {
+            last_sizes.insert(image.id, size);
+            return Some(raster_image);
+        }
+        last_sizes.get(&image.id).copied().and_then(rasterize)
     }
 
     /// Whether this is a reference to a `<mask>` element, which isn't supported. The element

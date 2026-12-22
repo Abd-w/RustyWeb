@@ -4172,7 +4172,7 @@ impl Interp {
                 _ => self.extra_protos.get("RegExp").cloned(),
             }
         } else {
-            self.extra_protos.get("RegExp").cloned()
+            self.regexp_proto()
         })
     }
 

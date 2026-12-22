@@ -976,6 +976,8 @@ pub struct Interp {
         crate::fasthash::FastMap<(usize, bool), (crate::lstr::LStr, Rc<crate::regex::ReText>)>,
     /// Bytes pinned by `re_texts` (subject strings plus element vectors).
     pub(crate) re_texts_bytes: usize,
+    /// The last short subject viewed (see [`Interp::re_text`]).
+    pub(crate) re_text_last: Option<(crate::lstr::LStr, Rc<crate::regex::ReText>)>,
     /// The last successful `exec` match, kept raw for the legacy `RegExp.$1`-style statics:
     /// the 14 strings materialize into the constructor's hidden props only when an accessor
     /// actually reads them (see `builtins::flush_regexp_legacy`), not on every match.
@@ -2155,6 +2157,7 @@ impl Interp {
             str_units: Vec::new(),
             re_texts: Default::default(),
             re_texts_bytes: 0,
+            re_text_last: None,
             regexp_last: None,
             map_data: Default::default(),
             extra_protos: Default::default(),
@@ -7024,6 +7027,19 @@ impl Interp {
         // megabytes retained for nothing.
         const RE_TEXT_CACHE_BYTES: usize = 4 << 20;
         const RE_TEXT_CACHE_MAX_SUBJECT: usize = 256 << 10;
+        // A short ASCII subject costs less to view again than to look up; a loop over one
+        // subject still finds the last view.
+        const SHORT: usize = 64;
+        if s.ascii_hint() && s.len() <= SHORT {
+            if let Some((last, t)) = &self.re_text_last {
+                if last.as_ptr() == s.as_ptr() && last.len() == s.len() && t.is_unicode() == unicode {
+                    return t.clone();
+                }
+            }
+            let t = Rc::new(crate::regex::ReText::new_rc(unicode, s));
+            self.re_text_last = Some((s.clone(), t.clone()));
+            return t;
+        }
         let key = (s.as_ptr() as usize, unicode);
         if let Some((_, t)) = self.re_texts.get(&key) {
             return t.clone();

@@ -1831,6 +1831,12 @@ impl Property {
     pub(crate) fn holds_weak(&self, w: &WeakGc) -> bool {
         !self.accessor() && self.packed.obj_ptr().is_some_and(|p| std::ptr::eq(p, w.as_ptr()))
     }
+    /// Whether this is a data property holding a native function whose code is `f`.
+    pub(crate) fn is_native_method(&self, f: NativeFn) -> bool {
+        !self.accessor()
+            && matches!(self.value(), Value::Obj(o)
+                if o.try_borrow().is_ok_and(|b| matches!(b.call, Callable::Native(g) if g as usize == f as usize)))
+    }
     /// Whether this data property holds the object at `p` (no clone).
     #[inline]
     pub(crate) fn holds_obj_ptr(&self, p: *const ObjCell) -> bool {

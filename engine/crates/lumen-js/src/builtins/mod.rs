@@ -2449,7 +2449,10 @@ pub(crate) fn regexp_exec(i: &mut Interp, this: Value, args: &[Value]) -> Result
     if !i.regexps.contains_key(&ptr) {
         return Err(i.make_error("TypeError", "exec on non-RegExp"));
     }
-    let input = ab(i.to_string(&arg(args, 0)))?;
+    let input = match args.first() {
+        Some(Value::Str(s)) => s.clone(),
+        v => ab(i.to_string(v.unwrap_or(&Value::Undefined)))?,
+    };
     // lastIndex is read (and length-coerced) unconditionally; it only *steers* the match when
     // the regexp is global or sticky. Its valueOf can recompile the regexp (`compile()`), so the
     // matcher slot is only sampled afterwards. Reading an own non-accessor `lastIndex` (its
@@ -2470,7 +2473,10 @@ pub(crate) fn regexp_exec(i: &mut Interp, this: Value, args: &[Value]) -> Result
             None => ab(i.get_member(&this, "lastIndex"))?,
         }
     };
-    let read_units = to_length_val(i, &li)?;
+    let read_units = match li {
+        Value::Num(n) if n >= 0.0 && n <= u32::MAX as f64 => n as usize,
+        li => to_length_val(i, &li)?,
+    };
     let re = i
         .regexps
         .get(&ptr)
@@ -2611,14 +2617,7 @@ pub(crate) fn regexp_exec_discard_fast(
         if !matches!(b.exotic, Exotic::None) {
             return None;
         }
-        let p = b.props.get("lastIndex")?;
-        if p.accessor() || !p.writable() {
-            return None;
-        }
-        match p.value() {
-            Value::Num(n) if n.is_finite() && n >= 0.0 && n.fract() == 0.0 => {}
-            _ => return None,
-        }
+        regexp::plain_last_index(&b)?;
     }
     Some(regexp_exec_discard_direct(i, obj, &re, input))
 }
@@ -2693,20 +2692,8 @@ fn update_regexp_legacy_statics(
     text: &Rc<crate::regex::ReText>,
     input: &crate::lstr::LStr,
 ) {
-    let ctor = match i.extra_protos.get("%RegExpCtor%") {
-        Some(c) => c.clone(),
-        None => return,
-    };
-    if let Some(prev) = &i.regexp_last {
-        if !Gc::ptr_eq(&prev.ctor, &ctor) {
-            flush_regexp_legacy(i);
-        }
-    }
-    if let Some(previous) = i
-        .regexp_last
-        .as_mut()
-        .filter(|previous| Gc::ptr_eq(&previous.ctor, &ctor))
-    {
+    let same_realm = i.regexp_last.as_ref().is_some_and(|prev| i.is_regexp_ctor(&prev.ctor));
+    if let Some(previous) = i.regexp_last.as_mut().filter(|_| same_realm) {
         previous.input = input.clone();
         previous.text = text.clone();
         previous.caps.clear();
@@ -2715,6 +2702,10 @@ fn update_regexp_legacy_statics(
         previous.lazy_captures = None;
         return;
     }
+    let Some(ctor) = i.extra_protos.get("%RegExpCtor%").cloned() else {
+        return;
+    };
+    flush_regexp_legacy(i);
     i.regexp_last = Some(crate::interpreter::RegexpLastMatch {
         ctor,
         input: input.clone(),
@@ -2733,20 +2724,8 @@ fn update_regexp_legacy_statics_lazy(
     text: &Rc<crate::regex::ReText>,
     input: &crate::lstr::LStr,
 ) {
-    let ctor = match i.extra_protos.get("%RegExpCtor%") {
-        Some(c) => c.clone(),
-        None => return,
-    };
-    if let Some(prev) = &i.regexp_last {
-        if !Gc::ptr_eq(&prev.ctor, &ctor) {
-            flush_regexp_legacy(i);
-        }
-    }
-    if let Some(previous) = i
-        .regexp_last
-        .as_mut()
-        .filter(|previous| Gc::ptr_eq(&previous.ctor, &ctor))
-    {
+    let same_realm = i.regexp_last.as_ref().is_some_and(|prev| i.is_regexp_ctor(&prev.ctor));
+    if let Some(previous) = i.regexp_last.as_mut().filter(|_| same_realm) {
         previous.input = input.clone();
         previous.text = text.clone();
         previous.caps.clear();
@@ -2755,6 +2734,10 @@ fn update_regexp_legacy_statics_lazy(
         previous.lazy_captures = Some((re.clone(), search_start));
         return;
     }
+    let Some(ctor) = i.extra_protos.get("%RegExpCtor%").cloned() else {
+        return;
+    };
+    flush_regexp_legacy(i);
     i.regexp_last = Some(crate::interpreter::RegexpLastMatch {
         ctor,
         input: input.clone(),
@@ -8527,6 +8510,9 @@ pub(crate) fn nf_string_replace(
     // An object search value with a @@replace method handles the operation.
     let search = arg(args, 0);
     if matches!(search, Value::Obj(_)) {
+        if let Some(r) = regexp::string_replace_pristine(i, &this, args) {
+            return r;
+        }
         if let Some(key) = well_known_key(i, "replace") {
             let replacer = ab(i.get_member(&search, &key))?;
             if !matches!(replacer, Value::Undefined | Value::Null) {

@@ -223,6 +223,11 @@ pub(super) fn install_regexp(it: &mut Interp) {
         let s = ab(i.to_string(&arg(a, 0)))?;
         // RegExpExec with the intrinsic `exec`: its match array is dead here, so run the
         // allocation-free matcher (same lastIndex and legacy-statics effects) when it applies.
+        if pristine_regexp(i, &this).is_some() {
+            if let Some(r) = regexp_exec_discard_fast(i, &this, &s) {
+                return r.map(Value::Bool);
+            }
+        }
         let exec = ab(i.get_member(&this, "exec"))?;
         let intrinsic = matches!(&exec, Value::Obj(f) if matches!(
             f.borrow().call,
@@ -544,9 +549,9 @@ fn pristine_intrinsic(k: usize) -> NativeFn {
 struct PristineCaches {
     own: [crate::eval::fastpaths::SlotCache; 10],
     proto: [crate::eval::fastpaths::SlotCache; 10],
-    /// A well-known symbol method: own (expected absent) / on the prototype.
-    sym_own: crate::eval::fastpaths::SlotCache,
-    sym_proto: crate::eval::fastpaths::SlotCache,
+    /// The `@@match` and `@@replace` methods: own (expected absent) / on the prototype.
+    on_match: [crate::eval::fastpaths::SlotCache; 2],
+    on_replace: [crate::eval::fastpaths::SlotCache; 2],
 }
 
 thread_local! {
@@ -577,14 +582,21 @@ fn pristine_regexp(i: &Interp, this: &Value) -> Option<Rc<crate::regex::Regex>> 
         return None;
     };
     let re = i.regexps.get(&(Gc::as_ptr(o) as usize))?;
-    let proto = i.extra_protos.get("RegExp")?;
     let b = o.try_borrow().ok()?;
-    if !matches!(b.exotic, Exotic::None) || !b.proto.as_ref().is_some_and(|p| Gc::ptr_eq(p, proto))
-    {
+    let proto = b.proto.as_ref()?;
+    if !matches!(b.exotic, Exotic::None) {
+        return None;
+    }
+    let flags_hold = i.regexp_flags_hold(&b);
+    if !flags_hold && !i.regexp_proto().is_some_and(|p| Gc::ptr_eq(&p, proto)) {
         return None;
     }
     let pb = proto.try_borrow().ok()?;
     let ok = PRISTINE.with(|c| {
+        if flags_hold {
+            let exec = c.proto[1].get(&pb.props, "exec");
+            return exec.is_some_and(|p| p.is_native_method(regexp_exec));
+        }
         for (k, key) in PRISTINE_KEYS.iter().enumerate() {
             if c.own[k].get(&b.props, key).is_some() {
                 return false;
@@ -601,36 +613,54 @@ fn pristine_regexp(i: &Interp, this: &Value) -> Option<Rc<crate::regex::Regex>> 
                 return false;
             }
         }
+        i.regexp_flags_proved(&pb);
         true
     });
     ok.then(|| re.clone())
 }
 
-/// `String.prototype.match(regexp)` on a [`pristine_regexp`] whose `@@match` is the intrinsic
-/// %RegExp.prototype%[@@match] (no own `@@match`): the method lookup is unobservable, so this
-/// runs [`re_sym_match`] directly. `None` = take the ordinary dispatch.
+/// The matcher of a [`pristine_regexp`] whose method under the well-known symbol `name` is the
+/// intrinsic `f`, an own property of %RegExp.prototype%: looking the method up is unobservable.
+fn pristine_method(
+    i: &Interp,
+    regexp: &Value,
+    name: &str,
+    f: NativeFn,
+) -> Option<Rc<crate::regex::Regex>> {
+    let key = well_known_key(i, name)?;
+    let re = pristine_regexp(i, regexp)?;
+    let Value::Obj(o) = regexp else { return None };
+    let b = o.try_borrow().ok()?;
+    let pb = b.proto.as_ref()?.try_borrow().ok()?;
+    let intrinsic = PRISTINE.with(|c| {
+        let memo = if name == "match" { &c.on_match } else { &c.on_replace };
+        memo[0].get(&b.props, &key).is_none()
+            && memo[1].get(&pb.props, &key).is_some_and(|p| p.is_native_method(f))
+    });
+    intrinsic.then_some(re)
+}
+
+/// `String.prototype.replace(regexp, replacement)` with the intrinsic `@@replace` (see
+/// [`pristine_method`]), run directly. `None` = take the ordinary dispatch.
+pub(super) fn string_replace_pristine(
+    i: &mut Interp,
+    this: &Value,
+    args: &[Value],
+) -> Option<Result<Value, Value>> {
+    let regexp = args.first()?;
+    pristine_method(i, regexp, "replace", re_sym_replace)?;
+    let args = [this.clone(), arg(args, 1)];
+    Some(re_sym_replace(i, regexp.clone(), &args))
+}
+
+/// `String.prototype.match(regexp)` with the intrinsic `@@match` (see [`pristine_method`]),
+/// run directly. `None` = take the ordinary dispatch.
 pub(super) fn string_match_pristine(
     i: &mut Interp,
     this: &Value,
     regexp: &Value,
 ) -> Option<Result<Value, Value>> {
-    let key = well_known_key(i, "match")?;
-    let re = pristine_regexp(i, regexp)?;
-    let (Value::Obj(o), Some(proto)) = (regexp, i.extra_protos.get("RegExp")) else {
-        return None;
-    };
-    let (Ok(b), Ok(pb)) = (o.try_borrow(), proto.try_borrow()) else {
-        return None;
-    };
-    let intrinsic = PRISTINE.with(|c| {
-        c.sym_own.get(&b.props, &key).is_none()
-            && matches!(c.sym_proto.get(&pb.props, &key),
-                Some(p) if !p.accessor() && is_native(&p.value(), re_sym_match))
-    });
-    drop((b, pb));
-    if !intrinsic {
-        return None;
-    }
+    let re = pristine_method(i, regexp, "match", re_sym_match)?;
     Some(match this {
         // ToString of a string runs no user code: the guard still holds inside @@match.
         Value::Str(s) => re_sym_match_with(i, regexp.clone(), s.clone(), Some(re)),
@@ -662,6 +692,12 @@ fn re_sym_match_with(
     s: crate::lstr::LStr,
     pristine: Option<Rc<crate::regex::Regex>>,
 ) -> Result<Value, Value> {
+    if pristine.as_ref().is_some_and(|re| re.global) {
+        if let Some(d) = pristine_direct(i, &this) {
+            let (_, text, all) = direct_collect(i, d, &s, true)?;
+            return Ok(matched_strings(i, &text, &all));
+        }
+    }
     let flags = match &pristine {
         Some(re) => crate::lstr::LStr::from(re.flags.as_str()),
         None => regexp_flags_of(i, &this)?,
@@ -677,17 +713,7 @@ fn re_sym_match_with(
     set_throw(i, &this, "lastIndex", Value::Num(0.0))?;
     if let Some(direct) = direct_regexp(i, &this, &flags) {
         let (_re, text, all) = direct_collect(i, direct, &s, true)?;
-        if all.is_empty() {
-            return Ok(Value::Null);
-        }
-        let items: Vec<Value> = all
-            .iter()
-            .map(|caps| {
-                let (a, b) = caps[0].expect("whole match");
-                Value::Str(text.slice_str(a, b))
-            })
-            .collect();
-        return Ok(i.make_array(items));
+        return Ok(matched_strings(i, &text, &all));
     }
     let mut results: Vec<Value> = Vec::new();
     loop {
@@ -711,6 +737,19 @@ fn re_sym_match_with(
         Ok(i.make_array(results))
     }
 }
+
+/// What a global `match` gives for its matches `all`.
+fn matched_strings(i: &Interp, text: &crate::regex::ReText, all: &[crate::regex::Captures]) -> Value {
+    if all.is_empty() {
+        return Value::Null;
+    }
+    let whole = |caps: &crate::regex::Captures| {
+        let (a, b) = caps[0].expect("whole match");
+        Value::Str(text.slice_str(a, b))
+    };
+    i.make_array(all.iter().map(whole).collect())
+}
+
 fn re_sym_search(i: &mut Interp, this: Value, a: &[Value]) -> Result<Value, Value> {
     require_regexp_this(i, &this, "[Symbol.search]")?;
     let s = ab(i.to_string(&arg(a, 0)))?;
@@ -747,6 +786,12 @@ fn re_sym_replace_impl(
     } else {
         ab(i.to_string(&repl))?
     };
+    if !discard_result {
+        if let Some(d) = pristine_direct(i, &this) {
+            let global = d.re.global;
+            return re_replace_direct(i, d, &s, global, functional, &repl, &repl_str);
+        }
+    }
     // Globalness/unicodeness come from the `flags` string (whose getter Gets each flag prop).
     let flags = regexp_flags_of(i, &this)?;
     let global = flags.contains('g');
@@ -1077,29 +1122,10 @@ fn direct_regexp(i: &Interp, this: &Value, flags: &str) -> Option<DirectRegExp> 
         {
             return None;
         }
-        let p = b.props.get("lastIndex")?;
-        if p.accessor() || !p.writable() {
-            return None;
-        }
-        match p.value() {
-            Value::Num(n) if n.is_finite() && n >= 0.0 && n.fract() == 0.0 => n as usize,
-            _ => return None,
-        }
+        plain_last_index(&b)?
     };
-    let canonical = {
-        let pb = proto.borrow();
-        match pb.props.get("exec") {
-            Some(prop) if !prop.accessor() => match prop.value() {
-                Value::Obj(f) => matches!(
-                    f.borrow().call,
-                    Callable::Native(nf) if nf as usize == regexp_exec as *const () as usize
-                ),
-                _ => false,
-            },
-            _ => false,
-        }
-    };
-    if !canonical {
+    let pb = proto.borrow();
+    if !pb.props.get("exec").is_some_and(|p| p.is_native_method(regexp_exec)) {
         return None;
     }
     Some(DirectRegExp {
@@ -1107,6 +1133,30 @@ fn direct_regexp(i: &Interp, this: &Value, flags: &str) -> Option<DirectRegExp> 
         re,
         last_index,
     })
+}
+
+/// The [`DirectRegExp`] of a [`pristine_regexp`] as @@replace and @@match find it once they have
+/// reset a global one's `lastIndex`.
+fn pristine_direct(i: &Interp, this: &Value) -> Option<DirectRegExp> {
+    let re = pristine_regexp(i, this)?;
+    let Value::Obj(obj) = this else { return None };
+    if !re.names.is_empty() {
+        return None;
+    }
+    let n = plain_last_index(&obj.borrow())?;
+    let last_index = if re.global { 0 } else { n };
+    Some(DirectRegExp { obj: obj.clone(), re, last_index })
+}
+
+/// `lastIndex` of a RegExp object when it is a writable data property holding a non-negative
+/// integer.
+#[inline]
+pub(super) fn plain_last_index(b: &Object) -> Option<usize> {
+    let p = b.props.get("lastIndex")?;
+    match p.num_value()? {
+        n if p.writable() && n.is_finite() && n >= 0.0 && n.fract() == 0.0 => Some(n as usize),
+        _ => None,
+    }
 }
 
 /// The RegExpExec loop of @@replace / @@match on a [`DirectRegExp`]: every match (one unless
@@ -1194,6 +1244,24 @@ fn push_elems(
     }
 }
 
+/// Each match in the ASCII subject `s` replaced by the ASCII `with`, when the result is short.
+fn replace_short(
+    s: &crate::lstr::LStr,
+    with: &crate::lstr::LStr,
+    all: &[crate::regex::Captures],
+) -> Option<Value> {
+    let mut out = leaf::ShortAscii::new();
+    let mut next = 0;
+    for caps in all {
+        let (a, b) = caps[0]?;
+        out.push_ascii(&s.as_bytes()[next..a])?;
+        out.push_str(with)?;
+        next = b;
+    }
+    out.push_ascii(&s.as_bytes()[next..])?;
+    Some(out.finish())
+}
+
 /// @@replace over a [`DirectRegExp`]: the matches are collected exactly as the generic loop
 /// would (all `exec` calls before any replacement callback runs), without materializing the
 /// match arrays.
@@ -1211,6 +1279,11 @@ fn re_replace_direct(
         return Ok(Value::Str(s.clone()));
     }
     let plain_template = !functional && !repl_str.contains('$');
+    if plain_template && s.ascii_hint() {
+        if let Some(short) = replace_short(s, repl_str, &all) {
+            return Ok(short);
+        }
+    }
     let sunits: Vec<u16> = if functional || plain_template {
         Vec::new()
     } else {

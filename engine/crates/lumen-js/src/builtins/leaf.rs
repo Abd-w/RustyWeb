@@ -391,7 +391,7 @@ impl ShortAscii {
     }
 
     #[inline]
-    fn push(&mut self, s: &[u8]) -> Option<()> {
+    pub(crate) fn push_ascii(&mut self, s: &[u8]) -> Option<()> {
         self.buf.get_mut(self.len..self.len + s.len())?.copy_from_slice(s);
         self.len += s.len();
         Some(())
@@ -403,14 +403,14 @@ impl ShortAscii {
         if s.len() > ShortAscii::MAX || !s.ascii_hint() && !s.is_ascii() {
             return None;
         }
-        self.push(s.as_bytes())
+        self.push_ascii(s.as_bytes())
     }
 
     /// The decimal digits of `n`, when it is an integer.
     #[inline]
     pub(crate) fn push_int(&mut self, n: f64) -> Option<()> {
         let (digits, from) = crate::eval::int_str(n)?;
-        self.push(&digits[from..])
+        self.push_ascii(&digits[from..])
     }
 
     #[inline]

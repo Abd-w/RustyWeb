@@ -219,6 +219,10 @@ impl ReText {
         }
     }
 
+    pub(crate) fn is_unicode(&self) -> bool {
+        self.unicode
+    }
+
     #[allow(clippy::len_without_is_empty)]
     pub fn len(&self) -> usize {
         self.n_elems

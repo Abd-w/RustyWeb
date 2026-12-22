@@ -128,6 +128,17 @@ impl KeyList {
 const KEY_LISTS: usize = 256;
 const BARE_CHAINS: usize = 64;
 
+/// `%RegExp.prototype%` and `%RegExp%` of the realm whose `Array.prototype` is `realm`
+/// (`extra_protos` lookups hash their string keys), and the proto epoch at which every flag
+/// accessor of the prototype was last found untouched. The weak handles keep the addresses from
+/// being reused.
+struct RegExpRealm {
+    realm: crate::value::WeakGc,
+    proto: crate::value::WeakGc,
+    ctor: crate::value::WeakGc,
+    flags_epoch: std::cell::Cell<u32>,
+}
+
 /// Per-interpreter memo state for the fast paths (see the module docs).
 #[derive(Default)]
 pub(crate) struct LangCaches {
@@ -170,6 +181,8 @@ pub(crate) struct LangCaches {
     pub(crate) super_has_instance: SlotCache,
     /// A fresh RegExp object's property map (own `lastIndex` = 0).
     regexp_template: RefCell<Option<Props>>,
+    /// The active realm's RegExp intrinsics (see [`RegExpRealm`]).
+    regexp_realm: RefCell<Option<RegExpRealm>>,
     /// Compiled programs by literal site: keyed by the chunk's source/flags name pointers
     /// (pinned by the stored clones, so a pointer can't be reused while cached).
     regexp_sites: RefCell<FastMap<(usize, usize), (Rc<str>, Rc<str>, Rc<crate::regex::Regex>)>>,
@@ -904,6 +917,58 @@ impl Interp {
         );
         *self.lang.regexp_template.borrow_mut() = Some(props.clone());
         props
+    }
+
+    /// `f` of the active realm's RegExp intrinsics; `None` before they are installed.
+    #[inline]
+    fn regexp_realm<R>(&self, f: impl FnOnce(&RegExpRealm) -> R) -> Option<R> {
+        {
+            let memo = self.lang.regexp_realm.borrow();
+            if let Some(r) = memo.as_ref() {
+                if std::ptr::eq(r.realm.as_ptr(), Gc::as_ptr(&self.array_proto)) {
+                    return Some(f(r));
+                }
+            }
+        }
+        let r = RegExpRealm {
+            realm: Gc::downgrade(&self.array_proto),
+            proto: Gc::downgrade(self.extra_protos.get("RegExp")?),
+            ctor: Gc::downgrade(self.extra_protos.get("%RegExpCtor%")?),
+            flags_epoch: std::cell::Cell::new(u32::MAX),
+        };
+        let out = f(&r);
+        *self.lang.regexp_realm.borrow_mut() = Some(r);
+        Some(out)
+    }
+
+    /// The active realm's %RegExp.prototype%.
+    pub(crate) fn regexp_proto(&self) -> Option<Gc> {
+        self.regexp_realm(|r| r.proto.upgrade()).flatten()
+    }
+
+    /// Whether `ctor` is the active realm's %RegExp%.
+    pub(crate) fn is_regexp_ctor(&self, ctor: &Gc) -> bool {
+        self.regexp_realm(|r| std::ptr::eq(r.ctor.as_ptr(), Gc::as_ptr(ctor))) == Some(true)
+    }
+
+    /// Whether `o` is a RegExp object of this realm with no own property but `lastIndex`, when
+    /// the prototype's flag accessors are as [`Interp::regexp_flags_proved`] last saw them.
+    #[inline]
+    pub(crate) fn regexp_flags_hold(&self, o: &Object) -> bool {
+        self.regexp_realm(|r| {
+            let epoch = crate::value::proto_epoch();
+            r.flags_epoch.get() == epoch
+                && epoch != u32::MAX
+                && o.proto.as_ref().is_some_and(|p| std::ptr::eq(Gc::as_ptr(p), r.proto.as_ptr()))
+                && self.lang.regexp_template.borrow().as_ref().is_some_and(|t| t.shape() == o.props.shape())
+        }) == Some(true)
+    }
+
+    /// Record that every flag accessor of %RegExp.prototype% (`proto`) is the intrinsic one:
+    /// changing one from here on moves the proto epoch.
+    pub(crate) fn regexp_flags_proved(&self, proto: &Object) {
+        proto.props.mark_proto();
+        self.regexp_realm(|r| r.flags_epoch.set(crate::value::proto_epoch()));
     }
 
     /// A fresh RegExp object: its `lastIndex` template copied into the box's inline slots.

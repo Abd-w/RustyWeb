@@ -62,6 +62,8 @@ pub enum PageEvent {
         url: Url,
         redirected: bool,
     },
+    /// The page leads to something that is not on the web, such as an email address.
+    NotOnWeb(Url),
     /// A new page has begun to arrive.
     Started,
     /// The page has dealt with the input that [`PageEvents::await_input`] named.
@@ -154,6 +156,20 @@ impl PageEvents {
     }
 }
 
+/// Whether Servo knows what to do with this kind of address.
+fn can_open(url: &Url) -> bool {
+    const SCHEMES: [&str; 7] = [
+        "http",
+        "https",
+        "file",
+        "data",
+        "blob",
+        "about",
+        "javascript",
+    ];
+    SCHEMES.contains(&url.scheme())
+}
+
 impl WebViewDelegate for PageEvents {
     fn notify_new_frame_ready(&self, page: WebView) {
         self.push(page, PageEvent::FrameReady);
@@ -171,7 +187,11 @@ impl WebViewDelegate for PageEvents {
 
     /// Servo asks this for links and scripts, but not for addresses from the user.
     fn request_navigation(&self, page: WebView, request: NavigationRequest) {
-        if request.url.scheme() == "file" && !self.is_local(page.id()) {
+        if !can_open(&request.url) {
+            // Servo would replace the page with one about an error.
+            self.push(page, PageEvent::NotOnWeb(request.url.clone()));
+            request.deny();
+        } else if request.url.scheme() == "file" && !self.is_local(page.id()) {
             request.deny();
         } else {
             request.allow();

@@ -9,6 +9,10 @@ use url::Url;
 /// How long to leave a tab alone that was due to sleep but was in use, for example by a video.
 const SLEEP_RETRY: Duration = Duration::from_secs(5 * 60);
 
+/// How long to show that a page waits for a website. Servo does not report it when the answer is that
+/// there is nothing to show, and drawing the sign all the time takes power.
+const LONGEST_WAIT: Duration = Duration::from_secs(60);
+
 /// How many closed tabs can be reopened.
 const CLOSED_LIMIT: usize = 25;
 
@@ -25,6 +29,7 @@ pub struct Tab {
     pub requested: Option<Url>,
     /// What the page has asked a website for, until that answers. Servo goes nowhere else before.
     pub awaited: Option<Url>,
+    pub awaited_since: Instant,
     /// The same for a page that the user left with the back button. Servo opens it all the same.
     pub unwanted: Option<Url>,
     /// What the back button goes to after the pages that Servo knows of. It forgets them when the tab
@@ -62,6 +67,7 @@ impl Tab {
             url,
             requested: None,
             awaited: None,
+            awaited_since: Instant::now(),
             unwanted: None,
             earlier: Vec::new(),
             went_at: None,
@@ -110,8 +116,8 @@ impl Tab {
 
     /// Whether to show that something loads.
     pub fn is_busy(&self) -> bool {
-        self.loading
-            || (self.page.is_some() && (self.requested.is_some() || self.awaited.is_some()))
+        let is_awaited = self.awaited.is_some() && self.awaited_since.elapsed() < LONGEST_WAIT;
+        self.loading || (self.page.is_some() && (self.requested.is_some() || is_awaited))
     }
 
     /// Keeps where the page has been before it goes away. `next` is what the tab opens instead.

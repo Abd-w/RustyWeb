@@ -1461,6 +1461,14 @@ impl Browser {
                 } else {
                     tab.unwanted = None;
                     tab.awaited = Some(url);
+                    tab.awaited_since = Instant::now();
+                }
+            }
+            PageEvent::NotOnWeb(url) => {
+                if is_active {
+                    let link: String = url.as_str().chars().take(80).collect();
+                    let text = format!("This link is for another program: {link}");
+                    self.notice = Some(Notice::new(text));
                 }
             }
             PageEvent::Started => tab.awaited = None,
@@ -2580,6 +2588,8 @@ fn preferences() -> Preferences {
         session_history_max_length: 6,
         // Servo has these switched off because they are not complete, but many websites do not work
         // at all without them. A script that misses one of the first stops with an error.
+        // Web animations, columns and container queries stay off: Servo would tell pages that it has
+        // them, but does nothing, so that a page never uses what it has for older browsers.
         dom_intersection_observer_enabled: true,
         dom_indexeddb_enabled: true,
         dom_adoptedstylesheet_enabled: true,
@@ -2591,11 +2601,8 @@ fn preferences() -> Preferences {
         // Also lets the user type in text that a page makes editable.
         dom_exec_command_enabled: true,
         dom_webgl2_enabled: true,
-        dom_web_animations_enabled: true,
         layout_css_aspect_ratio_enabled: true,
         layout_css_backdrop_filter_enabled: true,
-        layout_css_columns_enabled: true,
-        layout_css_container_queries_enabled: true,
         layout_css_font_variations_enabled: true,
         // Servo does not count what a page needs outside of JavaScript, so by default pages that are
         // gone stay in memory for long.

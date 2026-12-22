@@ -56,6 +56,30 @@ pub fn side_panel(
     }
 }
 
+/// Shows a box that darkens the whole window and lies across the toolbar. A page can draw neither, so
+/// it cannot imitate this. Escape closes it with the command `close`.
+pub fn window_panel(
+    ctx: &Context,
+    id: &str,
+    close: Command,
+    commands: &mut Vec<Command>,
+    contents: impl FnOnce(&mut Ui, &mut Vec<Command>),
+) {
+    let id = Id::new(id);
+    let area = Modal::default_area(id).anchor(Align2::CENTER_TOP, Vec2::new(0.0, 22.0));
+    let modal = Modal::new(id)
+        .area(area)
+        .backdrop_color(egui::Color32::from_black_alpha(150))
+        .frame(Frame::window(&ctx.global_style()).inner_margin(Margin::same(18)))
+        .show(ctx, |ui| {
+            ui.set_width((ctx.content_rect().width() - 70.0).min(PANEL_WIDTH));
+            contents(ui, commands);
+        });
+    if modal.is_top_modal && ctx.input(|input| input.key_pressed(Key::Escape)) {
+        commands.push(close);
+    }
+}
+
 pub struct HistoryPanel {
     pub search: String,
     visits: Vec<Visit>,

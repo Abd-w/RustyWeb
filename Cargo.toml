@@ -24,6 +24,8 @@ tower-service = "0.3"
 # Also in Servo already, for its web crypto, and with the same features.
 argon2 = "0.6"
 chacha20poly1305 = "0.11"
+# In Servo for the names of websites, with the same feature.
+icu_normalizer = { version = "2.1", default-features = false, features = ["compiled_data"] }
 zeroize = "1.9"
 
 arboard = { version = "3.7", default-features = false }

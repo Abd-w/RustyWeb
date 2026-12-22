@@ -24,7 +24,7 @@ use servo::{
     MouseLeftViewportEvent, MouseMoveEvent, OffscreenRenderingContext, Opts, PixelFormat,
     Preferences, RenderingContext, RgbaImage, Servo, ServoBuilder, StorageType, Theme, TouchEvent,
     TouchEventType, TouchId, TouchPointerType, UserContentManager, WebView, WebViewBuilder,
-    WheelDelta, WheelEvent, WheelMode, WindowRenderingContext,
+    WebViewId, WheelDelta, WheelEvent, WheelMode, WindowRenderingContext,
 };
 use url::Url;
 use winit::event::{
@@ -53,7 +53,8 @@ use crate::store::{self, Bookmark, ClearRange, Store};
 use crate::tabs::{Tab, TabId, Tabs};
 use crate::toolbar::{PageState, Toolbar};
 use crate::{
-    address, bookmarks_bar, downloads, downloads_panel, file_names, input, tab_strip, theme,
+    address, autofill, bookmarks_bar, downloads, downloads_panel, file_names, input, tab_strip,
+    theme,
 };
 
 use self::find::Finder;
@@ -162,6 +163,8 @@ pub struct Browser {
     page_touches: HashSet<u64>,
     /// The keys that went down on the page and have not come up yet.
     page_keys: HashSet<PhysicalKey>,
+    /// The modifier keys that went down while the user typed a password into the browser itself.
+    secret_keys: HashSet<PhysicalKey>,
     /// Whether the last click asked for a link to open in the background.
     background_click: bool,
     /// The last click, until it is repeated to open a list, see [`Browser::reopen_select`].
@@ -282,7 +285,9 @@ impl Browser {
         let style_url = Url::parse("about:blank").expect("the URL is valid");
         let style = UserStyleSheet::new(PAGE_STYLE.to_owned(), style_url);
         user_content.add_stylesheet(Rc::new(style));
-        user_content.add_script(Rc::new(UserScript::new(PAGE_SCRIPT.to_owned(), None)));
+        for script in [autofill::MARK_SCRIPT, PAGE_SCRIPT] {
+            user_content.add_script(Rc::new(UserScript::new(script.to_owned(), None)));
+        }
 
         let mut browser = Self {
             popups: Vec::new(),
@@ -320,6 +325,7 @@ impl Browser {
             page_buttons: HashSet::new(),
             page_touches: HashSet::new(),
             page_keys: HashSet::new(),
+            secret_keys: HashSet::new(),
             background_click: false,
             repeatable_click: None,
             ime_field: None,
@@ -515,7 +521,9 @@ impl Browser {
         self.forget_find();
 
         self.toolbar.stop_editing();
-        if self.tabs.active().address().is_none() {
+        if self.is_typing_secret() {
+            // A page chooses when its tab closes, and the next one would get the rest.
+        } else if self.tabs.active().address().is_none() {
             self.focus_address();
         } else {
             self.focus_page();
@@ -1419,7 +1427,7 @@ impl Browser {
                 if is_active {
                     let background = std::mem::take(&mut self.background_click);
                     self.open_tab(opened, background);
-                    if !background {
+                    if !background && !self.is_typing_secret() {
                         // Its address is not known yet, but it is not a start page.
                         self.focus_page();
                     }
@@ -1435,7 +1443,13 @@ impl Browser {
             PageEvent::AskPermission(request) => self.ask_for_permission(&page, request),
             PageEvent::Notification { title, body } => self.notify(&page, &title, &body),
             PageEvent::Found(answer) => self.found(&page, answer),
-            PageEvent::Closed => self.close_tab(id, event_loop),
+            PageEvent::Closed => {
+                let was_signing_in = is_active && self.is_signing_in(page.id());
+                self.close_tab(id, event_loop);
+                if was_signing_in {
+                    self.page_focused = false;
+                }
+            }
             PageEvent::File { url, referrer } => {
                 let mut source = Source::new(url, web_address(&page).or(referrer.clone()));
                 source.referrer = referrer;
@@ -1531,6 +1545,7 @@ impl Browser {
     }
 
     fn navigated(&mut self, page: &WebView) {
+        let active = self.tabs.active().id;
         let place = page.url();
         let url = (place.clone().filter(|url| !self.is_home(url))).map(address::without_password);
         let Some(tab) = self.tabs.with_page(page.id()) else {
@@ -1545,8 +1560,12 @@ impl Browser {
         }
         self.tab_gate.page_changed(page.id());
         self.answers.page_loaded(page.id());
-        self.popups
-            .retain(|popup| popup.page != page.id() || !popup.is_sign_in());
+        if (self.popups.iter()).any(|popup| popup.page == page.id() && popup.is_sign_in()) {
+            self.popups
+                .retain(|popup| popup.page != page.id() || !popup.is_sign_in());
+            // The user may still be typing the password, which the new page must not get.
+            self.page_focused &= tab.id != active;
+        }
         tab.url = url;
         tab.crashed = false;
         tab.title_unsaved = true;
@@ -1743,13 +1762,33 @@ impl Browser {
         true
     }
 
+    /// Whether the user is typing into the panel for the passwords. Pages can close and open tabs at
+    /// any time, and must not get the keyboard that way.
+    fn is_typing_secret(&self) -> bool {
+        let has_keys = || {
+            let focused = self.egui.egui_ctx.memory(|memory| memory.focused());
+            !self.page_focused && focused.is_some()
+        };
+        self.passwords.is_asking() || (self.passwords.is_open() && has_keys())
+    }
+
+    fn is_signing_in(&self, page: WebViewId) -> bool {
+        (self.popups.iter()).any(|popup| popup.page == page && popup.is_sign_in())
+    }
+
     fn focus_address(&mut self) {
+        if self.passwords.is_asking() {
+            return;
+        }
         self.page_focused = false;
         self.toolbar.request_focus();
         self.window.request_redraw();
     }
 
     fn focus_page(&mut self) {
+        if self.passwords.is_asking() {
+            return;
+        }
         self.page_focused = true;
         self.toolbar.leave();
         self.egui
@@ -1791,6 +1830,7 @@ impl Browser {
         self.popups.iter().any(|popup| popup.page == page)
             || self.dialog.is_some()
             || self.downloads.question.is_some()
+            || self.passwords.is_asking()
             || EguiPopup::is_any_open(&self.egui.egui_ctx)
     }
 
@@ -1803,6 +1843,20 @@ impl Browser {
         if let WindowEvent::KeyboardInput { event, .. } = event
             && is_modifier(event)
         {
+            // But not which letters of a password are capitals.
+            let is_secret = if event.state == ElementState::Pressed {
+                let is_secret = self.is_typing_secret() || self.is_signing_in(page.id());
+                // The page knows of one that repeats, and must hear of its end.
+                if is_secret && !event.repeat {
+                    self.secret_keys.insert(event.physical_key);
+                }
+                is_secret
+            } else {
+                self.secret_keys.remove(&event.physical_key)
+            };
+            if is_secret {
+                return false;
+            }
             page.notify_input_event(InputEvent::Keyboard(self.keyboard_event(event)));
             return self.page_focused;
         }
@@ -2162,8 +2216,12 @@ impl Browser {
                 self.notice = None;
             }
 
-            // One popup at a time: a page can ask for several.
-            if let Some(index) = self.popups.iter().position(|popup| popup.page == page.id()) {
+            // One popup at a time: a page can ask for several. None of them may cover the question for
+            // the master password, or take the keyboard from it.
+            let is_asking = self.passwords.is_asking();
+            if !is_asking
+                && let Some(index) = self.popups.iter().position(|popup| popup.page == page.id())
+            {
                 let popup = self.popups.remove(index);
                 let (is_menu, is_select) = (popup.is_menu(), popup.is_select());
                 if let Some(open) = popup.show(
@@ -2187,7 +2245,9 @@ impl Browser {
                 if !dialog.show(ctx, &mut commands) {
                     self.dialog = None;
                 }
-            } else if let Some(question) = &self.downloads.question {
+            } else if let Some(question) = &self.downloads.question
+                && !is_asking
+            {
                 downloads_panel::show_question(ctx, question, &mut commands);
             }
             if let Some(cursor) = page_cursor {

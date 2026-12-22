@@ -14,6 +14,11 @@ use url::{Host, Url};
 use crate::vault::Secret;
 
 const SCRIPT: &str = include_str!("login_form.js");
+/// Runs in every page before its own scripts, and marks those that a website has shut out from the
+/// rest of it, for example because somebody else wrote them. Their address does not tell, and a page
+/// can change everything else that does, but not this mark.
+pub const MARK_SCRIPT: &str = "if (origin === 'null')
+    Object.defineProperty(document, 'rustyweb shut out', { value: true });";
 
 /// How long a password that the user typed is kept to offer to save it.
 pub const KEEP: Duration = Duration::from_secs(120);
@@ -166,10 +171,13 @@ pub fn read_script(site: &str, place: Option<(f32, f32)>) -> Secret {
     script("read", site, arguments, 64)
 }
 
-/// Finds out if the page still has the form with a password of this length.
-pub fn look_script(site: &str, length: usize) -> Secret {
+/// Finds out if the page still has a form for a password, or shows text of this length in a field.
+pub fn look_script(site: &str, length: Option<usize>) -> Secret {
     let arguments = |script: &mut String| {
-        let _ = write!(script, "{length},null");
+        let _ = match length {
+            Some(length) => write!(script, "{length},null"),
+            None => write!(script, "null,null"),
+        };
     };
     script("look", site, arguments, 32)
 }
@@ -390,6 +398,13 @@ impl<Page: Copy + PartialEq> Watch<Page> {
         (waiting.page == page).then_some(&waiting.sent.password)
     }
 
+    /// Whether the password that waits was typed on this website.
+    pub fn is_for(&self, site: &str) -> bool {
+        self.waiting
+            .as_ref()
+            .is_some_and(|waiting| waiting.sent.site == site)
+    }
+
     /// When to call [`Watch::due`].
     pub fn next(&self) -> Option<Instant> {
         let look = self.waiting.as_ref().map(|waiting| {
@@ -490,6 +505,10 @@ mod tests {
             ("https://example.com", "data:text/html,x"),
             ("https://example.com", "file:///example.com"),
             ("https://example.com", "about:blank"),
+            ("https://example.com", "blob:https://example.com/1-2"),
+            ("https://example.com", "https://example.com./"),
+            ("https://example.com", "https://ex\u{430}mple.com/"),
+            ("https://co.uk", "https://a.co.uk/"),
             ("Router", "https://router.example/"),
             ("", "https://example.com/"),
             ("android://x@com.example/", "https://example.com/"),
@@ -666,6 +685,7 @@ mod tests {
         assert_eq!(watch.next(), Some(now + LOOKS[0]));
         assert_eq!(watch.due(now), None);
         assert_eq!(watch.due(now + LOOKS[0]), Some(1));
+        assert!(watch.is_for(SITE) && !watch.is_for("https://evil.example"));
         assert_eq!(watch.looked(1, Look::Filled), None);
         // An empty login form means that the password was wrong.
         assert_eq!(watch.looked(1, Look::Empty), None);

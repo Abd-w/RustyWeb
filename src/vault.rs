@@ -1,8 +1,9 @@
 //! The password vault: one file with encrypted logins, and the crypto around it.
 //!
 //! A random data key encrypts each record. The master password encrypts only that key, by way of
-//! Argon2id, so changing the password does not touch the records. Without the password, the file
-//! tells how many records there are and roughly how large, but not for which websites.
+//! Argon2id. A new master password comes with a new data key, or an old copy of the file and the
+//! old password would open everything that was saved later. Without the password, the file tells how
+//! many records there are and roughly how large, but not for which websites.
 //!
 //! Nothing here can notice that somebody put back an older copy of the file or of one record.
 
@@ -14,6 +15,7 @@ use std::time::Duration;
 use argon2::{Algorithm, Argon2, Block, Params, Version};
 use chacha20poly1305::aead::{AeadInOut, KeyInit};
 use chacha20poly1305::{XChaCha20Poly1305, XNonce};
+use icu_normalizer::ComposingNormalizerBorrowed;
 use rusqlite::{
     Connection, OpenFlags, OptionalExtension, Transaction, TransactionBehavior, params,
 };
@@ -33,7 +35,7 @@ const SALT: usize = 16;
 /// Records are filled up to a multiple of this, so that their size does not give away how long a
 /// password is.
 const PADDING: usize = 256;
-const LONGEST_FIELD: usize = 64 * 1024;
+pub const LONGEST_FIELD: usize = 64 * 1024;
 const LARGEST_RECORD: usize = 4 * LONGEST_FIELD + 2 * PADDING;
 
 const SCHEMA: &str = "
@@ -109,6 +111,8 @@ pub enum Error {
     Damaged,
     /// A newer version of the browser wrote the file.
     Newer(i32),
+    /// Another browser has given the file a new key since it was opened here.
+    OtherKey,
     NoMemory,
     NoRandom,
     TooLong,
@@ -126,6 +130,9 @@ impl fmt::Display for Error {
                     "A newer RustyWeb wrote the password file (version {version})"
                 )
             }
+            Self::OtherKey => f.write_str(
+                "The master password was changed elsewhere. Lock the passwords and unlock them again.",
+            ),
             Self::NoMemory => f.write_str("Not enough memory to unlock the passwords"),
             Self::NoRandom => f.write_str("The system gives no random numbers"),
             Self::TooLong => f.write_str("One of the fields is too long"),
@@ -196,7 +203,7 @@ type Key = Zeroizing<[u8; KEY]>;
 pub struct DataKey(Box<Key>);
 
 /// What the file says before it is unlocked. None of it is secret.
-#[derive(Clone)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct Header {
     cost: Cost,
     salt: [u8; SALT],
@@ -240,8 +247,10 @@ impl Header {
         Ok(key)
     }
 
-    pub fn change_password(&self, old: &Secret, new: &Secret) -> Result<Self, Error> {
-        Self::seal(&self.unlock(old)?, new)
+    /// Makes the header and the key for [`Vault::change_key`], if `old` is right.
+    pub fn change_password(&self, old: &Secret, new: &Secret) -> Result<(Self, DataKey), Error> {
+        self.unlock(old)?;
+        Self::create(new)
     }
 
     fn context(&self) -> Vec<u8> {
@@ -329,10 +338,21 @@ fn random(bytes: &mut [u8]) -> Result<(), Error> {
     getrandom::fill(bytes).map_err(|_| Error::NoRandom)
 }
 
+/// Keyboards and systems write the same accent in different ways, and all of them must open the
+/// vault.
+fn normalize(password: &Secret) -> Secret {
+    // One character can become eighteen, and a string that grows leaves its old copy behind.
+    let mut normal = Secret::from(String::with_capacity(18 * password.as_str().len()));
+    let normalizer = ComposingNormalizerBorrowed::new_nfkc();
+    let _ = normalizer.normalize_to(password.as_str(), normal.as_mut());
+    normal
+}
+
 fn derive(password: &Secret, cost: Cost, salt: &[u8]) -> Result<Key, Error> {
     if !cost.is_sane() {
         return Err(Error::Damaged);
     }
+    let password = normalize(password);
     let params =
         Params::new(cost.memory, cost.passes, cost.lanes, Some(KEY)).map_err(|_| Error::Damaged)?;
     let mut blocks: Vec<Block> = Vec::new();
@@ -434,6 +454,14 @@ fn decode(data: &[u8]) -> Option<(u8, Login)> {
     Some((kind, login))
 }
 
+/// A login that the user was still editing when the vault was locked. It never leaves the memory.
+pub struct Draft {
+    nonce: [u8; NONCE],
+    data: Vec<u8>,
+}
+
+const DRAFT: &[u8] = b"RustyWeb vault draft";
+
 fn record_context(id: i64) -> Vec<u8> {
     let mut context = b"RustyWeb vault record".to_vec();
     context.extend((FORMAT as u32).to_le_bytes());
@@ -507,14 +535,46 @@ impl Vault {
         &self.header
     }
 
-    /// Replaces the header after a change of the master password.
-    pub fn set_header(&mut self, header: Header) -> Result<(), Error> {
-        let tx = self
-            .db
-            .transaction_with_behavior(TransactionBehavior::Immediate)?;
+    /// Reads the header again, since another browser can have changed the password in the meantime.
+    pub fn reload(&mut self) -> Result<(), Error> {
+        if self.contents.is_none() {
+            self.header = Header::read(&self.db)?.ok_or(Error::Damaged)?;
+        }
+        Ok(())
+    }
+
+    /// Gives the vault another master password and encrypts everything with another key. If this
+    /// fails or the computer stops, all of it is as before.
+    pub fn change_key(&mut self, header: Header, key: DataKey) -> Result<(), Error> {
+        let contents = self.contents.as_mut().ok_or(Error::Damaged)?;
+        let tx = begin(&mut self.db, &self.header)?;
+        {
+            let mut ids = tx.prepare("SELECT id FROM record")?;
+            let ids: Vec<i64> = ids
+                .query_map([], |row| row.get(0))?
+                .collect::<Result<_, _>>()?;
+            let mut select = tx.prepare("SELECT nonce, data FROM record WHERE id = ?1")?;
+            let mut update = tx.prepare("UPDATE record SET nonce = ?2, data = ?3 WHERE id = ?1")?;
+            for id in ids {
+                let context = record_context(id);
+                let plain = select.query_row([id], |row| {
+                    let (nonce, data) = (row.get_ref(0)?.as_blob(), row.get_ref(1)?.as_blob());
+                    Ok(match (nonce, data) {
+                        (Ok(nonce), Ok(data)) => open(&contents.key.0, nonce, &context, data),
+                        _ => None,
+                    })
+                })?;
+                // One that is damaged stays as it is, and still counts as damaged.
+                if let Some(plain) = plain {
+                    let (nonce, data) = seal(&key.0, &context, &plain)?;
+                    update.execute(params![id, nonce, data])?;
+                }
+            }
+        }
         header.write(&tx)?;
         tx.commit()?;
         self.header = header;
+        contents.key = key;
         Ok(())
     }
 
@@ -528,6 +588,10 @@ impl Vault {
 
     /// Reads the names of all logins. Records that are damaged are left out and counted.
     pub fn unlock(&mut self, key: DataKey) -> Result<(), Error> {
+        // With the key from before, all records would look damaged.
+        if Header::read(&self.db)?.as_ref() != Some(&self.header) {
+            return Err(Error::OtherKey);
+        }
         let mut contents = Contents {
             key,
             entries: Vec::new(),
@@ -619,14 +683,19 @@ impl Vault {
     pub fn update(&mut self, id: i64, login: &Login) -> Result<(), Error> {
         let contents = self.contents.as_mut().ok_or(Error::Damaged)?;
         let (nonce, data) = seal(&contents.key.0, &record_context(id), &encode(LOGIN, login)?)?;
-        self.db.execute(
-            "UPDATE record SET nonce = ?2, data = ?3 WHERE id = ?1",
+        let tx = begin(&mut self.db, &self.header)?;
+        // Not `UPDATE`, which does nothing and says nothing if another browser has removed it.
+        tx.execute(
+            "INSERT OR REPLACE INTO record VALUES (?1, ?2, ?3)",
             params![id, nonce, data],
         )?;
-        if let Some(entry) = contents.entries.iter_mut().find(|entry| entry.id == id) {
-            entry.site = login.site.clone();
-            entry.username = login.username.clone();
-        }
+        tx.commit()?;
+        contents.entries.retain(|entry| entry.id != id);
+        contents.entries.push(Entry {
+            id,
+            site: login.site.clone(),
+            username: login.username.clone(),
+        });
         sort(&mut contents.entries);
         self.revision += 1;
         Ok(())
@@ -635,7 +704,9 @@ impl Vault {
     /// Removes a login, or a website from the list of those never to save.
     pub fn remove(&mut self, id: i64) -> Result<(), Error> {
         let contents = self.contents.as_mut().ok_or(Error::Damaged)?;
-        self.db.execute("DELETE FROM record WHERE id = ?1", [id])?;
+        let tx = begin(&mut self.db, &self.header)?;
+        tx.execute("DELETE FROM record WHERE id = ?1", [id])?;
+        tx.commit()?;
         contents.entries.retain(|entry| entry.id != id);
         contents.never.retain(|(never, _)| *never != id);
         self.revision += 1;
@@ -665,9 +736,7 @@ impl Vault {
 
     fn insert(&mut self, kind: u8, logins: &[Login]) -> Result<Vec<i64>, Error> {
         let contents = self.contents.as_ref().ok_or(Error::Damaged)?;
-        let tx = self
-            .db
-            .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let tx = begin(&mut self.db, &self.header)?;
         let mut ids = Vec::with_capacity(logins.len());
         {
             let mut insert = tx.prepare_cached("INSERT INTO record VALUES (?1, ?2, ?3)")?;
@@ -687,6 +756,28 @@ impl Vault {
         self.revision += 1;
         Ok(ids)
     }
+
+    pub fn seal_draft(&self, login: &Login) -> Result<Draft, Error> {
+        let contents = self.contents.as_ref().ok_or(Error::Damaged)?;
+        let (nonce, data) = seal(&contents.key.0, DRAFT, &encode(LOGIN, login)?)?;
+        Ok(Draft { nonce, data })
+    }
+
+    pub fn open_draft(&self, draft: &Draft) -> Option<Login> {
+        let contents = self.contents.as_ref()?;
+        let data = open(&contents.key.0, &draft.nonce, DRAFT, &draft.data)?;
+        decode(&data).map(|(_, login)| login)
+    }
+}
+
+/// Starts a change, unless the file has another key by now: nobody could ever read what is sealed
+/// with the old one.
+fn begin<'a>(db: &'a mut Connection, header: &Header) -> Result<Transaction<'a>, Error> {
+    let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    if Header::read(&tx)?.as_ref() != Some(header) {
+        return Err(Error::OtherKey);
+    }
+    Ok(tx)
 }
 
 fn sort(entries: &mut [Entry]) {
@@ -968,7 +1059,9 @@ mod tests {
         let mut vault = reopen(folder);
         let mut header = vault.header().clone();
         change(&mut header);
-        vault.set_header(header).unwrap();
+        let tx = vault.db.transaction().unwrap();
+        header.write(&tx).unwrap();
+        tx.commit().unwrap();
     }
 
     #[test]
@@ -1064,25 +1157,196 @@ mod tests {
         assert_eq!(vault.login(vault.entries()[0].id), Err(Error::Damaged));
     }
 
+    fn change_master(vault: &mut Vault, old: &str, new: &str) {
+        let (header, key) = vault
+            .header()
+            .change_password(&old.into(), &new.into())
+            .unwrap();
+        vault.change_key(header, key).unwrap();
+    }
+
+    const NEW: &str = "another master password";
+
     #[test]
     fn changing_the_password_keeps_the_logins() {
         let folder = Folder::new("change");
         let mut vault = new_vault(&folder);
+        vault.add_never("https://never.example").unwrap();
         let old = vault.header().clone();
-        let new: Secret = "another master password".into();
         assert_eq!(
-            old.change_password(&"wrong".into(), &new).err(),
+            old.change_password(&"wrong".into(), &NEW.into()).err(),
             Some(Error::WrongPassword)
         );
-        let header = old.change_password(&MASTER.into(), &new).unwrap();
-        assert!(header.salt != old.salt && header.nonce != old.nonce);
-        vault.set_header(header).unwrap();
-        // It stays open, with the same key.
+        change_master(&mut vault, MASTER, NEW);
+        assert!(vault.header().salt != old.salt && vault.header().nonce != old.nonce);
+        // It stays open, and what comes now has the new key.
         vault.add(&[login("https://c.example", "c", "c")]).unwrap();
         drop(vault);
         assert_eq!(unlock_error(&folder, MASTER), Error::WrongPassword);
-        let vault = unlocked(&folder, new.as_str());
+        let vault = unlocked(&folder, NEW);
         assert_eq!((vault.entries().len(), vault.damaged()), (3, 0));
+        assert!(vault.is_never("https://never.example"));
+        assert_eq!(
+            vault.login(vault.entries()[0].id).unwrap(),
+            login("https://c.example", "c", "c")
+        );
+    }
+
+    #[test]
+    fn an_old_copy_does_not_open_what_came_later() {
+        let folder = Folder::new("copy");
+        let mut vault = new_vault(&folder);
+        let old_key = vault.header().unlock(&MASTER.into()).unwrap();
+        change_master(&mut vault, MASTER, NEW);
+        drop(vault);
+        let mut vault = reopen(&folder);
+        vault.unlock(old_key).unwrap();
+        assert_eq!((vault.entries().len(), vault.damaged()), (0, 2));
+    }
+
+    #[test]
+    fn a_change_of_the_password_that_fails_changes_nothing() {
+        let folder = Folder::new("fails");
+        let mut vault = new_vault(&folder);
+        // The first record is written with the new key, and then the second one fails.
+        let db = Connection::open(folder.path()).unwrap();
+        db.execute_batch(
+            "CREATE TRIGGER fail UPDATE ON record WHEN old.id = (SELECT max(id) FROM record)
+             BEGIN SELECT RAISE(ABORT, 'disk full'); END",
+        )
+        .unwrap();
+        let (header, key) = vault
+            .header()
+            .change_password(&MASTER.into(), &NEW.into())
+            .unwrap();
+        assert!(vault.change_key(header, key).is_err());
+        // Neither in the file nor in the vault that is still open.
+        vault.add(&[login("https://c.example", "c", "c")]).unwrap();
+        drop(vault);
+        assert_eq!(unlock_error(&folder, NEW), Error::WrongPassword);
+        let vault = unlocked(&folder, MASTER);
+        assert_eq!((vault.entries().len(), vault.damaged()), (3, 0));
+    }
+
+    #[test]
+    fn a_damaged_record_does_not_stop_a_change_of_the_password() {
+        let folder = Folder::new("damaged");
+        let mut vault = new_vault(&folder);
+        folder.tamper(
+            "UPDATE record SET data = randomblob(272) WHERE id = (SELECT min(id) FROM record)",
+        );
+        change_master(&mut vault, MASTER, NEW);
+        let vault = unlocked(&folder, NEW);
+        assert_eq!((vault.entries().len(), vault.damaged()), (1, 1));
+    }
+
+    const KILLED: &str = "RUSTYWEB_TEST_KILLED_VAULT";
+
+    /// Not a test of its own: another one runs this in a process that it then kills.
+    #[test]
+    fn helper_that_is_killed() {
+        let Some(path) = std::env::var_os(KILLED) else {
+            return;
+        };
+        let mut vault = Vault::open(Path::new(&path)).unwrap().unwrap();
+        let mut masters = [MASTER, NEW];
+        if vault.header().unlock(&MASTER.into()).is_err() {
+            masters.reverse();
+        }
+        let key = vault.header().unlock(&masters[0].into()).unwrap();
+        vault.unlock(key).unwrap();
+        loop {
+            change_master(&mut vault, masters[0], masters[1]);
+            masters.reverse();
+        }
+    }
+
+    #[test]
+    fn a_sudden_end_during_a_change_of_the_password_loses_nothing() {
+        const LOGINS: usize = 500;
+        let folder = Folder::new("killed");
+        let mut vault = new_vault(&folder);
+        let many: Vec<Login> = (2..LOGINS)
+            .map(|i| login("https://example.com", &i.to_string(), &i.to_string()))
+            .collect();
+        vault.add(&many).unwrap();
+        drop(vault);
+        for round in 0..12 {
+            let mut child = std::process::Command::new(std::env::current_exe().unwrap())
+                .args(["--exact", "vault::tests::helper_that_is_killed"])
+                .env(KILLED, folder.path())
+                .stdout(std::process::Stdio::null())
+                .spawn()
+                .unwrap();
+            std::thread::sleep(Duration::from_millis(150 + 37 * round));
+            assert!(child.try_wait().unwrap().is_none(), "it ended by itself");
+            child.kill().unwrap();
+            child.wait().unwrap();
+            let mut vault = reopen(&folder);
+            let key = [MASTER, NEW]
+                .iter()
+                .find_map(|master| vault.header().unlock(&(*master).into()).ok());
+            vault.unlock(key.unwrap()).unwrap();
+            assert_eq!((vault.entries().len(), vault.damaged()), (LOGINS, 0));
+        }
+    }
+
+    #[test]
+    fn two_browsers_do_not_lose_logins_to_each_other() {
+        let folder = Folder::new("two");
+        let mut one = new_vault(&folder);
+        let mut two = unlocked(&folder, MASTER);
+        // One removes what the other is just editing.
+        let bob = one.entries()[1].id;
+        one.remove(bob).unwrap();
+        two.update(bob, &login("https://example.com", "bob", "new"))
+            .unwrap();
+        assert_eq!(unlocked(&folder, MASTER).entries().len(), 2);
+
+        change_master(&mut one, MASTER, NEW);
+        let ann = two.entries()[0].id;
+        let new = login("https://d.example", "d", "d");
+        assert_eq!(two.add(std::slice::from_ref(&new)), Err(Error::OtherKey));
+        assert_eq!(two.update(ann, &new), Err(Error::OtherKey));
+        assert_eq!(two.remove(ann), Err(Error::OtherKey));
+        two.lock();
+        // The key for the header from before does not open the new one.
+        let key = two.header().unlock(&MASTER.into()).unwrap();
+        assert_eq!(two.unlock(key), Err(Error::OtherKey));
+        two.reload().unwrap();
+        let key = two.header().unlock(&NEW.into()).unwrap();
+        two.unlock(key).unwrap();
+        two.add(&[new]).unwrap();
+        let vault = unlocked(&folder, NEW);
+        assert_eq!((vault.entries().len(), vault.damaged()), (3, 0));
+    }
+
+    #[test]
+    fn a_master_password_opens_the_vault_however_it_is_typed() {
+        // An accent as one character or as two, and the wide letters of a Japanese keyboard.
+        let (header, _) = Header::create(&"cr\u{e8}me br\u{fb}l\u{e9}e 12".into()).unwrap();
+        for same in [
+            "cre\u{300}me bru\u{302}le\u{301}e 12",
+            "cr\u{e8}me br\u{fb}l\u{e9}e \u{ff11}\u{ff12}",
+        ] {
+            assert!(header.unlock(&same.into()).is_ok(), "{same}");
+        }
+        assert!(header.unlock(&"creme brulee 12".into()).is_err());
+        // The longest that one character can become.
+        let long: Secret = "\u{fdfa}".repeat(50).as_str().into();
+        let room = 18 * long.as_str().len();
+        assert!(normalize(&long).as_str().len() <= room);
+    }
+
+    #[test]
+    fn a_draft_opens_only_with_the_vault() {
+        let folder = Folder::new("draft");
+        let mut vault = new_vault(&folder);
+        let new = login("https://d.example", "d", "generated");
+        let draft = vault.seal_draft(&new).unwrap();
+        vault.lock();
+        assert_eq!(vault.open_draft(&draft), None);
+        assert_eq!(unlocked(&folder, MASTER).open_draft(&draft), Some(new));
     }
 
     #[test]

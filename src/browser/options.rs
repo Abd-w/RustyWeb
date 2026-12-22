@@ -123,6 +123,8 @@ impl Browser {
         }
         let ctx = &self.egui.egui_ctx;
         !self.window_fullscreen
+            // They show that this is no page.
+            || self.passwords.is_asking()
             || self.mouse.y < f64::from(self.bars)
             || self.toolbar.wants_keys(ctx)
             || (self.bars_shown && egui::Popup::is_any_open(ctx))

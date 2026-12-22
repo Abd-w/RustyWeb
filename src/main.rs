@@ -48,6 +48,8 @@ use crate::browser::Browser;
 use crate::instance::{Request, Start};
 
 fn main() -> Result<(), Box<dyn Error>> {
+    #[cfg(unix)]
+    signals::write_no_memory_to_files();
     let profile = store::profile_dir();
     // The first argument, if any, is the address to open.
     let address = std::env::args_os().nth(1).unwrap_or_default();

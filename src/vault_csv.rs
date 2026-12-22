@@ -5,7 +5,7 @@ use std::fmt::Write;
 use zeroize::Zeroizing;
 
 use crate::autofill;
-use crate::vault::{Login, Secret};
+use crate::vault::{LONGEST_FIELD, Login, Secret};
 
 /// What came out of a file.
 #[derive(Debug, PartialEq, Eq)]
@@ -97,6 +97,11 @@ fn to_login([url, username, password, notes, name, kind, totp]: [&str; 7]) -> Op
     }
     if !totp.is_empty() {
         note("Key for one-time codes: ", totp);
+    }
+    // The vault would refuse all of them because of this one.
+    let fields = [site.as_str(), username, password, notes.as_str()];
+    if fields.iter().any(|field| field.len() > LONGEST_FIELD) {
+        return None;
     }
     Some(Login {
         site: site.into(),
@@ -316,6 +321,14 @@ mod tests {
             ]
         );
         assert_eq!(import.skipped, 5);
+    }
+
+    #[test]
+    fn a_login_that_is_too_long_does_not_stop_the_others() {
+        let long = "x".repeat(LONGEST_FIELD + 1);
+        let text = format!("url,username,password\na.example,ann,{long}\nb.example,bob,pw\n");
+        let import = read(text.as_bytes()).unwrap();
+        assert_eq!((import.logins.len(), import.skipped), (1, 1));
     }
 
     #[test]

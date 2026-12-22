@@ -1,10 +1,11 @@
 // Fills in login forms and reads them, when the user does something that calls for it. The browser
 // calls this function with a job. It runs next to the scripts of the page, which can change
 // anything here, so the browser trusts no answer. Only `window`, `top`, `location` and `document`
-// are safe from the page, and the first line needs no more than these.
+// are safe from the page, and so is the mark on the document. The first lines need no more.
 (job, origin, first, second) => {
     'use strict';
     if (location.origin !== origin || window.top !== window) return 'elsewhere';
+    if (document['rustyweb shut out']) return 'elsewhere';
 
     // Frameworks often put their own `value` on a field to notice changes by scripts. The one that
     // all fields share makes the change look like one by the user.
@@ -46,8 +47,8 @@
         && read(field));
 
     if (job === 'look') {
-        // `first` is how long the password was. Without it, a field that shows the password as
-        // plain text would look like none.
+        // `first` is how long the password was, or null on another website. Without it, a field that
+        // shows the password as plain text would look like none.
         if (!main) {
             const isShown = fields.some((field) => read(field).length === first && isVisible(field));
             return isShown ? 'filled' : 'none';

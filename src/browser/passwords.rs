@@ -19,7 +19,7 @@ use crate::downloads;
 use crate::events::PageEvent;
 use crate::panels::Notice;
 use crate::reports::Report;
-use crate::vault::{DataKey, Error, FILE_NAME, Header, Login, Secret, Vault};
+use crate::vault::{DataKey, Draft, Error, FILE_NAME, Header, Login, Secret, Vault};
 use crate::vault_csv::{self, Import};
 use crate::vault_panel::{KeyButton, Match, Offer, Panel, VaultCommand};
 
@@ -30,6 +30,8 @@ const CLEAR_CLIPBOARD_AFTER: Duration = Duration::from_secs(30);
 const FREE_TRIES: u32 = 3;
 const LONGEST_DELAY: Duration = Duration::from_secs(60);
 const LARGEST_IMPORT: u64 = 20 * 1024 * 1024;
+/// A click on the button this soon after the website changed was meant for the one before.
+const SETTLE_TIME: Duration = Duration::from_millis(500);
 
 /// What a page says about its login form.
 pub enum FormAnswer {
@@ -47,10 +49,23 @@ pub enum FormAnswer {
 pub enum VaultReport {
     Created(Result<(Header, DataKey), Error>),
     Unlocked(Result<DataKey, Error>),
-    MasterChanged(Result<Header, Error>),
+    MasterChanged(Result<(Header, DataKey), Error>),
     MayExport(Result<(), Error>),
     ExportTo(Option<PathBuf>),
     Imported(Result<Option<(Import, PathBuf)>, String>),
+}
+
+impl VaultReport {
+    /// Whether a master password was right, if this is about one.
+    fn is_right(&self) -> Option<bool> {
+        let error = match self {
+            Self::Unlocked(result) => result.as_ref().err(),
+            Self::MasterChanged(result) => result.as_ref().err(),
+            Self::MayExport(result) => result.as_ref().err(),
+            _ => return None,
+        };
+        Some(error != Some(&Error::WrongPassword))
+    }
 }
 
 /// What the user wanted when the vault was still locked.
@@ -72,10 +87,14 @@ pub struct Passwords {
     panel: Option<Panel>,
     /// The number of the latest work on another thread. Answers of earlier work are too late.
     job: u64,
+    /// Counts a master password from when it is tried until it turns out to be right, so that closing
+    /// the panel meanwhile does not help to guess faster.
     wrong_tries: u32,
     /// When the user may try the next master password.
     try_at: Option<Instant>,
     next: Option<Next>,
+    /// What the user was still editing when the vault was locked, and the login it is about.
+    draft: Option<(Option<i64>, Draft)>,
     /// The clock of the system goes on while the computer sleeps, and the other one may not.
     used: (Instant, SystemTime),
 
@@ -94,6 +113,8 @@ pub struct Passwords {
     /// The logins for the page on screen, and what they were found for.
     matches: Rc<[Match]>,
     matches_for: Option<(Url, u64)>,
+    /// The website on screen, and since when.
+    site: Option<(String, Instant)>,
     open_matches: bool,
 }
 
@@ -109,6 +130,7 @@ impl Passwords {
             wrong_tries: 0,
             try_at: None,
             next: None,
+            draft: None,
             used: (Instant::now(), SystemTime::now()),
             asking: HashSet::new(),
             watch: Watch::default(),
@@ -119,6 +141,7 @@ impl Passwords {
             copied: None,
             matches: Rc::new([]),
             matches_for: None,
+            site: None,
             open_matches: false,
         }
     }
@@ -129,6 +152,15 @@ impl Passwords {
 
     fn unlocked(&mut self) -> Option<&mut Vault> {
         self.vault.as_mut().filter(|vault| vault.is_unlocked())
+    }
+
+    /// Whether the master password is being asked for, and nothing else gets any input.
+    pub fn is_asking(&self) -> bool {
+        self.panel.as_ref().is_some_and(Panel::asks_for_master)
+    }
+
+    pub fn is_open(&self) -> bool {
+        self.panel.is_some()
     }
 
     pub fn close_panel(&mut self) {
@@ -157,17 +189,31 @@ impl Passwords {
 
     fn lock(&mut self) {
         if let Some(vault) = &mut self.vault {
+            if let Some((id, login)) = self.panel.as_ref().and_then(Panel::edited) {
+                let is_changed = id.is_none_or(|id| vault.login(id).as_ref() != Ok(login));
+                if is_changed && let Ok(draft) = vault.seal_draft(login) {
+                    self.draft = Some((id, draft));
+                }
+            }
             vault.lock();
         }
         self.next = None;
         self.open_matches = false;
         self.matches = Rc::new([]);
         self.matches_for = None;
-        // A form can hold a password, and what it says about the page is open to all.
-        if self.panel.is_some() {
-            self.panel = Some(Panel::unlock());
-        }
+        // Not the question for the master password instead, which would get in the way of whatever
+        // the user does by now.
+        self.panel = None;
         self.job += 1;
+    }
+
+    /// Whether this website has been on screen long enough for a click to be meant for it.
+    fn has_settled(&mut self, site: Option<String>) -> bool {
+        if self.site.as_ref().map(|(site, _)| site) != site.as_ref() {
+            self.site = site.map(|site| (site, Instant::now()));
+        }
+        let since = self.site.as_ref().map(|(_, since)| since.elapsed());
+        since.is_some_and(|time| time >= SETTLE_TIME)
     }
 
     /// The button for the toolbar, if this page is one for it.
@@ -175,6 +221,7 @@ impl Passwords {
         if !self.exists {
             return None;
         }
+        let is_settled = self.has_settled(url.and_then(autofill::origin));
         let url = url.filter(|url| matches!(url.scheme(), "http" | "https"))?;
         let is_asking = self.asking.contains(&page);
         let is_locked = !self.is_unlocked();
@@ -204,6 +251,7 @@ impl Passwords {
         ((is_asking && is_locked) || !self.matches.is_empty()).then(|| KeyButton {
             matches: self.matches.clone(),
             is_public: !autofill::is_private(url),
+            is_settled,
             open: std::mem::take(&mut self.open_matches),
         })
     }
@@ -256,6 +304,19 @@ impl Passwords {
         let (at, on) = self.used;
         self.is_unlocked()
             && (at.elapsed() >= LOCK_AFTER || on.elapsed().is_ok_and(|time| time >= LOCK_AFTER))
+    }
+
+    /// The master password goes to another thread, which takes a while to try it.
+    fn count_try(&mut self) {
+        self.wrong_tries = self.wrong_tries.saturating_add(1);
+        self.try_at = self.delay().map(|delay| Instant::now() + delay);
+    }
+
+    fn try_is_over(&mut self, is_right: bool) {
+        if is_right {
+            self.wrong_tries = 0;
+        }
+        self.try_at = self.delay().map(|delay| Instant::now() + delay);
     }
 
     fn delay(&self) -> Option<Duration> {
@@ -329,6 +390,8 @@ enum Known {
 
 impl Browser {
     pub(super) fn vault_command(&mut self, command: VaultCommand) {
+        // The first click after the computer slept comes before anything else could notice that.
+        self.lock_if_due();
         self.passwords.used = (Instant::now(), SystemTime::now());
         self.window.request_redraw();
         match command {
@@ -345,7 +408,7 @@ impl Browser {
                 }
             }
             VaultCommand::Lock => {
-                self.passwords.lock();
+                self.lock_passwords();
                 self.notice = Some(Notice::brief("Passwords locked"));
             }
 
@@ -353,14 +416,20 @@ impl Browser {
                 self.vault_work(move || VaultReport::Created(Header::create(&password)));
             }
             VaultCommand::Unlock(password) => {
-                if let Some(vault) = &self.passwords.vault {
+                if let Some(vault) = &mut self.passwords.vault {
+                    if let Err(error) = vault.reload() {
+                        self.vault_failed(&error);
+                        return;
+                    }
                     let header = vault.header().clone();
+                    self.passwords.count_try();
                     self.vault_work(move || VaultReport::Unlocked(header.unlock(&password)));
                 }
             }
             VaultCommand::ChangeMaster { old, new } => {
                 if let Some(vault) = &self.passwords.vault {
                     let header = vault.header().clone();
+                    self.passwords.count_try();
                     self.vault_work(move || {
                         VaultReport::MasterChanged(header.change_password(&old, &new))
                     });
@@ -369,6 +438,7 @@ impl Browser {
             VaultCommand::Export(password) => {
                 if let Some(vault) = &self.passwords.vault {
                     let header = vault.header().clone();
+                    self.passwords.count_try();
                     self.vault_work(move || {
                         VaultReport::MayExport(header.unlock(&password).map(drop))
                     });
@@ -418,7 +488,9 @@ impl Browser {
             }
             VaultCommand::Copy(what, text) => self.copy_secret(what, text),
 
-            VaultCommand::Key => {
+            VaultCommand::Fill(id) if self.passwords.is_unlocked() => self.fill(id),
+            // It has just locked itself, if there was a login to choose.
+            VaultCommand::Key | VaultCommand::Fill(_) => {
                 let site = self.page().url().as_ref().and_then(autofill::origin);
                 let is_unlocked = self.passwords.is_unlocked();
                 self.open_passwords();
@@ -427,7 +499,6 @@ impl Browser {
                     self.passwords.next = Some(Next::Fill { page, site });
                 }
             }
-            VaultCommand::Fill(id) => self.fill(id),
             VaultCommand::SaveSent => {
                 if self.passwords.is_unlocked() {
                     self.save_sent();
@@ -496,6 +567,8 @@ impl Browser {
         self.settings_panel = None;
         self.downloads_open = false;
         self.page_focused = false;
+        // A page can draw anything there, also a toolbar.
+        self.leave_fullscreen();
         let passwords = &mut self.passwords;
         if passwords.vault.is_none() {
             passwords.panel = Some(match Vault::open(&passwords.path) {
@@ -521,6 +594,29 @@ impl Browser {
         self.focus_page();
     }
 
+    /// Closes the panel too. The page gets the keyboard back, if the panel had it.
+    fn lock_passwords(&mut self) {
+        let had_keys = self.passwords.is_open()
+            && !self.page_focused
+            && !self.toolbar.wants_keys(&self.egui.egui_ctx);
+        self.passwords.lock();
+        if had_keys {
+            self.focus_page();
+        }
+    }
+
+    fn lock_if_due(&mut self) {
+        if !self.passwords.is_due_to_lock() {
+            return;
+        }
+        self.lock_passwords();
+        if self.passwords.draft.is_some() {
+            let text = "The passwords are locked. Unlock them to go on with what you did not save.";
+            self.notice = Some(Notice::lasting(text));
+        }
+        self.window.request_redraw();
+    }
+
     fn make_wait(&mut self) {
         if let Some(panel) = &mut self.passwords.panel {
             panel.wait_until = self.passwords.try_at;
@@ -528,7 +624,12 @@ impl Browser {
     }
 
     pub(super) fn vault_report(&mut self, job: u64, report: VaultReport) {
+        if let Some(is_right) = report.is_right() {
+            self.passwords.try_is_over(is_right);
+        }
         if job != self.passwords.job {
+            // A panel that was opened since may still say that the user has to wait.
+            self.make_wait();
             return;
         }
         if let Some(panel) = &mut self.passwords.panel {
@@ -551,8 +652,8 @@ impl Browser {
                     None => Ok(()),
                 })
                 .map(|()| self.after_unlock()),
-            VaultReport::MasterChanged(result) => result.map(|header| {
-                if self.change_vault(|vault| vault.set_header(header)) {
+            VaultReport::MasterChanged(result) => result.map(|(header, key)| {
+                if self.change_vault(|vault| vault.change_key(header, key)) {
                     self.notice = Some(Notice::new("Master password changed"));
                 }
             }),
@@ -589,22 +690,11 @@ impl Browser {
             }
         };
         self.passwords.used = (Instant::now(), SystemTime::now());
-        match refused {
-            Ok(()) => {
-                self.passwords.wrong_tries = 0;
-                self.passwords.try_at = None;
+        if let Err(error) = refused {
+            if let Some(panel) = &mut self.passwords.panel {
+                panel.refuse(error.to_string());
             }
-            Err(error) => {
-                if error == Error::WrongPassword {
-                    self.passwords.wrong_tries += 1;
-                    let delay = self.passwords.delay();
-                    self.passwords.try_at = delay.map(|delay| Instant::now() + delay);
-                }
-                if let Some(panel) = &mut self.passwords.panel {
-                    panel.refuse(error.to_string());
-                }
-                self.make_wait();
-            }
+            self.make_wait();
         }
     }
 
@@ -616,6 +706,7 @@ impl Browser {
             None => {
                 if self.passwords.panel.is_some() {
                     self.passwords.panel = Some(Panel::list());
+                    self.take_up_draft();
                 }
             }
             Some(Next::SaveSent) => {
@@ -648,6 +739,18 @@ impl Browser {
         }
     }
 
+    /// Goes on with what the user was editing when the vault was locked.
+    fn take_up_draft(&mut self) {
+        if let Some((id, draft)) = self.passwords.draft.take()
+            && let Some(vault) = &self.passwords.vault
+            && let Some(login) = vault.open_draft(&draft)
+            && let Some(panel) = &mut self.passwords.panel
+        {
+            panel.edit(id, login);
+            panel.error = Some("This was not saved when the passwords were locked.".to_owned());
+        }
+    }
+
     fn start_over(&mut self) {
         let passwords = &mut self.passwords;
         passwords.vault = None;
@@ -656,8 +759,16 @@ impl Browser {
         let old = passwords
             .path
             .with_file_name(format!("{FILE_NAME}.old-{seconds}"));
-        match std::fs::rename(&passwords.path, old) {
+        // After a sudden end, this has what the old file needs to be whole again.
+        let journal = |path: &Path| {
+            let mut name = path.as_os_str().to_owned();
+            name.push("-journal");
+            PathBuf::from(name)
+        };
+        match std::fs::rename(&passwords.path, &old) {
             Ok(()) => {
+                let _ = std::fs::rename(journal(&passwords.path), journal(&old));
+                passwords.draft = None;
                 passwords.exists = false;
                 passwords.wrong_tries = 0;
                 passwords.try_at = None;
@@ -910,6 +1021,8 @@ impl Browser {
         let Some(site) = page.url().as_ref().and_then(autofill::origin) else {
             return;
         };
+        // Another website must not learn even this much about the password.
+        let length = self.passwords.watch.is_for(&site).then_some(length);
         let events = self.events.clone();
         let page = page.clone();
         page.clone().evaluate_javascript(
@@ -933,6 +1046,7 @@ impl Browser {
             page,
             sent,
             changes,
+            since: Instant::now(),
         });
         self.window.request_redraw();
     }
@@ -964,6 +1078,8 @@ impl Browser {
                     vault.update(id, &login)
                 });
                 if !is_changed {
+                    // The user can try again, for example once there is space on the disk.
+                    self.passwords.offer = Some(offer);
                     return;
                 }
                 "Password updated"
@@ -985,6 +1101,7 @@ impl Browser {
                     notes: Secret::new(),
                 };
                 if !self.change_vault(|vault| vault.add(&[login])) {
+                    self.passwords.offer = Some(offer);
                     return;
                 }
                 "Login saved"
@@ -996,10 +1113,7 @@ impl Browser {
 
     /// Does what is due by now.
     pub(super) fn passwords_due(&mut self, now: Instant) {
-        if self.passwords.is_due_to_lock() {
-            self.passwords.lock();
-            self.window.request_redraw();
-        }
+        self.lock_if_due();
         if self
             .passwords
             .copied
@@ -1052,17 +1166,26 @@ fn read_import(dialog: rfd::FileDialog) -> Result<Option<(Import, PathBuf)>, Str
     Ok(Some((vault_csv::read(&bytes)?, path)))
 }
 
-/// Writes a file that only the user can read.
+/// Writes a file that only the user can read. Not over an old one, which another program could have
+/// open, and which should stay as it is if this fails.
 fn write_private(path: &Path, contents: &[u8]) -> std::io::Result<()> {
+    let mut number = [0; 8];
+    getrandom::fill(&mut number).map_err(std::io::Error::other)?;
+    let mut new = path.as_os_str().to_owned();
+    new.push(format!(".{:016x}.part", u64::from_le_bytes(number)));
     let mut options = std::fs::OpenOptions::new();
-    options.write(true).create(true).truncate(true);
+    options.write(true).create_new(true);
     #[cfg(unix)]
     std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
-    let mut file = options.open(path)?;
-    // It may have been there before.
-    #[cfg(unix)]
-    file.set_permissions(std::os::unix::fs::PermissionsExt::from_mode(0o600))?;
-    file.write_all(contents)
+    let mut file = options.open(&new)?;
+    let result = file
+        .write_all(contents)
+        .and_then(|()| file.sync_all())
+        .and_then(|()| std::fs::rename(&new, path));
+    if result.is_err() {
+        let _ = std::fs::remove_file(&new);
+    }
+    result
 }
 
 /// Passwords in the clipboard. They carry a mark that keeps them out of the lists that some systems
@@ -1196,6 +1319,96 @@ mod tests {
         let delays: Vec<u64> = delays.collect();
         assert_eq!(delays[..10], [0, 0, 0, 2, 4, 8, 16, 32, 60, 60]);
         assert_eq!(delays[69], 60);
+    }
+
+    #[test]
+    fn a_try_counts_before_its_answer() {
+        let mut passwords = Passwords::new(Path::new("nowhere"));
+        for _ in 0..FREE_TRIES {
+            assert!(passwords.try_at.is_none());
+            passwords.count_try();
+        }
+        // The user closes the panel before the answer, and has to wait all the same.
+        passwords.close_panel();
+        assert!(passwords.try_at.is_some_and(|time| time > Instant::now()));
+        passwords.try_is_over(false);
+        assert_eq!(passwords.wrong_tries, FREE_TRIES);
+        assert!(passwords.try_at.is_some());
+        passwords.try_is_over(true);
+        assert_eq!((passwords.wrong_tries, passwords.try_at), (0, None));
+    }
+
+    #[test]
+    fn locking_keeps_what_was_not_saved() {
+        let (mut passwords, folder) =
+            passwords("draft", &[["https://example.com", "ann", "secret 1"]]);
+        let vault = passwords.vault.as_ref().unwrap();
+        let id = vault.entries()[0].id;
+        let mut login = vault.login(id).unwrap();
+
+        let edit = |passwords: &mut Passwords, id, login: &Login| {
+            let mut panel = Panel::list();
+            panel.edit(id, login.clone());
+            passwords.panel = Some(panel);
+            passwords.lock();
+            assert!(passwords.panel.is_none());
+            let vault = passwords.vault.as_mut().unwrap();
+            let key = vault.header().unlock(&"master password".into()).unwrap();
+            vault.unlock(key).unwrap();
+            let (id, draft) = passwords.draft.take()?;
+            Some((id, vault.open_draft(&draft).unwrap()))
+        };
+        assert_eq!(edit(&mut passwords, Some(id), &login), None);
+        login.password = "generated".into();
+        let draft = edit(&mut passwords, Some(id), &login);
+        assert_eq!(draft, Some((Some(id), login.clone())));
+        assert_eq!(edit(&mut passwords, None, &login), Some((None, login)));
+        std::fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn the_button_waits_after_the_website_changed() {
+        let mut passwords = Passwords::new(Path::new("nowhere"));
+        let mut is_settled = |url: &str| passwords.has_settled(autofill::site_of(url));
+        assert!(!is_settled("https://example.com/a"));
+        std::thread::sleep(SETTLE_TIME);
+        // Another page of the same website is no reason to wait.
+        assert!(is_settled("https://example.com/b"));
+        assert!(!is_settled("https://evil.example.com/"));
+        assert!(!is_settled("https://example.com/b"));
+        assert!(!is_settled("about:blank"));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn an_export_is_a_new_file_that_only_the_user_can_read() {
+        use std::os::unix::fs::PermissionsExt;
+        let folder = std::env::temp_dir().join(format!("export-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&folder);
+        std::fs::create_dir_all(&folder).unwrap();
+        let (path, other) = (folder.join("a.csv"), folder.join("other"));
+        std::fs::write(&other, "old").unwrap();
+        std::os::unix::fs::symlink(&other, &path).unwrap();
+        // Somebody waits for the passwords with the old file open.
+        let mut waiting = std::fs::File::open(&path).unwrap();
+        write_private(&path, b"secret").unwrap();
+        let mut text = String::new();
+        waiting.read_to_string(&mut text).unwrap();
+        assert_eq!(text, "old");
+        assert_eq!(std::fs::read_to_string(&other).unwrap(), "old");
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "secret");
+        let mode = std::fs::symlink_metadata(&path)
+            .unwrap()
+            .permissions()
+            .mode();
+        assert_eq!(mode & 0o7777, 0o600);
+        // Nothing is left behind if it fails.
+        let taken = folder.join("folder");
+        std::fs::create_dir(&taken).unwrap();
+        std::fs::write(taken.join("x"), "").unwrap();
+        assert!(write_private(&taken, b"secret").is_err());
+        assert_eq!(std::fs::read_dir(&folder).unwrap().count(), 3);
+        std::fs::remove_dir_all(folder).unwrap();
     }
 
     #[test]

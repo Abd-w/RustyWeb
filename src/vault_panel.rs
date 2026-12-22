@@ -13,12 +13,15 @@ use servo::WebViewId;
 use crate::autofill::{Fit, Sent, shown_site};
 use crate::command::Command;
 use crate::icons::{self, Icon};
-use crate::panels::{answers, side_panel};
+use crate::panels::{answers, side_panel, window_panel};
 use crate::tab_strip::one_line;
 use crate::theme;
 use crate::vault::{Login, PASSWORD_LENGTHS, SHORTEST_MASTER, Secret, Vault, host};
 
 const ROW: f32 = 46.0;
+/// A page can choose when the question whether to save a login appears, but not that the user is just
+/// clicking there.
+const UNSEEN: Duration = Duration::from_millis(500);
 
 /// What the user can ask of the passwords.
 pub enum VaultCommand {
@@ -72,6 +75,8 @@ pub struct KeyButton {
     pub matches: Rc<[Match]>,
     /// Whether others can read what this page sends.
     pub is_public: bool,
+    /// Whether the website has been on screen long enough for a click to be meant for it.
+    pub is_settled: bool,
     /// Whether to open the list without a click.
     pub open: bool,
 }
@@ -85,6 +90,11 @@ pub fn show_key_button(ui: &mut Ui, size: f32, key: &KeyButton, commands: &mut V
         _ => "Choose a login to fill in".to_owned(),
     };
     let button = icons::button(ui, Icon::Key, size, true, &tooltip);
+    if !key.is_settled && !key.open {
+        // The list was for the website before, and could change under the mouse.
+        Popup::close_id(ui.ctx(), Popup::default_response_id(&button));
+        return;
+    }
     match &*key.matches {
         [] => {
             if button.clicked() {
@@ -169,6 +179,8 @@ pub struct Offer {
     pub sent: Sent,
     /// The login whose password changes, if there is one.
     pub changes: Option<i64>,
+    /// When it appeared.
+    pub since: Instant,
 }
 
 impl Offer {
@@ -207,12 +219,14 @@ impl Offer {
                         let (never, (save, not_now)) = answers(ui, action, "Not now", true, |ui| {
                             ui.button("Never for this site").clicked()
                         });
-                        if save {
-                            commands.push(VaultCommand::SaveSent.into());
-                        } else if never {
-                            commands.push(VaultCommand::NeverSave.into());
-                        } else if not_now {
-                            commands.push(VaultCommand::DropSent.into());
+                        let command = match (save, never, not_now) {
+                            (true, ..) => VaultCommand::SaveSent,
+                            (_, true, _) => VaultCommand::NeverSave,
+                            (.., true) => VaultCommand::DropSent,
+                            _ => return,
+                        };
+                        if self.since.elapsed() >= UNSEEN {
+                            commands.push(command.into());
                         }
                     });
             });
@@ -363,6 +377,29 @@ impl Panel {
         }
     }
 
+    /// Whether the user types the master password here, or will do so.
+    pub fn asks_for_master(&self) -> bool {
+        matches!(
+            self.screen,
+            Screen::Setup { .. }
+                | Screen::Unlock { .. }
+                | Screen::Master { .. }
+                | Screen::Export { .. }
+        )
+    }
+
+    /// The login that the user is editing, if there is something in it.
+    pub fn edited(&self) -> Option<(Option<i64>, &Login)> {
+        match &self.screen {
+            Screen::Edit { id, login, .. }
+                if id.is_some() || !login.password.is_empty() || !login.notes.is_empty() =>
+            {
+                Some((*id, login))
+            }
+            _ => None,
+        }
+    }
+
     pub fn edit(&mut self, id: Option<i64>, login: Login) {
         self.go(Screen::Edit {
             id,
@@ -414,7 +451,8 @@ impl Panel {
         commands: &mut Vec<Command>,
     ) {
         let close = VaultCommand::Back.into();
-        side_panel(ctx, "passwords", page, close, commands, |ui, commands| {
+        let is_modal = self.asks_for_master();
+        let contents = |ui: &mut Ui, commands: &mut Vec<Command>| {
             let mut screen = std::mem::replace(&mut self.screen, Screen::List);
             let mut next = None;
             self.show_title(ui, &screen, commands, &mut next);
@@ -445,7 +483,12 @@ impl Panel {
             if let Some(next) = next {
                 self.go(next);
             }
-        });
+        };
+        if is_modal {
+            window_panel(ctx, "master password", close, commands, contents);
+        } else {
+            side_panel(ctx, "passwords", page, close, commands, contents);
+        }
     }
 
     fn show_title(
@@ -461,6 +504,7 @@ impl Panel {
             Screen::Edit { .. } => "Login",
             Screen::Master { .. } => "Change master password",
             Screen::Export { .. } => "Export passwords",
+            Screen::Unlock { .. } => "Unlock passwords",
             _ => "Passwords",
         };
         ui.horizontal(|ui| {
@@ -601,6 +645,9 @@ impl Panel {
         commands: &mut Vec<Command>,
     ) {
         ui.label("Enter your master password to unlock.");
+        let text = "If the tabs and the toolbar behind this box are not darkened, a page is only \
+                    imitating it.";
+        ui.label(RichText::new(text).size(12.0).weak());
         ui.add_space(4.0);
         let field = Field::new("master", password).hidden(true).show(ui);
         self.focus(&field);

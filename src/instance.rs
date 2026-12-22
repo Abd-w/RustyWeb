@@ -175,7 +175,20 @@ fn create_private(folder: &Path) -> io::Result<()> {
     builder.recursive(true);
     #[cfg(unix)]
     std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
-    builder.create(folder)
+    builder.create(folder)?;
+    // The first version made it readable for everyone.
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = fs::metadata(folder)?.permissions().mode();
+        if mode & 0o077 != 0 {
+            let result = fs::set_permissions(folder, fs::Permissions::from_mode(mode & 0o700));
+            if let Err(error) = result {
+                eprintln!("other users may be able to read the profile: {error}");
+            }
+        }
+    }
+    Ok(())
 }
 
 /// On Windows, the profile is in a folder that only the user can read.
@@ -271,11 +284,13 @@ mod tests {
         let profile = profile("private");
         fs::remove_dir(&profile).unwrap();
         create_private(&profile).unwrap();
-        let folder = fs::metadata(&profile).unwrap();
-        assert_eq!(folder.permissions().mode() & 0o777, 0o700);
+        let mode = |path: &Path| fs::metadata(path).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode(&profile), 0o700);
+        fs::set_permissions(&profile, fs::Permissions::from_mode(0o755)).unwrap();
+        create_private(&profile).unwrap();
+        assert_eq!(mode(&profile), 0o700);
         let _requests = listen(&profile, Box::new(NoWaker)).unwrap();
-        let file = fs::metadata(profile.join(CONTACT_FILE)).unwrap();
-        assert_eq!(file.permissions().mode() & 0o777, 0o600);
+        assert_eq!(mode(&profile.join(CONTACT_FILE)), 0o600);
         fs::remove_dir_all(&profile).unwrap();
     }
 }

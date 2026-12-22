@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Masks</title>
+<!-- Every line has a masked box, and next to it how it should look, made without a mask. -->
+<style>
+  body { margin: 8px; font: 12px sans-serif; background: #fff; display: flex; flex-wrap: wrap; }
+  div { display: flex; align-items: center; width: 300px; height: 44px; }
+  b, i { display: block; box-sizing: border-box; width: 60px; height: 40px; margin-right: 12px;
+    flex: none; overflow: hidden; position: relative; }
+  b { background: #d02020; }
+  /* The expected ones. */
+  i { font-style: normal; }
+  span { font-size: 11px; }
+  :root {
+    --icon: url(icon.svg); --red: url(red.svg);
+    --data: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath d='M2 2h20v4H6v6h10v4H6v6H2z'/%3E%3Ccircle cx='19' cy='19' r='3' fill-opacity='.5'/%3E%3C/svg%3E");
+    --icon-base64: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNCIgaGVpZ2h0PSIyNCIgdmlld0JveD0iMCAwIDI0IDI0Ij48cGF0aCBkPSJNMiAyaDIwdjRINnY2aDEwdjRINnY2SDJ6Ii8+PGNpcmNsZSBjeD0iMTkiIGN5PSIxOSIgcj0iMyIgZmlsbC1vcGFjaXR5PSIuNSIvPjwvc3ZnPg==");
+  }
+</style>
+<div><b style="mask-image: var(--icon); mask-repeat: no-repeat"></b><i style="background: var(--red) no-repeat"></i><span>natural size</span></div>
+<div><b style="mask: var(--icon) center / contain no-repeat"></b><i style="background: var(--red) center / contain no-repeat"></i><span>contain, center</span></div>
+<div><b style="-webkit-mask: var(--icon) center / cover no-repeat"></b><i style="background: var(--red) center / cover no-repeat"></i><span>-webkit-, cover</span></div>
+<div><b style="mask: var(--icon) right 3px bottom 5px / 20px 30px no-repeat"></b><i style="background: var(--red) right 3px bottom 5px / 20px 30px no-repeat"></i><span>lengths, offsets</span></div>
+<div><b style="mask: var(--icon) no-repeat; mask-size: 100% 100%"></b><i style="background: var(--red) no-repeat; background-size: 100% 100%"></i><span>100% 100%</span></div>
+<div><b style="mask: var(--icon) -8px -6px no-repeat"></b><i style="background: var(--red) -8px -6px no-repeat"></i><span>partly outside</span></div>
+<div><b style="width: 14.4px; height: 14.4px; margin-right: 57.6px; mask: var(--icon); mask-size: 100%"></b><i style="width: 14.4px; height: 14.4px; margin-right: 57.6px; background: var(--red) 0 0 / 100% no-repeat"></i><span>14.4px, not no-repeat</span></div>
+<div><b style="mask: var(--data) 50% / 1.5em no-repeat"></b><i style="background: var(--red) 50% / 1.5em no-repeat"></i><span>data:</span></div>
+<div><b style="mask: var(--icon-base64) 50% / 30px no-repeat"></b><i style="background: var(--red) 50% / 30px no-repeat"></i><span>data:, base64</span></div>
+<div><b style="mask: url(icon.png) center / contain no-repeat"></b><i style="background: url(red.png) center / contain no-repeat"></i><span>PNG, contain</span></div>
+<div><b style="mask: url(icon.png) center / 16px no-repeat"></b><i style="background: url(red.png) center / 16px no-repeat"></i><span>PNG, smaller</span></div>
+<div><b style="background: currentColor; color: #d02020; mask: var(--icon) center / 32px no-repeat"></b><i style="background: var(--red) center / 32px no-repeat"></i><span>currentColor</span></div>
+<style>
+  .before { background: none; } .before::before { content: ""; position: absolute; inset: 4px;
+    background: #d02020; mask: var(--icon) center / contain no-repeat; }
+  .after { background: none; } .after::after { content: ""; display: inline-block; width: 24px; height: 24px;
+    background: #d02020; -webkit-mask-image: var(--icon); }
+</style>
+<div><b class="before"></b><i style="border: 4px solid #0000; background: var(--red) center / contain no-repeat content-box content-box"></i><span>::before</span></div>
+<div><b class="after"></b><i><img src="red.svg" style="vertical-align: baseline"></i><span>::after, inline-block</span></div>
+<div><b style="background: none; mask: var(--icon) center / 36px no-repeat"><u style="display: block; height: 100%; background: #d02020"></u></b><i style="background: var(--red) center / 36px no-repeat"></i><span>child content</span></div>
+<div><b style="background: none; mask: linear-gradient(#000 20px, #0000 20px)"><u style="display: block; position: absolute; top: 5px; left: 5px; width: 20px; height: 30px; background: #d02020"></u></b><i><u style="display: block; position: absolute; top: 5px; left: 5px; width: 20px; height: 15px; background: #d02020"></u></i><span>positioned child</span></div>
+<div><b style="mask: linear-gradient(#000, #0000)"></b><i style="background: linear-gradient(#d02020, #d0202000)"></i><span>fade down</span></div>
+<div><b style="mask: linear-gradient(to right, #0000, #000 25% 75%, #0000)"></b><i style="background: linear-gradient(to right, #d0202000, #d02020 25% 75%, #d0202000)"></i><span>fade both sides</span></div>
+<div><b style="mask: linear-gradient(120deg, #000 30%, #0003 70%)"></b><i style="background: linear-gradient(120deg, #d02020 30%, #d0202033 70%)"></i><span>120deg</span></div>
+<div><b style="mask: radial-gradient(circle at 30% 50%, #000 10px, #0000 20px)"></b><i style="background: radial-gradient(circle at 30% 50%, #d02020 10px, #d0202000 20px)"></i><span>radial</span></div>
+<div><b style="mask: conic-gradient(from 45deg, #000, #0000)"></b><i style="background: conic-gradient(from 45deg, #d02020, #d0202000)"></i><span>conic</span></div>
+<div><b style="mask: repeating-linear-gradient(90deg, #000 0 5px, #0000 5px 10px)"></b><i style="background: repeating-linear-gradient(90deg, #d02020 0 5px, #0000 5px 10px)"></i><span>repeating gradient</span></div>
+<div><b style="mask: var(--icon) 0 0 / 15px"></b><i style="background: var(--red) 0 0 / 15px"></i><span>repeat</span></div>
+<div><b style="mask: var(--icon) 0 center / 16px space no-repeat"></b><i style="background: var(--red) 0 center / 16px space no-repeat"></i><span>space no-repeat</span></div>
+<div><b style="mask: var(--icon) left / 20px no-repeat, var(--icon) right / 20px no-repeat"></b><i style="background: var(--red) left / 20px no-repeat, var(--red) right / 20px no-repeat"></i><span>two layers</span></div>
+<div><b style="mask: linear-gradient(#000 0 0) 10px 10px / 40px 20px no-repeat exclude, linear-gradient(#000 0 0)"></b><i style="border: 10px solid #d02020"></i><span>exclude</span></div>
+<div><b style="mask: linear-gradient(#fff, #000) luminance"></b><i style="background: linear-gradient(#d02020, #d0202000)"></i><span>luminance</span></div>
+<div><b style="padding: 8px; mask: linear-gradient(#000 0 0) content-box"></b><i style="padding: 8px; background: #d02020 content-box"></i><span>content-box</span></div>
+<div><b style="opacity: .5; mask: var(--icon) center / 32px no-repeat"></b><i style="opacity: .5; background: var(--red) center / 32px no-repeat"></i><span>opacity</span></div>
+<div><b style="transform: rotate(90deg) scale(.6); mask: var(--icon) center / contain no-repeat"></b><i style="transform: rotate(90deg) scale(.6); background: var(--red) center / contain no-repeat"></i><span>rotate(90deg)</span></div>
+<div><b style="transform: rotate(30deg) scale(.7); mask: var(--icon) center / contain no-repeat"></b><i style="transform: rotate(30deg) scale(.7); background: var(--red) center / contain no-repeat"></i><span>rotate(30deg)</span></div>
+<div><b style="mask: url(missing.svg) no-repeat"></b><i></i><span>missing image</span></div>
+<div><b style="mask: url(broken.svg) no-repeat"></b><i></i><span>broken image</span></div>
+<div><b style="mask-image: none"></b><i style="background: #d02020"></i><span>none</span></div>
+<div><b style="mask-image: url(#a-mask)"></b><i style="background: #d02020"></i><span>&lt;mask> (unsupported, ignored)</span></div>
+<div><b id="late"></b><i style="background: var(--red) center / contain no-repeat"></i><span>set by a script</span></div>
+<script>
+  onload = () => requestAnimationFrame(() => {
+    late.style.setProperty("mask", "var(--icon) center / contain no-repeat");
+  });
+</script>

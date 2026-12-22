@@ -18,6 +18,7 @@ use paint_api::{CrossProcessPaintApi, SerializableImageData};
 use pixels::{PixelFormat, RasterImage};
 use rustc_hash::FxHashMap;
 use servo_base::generic_channel::GenericSharedMemory;
+use servo_base::id::ScrollTreeNodeId;
 use servo_url::ServoUrl;
 use style::computed_values::mask_clip::single_value::T as Clip;
 use style::computed_values::mask_composite::single_value::T as Composite;
@@ -30,7 +31,7 @@ use url::Position;
 use webrender_api::units::{DeviceIntSize, LayoutPoint, LayoutRect, LayoutSize, LayoutVector2D};
 use webrender_api::{
     ClipChainId, ColorF, ExtendMode, FillRule, ImageDescriptor, ImageDescriptorFlags, ImageFormat,
-    ImageKey, ImageMask, SpatialId,
+    ImageKey, ImageMask,
 };
 
 use super::background::{LayerTiles, get_cyclic, layout_tiles};
@@ -61,8 +62,10 @@ pub(crate) struct MaskImageCache {
     display_list_count: u64,
 }
 
+#[derive(Clone, Copy)]
 struct CachedMaskImage {
     image_key: ImageKey,
+    size: PixelSize,
     last_used: u64,
 }
 
@@ -89,19 +92,54 @@ impl MaskImageCache {
         });
     }
 
-    /// Get the WebRender key of a mask image, painting it only if this wasn't done before.
+    /// Get a mask for `rect`, painting its image only if this wasn't done before.
+    ///
+    /// If `extend_edges` is set, the mask reaches a little further than `rect`. WebRender
+    /// smooths the edges of a rotated mask, but not in a way that hides what is next to them,
+    /// so they have to be outside of the area that is clipped to `rect`.
     fn get_or_paint(
         &mut self,
-        key: MaskImageCacheKey,
+        mut key: MaskImageCacheKey,
+        rect: LayoutRect,
+        extend_edges: bool,
         image_resolver: &ImageResolver,
         paint: impl FnOnce() -> Option<Coverage>,
-    ) -> Option<ImageKey> {
-        if let Some(image) = self.images.get_mut(&key) {
-            image.last_used = self.display_list_count;
-            return Some(image.image_key);
-        }
+    ) -> Option<ImageMask> {
+        key.push(extend_edges as u32);
+        let image = match self.images.get_mut(&key) {
+            Some(image) => {
+                image.last_used = self.display_list_count;
+                *image
+            },
+            None => {
+                let mut coverage = paint()?;
+                if extend_edges {
+                    coverage = coverage.extend_edges();
+                }
+                let image = self.add_image(image_resolver, coverage)?;
+                self.images.insert(key, image);
+                image
+            },
+        };
+        let rect = match extend_edges {
+            true => rect.inflate(
+                rect.width() / (image.size.width - 2) as f32,
+                rect.height() / (image.size.height - 2) as f32,
+            ),
+            false => rect,
+        };
+        Some(ImageMask {
+            image: image.image_key,
+            rect,
+        })
+    }
 
-        let coverage = paint()?;
+    /// Send a new image to WebRender.
+    fn add_image(
+        &self,
+        image_resolver: &ImageResolver,
+        coverage: Coverage,
+    ) -> Option<CachedMaskImage> {
         let image_key = image_resolver.image_cache.get_image_key()?;
         self.paint_api.add_image(
             image_key,
@@ -114,15 +152,11 @@ impl MaskImageCache {
             SerializableImageData::Raw(GenericSharedMemory::from_vec(coverage.bytes)),
             false, /* is_animated_image */
         );
-        let last_used = self.display_list_count;
-        self.images.insert(
-            key,
-            CachedMaskImage {
-                image_key,
-                last_used,
-            },
-        );
-        Some(image_key)
+        Some(CachedMaskImage {
+            image_key,
+            size: coverage.size,
+            last_used: self.display_list_count,
+        })
     }
 }
 
@@ -167,9 +201,10 @@ impl DisplayListBuilder<'_> {
     pub(super) fn add_clip_chain_for_mask(
         &mut self,
         fragment_builder: &BuilderForBoxFragment,
-        spatial_id: SpatialId,
+        scroll_tree_node_id: ScrollTreeNodeId,
         parent: Option<ClipChainId>,
     ) -> Option<ClipChainId> {
+        let spatial_id = self.spatial_id(scroll_tree_node_id);
         let style = fragment_builder.fragment.style();
         let node = fragment_builder.fragment.base.tag.map(|tag| tag.node);
         let images = &style.get_svg().mask_image.0;
@@ -184,7 +219,18 @@ impl DisplayListBuilder<'_> {
             return parent;
         }
 
-        let clips = match self.image_mask_for_layers(&layers) {
+        let is_rotated = {
+            let transform = self
+                .paint_info
+                .scroll_tree
+                .cumulative_node_to_root_transform(scroll_tree_node_id);
+            let transform = transform.to_transform();
+            let any = |values: [f32; 2]| values.iter().any(|value| value.abs() > 1e-5);
+            // Turning by 90 degrees keeps the edges straight.
+            any([transform.m14, transform.m24]) ||
+                (any([transform.m12, transform.m21]) && any([transform.m11, transform.m22]))
+        };
+        let clips = match self.image_mask_for_layers(&layers, is_rotated) {
             Some((image_mask, painting_area)) => {
                 let image_clip = self.wr().define_clip_image_mask(
                     spatial_id,
@@ -330,7 +376,11 @@ impl DisplayListBuilder<'_> {
 
     /// Get the image that masks the box and the area outside of which everything is
     /// hidden. Returns `None` if all of the box is hidden.
-    fn image_mask_for_layers(&mut self, layers: &[MaskLayer]) -> Option<(ImageMask, LayoutRect)> {
+    fn image_mask_for_layers(
+        &mut self,
+        layers: &[MaskLayer],
+        is_rotated: bool,
+    ) -> Option<(ImageMask, LayoutRect)> {
         if layers
             .iter()
             .all(|layer| matches!(layer.content, LayerContent::Nothing))
@@ -346,12 +396,14 @@ impl DisplayListBuilder<'_> {
             let mut key = Vec::new();
             layer.append_content_to_key(&mut key);
             key.extend([size.width as u32, size.height as u32]);
-            let image = self
-                .mask_image_cache
-                .get_or_paint(key, &self.image_resolver, || {
-                    Coverage::new(image, layer.luminance, size.to_usize().cast_unit())
-                })?;
-            return Some((ImageMask { image, rect }, layer.painting_area));
+            let mask = self.mask_image_cache.get_or_paint(
+                key,
+                rect,
+                is_rotated,
+                &self.image_resolver,
+                || Coverage::new(image, layer.luminance, size.to_usize().cast_unit()),
+            )?;
+            return Some((mask, layer.painting_area.intersection(&rect)?));
         }
 
         let area = layers
@@ -384,12 +436,14 @@ impl DisplayListBuilder<'_> {
             layer.append_content_to_key(&mut key);
             layer.append_geometry_to_key(&area, &mut key);
         }
-        let image = self
-            .mask_image_cache
-            .get_or_paint(key, &self.image_resolver, || {
-                Some(paint_layers(layers, &area, size, scale))
-            })?;
-        Some((ImageMask { image, rect: area }, area))
+        let mask = self.mask_image_cache.get_or_paint(
+            key,
+            area,
+            is_rotated,
+            &self.image_resolver,
+            || Some(paint_layers(layers, &area, size, scale)),
+        )?;
+        Some((mask, area))
     }
 }
 
@@ -789,6 +843,20 @@ impl Coverage {
             size: target,
             bytes,
         }
+    }
+
+    /// Repeat the pixels at the edges once more on every side.
+    fn extend_edges(self) -> Self {
+        let size = self.size + PixelSize::new(2, 2);
+        let mut bytes = Vec::with_capacity(size.area());
+        for y in 0..size.height {
+            let row = y.saturating_sub(1).min(self.size.height - 1) * self.size.width;
+            let row = &self.bytes[row..row + self.size.width];
+            bytes.push(row[0]);
+            bytes.extend_from_slice(row);
+            bytes.push(row[row.len() - 1]);
+        }
+        Self { size, bytes }
     }
 
     /// Get the coverage at a position between 0 and 1 in both directions.

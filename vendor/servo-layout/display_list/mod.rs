@@ -579,7 +579,7 @@ impl DisplayListBuilder<'_> {
                     &fragment.with_style(),
                     stacking_context.containing_block_origin,
                 ),
-                spatial_id,
+                stacking_context.scroll_tree_node_id,
                 clip_chain_id,
             );
         }

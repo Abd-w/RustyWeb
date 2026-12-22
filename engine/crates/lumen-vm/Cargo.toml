@@ -1,0 +1,38 @@
+# lumen-vm: the language-neutral VM core every Lumen language runs on (JS, Python, Luau):
+# the object heap and its collector, value layout and packing, strings, containers, and the
+# execution machinery (frames, handlers, coroutines, tiering, the JIT frame contract).
+# See docs/lumen-vm.md.
+[package]
+name = "lumen-vm"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[features]
+# Browser embeds can opt into the shared WebAssembly JIT host.
+wasm-host = ["dep:wasm-bindgen", "dep:js-sys"]
+# Exact slab-chunk counters in `lumen_common::fastalloc` (the engine's memory report).
+mem-stats = ["lumen-common/mem-stats"]
+
+[dependencies]
+wasm-bindgen = { version = "0.2.127", optional = true }
+js-sys = { version = "0.3", optional = true }
+lumen-common = { path = "../lumen-common" }
+# Page size and page release for the object slab.
+lumen-os = { path = "../lumen-os" }
+# `Instant` that works on wasm32-unknown-unknown (std's panics there); std's own elsewhere.
+web-time = "1"
+# The JIT: IR, optimizer and backends the shared front end (`bytecode::jit`) compiles to.
+lumen-codegen = { path = "../lumen-codegen" }
+
+[[bench]]
+name = "bytecode"
+harness = false

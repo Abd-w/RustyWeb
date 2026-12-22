@@ -1,0 +1,69 @@
+# RustyWeb's JavaScript engine, forked from Lumen. See README.md. It is a workspace of its own, so the
+# browser's build doesn't compile it yet.
+[workspace]
+resolver = "2"
+members = [
+    "crates/lumen-bind",
+    "crates/lumen-bind/macros",
+    "crates/lumen-codegen",
+    "crates/lumen-common",
+    "crates/lumen-difftest",
+    "crates/lumen-js",
+    "crates/lumen-os",
+    "crates/lumen-vm",
+    "crates/test262-runner",
+]
+
+[workspace.package]
+version = "0.1.3"
+edition = "2021"
+license = "MIT"
+rust-version = "1.88"
+
+[workspace.lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(lumen_op_stats)'] }
+
+# Lints shared by every crate (each crate opts in with `[lints] workspace = true`). The allowed ones
+# fight the nature of an engine: deeply nested callback / `dyn Fn` types, pipeline functions that
+# legitimately take many parameters, constructors of script objects that return a handle, errors and
+# bytecode enums sized by their largest case, and constants copied digit by digit from a
+# specification. Everything else is an error in CI (`cargo clippy -- -D warnings`).
+[workspace.lints.clippy]
+new_ret_no_self = "allow"
+result_large_err = "allow"
+result_unit_err = "allow"
+large_enum_variant = "allow"
+module_inception = "allow"
+excessive_precision = "allow"
+type_complexity = "allow"
+too_many_arguments = "allow"
+doc_lazy_continuation = "allow"
+needless_range_loop = "allow"
+
+# Optimize the release build of the engine; debug stays fast to compile.
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+
+# Fast-building optimized profile for day-to-day work and agents: `--profile fast`. Same
+# opt-level as release, but no LTO and parallel codegen, so a change to `lumen` rebuilds in a
+# fraction of the time. Binaries are a little slower than `release`; use `release` for final
+# benchmark numbers and A/B both sides with the same profile.
+[profile.fast]
+inherits = "release"
+lto = false
+codegen-units = 64
+incremental = true
+
+
+# CI tests: optimized like `fast` so deep-recursion tests fit the stack, but keep debug assertions
+# and overflow checks.
+[profile.ci]
+inherits = "fast"
+debug-assertions = true
+overflow-checks = true
+# Workaround: rustc 1.100.1's LLVM segfaults in InjectTLIMappings during thin-local LTO of the
+# lumen-cli binary on Linux; plain per-codegen-unit optimization builds it.
+lto = "off"

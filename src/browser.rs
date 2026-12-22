@@ -41,7 +41,7 @@ use crate::clipboard::PageClipboard;
 use crate::command::{self, Command, Zoom};
 use crate::cookies::CookieKeeper;
 use crate::downloads::{Downloads, Source, State, Traveller, Verdict};
-use crate::events::{PageEvent, PageEvents};
+use crate::events::{History, PageEvent, PageEvents};
 use crate::fetch::{Network, Place, Update};
 use crate::files::FileDialogs;
 use crate::memory::Tidy;
@@ -70,6 +70,8 @@ const ICON: &[u8] = include_bytes!("../assets/icon.png");
 const PAGE_SCRIPT: &str = include_str!("downloads.js");
 /// Shows on the page which file the user has chosen.
 const FILE_SCRIPT: &str = include_str!("uploads.js");
+/// Makes a page of its own for a video or sound that is opened by its address.
+const MEDIA_SCRIPT: &str = include_str!("media_page.js");
 const HOME_PAGE: &str = include_str!("home.html");
 /// Explains the errors that Servo shows instead of a page. These are the titles that it uses.
 const ERROR_PAGE: &str = include_str!("error_page.js");
@@ -119,12 +121,12 @@ const CAN_SLEEP: &str = r"(() => {
     return true;
 })()";
 
-/// Gives the address of a page where Servo shows its own text instead of a file that it does not
-/// know. It also has nothing to play sound and video with, and shows tables as text without lines.
+/// Gives the type and the address of a page that may be a file which the browser cannot show. Servo
+/// then shows its own text instead, tables as text without lines, and a player for all video.
 const CANNOT_SHOW: &str = r"
     /^(audio|video)\/|^text\/csv$/.test(document.contentType)
         || /^Unknown content type \(\S*\)\.$/.test(document.body?.textContent)
-        ? location.href : null
+        ? `${document.contentType} ${location.href}` : null
 ";
 
 // The fields are dropped in this order: pages must go before Servo, and the window must outlive the
@@ -297,7 +299,12 @@ impl Browser {
         let style_url = Url::parse("about:blank").expect("the URL is valid");
         let style = UserStyleSheet::new(PAGE_STYLE.to_owned(), style_url);
         user_content.add_stylesheet(Rc::new(style));
-        for script in [autofill::MARK_SCRIPT, PAGE_SCRIPT, FILE_SCRIPT] {
+        for script in [
+            autofill::MARK_SCRIPT,
+            PAGE_SCRIPT,
+            FILE_SCRIPT,
+            MEDIA_SCRIPT,
+        ] {
             user_content.add_script(Rc::new(UserScript::new(script.to_owned(), None)));
         }
 
@@ -595,7 +602,7 @@ impl Browser {
         let page = tab.page.take();
         if let Some(page) = &page {
             let next = url.as_ref().unwrap_or(&self.home_url);
-            tab.keep_history(self.events.history(page.id()), Some(next));
+            tab.keep_history(self.events.take_history(page.id()), Some(next));
         }
         tab.url = None;
         tab.title.clear();
@@ -722,14 +729,16 @@ impl Browser {
                 if self.page().can_go_back() {
                     self.stop_waiting();
                     self.page().go_back(1);
-                } else if let Some(url) = self.tabs.active_mut().earlier.pop() {
-                    self.go_to_earlier(url);
+                } else {
+                    self.go_to_forgotten(Tab::step_back);
                 }
             }
             Command::Forward => {
                 if self.page().can_go_forward() {
                     self.stop_waiting();
                     self.page().go_forward(1);
+                } else {
+                    self.go_to_forgotten(Tab::step_forward);
                 }
             }
             Command::Reload => {
@@ -933,10 +942,15 @@ impl Browser {
         }
     }
 
-    /// Goes back to a page that Servo has forgotten, see [`Tab::earlier`].
-    fn go_to_earlier(&mut self, url: Url) {
-        let earlier = std::mem::take(&mut self.tabs.active_mut().earlier);
-        let id = self.tabs.active().id;
+    /// Goes to a page that Servo has forgotten, see [`Tab::earlier`]. `step` says which one.
+    fn go_to_forgotten(&mut self, step: fn(&mut Tab, History) -> Option<Url>) {
+        let history = self.events.take_history(self.page().id());
+        let tab = self.tabs.active_mut();
+        let Some(url) = step(tab, history) else {
+            return;
+        };
+        let id = tab.id;
+        let earlier = std::mem::take(&mut tab.earlier);
         self.restart_tab(id, Some(url).filter(|url| !self.is_home(url)));
         self.tabs.active_mut().earlier = earlier;
     }
@@ -963,6 +977,7 @@ impl Browser {
         if tab.is_under_way() {
             let id = tab.id;
             self.restart_tab(id, requested);
+            self.tabs.active_mut().later.clear();
             return;
         }
         tab.requested = requested;
@@ -1474,6 +1489,7 @@ impl Browser {
                 }
             }
             PageEvent::Started => tab.awaited = None,
+            PageEvent::WentOn => tab.later.clear(),
             PageEvent::Navigated => self.navigated(&page),
             PageEvent::Favicon => {
                 tab.favicon = page.favicon().map(|icon| {
@@ -1496,8 +1512,8 @@ impl Browser {
             }
             PageEvent::CanSleep(can_sleep) => {
                 if can_sleep && !is_active && !tab.playing {
-                    let history = self.events.history(page.id());
-                    let next = history.last().cloned();
+                    let history = self.events.take_history(page.id());
+                    let next = history.pages.get(history.current).cloned();
                     tab.keep_history(history, next.as_ref());
                     tab.page = None;
                     tab.loading = false;
@@ -1614,8 +1630,10 @@ impl Browser {
                 let page = page.clone();
                 page.clone()
                     .evaluate_javascript(CANNOT_SHOW, move |result| {
-                        if let Ok(JSValue::String(url)) = result
-                            && let Ok(url) = Url::parse(&url)
+                        if let Ok(JSValue::String(file)) = result
+                            && let Some((content_type, url)) = file.split_once(' ')
+                            && !file_names::is_playable(content_type)
+                            && let Ok(url) = Url::parse(url)
                         {
                             events.push(page, PageEvent::CannotShow(url));
                         }
@@ -2284,7 +2302,7 @@ impl Browser {
         let state = PageState {
             address: tab.address(),
             can_go_back: page.can_go_back() || !tab.earlier.is_empty(),
-            can_go_forward: page.can_go_forward(),
+            can_go_forward: page.can_go_forward() || !tab.later.is_empty(),
             bookmarked: tab.url.as_ref().map(|url| {
                 self.bookmarks
                     .iter()

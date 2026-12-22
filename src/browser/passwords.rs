@@ -29,6 +29,9 @@ const CLEAR_CLIPBOARD_AFTER: Duration = Duration::from_secs(30);
 /// This many wrong master passwords cost no time. Then each one doubles the delay.
 const FREE_TRIES: u32 = 3;
 const LONGEST_DELAY: Duration = Duration::from_secs(60);
+/// Holds how many wrong master passwords came one after the other, so that a new start of the browser
+/// does not help to guess faster.
+const TRIES_FILE: &str = "vault.tries";
 const LARGEST_IMPORT: u64 = 20 * 1024 * 1024;
 /// A click on the button this soon after the website changed was meant for the one before.
 const SETTLE_TIME: Duration = Duration::from_millis(500);
@@ -121,13 +124,14 @@ pub struct Passwords {
 impl Passwords {
     pub fn new(profile: &Path) -> Self {
         let path = Vault::path(profile);
-        Self {
+        let tries = std::fs::read_to_string(profile.join(TRIES_FILE)).ok();
+        let mut passwords = Self {
             exists: path.exists(),
             path,
             vault: None,
             panel: None,
             job: 0,
-            wrong_tries: 0,
+            wrong_tries: tries.and_then(|tries| tries.parse().ok()).unwrap_or(0),
             try_at: None,
             next: None,
             draft: None,
@@ -143,7 +147,9 @@ impl Passwords {
             matches_for: None,
             site: None,
             open_matches: false,
-        }
+        };
+        passwords.wait();
+        passwords
     }
 
     pub fn is_unlocked(&self) -> bool {
@@ -314,14 +320,30 @@ impl Passwords {
     /// The master password goes to another thread, which takes a while to try it.
     fn count_try(&mut self) {
         self.wrong_tries = self.wrong_tries.saturating_add(1);
-        self.try_at = self.delay().map(|delay| Instant::now() + delay);
+        self.save_tries();
+        self.wait();
     }
 
     fn try_is_over(&mut self, is_right: bool) {
         if is_right {
             self.wrong_tries = 0;
+            self.save_tries();
         }
+        self.wait();
+    }
+
+    fn wait(&mut self) {
         self.try_at = self.delay().map(|delay| Instant::now() + delay);
+    }
+
+    fn save_tries(&self) {
+        let file = self.path.with_file_name(TRIES_FILE);
+        // Without the file, only the next start does not know.
+        let _ = if self.wrong_tries == 0 {
+            std::fs::remove_file(file)
+        } else {
+            std::fs::write(file, self.wrong_tries.to_string())
+        };
     }
 
     fn delay(&self) -> Option<Duration> {
@@ -775,8 +797,7 @@ impl Browser {
                 let _ = std::fs::rename(journal(&passwords.path), journal(&old));
                 passwords.draft = None;
                 passwords.exists = false;
-                passwords.wrong_tries = 0;
-                passwords.try_at = None;
+                passwords.try_is_over(true);
                 passwords.never.clear();
                 passwords.asking.clear();
                 self.open_passwords();
@@ -1366,6 +1387,22 @@ mod tests {
         assert!(passwords.try_at.is_some());
         passwords.try_is_over(true);
         assert_eq!((passwords.wrong_tries, passwords.try_at), (0, None));
+    }
+
+    #[test]
+    fn wrong_tries_count_after_a_new_start() {
+        let folder = std::env::temp_dir().join(format!("rustyweb-tries-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let mut passwords = Passwords::new(&folder);
+        for _ in 0..FREE_TRIES {
+            passwords.count_try();
+        }
+        let mut passwords = Passwords::new(&folder);
+        assert_eq!(passwords.wrong_tries, FREE_TRIES);
+        assert!(passwords.try_at.is_some_and(|time| time > Instant::now()));
+        passwords.try_is_over(true);
+        assert!(Passwords::new(&folder).try_at.is_none());
+        std::fs::remove_dir_all(folder).unwrap();
     }
 
     #[test]

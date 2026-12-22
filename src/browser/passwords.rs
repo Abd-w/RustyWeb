@@ -271,7 +271,7 @@ impl Passwords {
         if let Some(panel) = &mut self.panel {
             panel.show(ctx, rect, self.vault.as_ref(), commands);
             // Typing in the panel is use too.
-            if ctx.input(|input| !input.keys_down.is_empty() || input.pointer.any_pressed()) {
+            if ctx.input(is_used) {
                 self.used = (Instant::now(), SystemTime::now());
             }
         }
@@ -1157,6 +1157,26 @@ impl Browser {
     }
 }
 
+/// Whether the user did something since the last frame. Not from the keys that are down: a `:` whose
+/// Shift key comes up first ends as a `;`, and egui would take the `:` to be down forever.
+fn is_used(input: &egui::InputState) -> bool {
+    use egui::Event;
+    let mut events = input.events.iter();
+    events.any(|event| {
+        matches!(
+            event,
+            Event::Key { pressed: true, .. }
+                | Event::Text(_)
+                | Event::Paste(_)
+                | Event::Copy
+                | Event::Cut
+                | Event::Ime(_)
+                | Event::PointerButton { .. }
+                | Event::MouseWheel { .. }
+        )
+    })
+}
+
 /// Asks for a file and reads the logins in it.
 fn read_import(dialog: rfd::FileDialog) -> Result<Option<(Import, PathBuf)>, String> {
     let Some(path) = dialog.pick_file() else {
@@ -1423,6 +1443,34 @@ mod tests {
         assert!(write_private(&taken, b"secret").is_err());
         assert_eq!(std::fs::read_dir(&folder).unwrap().count(), 3);
         std::fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn only_new_input_keeps_the_vault_open() {
+        use egui::{Event, Key, Modifiers};
+        let ctx = egui::Context::default();
+        let after = |events: Vec<Event>| {
+            let input = egui::RawInput {
+                events,
+                ..egui::RawInput::default()
+            };
+            ctx.begin_pass(input);
+            let is_used = ctx.input(is_used);
+            let _ = ctx.end_pass();
+            is_used
+        };
+        let key = |key, pressed| Event::Key {
+            key,
+            physical_key: None,
+            pressed,
+            repeat: false,
+            modifiers: Modifiers::NONE,
+        };
+        assert!(after(vec![key(Key::Colon, true)]));
+        assert!(!after(vec![key(Key::Semicolon, false)]));
+        assert!(ctx.input(|input| input.key_down(Key::Colon)));
+        assert!(!after(vec![]));
+        assert!(after(vec![Event::Text("a".to_owned())]));
     }
 
     #[test]

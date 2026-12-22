@@ -3024,15 +3024,26 @@ impl Window {
     /// If parsing has taken a long time and reflows are still waiting for the `load` event,
     /// start allowing them. See <https://github.com/servo/servo/pull/6028>.
     pub(crate) fn reflow_if_reflow_timer_expired(&self, cx: &mut JSContext) {
-        // Only trigger a long parsing time reflow if we are in the first parse of `<body>`
-        // and it started more than `INITIAL_REFLOW_DELAY` ago.
-        if !matches!(
-            self.layout_blocker.get(),
-            LayoutBlocker::Parsing(instant) if instant + INITIAL_REFLOW_DELAY < Instant::now()
-        ) {
-            return;
+        if self.reflow_timer_expired() {
+            self.allow_layout_if_necessary(cx, PerformReflow::Yes);
         }
-        self.allow_layout_if_necessary(cx, PerformReflow::Yes);
+    }
+
+    /// The same for when the parser waits for a script or for more of the document. The next
+    /// rendering update does the reflow.
+    pub(crate) fn allow_layout_if_reflow_timer_expired(&self) {
+        if self.reflow_timer_expired() {
+            self.layout_blocker.set(LayoutBlocker::NotBlocked);
+        }
+    }
+
+    /// Whether we are in the first parse of `<body>` and it started more than
+    /// `INITIAL_REFLOW_DELAY` ago.
+    fn reflow_timer_expired(&self) -> bool {
+        matches!(
+            self.layout_blocker.get(),
+            LayoutBlocker::Parsing(instant) if instant.elapsed() >= INITIAL_REFLOW_DELAY
+        )
     }
 
     /// Block layout for this `Window` until parsing is done. If parsing takes a long time,
@@ -3047,6 +3058,7 @@ impl Window {
 
         self.layout_blocker
             .set(LayoutBlocker::Parsing(Instant::now()));
+        ScriptThread::wake_up_after(INITIAL_REFLOW_DELAY);
     }
 
     /// Inform the [`Window`] that layout is allowed either because `load` has happened

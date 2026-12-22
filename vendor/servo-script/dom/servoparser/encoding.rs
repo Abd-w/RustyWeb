@@ -73,6 +73,13 @@ impl DetectingState {
         self.determine_the_character_encoding(document, can_wait_longer, is_at_end_of_file)
     }
 
+    /// How long the decoder still holds back the bytes that it has, or `None` if there are none.
+    fn remaining_time_to_buffer(&self) -> Option<Duration> {
+        (!self.buffered_bytes.is_empty()).then(|| {
+            Self::MAX_TIME_TO_BUFFER.saturating_sub(self.start_timestamp.elapsed())
+        })
+    }
+
     /// <https://html.spec.whatwg.org/multipage/#determining-the-character-encoding>
     fn determine_the_character_encoding(
         &mut self,
@@ -99,7 +106,15 @@ impl DetectingState {
 
         // Step 3. The user agent may wait for more bytes of the resource to be available, either in this
         // step or at any later step in this algorithm.
-        if potentially_wait_for_more_data && self.buffered_bytes.len() < Self::BUFFER_THRESHOLD {
+        //
+        // More bytes cannot change the answer when the transport layer gave one (see step 4) and
+        // there is no byte order mark, so there is nothing to wait for then.
+        let encoding_is_known =
+            self.attempted_bom_sniffing && self.encoding_hint_from_content_type.is_some();
+        if potentially_wait_for_more_data &&
+            !encoding_is_known &&
+            self.buffered_bytes.len() < Self::BUFFER_THRESHOLD
+        {
             return None;
         }
 
@@ -265,6 +280,14 @@ impl NetworkDecoderState {
                 .take()
                 .map(|decoder| decoder.finish())
                 .unwrap_or_default(),
+        }
+    }
+
+    /// How long the decoder still holds back the bytes that it has, or `None` if there are none.
+    pub(super) fn remaining_time_to_buffer(&self) -> Option<Duration> {
+        match self {
+            Self::Detecting(encoding_detector) => encoding_detector.remaining_time_to_buffer(),
+            Self::Decoding(_) => None,
         }
     }
 

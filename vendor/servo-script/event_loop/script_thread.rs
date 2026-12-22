@@ -605,6 +605,16 @@ impl ScriptThread {
         self.timer_scheduler.borrow_mut().schedule_timer(request)
     }
 
+    /// Run the event loop again after `delay`, even if no message arrives until then.
+    pub(crate) fn wake_up_after(delay: Duration) {
+        with_script_thread(|script_thread| {
+            script_thread.schedule_timer(TimerEventRequest {
+                callback: Box::new(|| {}),
+                duration: delay,
+            });
+        })
+    }
+
     /// Cancel a the [`TimerEventRequest`] for the given [`TimerId`] on this
     /// [`ScriptThread`]'s [`TimerScheduler`].
     pub(crate) fn cancel_timer(&self, timer_id: TimerId) {
@@ -1381,6 +1391,17 @@ impl ScriptThread {
         }
     }
 
+    /// Let documents that arrive slowly show what they have so far. They cannot do this on their
+    /// own, because nothing happens in them until more of them arrives.
+    fn stop_holding_back_slow_documents(&self, cx: &mut JSContext) {
+        for (_, context) in self.incomplete_parser_contexts.0.borrow_mut().iter_mut() {
+            context.parse_bytes_held_for_too_long(cx);
+        }
+        for (_, document) in self.documents.borrow().iter() {
+            document.window().allow_layout_if_reflow_timer_expired();
+        }
+    }
+
     /// Handle incoming messages from other tasks and the task queue.
     fn handle_messages(&self, cx: &mut JSContext) -> ControlFlow<()> {
         // Prioritize rendering tasks and others, and gather all other events as `sequential`.
@@ -1460,6 +1481,8 @@ impl ScriptThread {
                 .upcast::<GlobalScope>()
                 .perform_a_dom_garbage_collection_checkpoint();
         }
+
+        self.stop_holding_back_slow_documents(cx);
 
         let built_any_display_lists =
             self.needs_rendering_update.load(Ordering::Relaxed) && self.update_the_rendering(cx);

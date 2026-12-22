@@ -1,12 +1,12 @@
-# Tests the JavaScript engine in engine/, on Linux only for now.
+# Tests the JavaScript engine in engine/ and its connection to Servo in js-layer/, on Linux only for now.
 name: JavaScript engine
 
 on:
   pull_request:
-    paths: ["engine/**", ".github/workflows/engine.yml", "rust-toolchain.toml"]
+    paths: ["engine/**", "js-layer/**", ".github/workflows/engine.yml", "rust-toolchain.toml"]
   push:
     branches: [main]
-    paths: ["engine/**", ".github/workflows/engine.yml", "rust-toolchain.toml"]
+    paths: ["engine/**", "js-layer/**", ".github/workflows/engine.yml", "rust-toolchain.toml"]
 
 permissions:
   contents: read
@@ -44,3 +44,14 @@ jobs:
         run: |
           TEST262="$RUNNER_TEMP/test262" T262_KNOWN_FAILURES=test262-known-failures.txt \
             cargo run --locked --release -p test262-runner -- language built-ins annexB intl402 staging
+
+  js-layer:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: js-layer
+    steps:
+      - uses: actions/checkout@v7
+      - name: The tests of the connection to Servo
+        run: cargo test --locked --no-fail-fast

@@ -128,6 +128,9 @@ struct JsCollect<'a> {
     /// intrinsic caches, WindowProxies, realms) can produce edges for. Marking runs no author
     /// code, so the set built before it starts stays complete.
     anchors: FastSet<usize>,
+    /// The embedder's part of the collection, taken out of the interpreter while it runs.
+    #[cfg(feature = "embed")]
+    host_heap: Option<Box<dyn crate::embed_heap::HostHeap>>,
     /// Live WeakMap / WeakSet objects, traced as ephemerons.
     weak_live: Vec<usize>,
     /// Collectable VM / host realms exist.
@@ -231,6 +234,14 @@ impl CollectHost<Object> for JsCollect<'_> {
                 });
             }
         });
+        #[cfg(feature = "embed")]
+        if let Some(heap) = &mut self.host_heap {
+            heap.references(&mut |value| {
+                if let Value::Obj(object) = value {
+                    c.edge(object);
+                }
+            });
+        }
         let interp = &mut *self.interp;
         // A typed array's buffer object is one of its edges (traced when the view is marked).
         for buffer in interp.ta_buffer.values() {
@@ -348,11 +359,27 @@ impl CollectHost<Object> for JsCollect<'_> {
             self.gc_dump_roots();
         }
         self.counts = ScopeCounts::default();
+        #[cfg(feature = "embed")]
+        if let Some(heap) = &mut self.host_heap {
+            heap.roots(&mut |value| {
+                if let Value::Obj(object) = value {
+                    m.mark(object);
+                }
+            });
+        }
         let _ = m;
     }
 
     fn trace_node(&mut self, o: &Gc, m: &mut Marker<Object>) {
         let ptr = Gc::as_ptr(o) as usize;
+        #[cfg(feature = "embed")]
+        if let Some(heap) = &mut self.host_heap {
+            heap.trace(ptr, &mut |value| {
+                if let Value::Obj(object) = value {
+                    m.mark(object);
+                }
+            });
+        }
         let scopes_from = self.scopes.len();
         let interp = &*self.interp;
         if let Some(realm) = self.realm_function_prototypes.get(&ptr).and_then(|key| interp.realms.get(key)) {
@@ -543,8 +570,12 @@ impl CollectHost<Object> for JsCollect<'_> {
     }
 
     fn evict(&mut self, o: &Gc) {
-        let interp = &mut *self.interp;
         let ptr = Gc::as_ptr(o) as usize;
+        #[cfg(feature = "embed")]
+        if let Some(heap) = &mut self.host_heap {
+            heap.free(ptr);
+        }
+        let interp = &mut *self.interp;
         #[cfg(feature = "embed")]
         crate::embed_convert::sweep_host_identity_owner_pin(interp, ptr);
         // Most tables are empty in most programs: skip them without hashing.
@@ -754,6 +785,14 @@ impl Interp {
     }
 
     fn gc_collect_cycles(&mut self) {
+        #[cfg(feature = "embed")]
+        if self.host_heap.is_some() && self.is_off_driver() {
+            let _ = self.on_driver(|engine| {
+                engine.gc_collect_cycles();
+                Ok(Value::Undefined)
+            });
+            return;
+        }
         let _phase = crate::cpuprof::phase(crate::cpuprof::Phase::Gc);
         #[cfg(feature = "embed")]
         crate::embed_convert::retain_host_identities(self);
@@ -774,6 +813,8 @@ impl Interp {
             scopes: Vec::new(),
             realm_function_prototypes: FastMap::default(),
             anchors: FastSet::default(),
+            #[cfg(feature = "embed")]
+            host_heap: None,
             weak_live: Vec::new(),
             vm_realms: false,
             retain_min: std::env::var("LUMEN_GC_RETAIN").ok().and_then(|v| v.parse::<usize>().ok()),
@@ -783,7 +824,16 @@ impl Interp {
             dead_realms: Vec::new(),
             dead_maps: Vec::new(),
         };
+        #[cfg(feature = "embed")]
+        {
+            host.host_heap = host.interp.host_heap.take();
+        }
         value::with_gc_heap(|heap| lumen_vm::collect::collect(heap, &mut host));
+        #[cfg(feature = "embed")]
+        if let Some(mut heap) = host.host_heap.take() {
+            heap.done();
+            host.interp.host_heap = Some(heap);
+        }
     }
 
     /// Pointer-keyed side tables keep their peak capacity after a burst of short-lived buffers

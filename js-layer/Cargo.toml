@@ -1,0 +1,8 @@
+# The layer between Servo and RustyWeb's JavaScript engine. A workspace of its own: the browser's
+# everyday build does not use it yet.
+[workspace]
+resolver = "2"
+members = ["mozjs_sys", "tests"]
+
+[patch.crates-io]
+mozjs_sys = { path = "mozjs_sys" }

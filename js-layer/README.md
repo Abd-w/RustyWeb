@@ -1,0 +1,63 @@
+# The layer between Servo and RustyWeb's JavaScript engine
+
+Servo talks to SpiderMonkey through two crates: `mozjs`, which is Rust, and `mozjs_sys`, which declares and links the C++
+functions. This workspace has a `mozjs_sys` of our own that links no C++. It provides the same functions on the engine in
+[`../engine`](../engine), so Servo and `mozjs` can stay as they are.
+
+It is not finished, and the browser does not use it yet. Scripts and modules run, with promises, binary data, structured
+clone and garbage collection. Proxies, window objects and lazily defined classes are missing.
+
+## How it works
+
+- `mozjs_sys/src/generated/` holds the declarations that bindgen made from SpiderMonkey's headers, from
+  [version 153.8.0-0](https://github.com/servo/mozjs/releases/tag/mozjs-sys-v153.8.0-0) of the original crate. The public
+  modules (`glue`, `jsgc`, `jsid`, `jsval`, `trace`) and `jsimpls` are copies from it too, under the MPL 2.0 in
+  [LICENSE](mozjs_sys/LICENSE).
+- `mozjs_sys/src/api/` holds our functions, as `pub unsafe fn` with the name they are declared by.
+- `mozjs_sys/build.rs` connects the two, using the declared types, so a function whose types differ does not compile. A
+  function without an implementation stops the program and says which one it is.
+
+Of about 1,350 declared names, Servo 0.9.0 and `mozjs` use at most 476.
+
+## Objects and memory
+
+Servo keeps engine objects as plain pointers, compares them by address and reads an object's class through its first word.
+The engine counts references instead. So each object or string that Servo sees gets a cell (`src/cells.rs`), which holds
+the engine's reference and what Servo stores on the object. `*mut JSObject` points to the cell.
+
+A collection (`src/heap.rs`) starts from Servo's roots: its stack root lists, and the tracers it registers. It follows the
+trace hooks of Servo's classes, and frees the cells that neither side can reach. The engine starts one when it made many
+objects, and asks the layer which of its objects Servo still knows. A `Value` that Rust code holds on its stack is a root by
+itself. While one of Servo's functions runs, what it got as arguments is rooted (`frames` in `src/context.rs`).
+
+## Scripts, modules and tasks
+
+- Every compiled text has a `ScriptData` (`src/api/scripts.rs`): Servo's private value, the realm and the module. The
+  engine keeps it with the source, so each function leads back to it, also code that `eval` makes. This is how `import()`
+  and "who called this" find their script.
+- Servo fetches modules and says when one arrived. `src/api/modules.rs` finds what is still missing, and has the engine
+  link and run the graph.
+- A text can be parsed on another thread. That gives a stencil, the engine's compact form of the program, which the main
+  thread turns into a script.
+- The engine keeps its promise jobs, and Servo takes them out one by one between its own tasks (`src/api/promises.rs`).
+- Some generators and async functions run on threads of their own in the engine. Servo's functions are always called on the
+  thread that the context belongs to.
+- Another thread can ask for an interrupt. Servo's function then decides whether the script goes on. A script that has to
+  stop cannot catch that.
+
+## Test it
+
+```sh
+cargo test
+```
+
+Most of `tests/tests/` is the test suite of `mozjs` 0.28.0. `collection`, `modules`, `promises`, `scripts` and
+`structured_clone` are our own, and drive the layer the way Servo does.
+
+## Known gaps
+
+- An error that is thrown outside of a call (`null.x`) reports the place of the last call, or line 0.
+- The place that `import` hands to Servo is always 1:1.
+- Weak maps keep their entries for as long as the map lives.
+- Structured clone cannot share memory between threads, and copies iterators and generators as plain objects.
+- There is no WebAssembly.

@@ -5368,6 +5368,7 @@ impl Interp {
     /// Drop the Rust values of class instances whose JS objects died. Runs automatically as
     /// instances are created; call it to reclaim promptly (e.g. after `gc`). Returns the count.
     pub fn sweep_host_objects(&mut self) -> usize {
+        self.drop_dead_sources();
         if !self.host_state.has::<HostObjects>() {
             return 0;
         }

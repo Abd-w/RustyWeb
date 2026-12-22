@@ -921,6 +921,9 @@ pub struct Interp {
     pub(crate) tier: crate::bytecode::Tier,
     /// Calls before an eligible function tier-ups to bytecode (env `LUMEN_TIER_THRESHOLD`).
     pub(crate) tier_threshold: u32,
+    /// Compile generators and async functions at their first call: the tree-walker runs them on
+    /// threads of their own (see [`crate::coroutine`]).
+    pub(crate) eager_coroutines: bool,
     /// Recycled (slots, operand stack) buffers for bytecode-VM activations, so a hot call tree
     /// doesn't allocate two `Vec`s per call (see `bytecode::run`).
     pub(crate) vm_pool: lumen_vm::exec::FramePool<Value>,
@@ -1195,6 +1198,20 @@ pub struct Interp {
     /// Embedder host state (typed slots + resource table); see [`crate::host`]. Reached from
     /// native fns via [`Interp::op_state`] — the only way, since `NativeFn` cannot capture.
     pub(crate) host_state: crate::host::OpState,
+    /// The host's part of garbage collection (see `embed_heap`).
+    #[cfg(feature = "embed")]
+    pub(crate) host_heap: Option<Box<dyn crate::embed_heap::HostHeap>>,
+    #[cfg(feature = "embed")]
+    pub(crate) rejection_tracker: Option<crate::embed_jobs::RejectionTracker>,
+    /// Whether scripts may make code from text (see `embed_dynamic_code`).
+    #[cfg(feature = "embed")]
+    pub(crate) code_policy: Option<Rc<dyn crate::embed_dynamic_code::CodePolicy>>,
+    /// Handles `import()` (see [`crate::modules::host`]).
+    #[cfg(feature = "embed")]
+    pub(crate) host_import_hook: Option<crate::modules::host::HostImportHook>,
+    /// How many modules the host made.
+    #[cfg(feature = "embed")]
+    pub(crate) host_module_count: u64,
     /// Spare argument vectors for the tree-walker's calls (see `eval_call`).
     pub(crate) arg_bufs: Vec<Vec<Value>>,
     /// Own-data-property cache of record field reads by bound natives (`RecordHost::field`).
@@ -2111,6 +2128,7 @@ impl Interp {
                 Ok("interp") => crate::bytecode::Tier::Interp,
                 _ => crate::bytecode::Tier::Bytecode,
             },
+            eager_coroutines: false,
             tier_threshold: std::env::var("LUMEN_TIER_THRESHOLD")
                 .ok()
                 .and_then(|v| v.parse().ok())
@@ -2170,6 +2188,16 @@ impl Interp {
             microtasks: std::collections::VecDeque::new(),
             async_context: Value::Undefined,
             host_state: Default::default(),
+            #[cfg(feature = "embed")]
+            host_heap: None,
+            #[cfg(feature = "embed")]
+            rejection_tracker: None,
+            #[cfg(feature = "embed")]
+            code_policy: None,
+            #[cfg(feature = "embed")]
+            host_import_hook: None,
+            #[cfg(feature = "embed")]
+            host_module_count: 0,
             arg_bufs: Vec::new(),
             #[cfg(feature = "embed")]
             record_fields: Default::default(),
@@ -3203,6 +3231,11 @@ impl Interp {
         }
         .or_else(|| Some(self.object_proto.clone()));
         Value::Obj(Object::new(proto))
+    }
+
+    /// Whether this is not the realm's own thread, but that of a generator or an async function.
+    pub fn is_off_driver(&self) -> bool {
+        crate::coroutine::in_coroutine()
     }
 
     /// Execute a thread-affine host call on the realm's owning native thread. Async
@@ -8536,7 +8569,7 @@ impl Interp {
             let n = func.calls.get().saturating_add(1);
             func.calls.set(n);
             // Loop-bearing bodies compile on first call, like the sync path.
-            if n > self.tier_threshold || func.scan_flags() & crate::ast::SCAN_HAS_LOOP != 0 {
+            if self.eager_coroutines || n > self.tier_threshold || func.scan_flags() & crate::ast::SCAN_HAS_LOOP != 0 {
                 let compiled = crate::bytecode::compile(func);
                 if compiled.is_some() {
                     func.release_body();

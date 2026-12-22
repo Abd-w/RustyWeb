@@ -1,0 +1,49 @@
+//! Starting and stopping the engine, and its settings.
+
+use crate::cells::ObjectCell;
+use crate::context::Cx;
+use crate::jsapi::{JSContext, JSObject, JSRuntime, JS};
+
+pub unsafe fn JS_Init() -> bool {
+    true
+}
+
+pub unsafe fn JS_ShutDown() {}
+
+pub unsafe fn JS_NewContext(_max_bytes: u32, parent: *mut JSRuntime) -> *mut JSContext {
+    Cx::new(parent).raw()
+}
+
+pub unsafe fn JS_DestroyContext(cx: *mut JSContext) {
+    let cx = Cx::of(cx);
+    let objects: Vec<*mut ObjectCell> = (*cx.0).cells.objects().collect();
+    for object in objects {
+        crate::heap::finalize(object as *mut JSObject);
+    }
+    super::collection::forget_owner(cx.raw());
+    cx.retire();
+    drop(Box::from_raw(cx.0));
+}
+
+/// A context is its own runtime here.
+pub unsafe fn JS_GetRuntime(cx: *mut JSContext) -> *mut JSRuntime {
+    cx as *mut JSRuntime
+}
+
+/// The engine finds the end of the native stack itself.
+pub unsafe fn JS_SetNativeStackQuota(
+    _cx: *mut JSContext,
+    _system: JS::NativeStackSize,
+    _trusted: JS::NativeStackSize,
+    _untrusted: JS::NativeStackSize,
+) {
+}
+
+/// The engine's built-in functions are Rust, so there is no code of its own to load.
+pub unsafe fn InitSelfHostedCode(_cx: *mut JSContext, _cache: JS::SelfHostedCache, _writer: JS::SelfHostedWriter) -> bool {
+    true
+}
+
+pub unsafe fn SetWarningReporter(cx: *mut JSContext, reporter: JS::WarningReporter) -> JS::WarningReporter {
+    std::mem::replace(&mut (*Cx::of(cx).0).warning_reporter, reporter)
+}

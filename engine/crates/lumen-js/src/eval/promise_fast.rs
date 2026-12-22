@@ -805,6 +805,10 @@ impl Interp {
     /// A tracked (unhandled) rejection of `p` got a handler: drop it from the pending report,
     /// or, when it was already reported, record it for the embedder's `rejectionHandled`.
     pub(crate) fn note_rejection_handled(&mut self, p: &Gc) {
+        #[cfg(feature = "embed")]
+        if self.track_rejection(&Value::Obj(p.clone()), true) {
+            return;
+        }
         if self
             .unhandled_rejections
             .remove(&(Gc::as_ptr(p) as usize))

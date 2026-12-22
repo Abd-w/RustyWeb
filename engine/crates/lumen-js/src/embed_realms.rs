@@ -819,26 +819,35 @@ impl Interp {
             Some(crate::ast::Stmt::Expr(crate::ast::Expr::Str(value))) if &**value == "use strict"
         );
         self.with_host_realm(realm, |ctx| {
-            let checkpoint = HostScriptExecutionCheckpoint::capture(ctx);
-            let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                let mut scope = HostScriptStrictScope::enter(ctx, strict || directive_strict);
-                scope
-                    .ctx()
-                    .run_program_named(&body, source_name)
-                    .map(|value| match value {
-                        Value::Empty => Value::Undefined,
-                        value => value,
-                    })
-            }));
-            match result {
-                Ok(result) => result,
-                Err(payload) => {
-                    checkpoint.restore(ctx);
-                    std::panic::resume_unwind(payload)
-                }
-            }
+            ctx.guard_host_script(strict || directive_strict, |ctx| {
+                ctx.run_program_named(&body, source_name)
+            })
         })
         .map_err(HostRealmEvalError::Scope)
+    }
+
+    /// Run a script's code with `run`, and leave the state of the engine as it was even if a
+    /// native function panics.
+    pub(crate) fn guard_host_script(
+        &mut self,
+        strict: bool,
+        run: impl FnOnce(&mut Interp) -> Result<Value, Value>,
+    ) -> Result<Value, Value> {
+        let checkpoint = HostScriptExecutionCheckpoint::capture(self);
+        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let mut scope = HostScriptStrictScope::enter(self, strict);
+            run(scope.ctx()).map(|value| match value {
+                Value::Empty => Value::Undefined,
+                value => value,
+            })
+        }));
+        match result {
+            Ok(result) => result,
+            Err(payload) => {
+                checkpoint.restore(self);
+                std::panic::resume_unwind(payload)
+            }
+        }
     }
 
     /// Create a native stable-identity WindowProxy wrapping `target`.

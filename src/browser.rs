@@ -1488,7 +1488,10 @@ impl Browser {
                     self.notice = Some(Notice::new(text));
                 }
             }
-            PageEvent::Started => tab.awaited = None,
+            PageEvent::Started => {
+                tab.awaited = None;
+                tab.playing = false;
+            }
             PageEvent::WentOn => tab.later.clear(),
             PageEvent::Navigated => self.navigated(&page),
             PageEvent::Favicon => {
@@ -1730,6 +1733,8 @@ impl Browser {
             return;
         }
         tab.awaited = None;
+        // Servo does not say that the page before has stopped, and the tab would never sleep again.
+        tab.playing = false;
         self.tab_gate.page_changed(page.id());
         self.answers.page_loaded(page.id());
         if (self.popups.iter()).any(|popup| popup.page == page.id() && popup.is_sign_in()) {

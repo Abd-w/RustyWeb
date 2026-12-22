@@ -241,6 +241,8 @@ pub(crate) trait JsPacked {
     fn obj_ptr(&self) -> Option<*const ObjCell>;
     /// Whether this holds exactly the object `g` (no refcount traffic).
     fn is_obj(&self, g: &Gc) -> bool;
+    /// The string held, borrowed (no refcount traffic).
+    fn as_lstr(&self) -> Option<std::mem::ManuallyDrop<crate::lstr::LStr>>;
 }
 
 impl JsPacked for PackedValue {
@@ -253,6 +255,12 @@ impl JsPacked for PackedValue {
     #[inline(always)]
     fn is_obj(&self, g: &Gc) -> bool {
         self.holds_word(PACK_OBJ, unsafe { std::mem::transmute_copy::<Gc, usize>(g) } as u64)
+    }
+
+    #[inline(always)]
+    fn as_lstr(&self) -> Option<std::mem::ManuallyDrop<crate::lstr::LStr>> {
+        // SAFETY: a string payload is a live `LStr` word; the handle is only borrowed.
+        unsafe { self.handle::<crate::lstr::LStr>(PACK_STR) }
     }
 }
 
@@ -1807,10 +1815,26 @@ impl Property {
             self.packed.as_num()
         }
     }
+    /// Whether this is a writable, enumerable, configurable data property.
+    #[inline]
+    pub(crate) fn is_plain(&self) -> bool {
+        self.meta == PROP_WRITABLE | PROP_ENUMERABLE | PROP_CONFIGURABLE
+    }
     /// Whether this data property holds exactly the object `g` (no clone).
     #[inline]
     pub(crate) fn holds_obj(&self, g: &Gc) -> bool {
         !self.accessor() && self.packed.is_obj(g)
+    }
+    /// Whether this data property holds the object behind `w`.
+    #[inline]
+    pub(crate) fn holds_weak(&self, w: &WeakGc) -> bool {
+        !self.accessor() && self.packed.obj_ptr().is_some_and(|p| std::ptr::eq(p, w.as_ptr()))
+    }
+    /// Whether this is a data property holding a native function whose code is `f`.
+    pub(crate) fn is_native_method(&self, f: NativeFn) -> bool {
+        !self.accessor()
+            && matches!(self.value(), Value::Obj(o)
+                if o.try_borrow().is_ok_and(|b| matches!(b.call, Callable::Native(g) if g as usize == f as usize)))
     }
     /// Whether this data property holds the object at `p` (no clone).
     #[inline]

@@ -9,7 +9,7 @@ pub(super) fn install(i: &mut Interp, prototype: &Gc) {
     i.def_method(prototype, "substring", 2, substring);
 }
 
-fn substring(i: &mut Interp, this: Value, args: &[Value]) -> Result<Value, Value> {
+pub(super) fn substring(i: &mut Interp, this: Value, args: &[Value]) -> Result<Value, Value> {
     let s = this_string(i, &this)?;
     // Length before argument coercion, retaining the original receiver string.
     let len = i.str_len(&s) as i64;
@@ -23,11 +23,16 @@ fn substring(i: &mut Interp, this: Value, args: &[Value]) -> Result<Value, Value
     }
     #[cfg(test)]
     if s.ascii_hint() {
-        ASCII_CALLS.with(|calls| calls.set(calls.get() + 1));
+        note_ascii();
     } else {
         UTF16_CALLS.with(|calls| calls.set(calls.get() + 1));
     }
     Ok(i.unit_slice(&s, a as usize, b as usize))
+}
+
+#[cfg(test)]
+pub(super) fn note_ascii() {
+    ASCII_CALLS.with(|calls| calls.set(calls.get() + 1));
 }
 
 #[cfg(test)]

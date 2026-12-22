@@ -3634,6 +3634,19 @@ impl Compiler {
         r
     }
 
+    /// The operand of a `typeof`, which must not throw for an unresolvable name.
+    fn typeof_operand(&mut self, arg: &Expr) -> CResult {
+        match arg {
+            Expr::Ident(n) if self.home(n).is_none() => {
+                let name = self.name_idx(n);
+                let c = self.new_name_cache();
+                self.emit(Op::LoadNameOrUndef(name, c));
+                Ok(())
+            }
+            _ => self.expr(arg),
+        }
+    }
+
     fn expr_inner(&mut self, e: &Expr) -> CResult {
         match e {
             Expr::Func(f) => {
@@ -3794,14 +3807,9 @@ impl Compiler {
             }
             Expr::Binary { op, left, right } => {
                 if let Some((arg, kind, negated)) = typeof_test(op, left, right) {
-                    // `typeof freeName` must not throw for an unresolvable name; that path keeps
-                    // TypeofName and the ordinary string comparison.
-                    let free = matches!(arg, Expr::Ident(n) if self.home(n).is_none());
-                    if !free {
-                        self.expr(arg)?;
-                        self.emit(Op::TypeofIs(kind, negated));
-                        return Ok(());
-                    }
+                    self.typeof_operand(arg)?;
+                    self.emit(Op::TypeofIs(kind, negated));
+                    return Ok(());
                 }
                 self.expr(left)?;
                 self.expr(right)?;
@@ -3879,14 +3887,7 @@ impl Compiler {
                         self.emit(Op::Void);
                     }
                     "typeof" => {
-                        if let Expr::Ident(n) = &**arg {
-                            if self.home(n).is_none() {
-                                let name = self.name_idx(n);
-                                self.emit(Op::TypeofName(name));
-                                return Ok(());
-                            }
-                        }
-                        self.expr(arg)?;
+                        self.typeof_operand(arg)?;
                         self.emit(Op::Typeof);
                     }
                     "delete" => return self.delete_expr(arg),
@@ -4046,6 +4047,55 @@ impl Compiler {
                         }
                     }
                 }
+                Ok(())
+            }
+            Expr::TaggedTemplate { tag, quasis, site, subs } => {
+                let this = match &**tag {
+                    Expr::Member { obj, prop, optional: false }
+                        if !matches!(**obj, Expr::Super) && !prop.starts_with('#') =>
+                    {
+                        self.expr(obj)?;
+                        let i = self.name_idx(prop);
+                        let c = self.new_cache();
+                        self.emit(Op::GetMethod(i, c));
+                        true
+                    }
+                    Expr::Index { obj, index, optional: false } if !matches!(**obj, Expr::Super) => {
+                        self.expr(obj)?;
+                        self.expr(index)?;
+                        self.emit(Op::GetMethodElem);
+                        true
+                    }
+                    Expr::Ident(name) if self.home(name).is_none() => {
+                        let i = self.name_idx(name);
+                        let c = self.new_name_cache();
+                        self.emit(Op::LoadNameForCall(i, c));
+                        true
+                    }
+                    Expr::Member { .. } | Expr::Index { .. } | Expr::OptionalChain(_) | Expr::Paren(_) => {
+                        return Err(Bail)
+                    }
+                    other => {
+                        self.expr(other)?;
+                        false
+                    }
+                };
+                let start = self.names.len() as u32;
+                let count = u16::try_from(quasis.len()).map_err(|_| Bail)?;
+                if count > u16::MAX / 2 {
+                    return Err(Bail);
+                }
+                for (cooked, raw) in quasis {
+                    // A piece with an invalid escape has no cooked string.
+                    let Some(cooked) = cooked else { return Err(Bail) };
+                    self.names.extend([Rc::from(cooked.as_str()), Rc::from(raw.as_str())]);
+                }
+                self.emit(Op::TemplateObject(*site, start, count));
+                for s in subs {
+                    self.expr(s)?;
+                }
+                let argc = subs.len() as u16 + 1;
+                self.emit(if this { Op::CallWithThis(argc) } else { Op::Call(argc) });
                 Ok(())
             }
             Expr::New { callee, args, .. } => {

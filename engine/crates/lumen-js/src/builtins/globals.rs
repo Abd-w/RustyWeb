@@ -40,12 +40,8 @@ pub(super) fn install_globals(it: &mut Interp) {
                 .insert("parseFloat", Property::builtin(pf));
         }
     }
-    global_fn(it, "isNaN", 1, |i, _t, a| {
-        Ok(Value::Bool(ab(i.to_number(&arg(a, 0)))?.is_nan()))
-    });
-    global_fn(it, "isFinite", 1, |i, _t, a| {
-        Ok(Value::Bool(ab(i.to_number(&arg(a, 0)))?.is_finite()))
-    });
+    global_fn(it, "isNaN", 1, nf_is_nan);
+    global_fn(it, "isFinite", 1, nf_is_finite);
     // Annex B escape/unescape.
     global_fn(it, "escape", 1, |i, _t, a| {
         let s = ab(i.to_string(&arg(a, 0)))?;
@@ -251,4 +247,14 @@ fn parse_float(s: &str) -> f64 {
         }
     }
     t[..pos].parse::<f64>().unwrap_or(f64::NAN)
+}
+
+/// The global `isNaN`.
+pub(super) fn nf_is_nan(i: &mut Interp, _t: Value, a: &[Value]) -> Result<Value, Value> {
+    Ok(Value::Bool(ab(i.to_number(&arg(a, 0)))?.is_nan()))
+}
+
+/// The global `isFinite`.
+pub(super) fn nf_is_finite(i: &mut Interp, _t: Value, a: &[Value]) -> Result<Value, Value> {
+    Ok(Value::Bool(ab(i.to_number(&arg(a, 0)))?.is_finite()))
 }

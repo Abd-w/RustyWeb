@@ -87,7 +87,7 @@ use crate::ast::Function;
 type R<T> = Result<T, String>;
 
 /// Bump on any change to the chunk layout that the tables below do not capture.
-const CODEC_VERSION: u32 = 4;
+const CODEC_VERSION: u32 = 5;
 
 // ---- runtime counters (verification / diagnostics) --------------------------------------------
 
@@ -353,7 +353,7 @@ op_codec! {
     78 => BitNot;
     79 => Typeof;
     80 => TypeofIs(a: TypeofKind, b: bool);
-    81 => TypeofName(a: u32);
+    81 => LoadNameOrUndef(a: u32, b: u32);
     82 => Void;
     83 => Jump(a: u32);
     84 => JumpIfFalse(a: u32);
@@ -443,6 +443,7 @@ op_codec! {
     168 => Concat(a: u16);
     169 => ApplyArgs(a: u16, b: u16);
     170 => Debugger;
+    171 => TemplateObject(a: u32, b: u32, c: u16);
 }
 
 /// The chunk fields this codec writes, in order (hand-maintained next to `enc_chunk`, whose

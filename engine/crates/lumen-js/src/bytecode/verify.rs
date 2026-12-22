@@ -82,7 +82,6 @@ pub(super) fn operands(c: &Chunk) -> Result<(), String> {
             | Op::UpdateName(n, _)
             | Op::StoreName(n)
             | Op::GenBin(n)
-            | Op::TypeofName(n)
             | Op::GetPrivate(n)
             | Op::SetPrivate(n)
             | Op::GetPrivateMethod(n)
@@ -94,6 +93,7 @@ pub(super) fn operands(c: &Chunk) -> Result<(), String> {
             | Op::DefineField(n, _)
             | Op::DeleteProp(n, _) => name(n)?,
             Op::LoadName(n, k)
+            | Op::LoadNameOrUndef(n, k)
             | Op::LoadNameForCall(n, k)
             | Op::StoreNameCached(n, k)
             | Op::UpdateNameCached(n, k, _) => {
@@ -133,6 +133,9 @@ pub(super) fn operands(c: &Chunk) -> Result<(), String> {
             Op::MakeRegExp(a, b) => {
                 name(a)?;
                 name(b)?;
+            }
+            Op::TemplateObject(_, n, count) => {
+                names(n, count.checked_mul(2).ok_or("template pieces")?)?;
             }
             Op::MakeObject(n, count, map) => {
                 names(n, count)?;

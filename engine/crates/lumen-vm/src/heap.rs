@@ -454,6 +454,11 @@ impl<T: GcPayload> Gc<T> {
     pub fn strong_count(this: &Gc<T>) -> usize {
         this.inner().strong.get() as usize
     }
+    /// Whether this is the only handle, strong or weak: nothing else can observe the object.
+    #[inline]
+    pub fn is_unique(this: &Gc<T>) -> bool {
+        this.inner().strong.get() == 1 && this.inner().weak.get() == 1
+    }
     /// Consume the handle into a raw box pointer (see [`Gc::from_raw`]).
     #[inline]
     pub fn into_raw(this: Gc<T>) -> *const GcBox<T> {

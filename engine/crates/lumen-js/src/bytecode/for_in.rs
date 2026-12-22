@@ -136,6 +136,10 @@ impl Compiler {
 
 /// The snapshot is an internal array, never exposed to JS. Read its own storage directly so
 /// array-prototype changes cannot alter enumeration. Release the borrow before proxy callbacks.
+///
+/// A snapshot shared by every object of a shape ends in the shape's id (see
+/// `Interp::for_in_snapshot`): while `base` still has that shape it still has the key, and no
+/// lookup is needed.
 pub(crate) fn step(
     i: &mut Interp,
     slots: &mut [Value],
@@ -143,31 +147,55 @@ pub(crate) fn step(
     keys: u16,
     cursor: u16,
 ) -> Result<Option<Value>, Abrupt> {
-    let base = slots[base as usize].clone();
-    let keys = slots[keys as usize]
-        .as_obj()
-        .expect("private key snapshot")
-        .clone();
+    if let Some(key) = step_shared(slots, base, keys, cursor) {
+        return Ok(key);
+    }
     let Value::Num(mut index) = slots[cursor as usize] else {
         unreachable!("private cursor")
     };
     loop {
-        let key = keys
+        let key = slots[keys as usize]
+            .as_obj()
+            .expect("private key snapshot")
             .borrow()
             .props
             .get_index(index as u32)
             .map(|p| p.value());
-        let Some(key) = key else { return Ok(None) };
+        let Some(key @ Value::Str(_)) = key else { return Ok(None) };
         index += 1.0;
         slots[cursor as usize] = Value::Num(index);
-        let Value::Str(name) = &key else {
-            unreachable!("enumeration key is a string")
-        };
-        if matches!(base, Value::Obj(_)) && !i.js_has_property(&base, name)? {
-            continue;
+        let base = slots[base as usize].clone();
+        let Value::Str(name) = &key else { unreachable!("matched above") };
+        if !matches!(base, Value::Obj(_)) || i.js_has_property(&base, name)? {
+            return Ok(Some(key));
         }
-        return Ok(Some(key));
     }
+}
+
+/// [`step`] over a snapshot shared by the objects of a shape, which `base` still has: the next
+/// key, or `Some(None)` at the end. `None`: nothing was touched, [`step`] decides.
+#[inline]
+pub(crate) fn step_shared(slots: &mut [Value], base: u16, keys: u16, cursor: u16) -> Option<Option<Value>> {
+    let (Value::Num(index), Value::Obj(keys), Value::Obj(o)) =
+        (&slots[cursor as usize], &slots[keys as usize], &slots[base as usize])
+    else {
+        return None;
+    };
+    let snapshot = keys.borrow();
+    let elems = snapshot.props.packed_elements()?;
+    let shape = elems.last()?.as_num()?;
+    let (index, len) = (*index as usize, elems.len() - 1);
+    if index >= len {
+        return Some(None);
+    }
+    let b = o.try_borrow().ok()?;
+    if b.props.shape() as f64 != shape || !b.ic_plain.get() {
+        return None;
+    }
+    let key = elems[index].unpack();
+    drop((b, snapshot));
+    slots[cursor as usize] = Value::Num(index as f64 + 1.0);
+    Some(Some(key))
 }
 
 #[cfg(test)]

@@ -289,9 +289,10 @@ fn names(l: &mut JsLang, th: &mut JsThread, cx: &ExtCtx<'_, JsLang>) -> Result<E
     let jpc = cx.insn.aux as usize;
     let at = cx.base + cx.insn.a();
     let f = l.0.vm_shared.frames.last().expect("a JS frame runs");
-    // SAFETY: the frame's environment outlives the op; the frame stack is only pushed and
-    // popped around nested runs, which restore it.
-    let env = unsafe { &*(&*f.env as *const crate::interpreter::Env) };
+    // A bitwise copy owning no count, since a getter that runs may move the frame stack.
+    // SAFETY: the frame keeps its environment for the whole op.
+    let env = std::mem::ManuallyDrop::new(unsafe { std::ptr::read(&*f.env) });
+    let env: &crate::interpreter::Env = &env;
     let i = &mut l.0;
     let r = match chunk.ops[jpc] {
         Op::LoadName(n, c) => chunk.load_name_ic(i, env, n, c).map(|v| th.set_slot(at, v)),
@@ -378,41 +379,16 @@ fn on_registers(
         }
         Op::ForInKeys => {
             let Value::Obj(o) = th.slot(at) else { return None };
-            let keys = i.for_in_keys_fast(o)?;
-            let keys = i.make_array(keys);
-            th.set_slot(at, keys);
-        }
-        Op::LoadCallee => {
-            let f = i.fn_frames.last()?.callee();
-            th.set_slot(at, Value::Obj(f));
-        }
-        Op::ArrayAppend => {
-            let Value::Obj(o) = th.slot(at) else { return None };
-            let o = o.clone();
-            let v = std::mem::take(&mut th.slots_mut(at + 1, 1)[0]);
-            crate::bytecode::ext_ops::append_one(&o, v);
-        }
-        Op::Plus => {
-            let v = match th.slot(at) {
-                Value::Num(_) => return Some(Ok(ExtFlow::Next)),
-                Value::Bool(b) => f64::from(u8::from(*b)),
-                Value::Undefined => f64::NAN,
-                Value::Null => 0.0,
-                _ => return None,
+            let keys = match i.for_in_snapshot(o) {
+                Some(keys) => Value::Obj(keys),
+                None => i.make_array(i.for_in_keys_fast(o)?),
             };
-            th.set_slot(at, Value::Num(v));
+            th.set_slot(at, keys);
         }
         Op::ToPropKeyLocal(_) => match th.slot(at) {
             Value::Num(_) | Value::Str(_) => {}
             _ => return None,
         },
-        Op::Typeof => {
-            let v = std::mem::take(&mut th.slots_mut(at, 1)[0]);
-            match crate::native_ops::unary(i, "typeof", v) {
-                Ok(v) => th.set_slot(at, v),
-                Err(e) => return Some(Err(e)),
-            }
-        }
         op => {
             if on_members(l, th, cx, op).is_some() {
                 return Some(Ok(ExtFlow::Next));
@@ -745,7 +721,7 @@ fn generic(l: &mut JsLang, th: &mut JsThread, cx: &ExtCtx<'_, JsLang>) -> Result
 }
 
 /// `ExtJit::Leaf` of `ext::OP_LEAF`: the ops of `translate::leafable` when they neither throw
-/// nor run code (allocations, a cached `instanceof`, a virtual `arguments` object's count and
+/// nor run code (allocations, conversions of primitives, a cached `instanceof`, a virtual `arguments` object's count and
 /// its elements below the count, `++` / `--` of a free name holding a Number through the name
 /// cache); anything else declines.
 pub(super) unsafe extern "C" fn op_leaf(lang: *mut u8, proto: *const u8, pc: u32, regs: *mut u8) -> u32 {
@@ -806,6 +782,19 @@ pub(super) unsafe extern "C" fn op_leaf(lang: *mut u8, proto: *const u8, pc: u32
                 Err(_) => return 1,
             }
         }
+        Op::LoadNameOrUndef(_, c) => {
+            let Some(f) = i.vm_shared.frames.last() else { return 1 };
+            // SAFETY: the frame's environment outlives the op (see `names`).
+            let env = &*(&*f.env as *const crate::interpreter::Env);
+            match chunk.name_ic_hit(i, env, c) {
+                Some(v) => v,
+                None => return 1,
+            }
+        }
+        Op::TemplateObject(site, ..) => match i.template_cache.get(&site) {
+            Some(v) => v.clone(),
+            None => return 1,
+        },
         Op::MakeArray(n) => {
             let vals = std::slice::from_raw_parts_mut(regs, n as usize);
             i.make_array_iter(vals.iter_mut().map(std::mem::take))
@@ -819,10 +808,100 @@ pub(super) unsafe extern "C" fn op_leaf(lang: *mut u8, proto: *const u8, pc: u32
                 i.make_plain_object_vm(keys, vals.collect())
             }
         }
+        Op::GenBin(n) => match (&*regs, &*regs.add(1)) {
+            (Value::Str(k), Value::Obj(o)) if &*chunk.names[n as usize] == "in" => {
+                match crate::interpreter::Interp::has_property_plain(o, k) {
+                    Some(has) => {
+                        *regs.add(1) = Value::Undefined;
+                        Value::Bool(has)
+                    }
+                    None => return 1,
+                }
+            }
+            _ => return 1,
+        },
+        Op::DestructureGuard => return u32::from(matches!(&*regs, Value::Undefined | Value::Null)),
+        Op::ToStr => match &*regs {
+            // See `Op::ToStr` in the JS interpreter.
+            Value::Str(_) | Value::Num(_) => return 0,
+            _ => return 1,
+        },
+        Op::Concat(n) => {
+            let parts = std::slice::from_raw_parts_mut(regs, n as usize);
+            let Some(v) = crate::bytecode::concat_short(parts) else { return 1 };
+            for r in &mut parts[1..] {
+                *r = Value::Undefined;
+            }
+            v
+        }
+        Op::Plus => match &*regs {
+            Value::Num(_) => return 0,
+            Value::Bool(b) => Value::Num(f64::from(u8::from(*b))),
+            Value::Undefined => Value::Num(f64::NAN),
+            Value::Null => Value::Num(0.0),
+            v @ Value::Str(_) => match i.to_number(v) {
+                Ok(n) => Value::Num(n),
+                Err(_) => return 1,
+            },
+            _ => return 1,
+        },
+        Op::BitNot => match &*regs {
+            Value::Num(n) => Value::Num(!crate::eval::to_int32(*n) as f64),
+            _ => return 1,
+        },
+        Op::Typeof => match crate::native_ops::unary(i, "typeof", (*regs).clone()) {
+            Ok(v) => v,
+            Err(_) => return 1,
+        },
+        Op::ToPropKey => return u32::from(!matches!(&*regs.add(1), Value::Num(_) | Value::Str(_))),
+        Op::NewObject => Value::Obj(i.new_object()),
+        Op::NewArrayLit => i.make_array(Vec::new()),
+        Op::ArrayAppend => {
+            let Value::Obj(o) = &*regs else { return 1 };
+            crate::bytecode::ext_ops::append_one(o, std::mem::take(&mut *regs.add(1)));
+            return 0;
+        }
+        Op::InitProp(n, false) => {
+            let Value::Obj(o) = &*regs else { return 1 };
+            let v = std::mem::take(&mut *regs.add(1));
+            i.init_literal_prop(o, &chunk.names[n as usize], v);
+            return 0;
+        }
+        Op::CopyDataProps => {
+            let (Value::Obj(to), Value::Obj(from)) = (&*regs, &*regs.add(1)) else { return 1 };
+            let copy = match i.copy_into_fresh(to, from) {
+                Some(copy) => Value::Obj(copy),
+                None if i.copy_data_props_fast(to, from) => std::mem::take(&mut *regs),
+                None => return 1,
+            };
+            *regs.add(1) = Value::Undefined;
+            copy
+        }
+        Op::LoadCallee => match i.fn_frames.last() {
+            Some(f) => Value::Obj(f.callee()),
+            None => return 1,
+        },
         _ => return 1,
     };
     *regs = v;
     0
+}
+
+/// [`op_leaf`] for ops that write slots ([`ext::OP_SLOTS`]): a for-in step over a shared key
+/// snapshot and a for-of step over an encoded state, where they run no code. For the interpreter
+/// only: native code would have to be told of the slots written.
+pub(super) unsafe fn slots_leaf(i: &mut crate::interpreter::Interp, p: &lumen_vm::bytecode::Proto<JsLang>, pc: usize, a: usize, regs: *mut Value) -> bool {
+    let chunk = p.data.chunk();
+    let slots = std::slice::from_raw_parts_mut(regs, chunk.n_slots);
+    let step = match chunk.ops[p.code[pc + 1] as usize] {
+        Op::ForInStepL(base, keys, cursor) => crate::bytecode::for_in::step_shared(slots, base, keys, cursor),
+        Op::IterStepL(is, nx) => crate::bytecode::iter_fast::step_slots(i, slots, is, nx),
+        _ => None,
+    };
+    let Some(v) = step else { return false };
+    *regs.add(a + 1) = Value::Bool(v.is_some());
+    *regs.add(a) = v.unwrap_or(Value::Undefined);
+    true
 }
 
 /// `ExtJit::Leaf` of `ext::LOAD_NAME` / `LOAD_NAME_CALL`: a binding read that hits the chunk's

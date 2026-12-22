@@ -306,7 +306,14 @@ impl TypeofKind {
 
     pub(crate) fn of(i: &crate::interpreter::Interp, v: &Value) -> Self {
         match v {
-            Value::Obj(_) if i.is_htmldda(v) => Self::Undefined,
+            Value::Obj(o) => match o.try_borrow() {
+                Ok(b) if !b.ic_plain.get() && i.is_htmldda(v) => Self::Undefined,
+                Ok(b) if b.call.is_fn() => Self::Function,
+                Ok(_) => Self::Object,
+                Err(_) if i.is_htmldda(v) => Self::Undefined,
+                Err(_) if v.is_callable() => Self::Function,
+                Err(_) => Self::Object,
+            },
             Value::Undefined | Value::Empty => Self::Undefined,
             Value::Null => Self::Object,
             Value::Bool(_) => Self::Boolean,
@@ -314,8 +321,6 @@ impl TypeofKind {
             Value::BigInt(_) => Self::BigInt,
             Value::Str(_) => Self::String,
             Value::Sym(_) => Self::Symbol,
-            Value::Obj(_) if v.is_callable() => Self::Function,
-            Value::Obj(_) => Self::Object,
         }
     }
 }
@@ -648,8 +653,9 @@ pub enum Op {
     /// `typeof v === "<kind>"` (or `!==` when the flag is set; loose and strict equality agree
     /// on two strings): pops `v`, pushes a Bool. No result string is built or compared.
     TypeofIs(TypeofKind, bool),
-    /// `typeof freeName`: absent bindings yield "undefined", while lexical TDZ still throws.
-    TypeofName(u32),
+    /// The operand of `typeof freeName` (operands as [`Op::LoadName`]): an unresolvable name
+    /// gives `undefined`, while a lexical TDZ still throws.
+    LoadNameOrUndef(u32, u32),
     Void,
     Jump(u32),
     JumpIfFalse(u32),
@@ -680,6 +686,9 @@ pub enum Op {
     /// A regexp literal: source and flags indices in `names`. Each execution allocates a fresh
     /// JS RegExp object while `Interp::regexp_programs` shares the immutable compiled matcher.
     MakeRegExp(u32, u32),
+    /// The strings object of a tagged template: its site, and `count` pieces starting at
+    /// names[start], each its cooked string and then its raw one.
+    TemplateObject(u32, u32, u16),
     MakeArray(u16),
     /// Object literal: `count` plain data keys starting at names[start], values on the stack.
     MakeObject(u32, u16, u32),
@@ -2917,8 +2926,12 @@ fn run_vm_frames<const ONE: bool>(
                 vm_regs::drop_fast(a);
                 stack.push_bool(b);
             }
-            Op::TypeofName(n) => {
-                stack.push(i.typeof_name_vm(&chunk.names[n as usize], env)?);
+            Op::LoadNameOrUndef(n, c) => {
+                let v = match chunk.name_ic_hit(i, env, c).or_else(|| chunk.name_ic_fill(i, env, n, c)) {
+                    Some(v) => v,
+                    None => i.typeof_operand(&chunk.names[n as usize], env)?,
+                };
+                stack.push(v);
             }
             Op::Void => {
                 let value = pop!();
@@ -3212,6 +3225,10 @@ fn run_vm_frames<const ONE: bool>(
                     &chunk.names[flags as usize],
                 )?);
             }
+            Op::TemplateObject(site, start, count) => {
+                let at = start as usize;
+                stack.push(i.template_object_of(&chunk.names[at..at + 2 * count as usize], site));
+            }
             Op::MakeArray(n) => {
                 let at = stack.len() - n as usize;
                 // Elements move straight from the stack into the new array (no temporary Vec).
@@ -3233,11 +3250,15 @@ fn run_vm_frames<const ONE: bool>(
                 };
                 stack.push(v);
             }
-            Op::ToStr => {
-                let v = pop!();
-                let s = i.to_string(&v)?;
-                stack.push(Value::Str(s));
-            }
+            Op::ToStr => match stack.last().expect("vm stack underflow") {
+                // Left for `Concat`, which writes the digits straight into the result.
+                Value::Str(_) | Value::Num(_) => {}
+                _ => {
+                    let v = pop!();
+                    let s = i.to_string(&v)?;
+                    stack.push(Value::Str(s));
+                }
+            },
             Op::ForInKeys => {
                 let base = pop!();
                 let keys = i.for_in_keys(&base)?;
@@ -4450,6 +4471,7 @@ impl Chunk {
             | Op::LoadLocal(_)
             | Op::LoadCap(_)
             | Op::LoadName(..)
+            | Op::LoadNameOrUndef(..)
             | Op::LoadThis
             | Op::LoadLexicalThis
             | Op::MakeClosure(..) => (0, 1),
@@ -4528,7 +4550,6 @@ impl Chunk {
             | Op::Typeof
             | Op::TypeofIs(..)
             | Op::Void => (1, 1),
-            Op::TypeofName(_) => (0, 1),
             Op::Jump(_) => (0, 0),
             Op::JumpIfFalse(_) => (1, 0),
             Op::JumpIfNotCmp(..) => (2, 0),
@@ -4543,7 +4564,7 @@ impl Chunk {
                 (*argc as usize + 1 + *this as usize, 1)
             }
             Op::New(argc) => (*argc as usize + 1, 1),
-            Op::MakeRegExp(..) => (0, 1),
+            Op::MakeRegExp(..) | Op::TemplateObject(..) => (0, 1),
             Op::MakeArray(n) => (*n as usize, 1),
             Op::MakeObject(_, count, _) => (*count as usize, 1),
             Op::Throw | Op::Return => (1, 0),
@@ -5080,18 +5101,20 @@ fn template_chain<'a>(left: &'a Expr, right: &'a Expr) -> Option<Vec<&'a Expr>> 
     Some(rev)
 }
 
+/// The parts of a template literal joined: strings, and numbers [`Op::ToStr`] left as they are.
 pub(crate) fn concat_strs(i: &mut Interp, parts: &[Value]) -> Result<Value, Abrupt> {
-    let mut strs: Vec<&crate::lstr::LStr> = Vec::with_capacity(parts.len());
+    if let Some(v) = concat_short(parts) {
+        return Ok(v);
+    }
+    let mut strs: Vec<crate::lstr::LStr> = Vec::with_capacity(parts.len());
     for p in parts {
-        match p {
-            Value::Str(s) => strs.push(s),
-            _ => return Err(i.throw("TypeError", "internal: template part is not a string")),
-        }
+        strs.push(i.to_string(p)?);
     }
     let total: usize = strs.iter().map(|s| s.len()).sum();
     if total > crate::interpreter::MAX_STR_LEN {
         return Err(i.throw("RangeError", "Invalid string length"));
     }
+    let strs: Vec<&crate::lstr::LStr> = strs.iter().collect();
     if let Some(joined) = crate::lstr::LStr::concat_all(&strs) {
         return Ok(Value::Str(joined));
     }
@@ -5100,4 +5123,17 @@ pub(crate) fn concat_strs(i: &mut Interp, parts: &[Value]) -> Result<Value, Abru
         acc = crate::jstr::concat(&acc, s);
     }
     Ok(Value::Str(acc.into()))
+}
+
+/// [`concat_strs`] of ASCII strings and integers with a short result, built in one buffer.
+pub(crate) fn concat_short(parts: &[Value]) -> Option<Value> {
+    let mut out = crate::builtins::leaf::ShortAscii::new();
+    for p in parts {
+        match p {
+            Value::Str(s) => out.push_str(s)?,
+            Value::Num(n) => out.push_int(*n)?,
+            _ => return None,
+        }
+    }
+    Some(out.finish())
 }

@@ -977,6 +977,8 @@ pub struct Interp {
         crate::fasthash::FastMap<(usize, bool), (crate::lstr::LStr, Rc<crate::regex::ReText>)>,
     /// Bytes pinned by `re_texts` (subject strings plus element vectors).
     pub(crate) re_texts_bytes: usize,
+    /// The last short subject viewed (see [`Interp::re_text`]).
+    pub(crate) re_text_last: Option<(crate::lstr::LStr, Rc<crate::regex::ReText>)>,
     /// The last successful `exec` match, kept raw for the legacy `RegExp.$1`-style statics:
     /// the 14 strings materialize into the constructor's hidden props only when an accessor
     /// actually reads them (see `builtins::flush_regexp_legacy`), not on every match.
@@ -2160,6 +2162,7 @@ impl Interp {
             str_units: Vec::new(),
             re_texts: Default::default(),
             re_texts_bytes: 0,
+            re_text_last: None,
             regexp_last: None,
             map_data: Default::default(),
             extra_protos: Default::default(),
@@ -4450,19 +4453,22 @@ impl Interp {
             return None;
         };
         let st = cache.get();
-        // Depth 0 or 1 with no flag bits (`IC_GETTER`/`IC_ARR_KEYCHK` are bits 5 and 6;
-        // `IC_EMPTY`, `IC_ABSENT` and `IC_CREATE` are all >= 0x80).
-        if st.depth > 1 {
+        // Depth 0 or 1, perhaps held by an Array or `Array.prototype` (`arr.length`,
+        // `arr.push`): `IC_GETTER` is bit 5, and `IC_EMPTY`, `IC_ABSENT` and `IC_CREATE` are all
+        // >= 0x80. An array state is only made for names that are no index.
+        let arrays = st.depth & crate::bytecode::IC_ARR_KEYCHK != 0;
+        let depth = st.depth & !crate::bytecode::IC_ARR_KEYCHK;
+        if depth > 1 {
             return None;
         }
+        let ordinary = |b: &Object| {
+            (matches!(b.exotic, Exotic::None) || arrays && matches!(b.exotic, Exotic::Array)) && b.ic_plain.get()
+        };
         let b = o.borrow();
-        if !matches!(b.exotic, Exotic::None)
-            || !b.ic_plain.get()
-            || b.props.shape() != st.recv_shape
-        {
+        if b.props.shape() != st.recv_shape || !ordinary(&b) {
             return None;
         }
-        if st.depth == 0 {
+        if depth == 0 {
             let p = b.props.entry_at(st.slot as usize)?;
             return (!p.accessor()).then(|| p.value());
         }
@@ -4471,10 +4477,7 @@ impl Interp {
         // SAFETY: the receiver (alive through `base`) keeps its prototype alive, and no code
         // runs during the read; `ic_shape_probe` walks the chain the same way.
         let hb = unsafe { (*hp).borrow() };
-        if !matches!(hb.exotic, Exotic::None)
-            || !hb.ic_plain.get()
-            || hb.props.shape() != st.holder_shape
-        {
+        if hb.props.shape() != st.holder_shape || !ordinary(&hb) {
             return None;
         }
         let p = hb.props.entry_at(st.slot as usize)?;
@@ -6996,6 +6999,19 @@ impl Interp {
         // megabytes retained for nothing.
         const RE_TEXT_CACHE_BYTES: usize = 4 << 20;
         const RE_TEXT_CACHE_MAX_SUBJECT: usize = 256 << 10;
+        // A short ASCII subject costs less to view again than to look up; a loop over one
+        // subject still finds the last view.
+        const SHORT: usize = 64;
+        if s.ascii_hint() && s.len() <= SHORT {
+            if let Some((last, t)) = &self.re_text_last {
+                if last.as_ptr() == s.as_ptr() && last.len() == s.len() && t.is_unicode() == unicode {
+                    return t.clone();
+                }
+            }
+            let t = Rc::new(crate::regex::ReText::new_rc(unicode, s));
+            self.re_text_last = Some((s.clone(), t.clone()));
+            return t;
+        }
         let key = (s.as_ptr() as usize, unicode);
         if let Some((_, t)) = self.re_texts.get(&key) {
             return t.clone();

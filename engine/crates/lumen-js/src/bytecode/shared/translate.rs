@@ -340,13 +340,29 @@ fn leafable(op: &Op) -> bool {
         op,
         Op::InstanceOf(_)
             | Op::TypeofIs(..)
+            | Op::LoadNameOrUndef(..)
             | Op::MakeClosure(..)
             | Op::MakeRegExp(..)
+            | Op::TemplateObject(..)
             | Op::MakeArray(_)
             | Op::MakeObject(..)
             | Op::ArgsLen(..)
             | Op::ArgsGet(..)
             | Op::UpdateNameCached(..)
+            | Op::GenBin(_)
+            | Op::DestructureGuard
+            | Op::ToStr
+            | Op::Concat(_)
+            | Op::Plus
+            | Op::BitNot
+            | Op::Typeof
+            | Op::ToPropKey
+            | Op::NewObject
+            | Op::NewArrayLit
+            | Op::ArrayAppend
+            | Op::InitProp(_, false)
+            | Op::CopyDataProps
+            | Op::LoadCallee
     )
 }
 

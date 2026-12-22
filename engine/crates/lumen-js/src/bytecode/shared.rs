@@ -58,6 +58,8 @@ const F_FIELD_INIT: u16 = 1 << 6;
 const F_AGB: u16 = 1 << 7;
 /// A direct frame native code entered ([`NestedCall`]): its caller runs a parked tail call.
 const F_NESTED: u16 = 1 << 8;
+/// `Frame::saved_nt` holds the caller's `new.target`; rare, so that calls test only this bit.
+const F_NT: u16 = 1 << 9;
 
 #[inline(always)]
 fn bit(on: bool, b: u16) -> u16 {
@@ -211,6 +213,34 @@ impl State {
         self.frames.push(f);
     }
 
+    /// [`push_frame`](Self::push_frame) of a direct frame, written field by field: read back
+    /// whole, a frame put together on the stack would wait for its parts to be stored.
+    #[inline(always)]
+    fn push_direct(&mut self, chunk: *const Chunk, env: std::mem::ManuallyDrop<Env>, bits: u16, saved_nt: Option<Value>) {
+        self.cur_env = env_bits(&env);
+        let n = self.frames.len();
+        if n == self.frames.capacity() {
+            self.frames.reserve(1);
+        }
+        // SAFETY: there is room for one more frame, whose every field is written.
+        unsafe {
+            let f = self.frames.as_mut_ptr().add(n);
+            (&raw mut (*f).chunk).write(chunk);
+            (&raw mut (*f).env).write(env);
+            match saved_nt {
+                None => {
+                    (&raw mut (*f).bits).write(bits);
+                    (&raw mut (*f).saved_nt).write(None);
+                }
+                nt => {
+                    (&raw mut (*f).bits).write(bits | F_NT);
+                    (&raw mut (*f).saved_nt).write(nt);
+                }
+            }
+            self.frames.set_len(n + 1);
+        }
+    }
+
     #[inline]
     fn pop_frame(&mut self) -> Option<Frame> {
         let f = self.frames.pop();
@@ -219,22 +249,22 @@ impl State {
     }
 
     /// [`pop_frame`](Self::pop_frame) of the innermost frame, handing out what the exit needs
-    /// (bits, chunk, saved `new.target`) so a frame that owns nothing is discarded without
-    /// running its drop glue.
+    /// (bits, chunk) so a frame that owns nothing is discarded without running its drop glue.
+    /// The saved `new.target` was restored before (see [`leave_state`]).
     #[inline(always)]
-    fn pop_direct(&mut self) -> Option<(u16, *const Chunk, Option<Value>)> {
+    fn pop_direct(&mut self) -> Option<(u16, *const Chunk)> {
         let n = self.frames.len();
         let top = self.frames.last_mut()?;
-        let (bits, chunk, nt) = (top.bits, top.chunk, top.saved_nt.take());
-        if bits & F_OWNED == 0 {
-            // SAFETY: the frame's environment is borrowed (never dropped) and `saved_nt` was
-            // taken, so nothing is left to drop.
+        let (bits, chunk) = (top.bits, top.chunk);
+        if bits & (F_OWNED | F_NT) == 0 {
+            // SAFETY: the frame's environment is borrowed (never dropped) and it saved no
+            // `new.target`, so nothing is left to drop.
             unsafe { self.frames.set_len(n - 1) };
         } else {
             self.frames.pop();
         }
         self.cur_env = self.frames.last().map_or(0, |f| env_bits(&f.env));
-        Some((bits, chunk, nt))
+        Some((bits, chunk))
     }
 }
 
@@ -591,20 +621,16 @@ pub(crate) fn enter_direct(i: &mut Interp, th: &mut JsThread, at: FrameEntry) ->
         slots[s as usize] = Value::Undefined;
     }
     args[ns] = this_val;
-    i.vm_shared.push_frame(Frame {
-        chunk: chunk as *const Chunk,
-        env: std::mem::ManuallyDrop::new(env),
-        bits: F_OWNED
-            | F_DIRECT
-            | nested
-            | bit(construct, F_CONSTRUCT)
-            | bit(saved_ctor, F_CTOR)
-            | bit(saved_strict, F_STRICT)
-            | bit(saved_tco, F_TCO)
-            | bit(saved_field_init, F_FIELD_INIT)
-            | bit(saved_agb, F_AGB),
-        saved_nt,
-    });
+    let bits = F_OWNED
+        | F_DIRECT
+        | nested
+        | bit(construct, F_CONSTRUCT)
+        | bit(saved_ctor, F_CTOR)
+        | bit(saved_strict, F_STRICT)
+        | bit(saved_tco, F_TCO)
+        | bit(saved_field_init, F_FIELD_INIT)
+        | bit(saved_agb, F_AGB);
+    i.vm_shared.push_direct(chunk, std::mem::ManuallyDrop::new(env), bits, saved_nt);
     Ok(())
 }
 
@@ -647,13 +673,18 @@ fn enter_plain(
         i.depth -= 1;
         return Err(e);
     }
-    let this_in = std::mem::take(&mut th.window_mut(at.func - 1, at.func)[0]);
-    let this_val = if chunk.uses_this() {
-        i.bind_compiled_this_flags(strict, chunk, this_in, false)
-    } else {
-        discard(this_in);
-        Value::Undefined
-    };
+    let this_slot = &mut th.window_mut(at.func - 1, at.func)[0];
+    let uses_this = chunk.uses_this();
+    // A receiver that needs no conversion moves to its register below.
+    let moved = uses_this && (strict || matches!(this_slot, Value::Obj(_)));
+    if !moved {
+        let this_in = std::mem::take(this_slot);
+        if uses_this {
+            *this_slot = i.bind_compiled_this_flags(strict, chunk, this_in, false);
+        } else {
+            discard(this_in);
+        }
+    }
     let saved_ctor = std::mem::replace(&mut i.constructing, false);
     let saved_nt = if !arrow && !matches!(i.new_target, Value::Undefined) {
         Some(std::mem::replace(&mut i.new_target, Value::Undefined))
@@ -678,23 +709,20 @@ fn enter_plain(
         i.in_async_gen_body = false;
     }
     let (base, nargs, np, ns) = (at.base, at.nargs, chunk.n_params, chunk.n_slots);
+    let this_val = std::mem::take(&mut th.window_mut(at.func - 1, at.func)[0]);
     let args = th.window_mut(base, base + nargs.max(ns + 1));
     for v in &mut args[np.min(nargs)..nargs] {
         store(v, Value::Undefined);
     }
     store(&mut args[ns], this_val);
-    i.vm_shared.push_frame(Frame {
-        chunk: chunk as *const Chunk,
-        env,
-        bits: F_DIRECT
-            | nested
-            | bit(saved_ctor, F_CTOR)
-            | bit(saved_strict, F_STRICT)
-            | bit(saved_tco, F_TCO)
-            | bit(saved_field_init, F_FIELD_INIT)
-            | bit(saved_agb, F_AGB),
-        saved_nt,
-    });
+    let bits = F_DIRECT
+        | nested
+        | bit(saved_ctor, F_CTOR)
+        | bit(saved_strict, F_STRICT)
+        | bit(saved_tco, F_TCO)
+        | bit(saved_field_init, F_FIELD_INIT)
+        | bit(saved_agb, F_AGB);
+    i.vm_shared.push_direct(chunk, env, bits, saved_nt);
     Ok(())
 }
 
@@ -705,7 +733,8 @@ pub(crate) fn leave_direct(i: &mut Interp, th: &mut JsThread, ret: Option<(usize
     if !in_direct_frame(i) {
         return;
     }
-    let (bits, chunk, nt) = i.vm_shared.pop_direct().expect("a direct frame");
+    restore_new_target(i);
+    let (bits, chunk) = i.vm_shared.pop_direct().expect("a direct frame");
     if bits & F_CONSTRUCT != 0 {
         if let (Some((src, n)), Some((func, base))) = (ret, th.frame_func_base()) {
             // SAFETY: the frame's chunk outlives it.
@@ -723,7 +752,7 @@ pub(crate) fn leave_direct(i: &mut Interp, th: &mut JsThread, ret: Option<(usize
     if i.call_trace.is_some() {
         i.trace_exit(i.fn_frames.len());
     }
-    leave_state(i, bits, nt);
+    leave_state(i, bits);
 }
 
 #[inline]
@@ -737,10 +766,19 @@ pub(crate) fn returns_to_loop(i: &Interp) -> bool {
     i.vm_shared.frames.last().is_some_and(|f| f.bits & (F_DIRECT | F_NESTED) == F_DIRECT)
 }
 
-/// Put back the engine state a direct frame (popped) saved when it was entered: its `bits` and
-/// saved `new.target`.
+/// Put back the `new.target` the innermost frame saved, if it did.
 #[inline(always)]
-fn leave_state(i: &mut Interp, b: u16, nt: Option<Value>) {
+fn restore_new_target(i: &mut Interp) {
+    if i.vm_shared.frames.last().is_some_and(|f| f.bits & F_NT != 0) {
+        if let Some(nt) = i.vm_shared.frames.last_mut().and_then(|f| f.saved_nt.take()) {
+            discard(std::mem::replace(&mut i.new_target, nt));
+        }
+    }
+}
+
+/// Put back the engine state a direct frame (popped) saved in its `bits` when it was entered.
+#[inline(always)]
+fn leave_state(i: &mut Interp, b: u16) {
     i.strict = b & F_STRICT != 0;
     i.tco_ok = b & F_TCO != 0;
     i.in_field_init_code = b & F_FIELD_INIT != 0;
@@ -748,9 +786,6 @@ fn leave_state(i: &mut Interp, b: u16, nt: Option<Value>) {
     let top = i.fn_frames.pop().expect("the frame's call record");
     i.cur_site = top.caller_site;
     i.constructing = b & F_CTOR != 0;
-    if let Some(nt) = nt {
-        discard(std::mem::replace(&mut i.new_target, nt));
-    }
     i.depth -= 1;
 }
 
@@ -920,7 +955,7 @@ pub(super) unsafe extern "C" fn enter_fast(lang: *mut u8, words: *const u64, reg
     // SAFETY: the function in the callee slot owns the environment for the whole call; the
     // frame borrows it (no `F_OWNED`).
     let env = std::mem::ManuallyDrop::new(Env::from_raw(envp as *const std::cell::RefCell<crate::interpreter::Scope>));
-    i.vm_shared.push_frame(Frame { chunk, env, bits, saved_nt });
+    i.vm_shared.push_direct(chunk, env, bits, saved_nt);
     0
 }
 
@@ -965,8 +1000,9 @@ pub(super) unsafe extern "C" fn leave_fast(lang: *mut u8, regs: *mut u8, ret: *m
             *ret = inst.clone();
         }
     }
-    let (bits, _, nt) = i.vm_shared.pop_direct().expect("a direct frame");
-    leave_state(i, bits, nt);
+    restore_new_target(i);
+    let (bits, _) = i.vm_shared.pop_direct().expect("a direct frame");
+    leave_state(i, bits);
     0
 }
 

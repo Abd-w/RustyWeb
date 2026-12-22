@@ -14,11 +14,7 @@ use url::{Host, Url};
 use crate::vault::Secret;
 
 const SCRIPT: &str = include_str!("login_form.js");
-/// Runs in every page before its own scripts, and marks those that a website has shut out from the
-/// rest of it, for example because somebody else wrote them. Their address does not tell, and a page
-/// can change everything else that does, but not this mark.
-pub const MARK_SCRIPT: &str = "if (origin === 'null')
-    Object.defineProperty(document, 'rustyweb shut out', { value: true });";
+pub const MARK_SCRIPT: &str = include_str!("shut_out.js");
 
 /// How long a password that the user typed is kept to offer to save it.
 pub const KEEP: Duration = Duration::from_secs(120);

@@ -56,7 +56,7 @@ compiles all of Servo, which takes 10 to 30 minutes and needs about 8 GB of free
 ## Test
 
 `cargo test --release --workspace` runs everything. `tests/media.rs` opens the pages in `media/tests/pages` in Servo,
-without a window. `PAGES="files.html?only=seek"` picks one of them.
+without a window. `PAGES="files.html?only=seek"` picks one of them. `tests/login_form.rs` does the same with login pages.
 
 ## Build on Windows
 

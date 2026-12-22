@@ -129,6 +129,13 @@ impl Props {
         }
         (end < total).then_some(end)
     }
+
+    /// The objects that a shared entry block names, which [`Self::visit_object_refs`] skips.
+    pub(crate) fn visit_shared_refs(&self, f: &mut impl FnMut(&Gc)) {
+        if self.entries.is_shared() {
+            self.entries.iter().for_each(|p| p.visit_object_refs(f));
+        }
+    }
 }
 
 impl Props {

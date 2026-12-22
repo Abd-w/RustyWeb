@@ -378,8 +378,9 @@ pub(crate) fn own_props(i: &Interp) -> Option<[(&'static str, Property); 2]> {
 /// The finished map of one legacy function's closures: the function's template with this realm's
 /// `arguments` / `caller` accessors in place, held as a shared entry block so a closure owns no
 /// entries until something writes to it. Kept per realm (not in the AST, which must not retain
-/// realm values). The collector does not count a shared block's references (see
-/// `Props::visit_object_refs`): they are the realm's own intrinsics, which it keeps anyway.
+/// realm values). A closure does not show the collector its shared block's references (see
+/// `Props::visit_object_refs`): they are the realm's own intrinsics, which it keeps anyway. The
+/// cache does, or they would keep a realm that can go.
 pub(crate) struct LegacyFnProps {
     func: std::rc::Weak<Function>,
     plain: crate::value::Props,
@@ -396,9 +397,21 @@ pub(crate) struct LegacyFnCache {
 }
 
 impl LegacyFnCache {
-    pub(crate) fn clear(&mut self) {
-        self.map.clear();
-        self.prune_at = 0;
+    /// The objects that the shared blocks name, once for each reference. No closure visits those
+    /// of its block, and a block is always one of an entry here.
+    pub(crate) fn visit_object_refs(&self, f: &mut impl FnMut(&Gc)) {
+        for entry in self.map.values() {
+            entry.plain.visit_shared_refs(f);
+            if let Some((_, named)) = &entry.named {
+                named.visit_shared_refs(f);
+            }
+        }
+    }
+
+    /// The realm with this %Function.prototype% is gone.
+    pub(crate) fn forget_realm(&mut self, function_proto: &Gc) {
+        let realm = Gc::as_ptr(function_proto) as usize;
+        self.map.retain(|(_, of), _| *of != realm);
     }
 }
 

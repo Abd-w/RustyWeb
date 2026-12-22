@@ -1,0 +1,52 @@
+# Builds the Windows program. Start it by hand on the Actions page, because each run takes long.
+# The result is under "Artifacts" on the page of the run.
+name: Windows build
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 240
+    env:
+      # A short path, because the build makes deep folders.
+      CARGO_TARGET_DIR: C:\rw
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            C:\rw
+          key: windows-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+      - name: Build
+        shell: pwsh
+        run: .\build.ps1 -Zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RustyWeb-windows
+          path: dist/RustyWeb
+          if-no-files-found: error
+      - name: Check that it starts
+        shell: pwsh
+        run: |
+          $browser = Start-Process dist\RustyWeb\rustyweb.exe -ArgumentList about:blank -PassThru
+          Start-Sleep -Seconds 20
+          if ($browser.HasExited) { throw "it closed with code $($browser.ExitCode)" }
+          Stop-Process $browser
+      - name: Test
+        shell: pwsh
+        env:
+          AWS_LC_SYS_PREBUILT_NASM: "1"
+        # The release profile reuses what the first step built.
+        run: |
+          $env:PATH = "$PWD\dist\RustyWeb;$env:PATH"
+          cargo test --release --locked

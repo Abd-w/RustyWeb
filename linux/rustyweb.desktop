@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=RustyWeb
+Comment=Browse the web
+Exec=rustyweb %U
+Icon=rustyweb
+Terminal=false
+Categories=Network;WebBrowser;
+MimeType=text/html;x-scheme-handler/http;x-scheme-handler/https;
+StartupNotify=false

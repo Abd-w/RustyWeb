@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<title>New page</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+         font: 16px "Segoe UI", system-ui, sans-serif; background: #f5f6f8; color: #1d2330; }
+  main { width: 520px; max-width: 90vw; text-align: center; margin-bottom: 15vh; }
+  h1 { font-weight: 600; font-size: 30px; margin: 0 0 20px; }
+  form { display: flex; gap: 8px; }
+  input { flex: 1; min-width: 0; padding: 12px 14px; font: inherit; color: inherit; background: #fff;
+          border: 1px solid #c3c9d4; border-radius: 8px; }
+  button { padding: 12px 18px; font: inherit; color: #fff; background: #b7410e; border: 0; border-radius: 8px; }
+  @media (prefers-color-scheme: dark) {
+    body { background: #1b1d22; color: #e8eaee; }
+    input { background: #26292f; border-color: #454a54; }
+  }
+</style>
+<main>
+  <h1>Search the web</h1>
+  <form action="https://duckduckgo.com/html/">
+    <input name="q" aria-label="Search terms">
+    <button>Search</button>
+  </form>
+</main>

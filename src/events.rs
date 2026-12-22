@@ -1,0 +1,185 @@
+//! What pages report to the browser.
+
+use std::cell::RefCell;
+use std::collections::HashSet;
+
+use hyper::{Method, StatusCode};
+use servo::{
+    AllowOrDenyRequest, ConsoleLogLevel, CreateNewWebViewRequest, Cursor, EmbedderControl,
+    EmbedderControlId, LoadStatus, MediaSessionEvent, MediaSessionPlaybackState, WebResourceLoad,
+    WebResourceResponse, WebView, WebViewDelegate, WebViewId,
+};
+use url::Url;
+
+use crate::{file_names, screenshot};
+
+/// How the lines begin that `downloads.js` writes. A name and an address follow.
+const SAVE_LINE: &str = "rustyweb-save\n";
+
+pub enum PageEvent {
+    /// The title or the link status changed.
+    Changed,
+    Loading(bool),
+    Navigated,
+    Favicon,
+    FrameReady,
+    Cursor,
+    Fullscreen(bool),
+    Playing(bool),
+    ShowControl(Box<EmbedderControl>),
+    HideControl(EmbedderControlId),
+    OpenPage(CreateNewWebViewRequest),
+    AskToLeave(AllowOrDenyRequest),
+    Closed,
+    Crashed,
+    /// The answer to whether a tab can sleep without losing anything.
+    CanSleep(bool),
+    /// A step of the screenshot with this serial number is done.
+    Capture(u64, screenshot::Answer),
+    /// The page was about to go to an address that is probably a file.
+    File {
+        url: Url,
+        referrer: Option<Url>,
+    },
+    /// The user or a script followed a link with the `download` attribute.
+    Save {
+        url: Url,
+        name: String,
+    },
+    /// The page has no title, so it could be one that says that Servo cannot show a file.
+    Untitled,
+    /// Servo cannot show what is at this address, which the page has.
+    CannotShow(Url),
+}
+
+/// Collects what the pages report. Servo calls this in the middle of its own work, so the browser
+/// reacts afterwards, in `Browser::update`.
+#[derive(Default)]
+pub struct PageEvents {
+    queue: RefCell<Vec<(WebView, PageEvent)>>,
+    /// Addresses that look like files, but the website said that they are pages.
+    pages: RefCell<HashSet<Url>>,
+    /// The pages that are answers to a form. Asking for one again would not send the form.
+    posted: RefCell<HashSet<WebViewId>>,
+}
+
+impl PageEvents {
+    pub fn push(&self, page: WebView, event: PageEvent) {
+        self.queue.borrow_mut().push((page, event));
+    }
+
+    pub fn take(&self) -> Vec<(WebView, PageEvent)> {
+        self.queue.take()
+    }
+
+    /// From now on, loads this address like any other page.
+    pub fn is_page(&self, url: Url) {
+        self.pages.borrow_mut().insert(url);
+    }
+
+    pub fn was_posted(&self, page: WebViewId) -> bool {
+        self.posted.borrow().contains(&page)
+    }
+}
+
+impl WebViewDelegate for PageEvents {
+    fn notify_new_frame_ready(&self, page: WebView) {
+        self.push(page, PageEvent::FrameReady);
+    }
+
+    fn notify_url_changed(&self, page: WebView, _: Url) {
+        self.push(page, PageEvent::Navigated);
+    }
+
+    fn notify_load_status_changed(&self, page: WebView, status: LoadStatus) {
+        let loading = matches!(status, LoadStatus::Started | LoadStatus::HeadParsed);
+        if status != LoadStatus::Started && page.page_title().is_none_or(|title| title.is_empty()) {
+            self.push(page.clone(), PageEvent::Untitled);
+        }
+        self.push(page, PageEvent::Loading(loading));
+    }
+
+    /// Servo calls this before every request, and the answer decides what the page gets.
+    fn load_web_resource(&self, page: WebView, load: WebResourceLoad) {
+        let request = load.request();
+        if !request.is_for_main_frame {
+            return;
+        }
+        if request.method != Method::GET {
+            self.posted.borrow_mut().insert(page.id());
+            return;
+        }
+        self.posted.borrow_mut().remove(&page.id());
+        let url = request.url.as_url().clone();
+        let is_file = file_names::is_file(&url) || file_names::may_be_file(&url);
+        if !is_file || self.pages.borrow().contains(&url) {
+            return;
+        }
+        let referrer = request.referrer_url.clone().map(|url| url.into_url());
+        // After an empty answer with this status, the page stays where it is.
+        let nothing = WebResourceResponse::new(url.clone()).status_code(StatusCode::NO_CONTENT);
+        load.intercept(nothing).finish();
+        self.push(page, PageEvent::File { url, referrer });
+    }
+
+    fn show_console_message(&self, page: WebView, _: ConsoleLogLevel, message: String) {
+        if let Some(line) = message.strip_prefix(SAVE_LINE)
+            && let Some((name, url)) = line.split_once('\n')
+            && let Ok(url) = Url::parse(url)
+        {
+            let name = name.to_owned();
+            self.push(page, PageEvent::Save { url, name });
+        }
+    }
+
+    fn notify_page_title_changed(&self, page: WebView, _: Option<String>) {
+        self.push(page, PageEvent::Changed);
+    }
+
+    fn notify_status_text_changed(&self, page: WebView, _: Option<String>) {
+        self.push(page, PageEvent::Changed);
+    }
+
+    fn notify_favicon_changed(&self, page: WebView) {
+        self.push(page, PageEvent::Favicon);
+    }
+
+    fn notify_cursor_changed(&self, page: WebView, _: Cursor) {
+        self.push(page, PageEvent::Cursor);
+    }
+
+    fn notify_fullscreen_state_changed(&self, page: WebView, fullscreen: bool) {
+        self.push(page, PageEvent::Fullscreen(fullscreen));
+    }
+
+    fn notify_media_session_event(&self, page: WebView, event: MediaSessionEvent) {
+        if let MediaSessionEvent::PlaybackStateChange(state) = event {
+            let playing = matches!(state, MediaSessionPlaybackState::Playing);
+            self.push(page, PageEvent::Playing(playing));
+        }
+    }
+
+    fn show_embedder_control(&self, page: WebView, control: EmbedderControl) {
+        self.push(page, PageEvent::ShowControl(Box::new(control)));
+    }
+
+    fn hide_embedder_control(&self, page: WebView, id: EmbedderControlId) {
+        self.push(page, PageEvent::HideControl(id));
+    }
+
+    fn request_create_new(&self, page: WebView, request: CreateNewWebViewRequest) {
+        self.push(page, PageEvent::OpenPage(request));
+    }
+
+    fn request_unload(&self, page: WebView, request: AllowOrDenyRequest) {
+        self.push(page, PageEvent::AskToLeave(request));
+    }
+
+    fn notify_closed(&self, page: WebView) {
+        self.push(page, PageEvent::Closed);
+    }
+
+    fn notify_crashed(&self, page: WebView, _: String, _: Option<String>) {
+        self.push(page, PageEvent::Crashed);
+    }
+}

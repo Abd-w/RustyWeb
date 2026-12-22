@@ -1,0 +1,63 @@
+[package]
+name = "rustyweb"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.92"
+description = "A small desktop web browser for Windows, built on the Servo engine"
+publish = false
+
+[dependencies]
+# The parts of Servo's own network code that downloads need. All of them are in Servo anyway, with
+# these features, so they add nothing to the program.
+cookie = "0.18"
+data-url = "0.3"
+flate2 = "1"
+http-body-util = "0.1"
+hyper = { version = "1", features = ["client", "http1"] }
+hyper-rustls = { version = "0.27", default-features = false, features = ["http1", "tls12"] }
+hyper-util = { version = "0.1", features = ["client-legacy", "client-proxy", "http1", "tokio"] }
+percent-encoding = "2"
+rustls-platform-verifier = "0.7"
+tokio = { version = "1", features = ["macros", "net", "rt", "sync", "time"] }
+tower-service = "0.3"
+
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+dirs = "7"
+dpi = "0.1"
+egui = "0.34.3"
+egui-winit = { version = "0.34.3", default-features = false, features = ["clipboard", "wayland", "x11"] }
+egui_glow = { version = "0.34.3", features = ["winit"] }
+euclid = "0.22"
+getrandom = "0.4"
+glow = "0.17"
+image = { version = "0.25", default-features = false, features = ["png"] }
+keyboard-types = "0.8.3"
+memchr = "2"
+memmap2 = "0.9"
+rfd = { version = "0.18", default-features = false, features = ["xdg-portal"] }
+# The version that Servo uses, so that there is one SQLite. Windows has none of its own.
+rusqlite = { version = "0.38", features = ["bundled"] }
+rustls = { version = "0.23", default-features = false, features = ["aws-lc-rs"] }
+servo = { version = "0.9.0", features = ["brotli-compression-stream", "subtlecrypto", "webgl"] }
+url = "2.5"
+winit = "0.30.13"
+
+[target.'cfg(windows)'.dependencies]
+# Render through ANGLE (Direct3D), as Servo's own Windows shell does.
+servo = { version = "0.9.0", features = ["no-wgl"] }
+
+[target.'cfg(windows)'.build-dependencies]
+# Puts the icon and the version into the .exe.
+winresource = { version = "0.1", default-features = false }
+
+[profile.release]
+strip = "symbols"
+
+[profile.dev]
+debug = "line-tables-only"
+
+# Smaller and faster than `release`, but slower to build. Use this for a version you install.
+[profile.production]
+inherits = "release"
+lto = "thin"
+codegen-units = 1

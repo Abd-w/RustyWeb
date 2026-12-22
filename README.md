@@ -1,2 +1,57 @@
 # RustyWeb
-RustyWeb
+
+A desktop web browser written in Rust, built on the [Servo](https://servo.org) engine. It aims to be fast, light on
+memory and comfortable for daily use. Linux comes first, and Windows follows.
+
+## What it does
+
+- Tabs that can be reordered and reopened, and that sleep after 30 minutes in the background
+- Address bar with search and suggestions
+- Bookmarks with a bookmarks bar, and a searchable history
+- Screenshots of the visible or the whole page, saved or copied
+- Downloads and file uploads
+- Restores tabs and logins after a restart
+
+It cannot play video or sound yet, and browser extensions, passkeys and video calls do not work.
+
+## Keyboard shortcuts
+
+| Keys | Action |
+|---|---|
+| Ctrl+T, Ctrl+W, Ctrl+Shift+T | New tab, close tab, reopen closed tab |
+| Ctrl+Tab, Ctrl+1 to Ctrl+9 | Next tab, go to a tab |
+| Ctrl+L | Go to the address bar |
+| Alt+Left, Alt+Right, F5 | Back, forward, reload |
+| Ctrl+D, Ctrl+Shift+B | Bookmark this page, show or hide the bookmarks bar |
+| Ctrl+H, Ctrl+J | History, downloads |
+| Ctrl+Shift+S | Save a screenshot |
+| Ctrl+Plus, Ctrl+Minus, Ctrl+0 | Zoom |
+
+## Build on Linux
+
+Install [Rust](https://rustup.rs) and, on Ubuntu or Debian:
+
+```sh
+sudo apt install build-essential clang lld cmake gperf pkg-config \
+  libfontconfig-dev libdbus-1-dev libudev-dev libx11-dev libxkbcommon-dev libxkbcommon-x11-0
+```
+
+Then run `cargo run --release`, or `./package-linux.sh` to make a package that others can install. The first build
+compiles all of Servo, which takes 10 to 30 minutes and needs about 8 GB of free disk space.
+
+## Build on Windows
+
+Not tested yet. `.\build.ps1` lists the tools it needs, then builds `dist\RustyWeb\rustyweb.exe`. The "Windows build"
+workflow does the same on GitHub.
+
+## Where things are
+
+| | |
+|---|---|
+| `src/browser.rs` | The window: connects tabs, toolbar, panels and Servo |
+| `src/store.rs` | Bookmarks, history and open tabs, in one SQLite file |
+| `src/downloads.rs`, `src/fetch.rs` | Downloads |
+| `src/instance.rs` | Passes an address to the browser that is already running |
+
+The profile is in `~/.local/share/rustyweb` on Linux and `%LOCALAPPDATA%\RustyWeb` on Windows. Set `RUSTYWEB_PROFILE`
+to use another folder, for example for a test.

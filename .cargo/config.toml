@@ -1,0 +1,8 @@
+# Servo's JavaScript engine is built with clang on Windows, so all C++ and the linker use LLVM too.
+# Both programs come with LLVM, and its `bin` folder must be on PATH.
+[target.x86_64-pc-windows-msvc]
+linker = "lld-link.exe"
+
+[env]
+CC_x86_64_pc_windows_msvc = "clang-cl.exe"
+CXX_x86_64_pc_windows_msvc = "clang-cl.exe"

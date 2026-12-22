@@ -53,5 +53,5 @@ jobs:
         working-directory: js-layer
     steps:
       - uses: actions/checkout@v7
-      - name: The tests that pass so far
-        run: cargo test --locked --test eval --test evaluate --test jsvalue --test minimal --test runtime_no_outlive --test stack_limit
+      - name: The tests of the connection to Servo
+        run: cargo test --locked --no-fail-fast

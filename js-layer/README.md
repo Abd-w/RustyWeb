@@ -4,7 +4,8 @@ Servo talks to SpiderMonkey through two crates: `mozjs`, which is Rust, and `moz
 functions. This workspace has a `mozjs_sys` of our own that links no C++. It provides the same functions on the engine in
 [`../engine`](../engine), so Servo and `mozjs` can stay as they are.
 
-It is not finished, and the browser does not use it yet. A script runs, and that is about all.
+It is not finished, and the browser does not use it yet. Scripts and modules run, with promises, binary data, structured
+clone and garbage collection. Proxies, window objects and lazily defined classes are missing.
 
 ## How it works
 
@@ -24,14 +25,39 @@ Servo keeps engine objects as plain pointers, compares them by address and reads
 The engine counts references instead. So each object or string that Servo sees gets a cell (`src/cells.rs`), which holds
 the engine's reference and what Servo stores on the object. `*mut JSObject` points to the cell.
 
-Cells are only freed with their context for now. What is planned: a collection starts from Servo's roots (its stack root
-lists and the tracers it registers), follows the trace hooks of its classes, and frees the cells that nothing reaches.
+A collection (`src/heap.rs`) starts from Servo's roots: its stack root lists, and the tracers it registers. It follows the
+trace hooks of Servo's classes, and frees the cells that neither side can reach. The engine starts one when it made many
+objects, and asks the layer which of its objects Servo still knows. A `Value` that Rust code holds on its stack is a root by
+itself. While one of Servo's functions runs, what it got as arguments is rooted (`frames` in `src/context.rs`).
+
+## Scripts, modules and tasks
+
+- Every compiled text has a `ScriptData` (`src/api/scripts.rs`): Servo's private value, the realm and the module. The
+  engine keeps it with the source, so each function leads back to it, also code that `eval` makes. This is how `import()`
+  and "who called this" find their script.
+- Servo fetches modules and says when one arrived. `src/api/modules.rs` finds what is still missing, and has the engine
+  link and run the graph.
+- A text can be parsed on another thread. That gives a stencil, the engine's compact form of the program, which the main
+  thread turns into a script.
+- The engine keeps its promise jobs, and Servo takes them out one by one between its own tasks (`src/api/promises.rs`).
+- Some generators and async functions run on threads of their own in the engine. Servo's functions are always called on the
+  thread that the context belongs to.
+- Another thread can ask for an interrupt. Servo's function then decides whether the script goes on. A script that has to
+  stop cannot catch that.
 
 ## Test it
 
 ```sh
-cargo test --no-fail-fast
+cargo test
 ```
 
-Most of `tests/tests/` is the test suite of `mozjs` 0.28.0. Many of the tests stop at a missing function; the workflow runs the
-ones that pass (`.github/workflows/engine.yml`). Add a test there once it passes.
+Most of `tests/tests/` is the test suite of `mozjs` 0.28.0. `collection`, `modules`, `promises`, `scripts` and
+`structured_clone` are our own, and drive the layer the way Servo does.
+
+## Known gaps
+
+- An error that is thrown outside of a call (`null.x`) reports the place of the last call, or line 0.
+- The place that `import` hands to Servo is always 1:1.
+- Weak maps keep their entries for as long as the map lives.
+- Structured clone cannot share memory between threads, and copies iterators and generators as plain objects.
+- There is no WebAssembly.

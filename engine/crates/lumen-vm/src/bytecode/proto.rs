@@ -3,6 +3,7 @@
 
 mod compact;
 mod fold;
+mod forward;
 mod inline;
 mod splice;
 pub use fold::{Fold, FoldUses, Moved};

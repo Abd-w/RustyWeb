@@ -523,3 +523,82 @@ fn typeof_of_a_free_name_follows_its_binding() {
         ),
     ]);
 }
+
+/// What the compiler may not do to spare a copy: a variable read twice may change in between.
+#[test]
+fn values_read_before_a_change_stay_as_they_were() {
+    let mut e = Engine::new();
+    let src = r###"
+var out=[];
+function a1(x){ return x + (x = 5) + x }
+function a2(x){ var r = x + (arguments[0] = 7); return [r, x] }
+function a3(x){ var g = {get y(){ x = 9; return 1 }}; return [x + g.y, x] }
+function a4(x){ var f = function(){ x++ ; return 1}; return x + f() + x }
+function a5(a,b){ if (!(a < b)) return "ge/nan"; if (!!(a >= b)) return "x"; return "lt" }
+function a6(a){ var r = !a; if (r) out.push("neg"); return r }
+function a7(a,b){ return a && b && a || b }
+function a8(a,b){ var c; while((c = a - b) > 0 && c !== 3) { a-- } return [a,b,c] }
+function a9(o){ o = o.n; o = o.n; return o === o && o }
+function b1(x){ try { x = x.y.z } catch(e) { return x } return 0 }
+function b2(x){ var y = 1; try { y = x.y.z } catch(e) { return y } return 0 }
+function b3(x){ var y = x; x = y + 1; y = x; return [x,y] }
+function* b4(x){ var y = x + (yield x); x = (yield y) + x; return [x,y] }
+function b5(a,i){ return a[i] = a[i++] + a[i++] , [a,i] }
+function b6(i){ return i++ + i++ * i-- }
+function b7(a,b){ return (a ? !b : !a) ? 1 : (a === b ? 2 : a == b ? 3 : 4) }
+function b8(f){ return f()()(1) }
+function b9(o){ return (0, o.m)() === undefined && o.m() === o }
+function c1(n){ var s=0; for (var i=0;i<n;i++){ if(!(i&1)) continue; if(i>6||i==5) break; s+=i } return s }
+function c2(a){ switch(a){case 1: return "1"; case "1": return "s"; case NaN: return "n"; default: return "d"} }
+function c3(x){ x += x += 2; return x }
+function c4(x,y){ [x,y]=[y,x]; return [x,y] }
+function c5(x){ return typeof x === "function" && x !== c5 ? x(x) : x }
+function r(v){ out.push(JSON.stringify(v)) }
+r(a1(1));r(a2(1));r(a3(1));r(a4(1));r(a5(1,2));r(a5(2,1));r(a5(NaN,1));r(a6(0));r(a6(1));
+r(a7(1,2));r(a7(0,2));r(a7(1,0));r(a8(5,1));r(a8(5,4));r(a9({n:{n:3}}));r(b1({}));r(b2({}));r(b3(1));
+var g=b4(1);r(g.next());r(g.next(10));r(g.next(100));
+r(b5([1,2,3],0));r(b6(3));r(b7(1,1));r(b7(1,0));r(b7(0,1));r(b7("1",1));
+r(b8(function(){return function(){return function(x){return x+1}}}));
+r(b9({m:function(){"use strict";return this}}));r(c1(20));r([1,"1",NaN,2].map(c2));r(c3(3));r(c4(1,2));r(c5(function(f){return typeof f}));r(c5(4));
+out.join("\n")
+"###;
+    match e.eval(src, false).expect("parse") {
+        Completion::Value(v) => assert_eq!(v, r###"11
+[8,7]
+[2,9]
+4
+"lt"
+"ge/nan"
+"ge/nan"
+neg
+true
+false
+1
+2
+0
+[4,1,3]
+[4,4,0]
+3
+{}
+1
+[2,2]
+{"value":1,"done":false}
+{"value":11,"done":false}
+{"value":[101,11],"done":true}
+[[3,2,3],2]
+23
+2
+1
+1
+3
+2
+true
+4
+["1","s","d","d"]
+8
+[2,1]
+"function"
+4"###),
+        Completion::Throw { name, message } => panic!("{name}: {message}"),
+    }
+}

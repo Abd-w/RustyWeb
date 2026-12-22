@@ -28,6 +28,8 @@ pub struct Fold {
     /// Pcs where control can arrive other than by falling through, by a branch or by
     /// [`Lang::ext_target_aux`].
     pub entries: Vec<usize>,
+    /// Remove copies between temporaries and variables too (see [`forward`](super::forward)).
+    pub forward: bool,
 }
 
 /// The registers an extension instruction uses ([`Lang::fold_uses`]).
@@ -65,7 +67,7 @@ impl Moved {
 }
 
 /// What becomes of an instruction.
-enum Act<V> {
+pub(super) enum Act<V> {
     Keep,
     Nop,
     Drop,
@@ -76,17 +78,19 @@ enum Act<V> {
     K(Op, u8),
 }
 
-struct Item<V> {
-    pc: usize,
-    i: Insn,
+pub(super) struct Item<V> {
+    pub(super) pc: usize,
+    pub(super) i: Insn,
     /// Words, the captures of a `NewClosure` included.
-    len: usize,
-    act: Act<V>,
+    pub(super) len: usize,
+    pub(super) act: Act<V>,
+    /// `i` is no longer what the code has at `pc`.
+    pub(super) edited: bool,
 }
 
 /// A range of registers.
 #[derive(Clone, Copy)]
-enum Span {
+pub(super) enum Span {
     /// From this one on.
     From(usize),
     /// First and count.
@@ -95,7 +99,7 @@ enum Span {
 }
 
 impl Span {
-    fn has(self, r: usize) -> bool {
+    pub(super) fn has(self, r: usize) -> bool {
         match self {
             Span::From(a) => r >= a,
             Span::Of(a, n) => r >= a && r - a < n,
@@ -105,7 +109,7 @@ impl Span {
 }
 
 /// The registers `i` may write.
-fn writes<L: Lang>(i: &Insn) -> Span {
+pub(super) fn writes<L: Lang>(i: &Insn) -> Span {
     let (a, b) = (i.a(), i.b());
     let Some(op) = i.op() else {
         return L::fold_uses(i).map_or(Span::Any, |u| Span::Of(u.writes.0 as usize, u.writes.1 as usize));
@@ -139,7 +143,7 @@ fn kills<L: Lang>(i: &Insn, r: usize) -> bool {
 }
 
 /// Whether `i`, whose words are `words`, may read `R(r)`.
-fn reads<L: Lang>(i: &Insn, words: &[u32], r: usize) -> bool {
+pub(super) fn reads<L: Lang>(i: &Insn, words: &[u32], r: usize) -> bool {
     let (a, b, c) = (i.a(), i.b(), i.c());
     let Some(op) = i.op() else {
         return match L::fold_uses(i) {
@@ -228,7 +232,7 @@ impl<V: Clone> Known<V> {
 }
 
 /// Where control goes after an item.
-fn successors<L: Lang>(it: &Item<L::Value>, mut to: impl FnMut(usize)) {
+pub(super) fn successors<L: Lang>(it: &Item<L::Value>, mut to: impl FnMut(usize)) {
     let next = it.pc + it.len;
     match it.act {
         Act::Jump(t) => return to(t),
@@ -257,14 +261,14 @@ fn ext_target<L: Lang>(i: &Insn) -> Option<usize> {
     L::ext_target_aux(i).map(|k| if k == 1 { i.aux } else { i.aux2 } as usize)
 }
 
-struct Folder<'a, L: Lang> {
-    code: &'a [u32],
+pub(super) struct Folder<'a, L: Lang> {
+    pub(super) code: &'a [u32],
     consts: &'a mut Vec<L::Value>,
-    items: Vec<Item<L::Value>>,
+    pub(super) items: Vec<Item<L::Value>>,
     /// The item starting at each pc (`u32::MAX`: none), and one for the end.
-    at: Vec<u32>,
+    pub(super) at: Vec<u32>,
     /// Whether control can arrive at a pc other than from the instruction before it.
-    target: Vec<bool>,
+    pub(super) target: Vec<bool>,
 }
 
 /// The most instructions looked at to find that nothing reads a register.
@@ -410,10 +414,14 @@ impl<L: Lang> Folder<'_, L> {
     /// Whether nothing reads what item `n` writes to `R(A)`. `handlers` are the items where
     /// throws continue.
     fn dead(&self, n: usize, handlers: &[usize]) -> bool {
-        let r = self.items[n].i.a();
-        let mut seen: Vec<usize> = Vec::new();
         let mut work = handlers.to_vec();
         work.push(n + 1);
+        self.dead_from(self.items[n].i.a(), work)
+    }
+
+    /// Whether nothing reads `R(r)` once control is at one of the items `work`.
+    pub(super) fn dead_from(&self, r: usize, mut work: Vec<usize>) -> bool {
+        let mut seen: Vec<usize> = Vec::new();
         while let Some(k) = work.pop() {
             let Some(it) = self.items.get(k) else { continue };
             if seen.contains(&k) {
@@ -508,6 +516,7 @@ impl<L: Lang> Folder<'_, L> {
         let mut len = 0;
         for it in &self.items {
             let (words, kept) = match it.act {
+                Act::Keep if it.edited => (it.i.len as usize, true),
                 Act::Keep => (it.len, true),
                 Act::K(..) => (1, true),
                 Act::Drop => (0, false),
@@ -535,7 +544,11 @@ impl<L: Lang> Folder<'_, L> {
                     code.push(insn::ad(op as u8, 0, i16::try_from(d).ok()?));
                 }
                 Act::Keep => {
-                    code.extend_from_slice(&self.code[it.pc..it.pc + it.len]);
+                    if it.edited {
+                        code.extend_from_slice(&[it.i.word, it.i.aux, it.i.aux2][..it.i.len as usize]);
+                    } else {
+                        code.extend_from_slice(&self.code[it.pc..it.pc + it.len]);
+                    }
                     if let Some(t) = it.i.target(it.pc) {
                         code[pc] = branch(&it.i, moved.to(t) as i64 - (pc + it.i.len as usize) as i64)?;
                     } else if let Some(k) = it.i.is_ext().then(|| L::ext_target_aux(&it.i)).flatten() {
@@ -637,7 +650,7 @@ impl<L: Lang> Builder<L> {
     pub(super) fn run_fold(&mut self, data: &mut L::ProtoData) {
         let Some(f) = self.fold.take() else { return };
         let consts = self.consts.len();
-        if self.foldable(f.temps) && self.fold_with(&f, data).is_none() {
+        if (f.forward || self.foldable(f.temps)) && self.fold_with(&f, data).is_none() {
             self.consts.truncate(consts);
         }
     }
@@ -658,7 +671,7 @@ impl<L: Lang> Builder<L> {
                 _ => {}
             }
             at[pc] = items.len() as u32;
-            items.push(Item { pc, i, len, act: Act::Keep });
+            items.push(Item { pc, i, len, act: Act::Keep, edited: false });
             pc += len;
         }
         if pc != n {
@@ -695,9 +708,6 @@ impl<L: Lang> Builder<L> {
 
         let mut w = Folder::<L> { code: &self.code, consts: &mut self.consts, items, at, target };
         let (mut used, moves) = w.rewrite(f.temps);
-        if w.items.iter().all(|it| matches!(it.act, Act::Keep)) {
-            return None;
-        }
         // The last first: a load that is gone reads nothing.
         while let Some(n) = used.pop() {
             if matches!(w.items[n].act, Act::Drop) || !w.dead(n, &handlers) {
@@ -707,6 +717,10 @@ impl<L: Lang> Builder<L> {
             if let Ok(m) = moves.binary_search_by_key(&n, |m| m.0) {
                 used.push(moves[m].1);
             }
+        }
+        let forwarded = f.forward && w.forward(f.temps, &handlers);
+        if !forwarded && w.items.iter().all(|it| matches!(it.act, Act::Keep)) {
+            return None;
         }
         let live = w.reachable(&f.entries);
         w.prune(&live, &self.lines);

@@ -649,6 +649,16 @@ impl Lang for JsLang {
         }
     }
 
+    fn forward_ext(insn: &Insn) -> (bool, bool) {
+        match insn.opcode() {
+            ext::LOOSE_EQ | ext::LOOSE_NE => (true, true),
+            op if (ext::BIT..ext::BIT_END).contains(&op) => (true, true),
+            // The op at the aux pc names the slot it reads.
+            ext::LOAD_LOCAL | ext::LOAD_NAME => (false, true),
+            _ => (false, false),
+        }
+    }
+
     fn fold_moved(data: &mut Data, moved: &Moved) {
         data.moved(moved);
     }

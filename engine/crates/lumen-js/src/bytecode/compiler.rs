@@ -4039,11 +4039,12 @@ impl Compiler {
                         return Err(Bail)
                     }
                     other => {
+                        self.emit(Op::Undef);
                         self.expr(other)?;
                         if self.call_args(args)? {
-                            self.emit(Op::CallSpread(args.len() as u16));
+                            self.emit(Op::CallSpreadThis(args.len() as u16));
                         } else {
-                            self.emit(Op::Call(args.len() as u16));
+                            self.emit(Op::CallWithThis(args.len() as u16));
                         }
                     }
                 }

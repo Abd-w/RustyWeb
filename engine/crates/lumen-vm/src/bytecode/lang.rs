@@ -609,6 +609,13 @@ pub trait Lang: Sized + 'static {
         let _ = (insn, reg);
         None
     }
+    /// What [`Fold::forward`](super::Fold::forward) may change in extension instruction `insn`:
+    /// whether `B` and `C` are registers it only reads and any others do as well, and whether all
+    /// it writes is its result, to `R(A)`, as the last thing it does.
+    fn forward_ext(insn: &Insn) -> (bool, bool) {
+        let _ = insn;
+        (false, false)
+    }
     /// Folding moved the instructions of the prototype being built: correct the pcs in `data`.
     fn fold_moved(data: &mut Self::ProtoData, moved: &Moved) {
         let _ = (data, moved);

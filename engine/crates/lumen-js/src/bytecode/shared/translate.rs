@@ -539,7 +539,7 @@ pub(crate) fn translate(chunk: &Chunk) -> Result<Proto<JsLang>, Bail> {
         },
     };
     // A `SwitchLK` continues at the jumps of the chain after it, which are reached without it.
-    t.b.fold(Fold { temps: s0, entries: vec![end as usize] });
+    t.b.fold(Fold { temps: s0, entries: vec![end as usize], forward: true });
     t.b.finish(data).map_err(|e| e.to_string())
 }
 

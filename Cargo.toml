@@ -21,6 +21,12 @@ rustls-platform-verifier = "0.7"
 tokio = { version = "1", features = ["macros", "net", "rt", "sync", "time"] }
 tower-service = "0.3"
 
+# Also in Servo already, for its web crypto, and with the same features.
+argon2 = "0.6"
+chacha20poly1305 = "0.11"
+zeroize = "1.9"
+
+arboard = { version = "3.7", default-features = false }
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 dirs = "7"
 dpi = "0.1"

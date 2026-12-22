@@ -1,5 +1,7 @@
 //! The browser window: tabs and a toolbar drawn with egui, above a page drawn by Servo.
 
+mod passwords;
+
 use std::collections::HashSet;
 use std::path::PathBuf;
 use std::rc::Rc;
@@ -13,12 +15,12 @@ use euclid::{Point2D, Rect, Scale, Size2D};
 use servo::user_contents::{UserScript, UserStyleSheet};
 use servo::{
     CompositionEvent, CompositionState, CookieSource, DeviceIntRect, DevicePoint, EmbedderControl,
-    EmbedderControlId, EventLoopWaker, Image, ImeEvent, InputEvent, JSValue, KeyboardEvent,
-    MouseButton as PageMouseButton, MouseButtonAction, MouseButtonEvent, MouseLeftViewportEvent,
-    MouseMoveEvent, OffscreenRenderingContext, Opts, PixelFormat, Preferences, RenderingContext,
-    RgbaImage, Servo, ServoBuilder, StorageType, Theme, TouchEvent, TouchEventType, TouchId,
-    TouchPointerType, UserContentManager, WebView, WebViewBuilder, WheelDelta, WheelEvent,
-    WheelMode, WindowRenderingContext,
+    EmbedderControlId, EventLoopWaker, Image, ImeEvent, InputEvent, InputEventId, JSValue,
+    KeyboardEvent, MouseButton as PageMouseButton, MouseButtonAction, MouseButtonEvent,
+    MouseLeftViewportEvent, MouseMoveEvent, OffscreenRenderingContext, Opts, PixelFormat,
+    Preferences, RenderingContext, RgbaImage, Servo, ServoBuilder, StorageType, Theme, TouchEvent,
+    TouchEventType, TouchId, TouchPointerType, UserContentManager, WebView, WebViewBuilder,
+    WheelDelta, WheelEvent, WheelMode, WindowRenderingContext,
 };
 use url::Url;
 use winit::event::{
@@ -29,6 +31,8 @@ use winit::keyboard::{Key as WinitKey, ModifiersState, NamedKey, PhysicalKey};
 use winit::raw_window_handle::{HasDisplayHandle, HasWindowHandle};
 use winit::window::{Fullscreen, Icon, Window, WindowAttributes};
 
+use self::passwords::Passwords;
+pub use self::passwords::{FormAnswer, VaultReport};
 use crate::command::{self, Command, Zoom};
 use crate::downloads::{Downloads, Source, State, Traveller, Verdict};
 use crate::events::{PageEvent, PageEvents};
@@ -109,6 +113,7 @@ pub struct Browser {
     reports: Reports,
     downloads: Downloads,
     downloads_open: bool,
+    passwords: Passwords,
     store: Store,
     /// A copy of what is in the store, so that drawing does not need to ask for it.
     bookmarks: Vec<Bookmark>,
@@ -140,6 +145,8 @@ pub struct Browser {
     ime_field: Option<(EmbedderControlId, DeviceIntRect)>,
     /// Whether the input method is on for the page. egui turns it on and off for the toolbar.
     page_ime: bool,
+    /// Whether the browser turned the input method off and the system has not confirmed it yet.
+    ime_turned_off: bool,
     fullscreen: bool,
     minimized: bool,
     mouse: PhysicalPosition<f64>,
@@ -249,6 +256,7 @@ impl Browser {
             reports: Reports::default(),
             downloads: Downloads::new(network),
             downloads_open: false,
+            passwords: Passwords::new(&profile),
             bookmarks: store.bookmarks(),
             bookmarks_bar: !profile.join(BAR_HIDDEN_FILE).exists(),
             store,
@@ -268,6 +276,7 @@ impl Browser {
             repeatable_click: None,
             ime_field: None,
             page_ime: false,
+            ime_turned_off: false,
             fullscreen: false,
             minimized: false,
             mouse: PhysicalPosition::default(),
@@ -529,6 +538,7 @@ impl Browser {
         if let Some(page) = &tab.page {
             self.popups.retain(|popup| popup.page != page.id());
             self.events.forget(page.id());
+            self.passwords.forget_page(page.id());
         }
         drop(tab);
         if self.tabs.is_empty() {
@@ -673,6 +683,7 @@ impl Browser {
             Command::ToggleHistory => {
                 if self.history.take().is_none() {
                     self.downloads_open = false;
+                    self.passwords.close_panel();
                     let visits = self.store.history("", HISTORY_LIMIT);
                     self.history = Some(HistoryPanel::new(visits));
                     self.page_focused = false;
@@ -700,6 +711,7 @@ impl Browser {
                 self.downloads.news = false;
                 if self.downloads_open {
                     self.history = None;
+                    self.passwords.close_panel();
                     // It would cover the list, which says the same.
                     self.notice = None;
                     self.page_focused = false;
@@ -746,6 +758,8 @@ impl Browser {
                     None => self.close_window(event_loop),
                 }
             }
+
+            Command::Vault(command) => self.vault_command(command),
 
             Command::Screenshot(shot) => self.start_capture(shot),
             Command::ShowFile(path) => {
@@ -1078,6 +1092,11 @@ impl Browser {
                         self.update_download(id, update, event_loop);
                     }
                 }
+                Report::Vault(job, report) => {
+                    if !self.tabs.is_empty() {
+                        self.vault_report(job, report);
+                    }
+                }
                 Report::ScreenshotSaved(Ok(path)) => {
                     let notice = Notice::new("Screenshot saved");
                     self.notice = Some(notice.with_action("Open folder", Command::ShowFile(path)));
@@ -1112,6 +1131,7 @@ impl Browser {
             self.capture = Some(capture);
             self.capture_progress(progress);
         }
+        self.passwords_due(now);
         for id in self.tabs.due_to_sleep(now) {
             self.ask_to_sleep(id);
         }
@@ -1127,6 +1147,7 @@ impl Browser {
             self.restored_at,
             self.capture.as_ref().map(|capture| capture.deadline),
             self.tabs.next_sleep(),
+            self.passwords.next_due(),
         ];
         event_loop.set_control_flow(match times.into_iter().flatten().min() {
             Some(time) => ControlFlow::WaitUntil(time),
@@ -1175,9 +1196,12 @@ impl Browser {
             PageEvent::Changed => self.title_changed(&page),
             PageEvent::Loading(loading) => {
                 tab.loading = loading;
-                if !loading {
+                if loading {
+                    self.passwords.page_changed(page.id());
+                } else {
                     tab.requested = None;
                     self.title_changed(&page);
+                    self.look_at_form(&page);
                 }
             }
             PageEvent::Navigated => self.navigated(&page),
@@ -1220,6 +1244,8 @@ impl Browser {
             }
             PageEvent::ShowControl(control) => match *control {
                 EmbedderControl::InputMethod(field) => {
+                    self.passwords
+                        .field_focused(page.id(), field.input_method_type());
                     if is_active {
                         self.ime_field = Some((field.id(), field.position()));
                         // The next frame turns it on again, at the new place.
@@ -1308,6 +1334,11 @@ impl Browser {
                 return;
             }
             PageEvent::CannotShow(url) => self.save_instead(&page, url, event_loop),
+            PageEvent::Form(answer) => self.form_answered(&page, answer),
+            PageEvent::InputHandled => {
+                self.after_form_is_sent(&page);
+                return;
+            }
             PageEvent::Capture(serial, answer) => {
                 if let Some(mut capture) = self.capture.take_if(|capture| capture.serial == serial)
                 {
@@ -1427,6 +1458,7 @@ impl Browser {
             );
         } else if !self.egui.egui_winit.allow_ime() {
             self.window.set_ime_allowed(false);
+            self.ime_turned_off = true;
         }
     }
 
@@ -1454,11 +1486,11 @@ impl Browser {
         action: MouseButtonAction,
         button: PageMouseButton,
         place: PhysicalPosition<f64>,
-    ) {
+    ) -> InputEventId {
         let point = self.to_page(place).into();
         let event = MouseButtonEvent::new(action, button, point);
         self.page()
-            .notify_input_event(InputEvent::MouseButton(event));
+            .notify_input_event(InputEvent::MouseButton(event))
     }
 
     pub fn window_event(&mut self, event_loop: &ActiveEventLoop, event: WindowEvent) {
@@ -1735,7 +1767,13 @@ impl Browser {
                 } else {
                     MouseButtonAction::Up
                 };
-                self.send_mouse_button(action, input::mouse_button(*button), self.mouse);
+                let sends_form = !pressed
+                    && *button == MouseButton::Left
+                    && self.before_form_is_sent(Some(self.mouse));
+                let id = self.send_mouse_button(action, input::mouse_button(*button), self.mouse);
+                if sends_form {
+                    self.events.await_input(id);
+                }
                 true
             }
             WindowEvent::MouseWheel { delta, .. } if self.mouse_on_page() => {
@@ -1773,7 +1811,14 @@ impl Browser {
                     self.page_keys.insert(event.physical_key);
                 }
                 if self.page_keys.contains(&event.physical_key) {
-                    page.notify_input_event(InputEvent::Keyboard(self.keyboard_event(event)));
+                    let sends_form = !event.repeat
+                        && event.logical_key == WinitKey::Named(NamedKey::Enter)
+                        && self.before_form_is_sent(None);
+                    let key = InputEvent::Keyboard(self.keyboard_event(event));
+                    let id = page.notify_input_event(key);
+                    if sends_form {
+                        self.events.await_input(id);
+                    }
                 }
                 true
             }
@@ -1822,6 +1867,9 @@ impl Browser {
         };
         if matches!(touch.phase, TouchPhase::Ended | TouchPhase::Cancelled) {
             self.page_touches.remove(&touch.id);
+            if touch.phase == TouchPhase::Ended {
+                self.before_form_is_sent(Some(touch.location));
+            }
         }
         page.notify_input_event(InputEvent::Touch(TouchEvent::new(
             phase,
@@ -1840,16 +1888,20 @@ impl Browser {
             })));
         };
         match ime {
-            Ime::Enabled => compose(CompositionState::Start, ""),
+            Ime::Enabled => {
+                self.ime_turned_off = false;
+                compose(CompositionState::Start, "");
+            }
             Ime::Preedit(text, _) => compose(CompositionState::Update, text),
             Ime::Commit(text) => {
                 compose(CompositionState::Update, text);
                 compose(CompositionState::End, text);
             }
-            // This also follows our own request to turn the input method off. `ime_field` is
-            // already empty then, and the page must not be told that the user dismissed it.
+            // This also follows our own request to turn the input method off, and then the page must
+            // not be told that the user dismissed it. After the Tab key, the next field already has
+            // the focus by now, and would lose it.
             Ime::Disabled => {
-                if self.ime_field.take().is_some() {
+                if !std::mem::take(&mut self.ime_turned_off) && self.ime_field.take().is_some() {
                     page.notify_input_event(InputEvent::Ime(ImeEvent::Dismissed));
                 }
             }
@@ -1886,6 +1938,8 @@ impl Browser {
             can_reopen_tab: self.tabs.can_reopen(),
             bookmarks_bar: self.bookmarks_bar,
             downloads: self.downloads.summary(),
+            key: self.passwords.key_button(page.id(), tab.url.as_ref()),
+            can_lock: self.passwords.is_unlocked(),
         };
         self.downloads.measure();
         if matches!(self.dialog, Some(Dialog::StopDownloads { .. })) && self.downloads.active() == 0
@@ -1953,6 +2007,8 @@ impl Browser {
             if self.downloads_open {
                 downloads_panel::show(ctx, self.page_rect, &self.downloads, &mut commands);
             }
+            self.passwords
+                .show(ctx, page.id(), self.page_rect, &mut commands);
             if self.downloads.active() > 0 {
                 ctx.request_repaint_after(PROGRESS_STEP);
             }
@@ -2010,6 +2066,7 @@ impl Drop for Browser {
             self.restored();
         }
         self.downloads.stop();
+        self.end_passwords();
         make_current(&self.page_context);
         self.egui.destroy();
     }

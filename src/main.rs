@@ -2,6 +2,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod address;
+mod autofill;
 mod bookmarks_bar;
 mod browser;
 mod command;
@@ -25,6 +26,9 @@ mod tab_strip;
 mod tabs;
 mod theme;
 mod toolbar;
+mod vault;
+mod vault_csv;
+mod vault_panel;
 
 use std::error::Error;
 use std::sync::mpsc::Receiver;

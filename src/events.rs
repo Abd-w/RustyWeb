@@ -1,16 +1,18 @@
 //! What pages report to the browser.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashSet;
 
 use hyper::{Method, StatusCode};
 use servo::{
     AllowOrDenyRequest, ConsoleLogLevel, CreateNewWebViewRequest, Cursor, EmbedderControl,
-    EmbedderControlId, LoadStatus, MediaSessionEvent, MediaSessionPlaybackState, NavigationRequest,
-    WebResourceLoad, WebResourceResponse, WebView, WebViewDelegate, WebViewId,
+    EmbedderControlId, InputEventId, InputEventResult, LoadStatus, MediaSessionEvent,
+    MediaSessionPlaybackState, NavigationRequest, WebResourceLoad, WebResourceResponse, WebView,
+    WebViewDelegate, WebViewId,
 };
 use url::Url;
 
+use crate::browser::FormAnswer;
 use crate::{file_names, screenshot};
 
 /// How the lines begin that `downloads.js` writes. A name and an address follow.
@@ -50,6 +52,9 @@ pub enum PageEvent {
     Untitled,
     /// Servo cannot show what is at this address, which the page has.
     CannotShow(Url),
+    Form(FormAnswer),
+    /// The page has dealt with the input that [`PageEvents::await_input`] named.
+    InputHandled,
 }
 
 /// Collects what the pages report. Servo calls this in the middle of its own work, so the browser
@@ -64,6 +69,7 @@ pub struct PageEvents {
     /// The pages that are files on this computer. Only these can lead to other such files, or show
     /// them: Servo itself lets every website do that.
     local: RefCell<HashSet<WebViewId>>,
+    awaited: Cell<Option<InputEventId>>,
 }
 
 impl PageEvents {
@@ -73,6 +79,11 @@ impl PageEvents {
 
     pub fn take(&self) -> Vec<(WebView, PageEvent)> {
         self.queue.take()
+    }
+
+    /// Reports when the page has dealt with this input. Only the last one counts.
+    pub fn await_input(&self, input: InputEventId) {
+        self.awaited.set(Some(input));
     }
 
     /// From now on, loads this address like any other page.
@@ -174,6 +185,13 @@ impl WebViewDelegate for PageEvents {
         {
             let name = name.to_owned();
             self.push(page, PageEvent::Save { url, name });
+        }
+    }
+
+    fn notify_input_event_handled(&self, page: WebView, input: InputEventId, _: InputEventResult) {
+        if self.awaited.get() == Some(input) {
+            self.awaited.set(None);
+            self.push(page, PageEvent::InputHandled);
         }
     }
 

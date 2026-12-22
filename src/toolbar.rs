@@ -15,6 +15,7 @@ use crate::screenshot::Shot;
 use crate::store::{Store, Suggestion};
 use crate::tab_strip::one_line;
 use crate::theme;
+use crate::vault_panel::{KeyButton, VaultCommand, show_key_button};
 
 const BUTTON: f32 = 32.0;
 const SUGGESTIONS: usize = 7;
@@ -32,6 +33,9 @@ pub struct PageState<'a> {
     pub bookmarks_bar: bool,
     /// `None` as long as nothing was downloaded.
     pub downloads: Option<Summary>,
+    /// `None` if there is nothing to fill in.
+    pub key: Option<KeyButton>,
+    pub can_lock: bool,
 }
 
 #[derive(Default)]
@@ -113,13 +117,20 @@ impl Toolbar {
                     button(Icon::Reload, true, "Reload (F5)", Command::Reload);
                     ui.add_space(4.0);
 
-                    let buttons = if page.downloads.is_some() { 3.0 } else { 2.0 };
+                    let extra = [page.downloads.is_some(), page.key.is_some()];
+                    let buttons = 2.0 + extra.into_iter().filter(|shown| *shown).count() as f32;
                     let width = ui.available_width() - buttons * (BUTTON + 2.0) - 4.0;
                     let (field, _) =
                         ui.allocate_exact_size(Vec2::new(width, BUTTON), Sense::hover());
                     self.show_address(ui, field, page, store, commands);
                     ui.add_space(4.0);
 
+                    if let Some(key) = &page.key {
+                        show_key_button(ui, BUTTON, key, commands);
+                    } else {
+                        // The buttons after it keep their names, and so an open menu stays open.
+                        ui.skip_ahead_auto_ids(1);
+                    }
                     if let Some(downloads) = &page.downloads
                         && show_downloads(ui, downloads).clicked()
                     {
@@ -473,6 +484,12 @@ fn main_menu(ui: &mut Ui, page: &PageState, commands: &mut Vec<Command>) {
     }
     if item(ui, true, "Downloads", "Ctrl+J") {
         commands.push(Command::ToggleDownloads);
+    }
+    if item(ui, true, "Passwords", "Ctrl+Shift+L") {
+        commands.push(VaultCommand::Toggle.into());
+    }
+    if page.can_lock && item(ui, true, "Lock passwords", "") {
+        commands.push(VaultCommand::Lock.into());
     }
     ui.separator();
 

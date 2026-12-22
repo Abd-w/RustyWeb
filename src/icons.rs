@@ -21,6 +21,8 @@ pub enum Icon {
     Page,
     Download,
     Folder,
+    Key,
+    Copy,
 }
 
 /// A square button without a frame. The hit target is `size` wide and high.
@@ -158,6 +160,23 @@ pub fn paint(painter: &Painter, icon: Icon, rect: Rect, color: Color32) {
                 ],
                 stroke,
             ));
+        }
+        Icon::Key => {
+            painter.circle_stroke(at(0.27, 0.73), rect.width() * 0.25, stroke);
+            line(&[at(0.45, 0.55), at(0.96, 0.04)]);
+            line(&[at(0.7, 0.3), at(0.9, 0.5)]);
+            line(&[at(0.86, 0.14), at(1.0, 0.28)]);
+        }
+        Icon::Copy => {
+            let front = Rect::from_min_max(at(0.3, 0.3), at(0.98, 0.98));
+            painter.rect_stroke(front, 2.0, stroke, StrokeKind::Middle);
+            line(&[
+                at(0.14, 0.7),
+                at(0.02, 0.7),
+                at(0.02, 0.02),
+                at(0.7, 0.02),
+                at(0.7, 0.14),
+            ]);
         }
         Icon::Page => {
             let middle = at(0.5, 0.5);

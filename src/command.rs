@@ -9,6 +9,7 @@ use crate::input::latin_letter;
 use crate::screenshot::Shot;
 use crate::store::ClearRange;
 use crate::tabs::TabId;
+use crate::vault_panel::VaultCommand;
 
 pub enum Command {
     Back,
@@ -67,6 +68,8 @@ pub enum Command {
     AnswerDownloads(bool),
     /// Cancels all downloads, and then closes this tab or the whole window.
     StopAndClose(Option<TabId>),
+
+    Vault(VaultCommand),
 
     Screenshot(Shot),
     ShowFile(PathBuf),
@@ -149,6 +152,7 @@ pub fn from_key(key: &Key, physical: PhysicalKey, modifiers: ModifiersState) -> 
         ('-' | '_', _) => Command::Zoom(Zoom::Out),
         ('r', _) => Command::Reload,
         ('l', false) => Command::FocusAddress,
+        ('l', true) => Command::Vault(VaultCommand::Toggle),
         ('t', false) => Command::NewTab,
         ('t', true) => Command::ReopenTab,
         ('w', false) => Command::CloseCurrentTab,

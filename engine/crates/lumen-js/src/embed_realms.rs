@@ -911,6 +911,7 @@ impl Interp {
                     policy,
                 },
             );
+        self.records_callers = true;
         self.gc_pin(&object);
         Ok(Value::Obj(object))
     }

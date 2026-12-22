@@ -754,6 +754,9 @@ impl T<'_> {
             Op::Neg => {
                 self.b.abc(V::Neg, top(1), top(1), 0);
             }
+            Op::Void => {
+                self.b.abc(V::LoadNil, top(1), 0, 0);
+            }
             Op::Not => {
                 self.b.abc(V::Not, top(1), top(1), 0);
             }

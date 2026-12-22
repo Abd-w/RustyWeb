@@ -353,6 +353,9 @@ pub struct Scope {
     /// Unique per scope allocation (see `value::register_scope`): lets the per-site name cache
     /// tell a live environment from a later one reusing its address.
     pub serial: u64,
+    /// The outermost scope of the chain, which `parent` keeps alive; null when it is this one.
+    /// It names the realm the scope belongs to (see [`scope_root`]).
+    root: *const RefCell<Scope>,
 }
 
 #[derive(Default)]
@@ -375,11 +378,13 @@ pub(crate) const SCOPE_CATCH_PARAM: u8 = 4;
 
 impl Scope {
     fn new(vars: VarMap, parent: Option<Env>, flags: u8, rare: Option<Box<ScopeRare>>) -> Scope {
+        let root = parent.as_ref().map_or(std::ptr::null(), scope_root);
         let mut s = Scope {
             vars,
             parent,
             rare,
             serial: 0,
+            root,
         };
         s.vars.set_scope_flags(flags);
         s
@@ -502,7 +507,7 @@ pub struct Binding {
 
 const _: () = assert!(std::mem::size_of::<Binding>() == 24);
 #[cfg(target_pointer_width = "64")]
-const _: () = assert!(std::mem::size_of::<Scope>() == 56);
+const _: () = assert!(std::mem::size_of::<Scope>() == 64);
 
 impl Binding {
     pub(crate) fn data(value: Value, mutable: bool, initialized: bool) -> Binding {
@@ -1287,6 +1292,8 @@ pub struct Interp {
     /// an intermediate built-in call, not an author call site, so it keeps the outer invocation
     /// caller instead of pushing the realm the native switched into.
     pub(crate) in_native_call: bool,
+    /// A window proxy with an origin policy has existed: calls record the realm they come from.
+    pub(crate) records_callers: bool,
     /// The call site the running code is at (a source position, or a [`frames::SITE_PC`]-tagged
     /// pc; [`frames::NO_SITE`] before its first call): set by each tier right before it calls
     /// out, saved into the callee's [`FnFrame::caller_site`] on entry and restored on exit — so
@@ -1590,16 +1597,16 @@ impl RealmState {
     }
 }
 
-/// The outermost scope of `env`'s chain. Every hop is kept alive transitively by `env` and
-/// nothing mutates the parent links, so the walk goes by raw pointer, without a refcount
-/// round-trip per hop.
+/// The outermost scope of `env`'s chain (nothing changes the parent links once a scope exists).
+#[inline]
 fn scope_root(env: &Env) -> *const RefCell<Scope> {
-    let mut cur = Rc::as_ptr(env);
-    // SAFETY: see above.
-    while let Some(p) = unsafe { (*cur).borrow().parent.as_ref().map(Rc::as_ptr) } {
-        cur = p;
+    // SAFETY: `root` is written once, before the scope is shared.
+    let root = unsafe { (*env.as_ptr()).root };
+    if root.is_null() {
+        Rc::as_ptr(env)
+    } else {
+        root
     }
-    cur
 }
 
 impl Interp {
@@ -2227,6 +2234,7 @@ impl Interp {
             jit_mode: crate::JitMode::Hot,
             native_top: 0,
             in_native_call: false,
+            records_callers: false,
             cur_site: frames::NO_SITE,
             sources: Default::default(),
             module_async_seq: 0,
@@ -3649,8 +3657,8 @@ impl Interp {
         // shares the template's entry block until (if ever) something writes to it.
         // An ordinary function's `.prototype` is created on first observation instead (see
         // [`Interp::materialize`]): until then the closure shares the template's entry block
-        // like a prototype-less one. Only while a single realm exists, so materializing never
-        // has to ask which realm's %Object.prototype% to use for a closure made elsewhere.
+        // like a prototype-less one. Materializing takes the %Object.prototype% of the realm the
+        // closure's scope chain ends in.
         let lazy_kind = has_prototype && !is_generator;
         let crate::value::FnMaps {
             fn_map,
@@ -3718,7 +3726,7 @@ impl Interp {
                 named: std::cell::OnceCell::new(),
             })
         });
-        let lazy = lazy_kind && !self.multi_realm();
+        let lazy = lazy_kind;
         let eager = has_prototype && !lazy;
         let mut named_done = false;
         let legacy = crate::bytecode::reflect::is_legacy(&func);
@@ -7114,13 +7122,15 @@ impl Interp {
     }
 
     /// The bare `fn` behind `callee` when a call can skip the generic dispatch chain: a plain
-    /// native function (`Callable::Native`) in a single-realm engine. A proxy wrapping a
-    /// callable also carries a `Callable::Native` (its placeholder) but is never `ic_plain`, and
-    /// with one realm there is no realm switch and no foreign `eval` to intercept — exactly the
-    /// cases `call_inner` / `call_dispatch` handle before reaching a native.
+    /// native function (`Callable::Native`) of the active realm. A proxy wrapping a callable
+    /// also carries a `Callable::Native` (its placeholder) but is never `ic_plain`, and a native
+    /// whose prototype is the active realm's %Function.prototype% needs no realm switch and is
+    /// no foreign `eval` — exactly the cases `call_inner` / `call_dispatch` handle before
+    /// reaching a native.
     ///
     /// This fast path does not set `in_native_call`; that is valid only because it is limited to
-    /// single-realm engines, where no invocation caller is recorded.
+    /// engines that record no invocation caller: with one realm, or without the window proxies
+    /// that ask for it.
     #[inline(always)]
     pub(crate) fn leaf_native(&self, callee: &Value) -> Option<crate::value::NativeFn> {
         let Value::Obj(o) = callee else {
@@ -7128,7 +7138,14 @@ impl Interp {
         };
         let b = o.borrow();
         match b.call {
-            Callable::Native(f) if b.ic_plain.get() && !self.multi_realm() => Some(f),
+            Callable::Native(f)
+                if b.ic_plain.get()
+                    && (!self.multi_realm()
+                        || !self.records_callers
+                            && b.proto.as_ref().is_some_and(|p| Gc::ptr_eq(p, &self.function_proto))) =>
+            {
+                Some(f)
+            }
             _ => None,
         }
     }

@@ -5,6 +5,8 @@ use crate::context::Cx;
 use crate::jsapi::{JSContext, JSObject, JSRuntime, JS};
 
 pub unsafe fn JS_Init() -> bool {
+    // No browser has proper tail calls: scripts see every caller in a stack trace.
+    lumen_js::set_tail_calls(false);
     true
 }
 

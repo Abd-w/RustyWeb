@@ -498,6 +498,9 @@ impl Lang for JsLang {
     }
 
     fn call_other(&mut self, th: &mut JsThread, call: NativeCall) -> Result<CallOther, Value> {
+        if let Some(nargs) = forward_call(th, &call) {
+            return Ok(CallOther::Retry { nargs });
+        }
         let callee = th.slot(call.func).clone();
         let this = th.slot(call.func - 1).clone();
         let site = th.frames().next().and_then(|f| Some((f.proto.data.call_site(f.pc.checked_sub(1)?)?, f.proto.data.chunk)));
@@ -874,6 +877,46 @@ fn elem_set_num_native(
     miss: lumen_codegen::Block,
 ) {
     super::emit::layout::elem_set_num_native(fb, obj, idx, n, miss)
+}
+
+/// `f.call(t, ..args)`, and a bound function without bound arguments: the call window becomes
+/// that of the function they forward to, which then runs on this loop. Returns its argument
+/// count, or `None` for any other callee.
+#[inline]
+fn forward_call(th: &mut JsThread, call: &NativeCall) -> Option<usize> {
+    let Value::Obj(o) = th.slot(call.func) else { return None };
+    let b = o.try_borrow().ok()?;
+    match &b.call {
+        crate::value::Callable::Native(f)
+            if *f as usize == crate::builtins::nf_function_call as crate::value::NativeFn as usize =>
+        {
+            drop(b);
+            if !th.slot(call.func - 1).is_callable() {
+                return None;
+            }
+            let end = call.func + 1 + call.nargs;
+            let w = th.window_mut(call.func - 1, end);
+            if call.nargs == 0 {
+                w[1] = std::mem::take(&mut w[0]);
+                return Some(0);
+            }
+            // [f, call, t, args..] -> [t, f, args.., undefined]
+            w.swap(0, 1);
+            w.swap(0, 2);
+            w[2..].rotate_left(1);
+            w[call.nargs + 1] = Value::Undefined;
+            Some(call.nargs - 1)
+        }
+        crate::value::Callable::Bound(bound) if bound.args.is_empty() => {
+            let (target, this) = (Value::Obj(bound.target.clone()), bound.this.clone());
+            drop(b);
+            let w = th.window_mut(call.func - 1, call.func + 1);
+            w[0] = this;
+            w[1] = target;
+            Some(call.nargs)
+        }
+        _ => None,
+    }
 }
 
 /// `Lang::JIT_RESOLVE`: the closure native code calls directly for the value at `v`.

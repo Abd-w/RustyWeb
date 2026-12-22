@@ -6,6 +6,7 @@ use super::lang::{JsLang, JsThread};
 use super::translate::{ext, BIT_KINDS};
 use crate::bytecode::{ctor_plan, run_vm, Op, VmStep};
 use crate::interpreter::frames::SITE_PC;
+use crate::interpreter::Abrupt;
 use crate::value::Value;
 
 pub(super) fn run(l: &mut JsLang, th: &mut JsThread, cx: ExtCtx<'_, JsLang>) -> Result<ExtFlow<Value>, Value> {
@@ -348,6 +349,75 @@ fn iter_step_direct(l: &mut JsLang, th: &mut JsThread, cx: &ExtCtx<'_, JsLang>, 
     true
 }
 
+/// The frequent ops of [`generic`] in their usual cases, straight on the registers. `None`:
+/// nothing was touched, the op runs whole.
+#[inline]
+fn on_registers(
+    l: &mut JsLang,
+    th: &mut JsThread,
+    cx: &ExtCtx<'_, JsLang>,
+    op: Op,
+) -> Option<Result<ExtFlow<Value>, Abrupt>> {
+    let i = &mut l.0;
+    let at = cx.base + cx.insn.a();
+    match op {
+        Op::SwitchLK(s, t) => {
+            let data = &cx.proto.data;
+            let table = data.chunk().switch_tables[t as usize].get()?;
+            let to = table.target(th.slot(cx.base + s as usize))?;
+            return Some(Ok(ExtFlow::Jump(data.pc_map[to as usize] as usize)));
+        }
+        Op::ForInStepL(base, keys, cursor) => {
+            let n = cx.proto.data.chunk().n_slots;
+            let key = match crate::bytecode::for_in::step(i, th.slots_mut(cx.base, n), base, keys, cursor) {
+                Ok(key) => key,
+                Err(e) => return Some(Err(e)),
+            };
+            th.set_slot(at + 1, Value::Bool(key.is_some()));
+            th.set_slot(at, key.unwrap_or(Value::Undefined));
+        }
+        Op::ForInKeys => {
+            let Value::Obj(o) = th.slot(at) else { return None };
+            let keys = i.for_in_keys_fast(o)?;
+            let keys = i.make_array(keys);
+            th.set_slot(at, keys);
+        }
+        Op::LoadCallee => {
+            let f = i.fn_frames.last()?.callee();
+            th.set_slot(at, Value::Obj(f));
+        }
+        Op::ArrayAppend => {
+            let Value::Obj(o) = th.slot(at) else { return None };
+            let o = o.clone();
+            let v = std::mem::take(&mut th.slots_mut(at + 1, 1)[0]);
+            crate::bytecode::ext_ops::append_one(&o, v);
+        }
+        Op::Plus => {
+            let v = match th.slot(at) {
+                Value::Num(_) => return Some(Ok(ExtFlow::Next)),
+                Value::Bool(b) => f64::from(u8::from(*b)),
+                Value::Undefined => f64::NAN,
+                Value::Null => 0.0,
+                _ => return None,
+            };
+            th.set_slot(at, Value::Num(v));
+        }
+        Op::ToPropKeyLocal(_) => match th.slot(at) {
+            Value::Num(_) | Value::Str(_) => {}
+            _ => return None,
+        },
+        Op::Typeof => {
+            let v = std::mem::take(&mut th.slots_mut(at, 1)[0]);
+            match crate::native_ops::unary(i, "typeof", v) {
+                Ok(v) => th.set_slot(at, v),
+                Err(e) => return Some(Err(e)),
+            }
+        }
+        _ => return None,
+    }
+    Some(Ok(ExtFlow::Next))
+}
+
 /// `DestructureArr(n)` of a pristine Array, its elements written over the operand in the stack
 /// registers. `false`: nothing was touched, the op runs whole.
 fn destructure_direct(l: &mut JsLang, th: &mut JsThread, cx: &ExtCtx<'_, JsLang>, n: u16) -> bool {
@@ -384,7 +454,11 @@ fn generic(l: &mut JsLang, th: &mut JsThread, cx: &ExtCtx<'_, JsLang>) -> Result
     match chunk.ops[jpc] {
         Op::IterStepL(is, nx) if iter_step_direct(l, th, cx, is, nx) => return Ok(ExtFlow::Next),
         Op::DestructureArr(n) if destructure_direct(l, th, cx, n) => return Ok(ExtFlow::Next),
-        _ => {}
+        op => {
+            if let Some(flow) = on_registers(l, th, cx, op) {
+                return flow.map_err(|e| l.abrupt(e));
+            }
+        }
     }
     // `Env::clone`, not `.clone()`: the frame's field is a `ManuallyDrop`, whose clone would
     // never release its count.

@@ -390,7 +390,8 @@ pub(crate) struct LegacyFnProps {
 /// whenever the map doubles.
 #[derive(Default)]
 pub(crate) struct LegacyFnCache {
-    map: crate::fasthash::FastMap<usize, LegacyFnProps>,
+    /// By [`Interp::legacy_key`].
+    map: crate::fasthash::FastMap<(usize, usize), LegacyFnProps>,
     prune_at: usize,
 }
 
@@ -410,6 +411,12 @@ impl Interp {
         }
     }
 
+    /// [`LegacyFnCache`]'s key: the function and the active realm, named by the address of its
+    /// %Function.prototype%, which the entry's accessors keep alive.
+    fn legacy_key(&self, func: &Rc<Function>) -> (usize, usize) {
+        (Rc::as_ptr(func) as usize, Gc::as_ptr(&self.function_proto) as usize)
+    }
+
     /// The shared map for a closure of the legacy function `func` whose template is `base` (the
     /// non-eager `fn_map`, holding the accessor placeholders), with its inferred `name` when one
     /// is given and the function has none. The flag says whether the name was applied. `None`
@@ -420,10 +427,10 @@ impl Interp {
         base: &crate::value::Props,
         name: Option<&str>,
     ) -> Option<(crate::value::Props, bool)> {
-        let own = own_props(self)?;
         let mut cache = self.legacy_fn_cache.borrow_mut();
-        let key = Rc::as_ptr(func) as usize;
+        let key = self.legacy_key(func);
         if !cache.map.contains_key(&key) {
+            let own = own_props(self)?;
             if !(base.contains("arguments") && base.contains("caller")) {
                 return None;
             }
@@ -477,7 +484,7 @@ impl Interp {
             .legacy_fn_cache
             .borrow()
             .map
-            .get(&(Rc::as_ptr(func) as usize))
+            .get(&self.legacy_key(func))
             .is_some_and(|e| current.shares_entries_with(&e.plain));
         if !shares {
             return None;

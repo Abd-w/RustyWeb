@@ -69,7 +69,9 @@ impl PreparedCall {
                     }
                 })
             }
-            Kind::Native(f) if i.depth < i.depth_limit && !i.multi_realm() => {
+            Kind::Native(f)
+                if i.depth < i.depth_limit && (!i.multi_realm() || i.leaf_native(&self.callee).is_some()) =>
+            {
                 let f = *f;
                 call_native_prepared(i, f, &self.this, args)
             }

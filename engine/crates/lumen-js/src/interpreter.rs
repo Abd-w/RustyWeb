@@ -4616,7 +4616,7 @@ impl Interp {
     /// The getter function a getter state ([`crate::bytecode::IC_GETTER`]) of the site resolves
     /// `o.<name>` to, validated like a data hit. `None`: no such state, or it no longer holds.
     #[inline(always)]
-    fn try_ic_getter(
+    pub(crate) fn try_ic_getter(
         &self,
         o: &Gc,
         name: &str,
@@ -4968,6 +4968,25 @@ impl Interp {
         self.set_member(base, name, v)
     }
 
+    /// The setter a setter state of the site resolves `o.<name> = v` to (see `try_ic_getter`).
+    #[inline(always)]
+    pub(crate) fn known_ic_setter(
+        &self,
+        o: &Gc,
+        name: &str,
+        cache: &std::cell::Cell<crate::bytecode::IcState>,
+    ) -> Option<Value> {
+        for k in 0..crate::bytecode::PROP_IC_WAYS {
+            let st = self.ic_way(cache, k).get();
+            if st.depth < 0x80 && st.depth & crate::bytecode::IC_GETTER != 0 {
+                if let Some(s) = self.ic_shape_probe(Gc::as_ptr(o), name, st, true, true) {
+                    return Some(s);
+                }
+            }
+        }
+        None
+    }
+
     /// The setter `o.<name> = v` calls, from the site's setter states (`IC_GETTER` on a set site),
     /// or by filling one when the receiver is a plain ordinary object without an own `name`
     /// whose immediate prototype holds `name` as an accessor with a setter: the shape of a class
@@ -4979,14 +4998,8 @@ impl Interp {
         cache: &std::cell::Cell<crate::bytecode::IcState>,
     ) -> Option<Value> {
         use crate::bytecode::{IcState, IC_GETTER};
-        let head = Gc::as_ptr(o);
-        for k in 0..crate::bytecode::PROP_IC_WAYS {
-            let st = self.ic_way(cache, k).get();
-            if st.depth < 0x80 && st.depth & IC_GETTER != 0 {
-                if let Some(s) = self.ic_shape_probe(head, name, st, true, true) {
-                    return Some(s);
-                }
-            }
+        if let Some(s) = self.known_ic_setter(o, name, cache) {
+            return Some(s);
         }
         if name.as_bytes().first().is_some_and(|c| c.is_ascii_digit()) {
             return None;

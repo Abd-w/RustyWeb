@@ -468,7 +468,8 @@ pub(crate) fn enter_direct(i: &mut Interp, th: &mut JsThread, at: FrameEntry) ->
         let mut fr = th.frames();
         let me = fr.next().expect("the entered frame");
         let (site, nested) = match fr.next() {
-            Some(c) => (c.proto.data.call_site(c.pc).map_or(NO_SITE, |p| SITE_PC | p as u32), 0),
+            // Other ops that call (a getter, a spread call) leave their site in `cur_site`.
+            Some(c) => (c.proto.data.call_site(c.pc).map_or(i.cur_site, |p| SITE_PC | p as u32), 0),
             // Entered by native code ([`NestedCall`]), which was called from this site.
             None => (i.cur_site, F_NESTED),
         };

@@ -25,6 +25,7 @@ mod disposable;
 mod errors;
 pub(crate) mod function_proto;
 pub(crate) use function_proto::nf_function_call;
+pub(crate) use reflect::nf_reflect_apply;
 mod globals;
 mod host;
 pub(crate) mod json;

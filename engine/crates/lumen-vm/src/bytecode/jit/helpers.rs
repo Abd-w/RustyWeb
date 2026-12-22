@@ -691,6 +691,14 @@ unsafe fn run_ext<L: Lang>(f: *mut Frame<L>, p: &Proto<L>, pc: usize, insn: Insn
     let r = match flow {
         Ok(ExtFlow::Next) => 0,
         Ok(ExtFlow::Jump(t)) if Some(t) == branch() => 3,
+        Ok(ExtFlow::Call { func, nargs, dst }) => match call_at(lang, th, func, nargs, 1) {
+            Ok(()) => {
+                let v = std::mem::take(&mut th.stack[func]);
+                th.stack[base + dst as usize] = v;
+                0
+            }
+            Err((e, _)) => return fail(f, th, e),
+        },
         Ok(_) => {
             let e = lang.vm_error(VmError::BadOp(insn.opcode()));
             return fail(f, th, e);

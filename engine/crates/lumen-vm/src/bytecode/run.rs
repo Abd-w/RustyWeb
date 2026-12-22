@@ -14,7 +14,7 @@ use super::jit::{self, JitMode, Outcome};
 use super::lang::{CallOther, Callee, ExtCtx, ExtFlow, IterStep, NativeCall, NativeRet, Site, VmError};
 use super::op::{ArithOp, CmpOp, Op, RegType, CMP_NEGATE, EXT_BASE};
 use super::debug::{attn, on_break, poll, BreakFlow, BREAK};
-use super::step;
+use super::step::{self, FieldFlow};
 use super::thread::{Frame, Thread};
 use super::{Closure, Lang, Proto};
 use crate::exec::{over_depth, unwind, FrameOps, Handler, Suspend};
@@ -266,6 +266,25 @@ pub(super) unsafe fn ret_move<L: Lang>(
     count
 }
 
+/// [`Frame::want`] of a call made for register `r` of the caller (an operation that turned out to
+/// run a function: [`Lang::get_field_call`], [`ExtFlow::Call`]) is `WANT_REG - r`: its first
+/// result goes there and none stays at the callee's slot.
+pub(super) const WANT_REG: i32 = -2;
+
+/// The return of a call made for a register ([`WANT_REG`]), its frame `f` popped: `n` values from
+/// slot `src`, everything from the callee's slot to `hi` cleared.
+///
+/// # Safety
+/// The caller's frame is innermost; `src..src + n` and `..hi` are in the stack.
+#[inline(never)]
+unsafe fn ret_to_reg<L: Lang>(th: &mut Thread<L>, func: usize, want: i32, src: usize, n: usize, hi: usize) {
+    let s = th.stack.as_mut_ptr();
+    let v = if n != 0 { ptr::replace(s.add(src), Default::default()) } else { Default::default() };
+    let dst = th.frames.last().unwrap_unchecked().base as usize + (WANT_REG - want) as usize;
+    step::put::<L>(s.add(dst), v);
+    step::clear_frame::<L>(std::slice::from_raw_parts_mut(s.add(func), hi - func));
+}
+
 /// Pop the innermost frame returning `n` values from slot `src`: the frame and the count placed
 /// for its caller. `top` ends after the results: everything above is cleared, and a stale `top`
 /// would make every later return clear up to it again.
@@ -280,6 +299,11 @@ pub(super) unsafe fn pop_return<L: Lang>(lang: &mut L, th: &mut Thread<L>, src: 
     let f = th.frames.pop().unwrap_unchecked();
     th.handlers.truncate(f.handlers as usize);
     let hi = (f.extent as usize).max(th.top.min(th.stack.len()));
+    if f.want <= WANT_REG {
+        ret_to_reg(th, f.func as usize, f.want, src, n, hi);
+        th.top = f.func as usize;
+        return (f, 0);
+    }
     let count = ret_move(th, src, n, f.func as usize, f.want, hi);
     th.top = f.func as usize + count;
     (f, count)
@@ -336,6 +360,9 @@ pub(super) unsafe fn math<L: Lang>(
 pub(super) unsafe fn finish_native<L: Lang>(th: &mut Thread<L>, func: usize, n: usize, want: i32) {
     let top = th.top;
     let n = n.min(top - func);
+    if want <= WANT_REG {
+        return ret_to_reg(th, func, want, top - n, n, top);
+    }
     let count = ret_move(th, top - n, n, func, want, top);
     if want < 0 {
         th.top = func + count;
@@ -868,6 +895,11 @@ fn dispatch_loop<L: Lang>(
                                     }
                                     ip = code!().add(t);
                                 }
+                                ExtFlow::Call { func, nargs, dst } => {
+                                    ip = code!().add(start + len);
+                                    call!(func, nargs, WANT_REG - dst as i32);
+                                    continue 'dispatch;
+                                }
                                 ExtFlow::Suspend { s, dst, want } => {
                                     if !(th.yieldable && th.nest == 1) {
                                         tri!(Err(lang.vm_error(VmError::YieldOutside)));
@@ -974,7 +1006,16 @@ fn dispatch_loop<L: Lang>(
                     Op::GetField => {
                         let (ki, ic) = keyic!();
                         let (name, icc) = (&k!(ki), (*proto!()).ic(ic));
-                        tri!(step::get_field(lang, th, &mut regs, a_of(w), b_of(w), name, icc, at!()));
+                        match tri!(step::get_field_or_call(lang, th, &mut regs, a_of(w), b_of(w), name, icc, at!())) {
+                            FieldFlow::Done => {}
+                            FieldFlow::Entered(nat) => {
+                                load!();
+                                if nat {
+                                    native!(0);
+                                }
+                                continue;
+                            }
+                        }
                         if L::KIND_FEEDBACK {
                             (*proto!()).jit.note_kind::<L>(pc!() - 1, &*regs.add(a_of(w)));
                         }
@@ -982,7 +1023,15 @@ fn dispatch_loop<L: Lang>(
                     Op::SetField => {
                         let (ki, ic) = keyic!();
                         let (name, icc) = (&k!(ki), (*proto!()).ic(ic));
-                        tri!(step::set_field(lang, th, &mut regs, a_of(w), b_of(w), name, icc, at!()));
+                        match tri!(step::set_field_or_call(lang, th, &mut regs, a_of(w), b_of(w), name, icc, at!())) {
+                            FieldFlow::Done => {}
+                            FieldFlow::Entered(nat) => {
+                                load!();
+                                if nat {
+                                    native!(0);
+                                }
+                            }
+                        }
                     }
                     Op::Method => {
                         let (ki, ic) = keyic!();

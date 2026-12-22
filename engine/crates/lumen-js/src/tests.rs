@@ -12777,3 +12777,56 @@ fn direct_calls_stay_in_the_callees_realm() {
         ""
     );
 }
+
+/// `apply`, `Reflect.apply`, bound functions, spread calls and accessors enter the callee's frame
+/// directly; arguments, `this` and errors must be those of the generic call.
+#[test]
+fn forwarded_calls_keep_arguments_receiver_and_errors() {
+    assert_eq!(
+        run(r#"
+            const bad = new Set();
+            const is = (got, want) => { if (got !== want) bad.add(got + ' != ' + want) };
+            const thrown = f => { try { f() } catch (e) { return e.message || e.name } };
+            function all() {
+                let s = this && this.n || '';
+                for (let i = 0; i < arguments.length; i++) s += arguments[i] + ',';
+                return s;
+            }
+            function three(a, b, c) { return a + '|' + b + '|' + c }
+            function fail() { throw new Error('x') }
+            const o = { n: 'o:', all, three };
+            class K {
+                constructor() { this.a = 1 }
+                get v() { return this.a }
+                set v(x) { this.a = x + 1 }
+                get t() { throw new Error('g') }
+                set t(x) { throw new Error('s') }
+                get self() { return this }
+            }
+            const k = new K, loop = { get x() { return loop.x } };
+            const bound = all.bind(o, 1, 2);
+            for (let n = 0; n < 60; n++) {
+                is(all(...[]), ''); is(all(0, ...[1, 2]), '0,1,2,');
+                is(three(...[1]), '1|undefined|undefined'); is(three(9, ...[1, 2, 3]), '9|1|2');
+                is(o.all(5, ...[1]), 'o:5,1,'); is(o.three(...[1, 2, 3, 4, 5, 6, 7]), '1|2|3');
+                is(Math.max(...[1, 5, 3]), 5);
+                is(all.apply(), ''); is(all.apply(o), 'o:'); is(all.apply(o, null), 'o:');
+                is(all.apply(o, [1, , 3], 9), 'o:1,undefined,3,');
+                is(all.apply(o, { length: 2, 0: 'a', 1: 'b' }), 'o:a,b,');
+                is(three.apply(null, [1, 2, 3, 4]), '1|2|3');
+                is(Reflect.apply(three, null, [3, 4]), '3|4|undefined');
+                is(bound(), 'o:1,2,'); is(bound(3), 'o:1,2,3,');
+                is(bound.bind(null, 4)(5), 'o:1,2,4,5,'); is(bound.apply(null, [6]), 'o:1,2,6,');
+                is(bound.call(null, 7), 'o:1,2,7,'); is(three.bind(null, 1)(2, 3, 4), '1|2|3');
+                is(thrown(() => all.apply(o, 1)) !== undefined, true);
+                is(thrown(() => Reflect.apply(all, o)) !== undefined, true);
+                is(thrown(() => fail(...[1])), 'x'); is(thrown(() => fail.apply(0, [1])), 'x');
+                k.v = n; is(k.v, n + 1); is(k.self.v + k.v * k.self.self.v, (n + 1) + (n + 1) * (n + 1));
+                is(thrown(() => k.t), 'g'); is(thrown(() => { k.t = 1 }), 's');
+            }
+            is(thrown(() => loop.x), 'Maximum call stack size exceeded');
+            is(thrown(() => (function f() { f(...[1]) })()), 'Maximum call stack size exceeded');
+            [...bad].join('; ')"#),
+        ""
+    );
+}

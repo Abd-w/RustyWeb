@@ -418,6 +418,49 @@ fn on_registers(
     Some(Ok(ExtFlow::Next))
 }
 
+/// The most elements [`spread_call`] writes to the thread's stack, which never shrinks.
+const SPREAD_MAX: usize = 1024;
+
+/// `CallSpread(argc)` / `CallSpreadThis(argc)` (`has_this`) whose spread operand, the last, is a
+/// pristine Array: its elements are laid out as arguments after the others, for the loop to make
+/// the call. `None`: nothing was touched, the op runs whole.
+fn spread_call(
+    l: &mut JsLang,
+    th: &mut JsThread,
+    cx: &ExtCtx<'_, JsLang>,
+    argc: usize,
+    has_this: bool,
+) -> Option<ExtFlow<Value>> {
+    let a = cx.base + cx.insn.a();
+    let callee = a + usize::from(has_this);
+    let spread = callee + argc;
+    if !th.slot(callee).is_callable() {
+        return None;
+    }
+    let list = th.slot(spread).clone();
+    // Without a receiver the window moves up by one, over the operand spread.
+    let first = spread + usize::from(!has_this);
+    let mut end = first;
+    if !crate::bytecode::iter_fast::array_packed(&l.0, &list, SPREAD_MAX, |v| {
+        th.set_slot(end, v);
+        end += 1;
+    }) {
+        return None;
+    }
+    let w = th.slots_mut(a, (end - a).max(argc + 2));
+    if has_this {
+        if end == first {
+            w[1 + argc] = Value::Undefined;
+        }
+    } else {
+        for k in (0..argc).rev() {
+            w[k + 1] = std::mem::take(&mut w[k]);
+        }
+    }
+    l.0.cur_site = SITE_PC | cx.insn.aux;
+    Some(ExtFlow::Call { func: a + 1, nargs: argc - 1 + (end - first), dst: cx.insn.a() as u8 })
+}
+
 /// `DestructureArr(n)` of a pristine Array, its elements written over the operand in the stack
 /// registers. `false`: nothing was touched, the op runs whole.
 fn destructure_direct(l: &mut JsLang, th: &mut JsThread, cx: &ExtCtx<'_, JsLang>, n: u16) -> bool {
@@ -454,6 +497,12 @@ fn generic(l: &mut JsLang, th: &mut JsThread, cx: &ExtCtx<'_, JsLang>) -> Result
     match chunk.ops[jpc] {
         Op::IterStepL(is, nx) if iter_step_direct(l, th, cx, is, nx) => return Ok(ExtFlow::Next),
         Op::DestructureArr(n) if destructure_direct(l, th, cx, n) => return Ok(ExtFlow::Next),
+        op @ (Op::CallSpread(argc) | Op::CallSpreadThis(argc)) => {
+            let has_this = matches!(op, Op::CallSpreadThis(_));
+            if let Some(flow) = spread_call(l, th, cx, argc as usize, has_this) {
+                return Ok(flow);
+            }
+        }
         op => {
             if let Some(flow) = on_registers(l, th, cx, op) {
                 return flow.map_err(|e| l.abrupt(e));

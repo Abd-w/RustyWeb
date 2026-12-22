@@ -6,10 +6,6 @@ use egui::TextureHandle;
 use servo::{WebView, WebViewId};
 use url::Url;
 
-/// A tab that was in the background for this long goes to sleep: its page is dropped to free
-/// memory, and loads again when the tab is selected.
-pub const SLEEP_AFTER: Duration = Duration::from_secs(30 * 60);
-
 /// How long to leave a tab alone that was due to sleep but was in use, for example by a video.
 const SLEEP_RETRY: Duration = Duration::from_secs(5 * 60);
 
@@ -37,8 +33,12 @@ pub struct Tab {
     pub playing: bool,
     pub crashed: bool,
     pub zoom: f32,
-    /// When to try to put this tab to sleep. Only counts in the background.
-    sleep_at: Instant,
+    /// Whether the user clicked or typed in this page. If not, it has nothing to lose.
+    pub touched: bool,
+    /// Since when the tab is in the background, if it is.
+    unused_since: Instant,
+    /// When to try again to put this tab to sleep, if it was in use the last time.
+    awake_until: Instant,
     /// The tab that opened this one. Closing this one then goes back there.
     opener: Option<TabId>,
 }
@@ -60,7 +60,9 @@ impl Tab {
             playing: false,
             crashed: false,
             zoom: 1.0,
-            sleep_at: Instant::now() + SLEEP_AFTER,
+            touched: false,
+            unused_since: Instant::now(),
+            awake_until: Instant::now(),
             opener: None,
         }
     }
@@ -89,7 +91,11 @@ impl Tab {
     }
 
     pub fn put_off_sleep(&mut self) {
-        self.sleep_at = Instant::now() + SLEEP_RETRY;
+        self.awake_until = Instant::now() + SLEEP_RETRY;
+    }
+
+    fn sleep_at(&self, after: Duration) -> Instant {
+        (self.unused_since + after).max(self.awake_until)
     }
 }
 
@@ -101,6 +107,9 @@ struct ClosedTab {
 
 #[derive(Default)]
 pub struct Tabs {
+    /// A tab that was in the background for this long goes to sleep: its page is dropped to free
+    /// memory, and loads again when the tab is selected. `None` keeps all of them awake.
+    pub sleep_after: Option<Duration>,
     list: Vec<Tab>,
     active: usize,
     closed: Vec<ClosedTab>,
@@ -193,7 +202,7 @@ impl Tabs {
         if place == self.active {
             return;
         }
-        self.active_mut().sleep_at = Instant::now() + SLEEP_AFTER;
+        self.active_mut().unused_since = Instant::now();
         // Once the user goes elsewhere, going back to an opener would be a surprise.
         if self.list[place].opener != Some(self.active().id) {
             for tab in &mut self.list {
@@ -273,14 +282,20 @@ impl Tabs {
 
     /// The background tabs that have been unused for long enough to sleep.
     pub fn due_to_sleep(&self, now: Instant) -> Vec<TabId> {
+        let Some(after) = self.sleep_after else {
+            return Vec::new();
+        };
         self.awake_in_background()
-            .filter(|tab| tab.sleep_at <= now)
+            .filter(|tab| tab.sleep_at(after) <= now)
             .map(|tab| tab.id)
             .collect()
     }
 
     pub fn next_sleep(&self) -> Option<Instant> {
-        self.awake_in_background().map(|tab| tab.sleep_at).min()
+        let after = self.sleep_after?;
+        self.awake_in_background()
+            .map(|tab| tab.sleep_at(after))
+            .min()
     }
 
     fn awake_in_background(&self) -> impl Iterator<Item = &Tab> {
@@ -398,8 +413,9 @@ mod tests {
 
     #[test]
     fn tabs_without_a_page_never_sleep() {
-        let (tabs, _) = row(&["a", "b"]);
-        let later = Instant::now() + SLEEP_AFTER * 2;
+        let (mut tabs, _) = row(&["a", "b"]);
+        tabs.sleep_after = Some(Duration::ZERO);
+        let later = Instant::now() + Duration::from_secs(1);
         assert!(tabs.due_to_sleep(later).is_empty());
         assert!(tabs.next_sleep().is_none());
     }

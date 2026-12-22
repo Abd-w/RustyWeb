@@ -19,8 +19,16 @@
 </style>
 <main>
   <h1>Search the web</h1>
-  <form action="https://duckduckgo.com/html/">
+  <form data-search="{search address}">
     <input name="q" aria-label="Search terms">
     <button>Search</button>
   </form>
 </main>
+<script>
+  document.querySelector('form').addEventListener('submit', (event) => {
+    event.preventDefault();
+    const words = event.target.q.value.trim();
+    // The words go in for `%s`, as in the address field.
+    if (words) location.href = event.target.dataset.search.split('%s').join(encodeURIComponent(words));
+  });
+</script>

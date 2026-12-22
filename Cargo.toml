@@ -44,6 +44,8 @@ rfd = { version = "0.18", default-features = false, features = ["xdg-portal"] }
 # The version that Servo uses, so that there is one SQLite. Windows has none of its own.
 rusqlite = { version = "0.38", features = ["bundled"] }
 rustls = { version = "0.23", default-features = false, features = ["aws-lc-rs"] }
+# In Servo anyway, like the ones at the top.
+serde_json = "1"
 servo = { version = "0.9.0", features = ["brotli-compression-stream", "subtlecrypto", "webgl"] }
 url = "2.5"
 winit = "0.30.13"

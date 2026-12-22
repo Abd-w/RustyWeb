@@ -1,6 +1,10 @@
 //! The browser window: tabs and a toolbar drawn with egui, above a page drawn by Servo.
 
+mod find;
+mod leave;
+mod options;
 mod passwords;
+mod requests;
 
 use std::collections::HashSet;
 use std::path::PathBuf;
@@ -29,25 +33,33 @@ use winit::event::{
 use winit::event_loop::{ActiveEventLoop, ControlFlow};
 use winit::keyboard::{Key as WinitKey, ModifiersState, NamedKey, PhysicalKey};
 use winit::raw_window_handle::{HasDisplayHandle, HasWindowHandle};
-use winit::window::{Fullscreen, Icon, Window, WindowAttributes};
+use winit::window::{Icon, Window, WindowAttributes};
 
 use self::passwords::Passwords;
 pub use self::passwords::{FormAnswer, VaultReport};
 use crate::command::{self, Command, Zoom};
+use crate::cookies::CookieKeeper;
 use crate::downloads::{Downloads, Source, State, Traveller, Verdict};
 use crate::events::{PageEvent, PageEvents};
 use crate::fetch::{Network, Place, Update};
 use crate::files::FileDialogs;
+use crate::memory::Tidy;
 use crate::panels::{self, Dialog, HISTORY_LIMIT, HistoryPanel, Notice};
 use crate::popup::{Popup, TabGate};
 use crate::reports::{Report, Reports};
 use crate::screenshot::{self, Capture, Progress, Shot};
+use crate::settings::{Settings, SettingsPanel};
 use crate::store::{self, Bookmark, ClearRange, Store};
 use crate::tabs::{Tab, TabId, Tabs};
 use crate::toolbar::{PageState, Toolbar};
 use crate::{
     address, bookmarks_bar, downloads, downloads_panel, file_names, input, tab_strip, theme,
 };
+
+use self::find::Finder;
+use self::leave::{Leave, Leaving, site_name};
+use self::options::home_url;
+pub use self::requests::Answers;
 
 const APP_NAME: &str = "RustyWeb";
 const ICON: &[u8] = include_bytes!("../assets/icon.png");
@@ -61,7 +73,11 @@ const WHEEL_LINE: f64 = 76.0;
 /// Most pages are made for light colours and do not say so. Servo gives such a page light text when
 /// the system is dark, but still a white background, so the text would be invisible. This rule is
 /// weaker than those of the page, so pages that do support dark colours keep them.
-const PAGE_STYLE: &str = ":root { color-scheme: light; }";
+///
+/// The selection also shows what was found in the page, so it must stand out on every background.
+/// Servo keeps the color of the text, which stays readable if the background shines through.
+const PAGE_STYLE: &str = ":root { color-scheme: light; }
+    ::selection { background: rgba(255, 140, 0, 0.5); }";
 /// How long changes to the tabs wait before they are saved, so that several are saved together.
 const SESSION_DELAY: Duration = Duration::from_secs(2);
 /// When a page opens, its address, title and loading state change one by one in no fixed order.
@@ -123,6 +139,16 @@ pub struct Browser {
     history: Option<HistoryPanel>,
     dialog: Option<Dialog>,
     notice: Option<Notice>,
+    settings: Settings,
+    settings_panel: Option<SettingsPanel>,
+    finder: Finder,
+    /// What the user wants to do as soon as the pages agree to be left.
+    leaving: Option<Leaving>,
+    answers: Answers,
+    cookies: CookieKeeper,
+    tidy: Tidy,
+    /// The address of the link under the mouse.
+    link: Option<String>,
     /// Where the page is drawn, in egui points.
     page_rect: egui::Rect,
     /// Whether the page changed since it was last painted.
@@ -145,9 +171,14 @@ pub struct Browser {
     ime_field: Option<(EmbedderControlId, DeviceIntRect)>,
     /// Whether the input method is on for the page. egui turns it on and off for the toolbar.
     page_ime: bool,
-    /// Whether the browser turned the input method off and the system has not confirmed it yet.
-    ime_turned_off: bool,
+    /// Whether the page fills the screen because it asked for that.
     fullscreen: bool,
+    /// Whether the user made the window fill the screen.
+    window_fullscreen: bool,
+    /// How far the tabs and the toolbar reach down over the page in full screen, in pixels. If they
+    /// are away, this is the strip that brings them back.
+    bars: f32,
+    bars_shown: bool,
     minimized: bool,
     mouse: PhysicalPosition<f64>,
     /// The last mouse movement, if it was over the page and egui does not know about it yet.
@@ -165,10 +196,14 @@ pub struct Browser {
     blinking: bool,
     repaint_at: Arc<Mutex<Option<Instant>>>,
     home_url: Url,
+    /// Those from before the user chose another web search.
+    old_home_urls: Vec<Url>,
     profile: PathBuf,
     waker: Box<dyn EventLoopWaker>,
     user_content: Rc<UserContentManager>,
     servo: Servo,
+    /// Goes after Servo, which writes the file when it exits.
+    _sign_in_file: SignInFile,
     page_context: Rc<OffscreenRenderingContext>,
     window_context: Rc<WindowRenderingContext>,
     window: Window,
@@ -228,6 +263,8 @@ impl Browser {
             )));
             Store::in_memory()
         });
+        let sign_in_file = SignInFile::new(engine_dir.join("auth_cache.json"));
+        let settings = Settings::load(&profile);
         let preferences = preferences();
         let network = Network::new(&preferences);
 
@@ -240,6 +277,7 @@ impl Browser {
             .event_loop_waker(waker.clone())
             .build();
         servo.setup_logging();
+        let cookies = CookieKeeper::start(&profile, servo.site_data_manager());
         let user_content = Rc::new(UserContentManager::new(&servo));
         let style_url = Url::parse("about:blank").expect("the URL is valid");
         let style = UserStyleSheet::new(PAGE_STYLE.to_owned(), style_url);
@@ -265,6 +303,16 @@ impl Browser {
             history: None,
             dialog: None,
             notice,
+            home_url: home_url(settings.search()),
+            old_home_urls: Vec::new(),
+            settings,
+            settings_panel: None,
+            finder: Finder::default(),
+            leaving: None,
+            answers: Answers::default(),
+            cookies,
+            tidy: Tidy::default(),
+            link: None,
             page_rect: egui::Rect::ZERO,
             page_changed: true,
             reveal_tab: true,
@@ -276,8 +324,10 @@ impl Browser {
             repeatable_click: None,
             ime_field: None,
             page_ime: false,
-            ime_turned_off: false,
             fullscreen: false,
+            window_fullscreen: false,
+            bars: 0.0,
+            bars_shown: true,
             minimized: false,
             mouse: PhysicalPosition::default(),
             unseen_move: None,
@@ -290,21 +340,25 @@ impl Browser {
             blink_until: Instant::now(),
             blinking: true,
             repaint_at,
-            home_url: home_url(),
             profile,
             waker,
             user_content,
             servo,
+            _sign_in_file: sign_in_file,
             page_context,
             window_context,
             window,
         };
-        browser.restore_session();
-        if let Some(url) = address::to_url(start_address) {
+        browser.apply_settings();
+        if browser.settings.restore_tabs {
+            browser.restore_session();
+        }
+        if let Some(url) = address::to_url(start_address, browser.settings.search()) {
             let id = browser.tabs.add(Tab::going_to(url));
             browser.tabs.select(id);
         } else if browser.tabs.is_empty() {
-            browser.tabs.add(Tab::new(None));
+            let tab = browser.new_tab();
+            browser.tabs.add(tab);
         }
         browser.show_active_tab();
         browser
@@ -316,7 +370,7 @@ impl Browser {
 
     /// Opens an address from the command line of a second browser, and shows this window.
     pub fn open_from_outside(&mut self, address: &str) {
-        if let Some(url) = address::to_url(address) {
+        if let Some(url) = address::to_url(address, self.settings.search()) {
             self.leave_fullscreen();
             self.downloads.gate.user_acted();
             let id = self.tabs.add(Tab::going_to(url));
@@ -424,7 +478,7 @@ impl Browser {
             .delegate(self.events.clone())
             .user_content_manager(self.user_content.clone())
             .build();
-        page.notify_theme_change(system_theme(&self.window));
+        page.notify_theme_change(self.theme());
         page
     }
 
@@ -457,6 +511,8 @@ impl Browser {
         self.page_touches.clear();
         self.page_keys.clear();
         self.ime_field = None;
+        self.link = None;
+        self.forget_find();
 
         self.toolbar.stop_editing();
         if self.tabs.active().address().is_none() {
@@ -541,6 +597,7 @@ impl Browser {
             self.passwords.forget_page(page.id());
         }
         drop(tab);
+        self.tidy.soon();
         if self.tabs.is_empty() {
             self.save_session();
             event_loop.exit();
@@ -583,7 +640,7 @@ impl Browser {
         if self.fullscreen {
             self.page().exit_fullscreen();
             self.fullscreen = false;
-            self.window.set_fullscreen(None);
+            self.update_fullscreen();
             // It says how to leave.
             self.notice = None;
         }
@@ -625,19 +682,13 @@ impl Browser {
                 self.tabs.active_mut().crashed = false;
                 self.page().reload();
             }
-            Command::Go(url) => {
-                self.history = None;
-                self.toolbar.stop_editing();
-                self.focus_page();
-                let tab = self.tabs.active_mut();
-                tab.crashed = false;
-                tab.requested = Some(url.clone());
-                self.page().load(url);
-            }
+            Command::Go(url) => self.ask_to_leave(Leave::Go(url), event_loop),
+            Command::Home => self.go_home(),
 
             Command::NewTab => {
-                let id = self.tabs.add(Tab::new(None));
+                let id = self.tabs.add(self.new_tab());
                 self.select_tab(id);
+                self.focus_address();
             }
             Command::Open { url, background } => {
                 self.open_tab(Tab::going_to(url), background);
@@ -654,8 +705,11 @@ impl Browser {
                 self.tabs.move_to(id, place);
                 self.save_session_soon();
             }
-            Command::CloseTab(id) => self.close_tab(id, event_loop),
-            Command::CloseCurrentTab => self.close_tab(self.tabs.active().id, event_loop),
+            Command::CloseTab(id) => self.ask_to_leave(Leave::Tab(id), event_loop),
+            Command::CloseCurrentTab => {
+                self.ask_to_leave(Leave::Tab(self.tabs.active().id), event_loop);
+            }
+            Command::AnswerLeave(leave) => self.answer_leave(leave, event_loop),
             Command::ReopenTab => {
                 if let Some(id) = self.tabs.reopen() {
                     self.select_tab(id);
@@ -684,6 +738,7 @@ impl Browser {
                 if self.history.take().is_none() {
                     self.downloads_open = false;
                     self.passwords.close_panel();
+                    self.settings_panel = None;
                     let visits = self.store.history("", HISTORY_LIMIT);
                     self.history = Some(HistoryPanel::new(visits));
                     self.page_focused = false;
@@ -712,6 +767,7 @@ impl Browser {
                 if self.downloads_open {
                     self.history = None;
                     self.passwords.close_panel();
+                    self.settings_panel = None;
                     // It would cover the list, which says the same.
                     self.notice = None;
                     self.page_focused = false;
@@ -768,8 +824,33 @@ impl Browser {
                 }
             }
             Command::Zoom(zoom) => self.zoom(zoom),
+
+            Command::Find => self.open_find(),
+            Command::FindNext(forward) => self.find_next(forward),
+            Command::CloseFind => self.close_find(),
+            Command::ToggleFullscreen => self.toggle_fullscreen(),
+            Command::ToggleSettings => self.toggle_settings(),
+            Command::CloseSettings => {
+                self.settings_panel = None;
+                self.focus_page();
+            }
+            Command::ChangeSettings(settings) => self.change_settings(*settings),
+            Command::ImportBookmarks => self.import_bookmarks(),
+            Command::ExportBookmarks => self.export_bookmarks(),
         }
         self.window.request_redraw();
+    }
+
+    /// Loads an address in the current tab.
+    fn go(&mut self, url: Url) {
+        self.history = None;
+        self.link = None;
+        self.toolbar.stop_editing();
+        self.focus_page();
+        let tab = self.tabs.active_mut();
+        tab.crashed = false;
+        tab.requested = Some(url.clone());
+        self.page().load(url);
     }
 
     fn zoom(&mut self, zoom: Zoom) {
@@ -829,6 +910,8 @@ impl Browser {
             self.servo.network_manager().clear_cache();
             // Servo rewrites this file only when it exits, so until then it has the old cookies.
             let _ = std::fs::remove_file(self.profile.join("engine/cookie_jar.json"));
+            self.cookies.clear();
+            self.answers.forget_sign_ins();
         }
         self.notice = Some(Notice::new("Browsing data cleared"));
     }
@@ -1097,6 +1180,16 @@ impl Browser {
                         self.vault_report(job, report);
                     }
                 }
+                Report::BookmarksRead(None) | Report::BookmarksWritten(None) => {}
+                Report::BookmarksRead(Some(contents)) => self.bookmarks_read(contents),
+                Report::BookmarksWritten(Some(Ok(path))) => {
+                    let notice = Notice::new("Bookmarks exported");
+                    self.notice = Some(notice.with_action("Open folder", Command::ShowFile(path)));
+                }
+                Report::BookmarksWritten(Some(Err(error))) => {
+                    let text = format!("Could not export the bookmarks: {error}");
+                    self.notice = Some(Notice::new(text));
+                }
                 Report::ScreenshotSaved(Ok(path)) => {
                     let notice = Notice::new("Screenshot saved");
                     self.notice = Some(notice.with_action("Open folder", Command::ShowFile(path)));
@@ -1135,6 +1228,19 @@ impl Browser {
         for id in self.tabs.due_to_sleep(now) {
             self.ask_to_sleep(id);
         }
+        self.find_if_due(now);
+        self.leave_if_due(now, event_loop);
+        self.tidy.tidy_if_due(now);
+        if self.tabs.is_empty() {
+            return;
+        }
+        if !self.events.visited.borrow().is_empty() {
+            self.cookies.save_soon();
+        }
+        if self.cookies.is_due(now) {
+            let visited = self.events.visited.take();
+            self.cookies.save(visited, self.servo.site_data_manager());
+        }
 
         let mut repaint_at = self.repaint_at.lock().expect("nothing panics here");
         if repaint_at.take_if(|time| *time <= now).is_some() {
@@ -1148,6 +1254,10 @@ impl Browser {
             self.capture.as_ref().map(|capture| capture.deadline),
             self.tabs.next_sleep(),
             self.passwords.next_due(),
+            self.finder.next_due(),
+            self.leaving.as_ref().and_then(Leaving::next_due),
+            self.cookies.next_due(),
+            self.tidy.next_due(),
         ];
         event_loop.set_control_flow(match times.into_iter().flatten().min() {
             Some(time) => ControlFlow::WaitUntil(time),
@@ -1194,14 +1304,31 @@ impl Browser {
                 self.page_changed = true;
             }
             PageEvent::Changed => self.title_changed(&page),
+            PageEvent::Status => {
+                if is_active {
+                    let text = page.status_text().filter(|text| !text.is_empty());
+                    self.link = text.map(|text| match Url::parse(&text) {
+                        Ok(url) if !url.username().is_empty() => {
+                            address::without_password(url).into()
+                        }
+                        _ => text,
+                    });
+                }
+            }
             PageEvent::Loading(loading) => {
+                if loading && !tab.loading {
+                    tab.touched = false;
+                }
                 tab.loading = loading;
                 if loading {
                     self.passwords.page_changed(page.id());
                 } else {
                     tab.requested = None;
+                    self.answers.page_loaded(page.id());
+                    self.tidy.soon();
                     self.title_changed(&page);
                     self.look_at_form(&page);
+                    self.find_again(&page);
                 }
             }
             PageEvent::Navigated => self.navigated(&page),
@@ -1228,14 +1355,14 @@ impl Browser {
                 if can_sleep && !is_active && !tab.playing {
                     tab.page = None;
                     tab.loading = false;
+                    self.tidy.soon();
                 }
             }
             PageEvent::Cursor => {}
             PageEvent::Fullscreen(fullscreen) => {
                 if is_active {
                     self.fullscreen = fullscreen;
-                    self.window
-                        .set_fullscreen(fullscreen.then_some(Fullscreen::Borderless(None)));
+                    self.update_fullscreen();
                     if fullscreen {
                         // A page could otherwise draw a toolbar of its own that looks real.
                         self.notice = Some(Notice::new("Press Esc to leave full screen"));
@@ -1257,7 +1384,8 @@ impl Browser {
                         .open(picker, &self.window, &self.reports, self.waker.clone());
                 }
                 control => {
-                    self.popups.extend(Popup::new(page.id(), control));
+                    let site = site_name(page.url().as_ref());
+                    self.popups.extend(Popup::new(page.id(), site, control));
                 }
             },
             PageEvent::HideControl(control) => {
@@ -1299,9 +1427,14 @@ impl Browser {
                     self.tabs.add_from(id, opened);
                 }
             }
-            PageEvent::AskToLeave(request) => {
-                self.popups.push(Popup::leave(page.id(), request));
+            PageEvent::AskToLeave(request) => self.ask_before_leaving(&page, request),
+            PageEvent::MayLeave(may_leave) => {
+                self.answered_leaving(&page, may_leave, event_loop);
             }
+            PageEvent::SignIn(request) => self.ask_to_sign_in(&page, request),
+            PageEvent::AskPermission(request) => self.ask_for_permission(&page, request),
+            PageEvent::Notification { title, body } => self.notify(&page, &title, &body),
+            PageEvent::Found(answer) => self.found(&page, answer),
             PageEvent::Closed => self.close_tab(id, event_loop),
             PageEvent::File { url, referrer } => {
                 let mut source = Source::new(url, web_address(&page).or(referrer.clone()));
@@ -1398,18 +1531,22 @@ impl Browser {
     }
 
     fn navigated(&mut self, page: &WebView) {
-        let url = page.url().filter(|url| *url != self.home_url);
+        let place = page.url();
+        let url = (place.clone().filter(|url| !self.is_home(url))).map(address::without_password);
         let Some(tab) = self.tabs.with_page(page.id()) else {
             return;
         };
         tab.requested = None;
-        if tab.leaving.is_some() && tab.leaving != url {
+        if tab.leaving.is_some() && tab.leaving != place {
             tab.leaving = None;
         }
         if tab.url == url {
             return;
         }
         self.tab_gate.page_changed(page.id());
+        self.answers.page_loaded(page.id());
+        self.popups
+            .retain(|popup| popup.page != page.id() || !popup.is_sign_in());
         tab.url = url;
         tab.crashed = false;
         tab.title_unsaved = true;
@@ -1432,7 +1569,9 @@ impl Browser {
                 self.toolbar.stop_editing();
             }
             self.update_title();
+            self.link = None;
         }
+        self.find_again(page);
         self.save_session_soon();
         self.refresh_history();
     }
@@ -1458,7 +1597,6 @@ impl Browser {
             );
         } else if !self.egui.egui_winit.allow_ime() {
             self.window.set_ime_allowed(false);
-            self.ime_turned_off = true;
         }
     }
 
@@ -1500,7 +1638,7 @@ impl Browser {
         }
         match &event {
             WindowEvent::CloseRequested => {
-                self.close_window(event_loop);
+                self.ask_to_leave(Leave::Window, event_loop);
                 return;
             }
             WindowEvent::RedrawRequested => {
@@ -1527,11 +1665,7 @@ impl Browser {
                     page.set_hidpi_scale_factor(Scale::new(*scale_factor as f32));
                 }
             }
-            WindowEvent::ThemeChanged(_) => {
-                for page in self.tabs.iter().filter_map(|tab| tab.page.as_ref()) {
-                    page.notify_theme_change(system_theme(&self.window));
-                }
-            }
+            WindowEvent::ThemeChanged(_) => self.show_theme(),
             WindowEvent::Focused(focused) => self.page().set_focused(*focused),
             WindowEvent::ModifiersChanged(modifiers) => self.modifiers = modifiers.state(),
             // When the window gets the focus, winit reports the keys that are already down. They were
@@ -1641,6 +1775,7 @@ impl Browser {
         let scale = f64::from(ctx.pixels_per_point());
         let point = Pos2::new((position.x / scale) as f32, (position.y / scale) as f32);
         self.page_rect.contains(point)
+            && (!self.window_fullscreen || position.y >= f64::from(self.bars))
             && ctx
                 .layer_id_at(point)
                 .is_none_or(|layer| layer.order == Order::Background)
@@ -1753,6 +1888,7 @@ impl Browser {
                 }
                 if pressed {
                     self.page_buttons.insert(*button);
+                    self.tabs.active_mut().touched = true;
                     self.downloads.gate.user_acted();
                     self.tab_gate.user_acted(page.id(), Instant::now());
                     self.background_click = false;
@@ -1809,6 +1945,7 @@ impl Browser {
                     self.downloads.gate.user_acted();
                     self.tab_gate.user_acted(page.id(), Instant::now());
                     self.page_keys.insert(event.physical_key);
+                    self.tabs.active_mut().touched = true;
                 }
                 if self.page_keys.contains(&event.physical_key) {
                     let sends_form = !event.repeat
@@ -1852,6 +1989,7 @@ impl Browser {
     fn touch_page(&mut self, page: &WebView, touch: &Touch) -> bool {
         if touch.phase == TouchPhase::Started && self.on_page(touch.location) {
             self.page_touches.insert(touch.id);
+            self.tabs.active_mut().touched = true;
             self.downloads.gate.user_acted();
             self.tab_gate.user_acted(page.id(), Instant::now());
             self.focus_page();
@@ -1888,23 +2026,15 @@ impl Browser {
             })));
         };
         match ime {
-            Ime::Enabled => {
-                self.ime_turned_off = false;
-                compose(CompositionState::Start, "");
-            }
+            Ime::Enabled => compose(CompositionState::Start, ""),
             Ime::Preedit(text, _) => compose(CompositionState::Update, text),
             Ime::Commit(text) => {
                 compose(CompositionState::Update, text);
                 compose(CompositionState::End, text);
             }
-            // This also follows our own request to turn the input method off, and then the page must
-            // not be told that the user dismissed it. After the Tab key, the next field already has
-            // the focus by now, and would lose it.
-            Ime::Disabled => {
-                if !std::mem::take(&mut self.ime_turned_off) && self.ime_field.take().is_some() {
-                    page.notify_input_event(InputEvent::Ime(ImeEvent::Dismissed));
-                }
-            }
+            // Servo would take the focus from the text field. But this mostly comes late, from when the
+            // address field turned the input method off, or because the user went to another window.
+            Ime::Disabled => {}
         }
     }
 
@@ -1940,6 +2070,7 @@ impl Browser {
             downloads: self.downloads.summary(),
             key: self.passwords.key_button(page.id(), tab.url.as_ref()),
             can_lock: self.passwords.is_unlocked(),
+            search: self.settings.search(),
         };
         self.downloads.measure();
         if matches!(self.dialog, Some(Dialog::StopDownloads { .. })) && self.downloads.active() == 0
@@ -1959,32 +2090,41 @@ impl Browser {
         let popup_has_keys =
             self.page_focused && self.dialog.is_none() && self.downloads.question.is_none();
 
+        self.bars_shown = self.shows_bars();
+        // The page keeps its size when the bars come and go, since it would jump otherwise.
+        let over_page = self.window_fullscreen && !self.fullscreen;
+
         make_current(&self.page_context);
         let mut commands = Vec::new();
         self.egui.run(&self.window, |ui| {
-            if !self.fullscreen {
+            let mut draw_page = |ui: &Ui| {
+                let rect = ui.available_rect_before_wrap();
+                if show_page(ui, rect, &page, &self.page_context, self.page_changed) {
+                    self.page_changed = false;
+                }
+                rect
+            };
+            if over_page {
+                self.page_rect = draw_page(ui);
+            }
+            if self.bars_shown {
                 tab_strip::show(ui, &self.tabs, self.reveal_tab, &mut commands);
                 self.toolbar.show(ui, &state, &self.store, &mut commands);
                 if self.bookmarks_bar && !self.bookmarks.is_empty() {
                     bookmarks_bar::show(ui, &self.bookmarks, &mut commands);
                 }
             }
-            self.page_rect = ui.available_rect_before_wrap();
-            if show_page(
-                ui,
-                self.page_rect,
-                &page,
-                &self.page_context,
-                self.page_changed,
-            ) {
-                self.page_changed = false;
+            if !over_page {
+                self.page_rect = draw_page(ui);
             }
 
-            if !self.fullscreen {
+            let below_bars = ui.available_rect_before_wrap().top();
+            if self.bars_shown {
                 let line = ui.visuals().window_stroke;
                 ui.painter()
-                    .hline(self.page_rect.x_range(), self.page_rect.top(), line);
+                    .hline(self.page_rect.x_range(), below_bars, line);
             }
+            self.bars = (below_bars * ui.ctx().pixels_per_point()).max(2.0);
 
             let ctx = ui.ctx();
             if crashed {
@@ -1998,9 +2138,10 @@ impl Browser {
                         }
                     });
             }
-            if let Some(address) = page.status_text().filter(|text| !text.is_empty()) {
-                panels::show_link(ctx, self.page_rect, &address);
+            if let Some(address) = &self.link {
+                panels::show_link(ctx, self.page_rect, address);
             }
+            self.finder.show(ctx, self.page_rect, &mut commands);
             if let Some(history) = &mut self.history {
                 history.show(ctx, self.page_rect, &mut commands);
             }
@@ -2009,6 +2150,9 @@ impl Browser {
             }
             self.passwords
                 .show(ctx, page.id(), self.page_rect, &mut commands);
+            if let Some(panel) = &mut self.settings_panel {
+                panel.show(ctx, self.page_rect, &self.settings, &mut commands);
+            }
             if self.downloads.active() > 0 {
                 ctx.request_repaint_after(PROGRESS_STEP);
             }
@@ -2022,7 +2166,13 @@ impl Browser {
             if let Some(index) = self.popups.iter().position(|popup| popup.page == page.id()) {
                 let popup = self.popups.remove(index);
                 let (is_menu, is_select) = (popup.is_menu(), popup.is_select());
-                if let Some(open) = popup.show(ctx, self.page_rect, popup_has_keys, &mut commands) {
+                if let Some(open) = popup.show(
+                    ctx,
+                    self.page_rect,
+                    popup_has_keys,
+                    &mut self.answers,
+                    &mut commands,
+                ) {
                     self.popups.insert(index, open);
                 } else {
                     // A link opened from the menu of a page goes to the background.
@@ -2069,6 +2219,24 @@ impl Drop for Browser {
         self.end_passwords();
         make_current(&self.page_context);
         self.egui.destroy();
+    }
+}
+
+/// Servo keeps the names and passwords that the user gave to websites, and writes them to this file
+/// when it exits, readable for everybody. Other browsers forget them, and so does this one.
+struct SignInFile(PathBuf);
+
+impl SignInFile {
+    /// Removes what an exit that was cut short has left, before Servo reads it.
+    fn new(file: PathBuf) -> Self {
+        let _ = std::fs::remove_file(&file);
+        Self(file)
+    }
+}
+
+impl Drop for SignInFile {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.0);
     }
 }
 
@@ -2170,16 +2338,16 @@ fn web_address(page: &WebView) -> Option<Url> {
         .filter(|url| matches!(url.scheme(), "http" | "https"))
 }
 
-fn home_url() -> Url {
-    let encoded: String = HOME_PAGE
-        .bytes()
-        .map(|byte| format!("%{byte:02X}"))
-        .collect();
-    Url::parse(&format!("data:text/html;charset=utf-8,{encoded}")).expect("the home URL is valid")
-}
-
 fn preferences() -> Preferences {
-    let mut preferences = Preferences::default();
+    let mut preferences = Preferences {
+        dom_notification_enabled: true,
+        // Pages that the user left stay in memory for a quick way back. Older ones load again.
+        session_history_max_length: 6,
+        // Servo does not count what a page needs outside of JavaScript, so by default pages that are
+        // gone stay in memory for long.
+        js_mem_gc_malloc_threshold_base_mb: 8,
+        ..Preferences::default()
+    };
     if let Ok(proxy) = std::env::var("HTTPS_PROXY") {
         preferences.network_https_proxy_uri = proxy;
     }

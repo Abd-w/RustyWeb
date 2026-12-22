@@ -9,14 +9,18 @@ use egui::{
     Sides, Ui,
 };
 use servo::{
-    AllowOrDenyRequest, ColorPicker, ContextMenu, ContextMenuAction, ContextMenuElementInformation,
-    ContextMenuItem, DeviceIntRect, EmbedderControl, EmbedderControlId, RgbColor, SelectElement,
-    SelectElementOption, SelectElementOptionOrOptgroup, SimpleDialog, WebViewId,
+    AllowOrDenyRequest, AuthenticationRequest, ColorPicker, ContextMenu, ContextMenuAction,
+    ContextMenuElementInformation, ContextMenuItem, DeviceIntRect, EmbedderControl,
+    EmbedderControlId, PermissionRequest, RgbColor, SelectElement, SelectElementOption,
+    SelectElementOptionOrOptgroup, SimpleDialog, WebViewId,
 };
 
 use url::Url;
 
+use crate::browser::Answers;
 use crate::command::Command;
+use crate::panels::answers;
+use crate::theme;
 
 const MAX_LIST_HEIGHT: f32 = 320.0;
 
@@ -64,6 +68,11 @@ impl<Page: Copy + PartialEq> TabGate<Page> {
         self.0.take_if(|clicks| clicks.page == page);
     }
 
+    /// Whether the user has just acted on this page, without using that up.
+    pub fn is_open(&self, page: Page, now: Instant) -> bool {
+        self.unused(page, now) > 0
+    }
+
     fn unused(&self, page: Page, now: Instant) -> u8 {
         self.0
             .as_ref()
@@ -74,6 +83,8 @@ impl<Page: Copy + PartialEq> TabGate<Page> {
 
 pub struct Popup {
     pub page: WebViewId,
+    /// The website, as the user knows it.
+    site: String,
     /// `None` for a box that the page cannot take back.
     id: Option<EmbedderControlId>,
     kind: Kind,
@@ -88,6 +99,19 @@ enum Kind {
     Menu(ContextMenu),
     /// The page wants to warn that leaving it loses something.
     Leave(AllowOrDenyRequest),
+    SignIn(AuthenticationRequest, SignIn),
+    /// The page wants to show notifications.
+    Permission(PermissionRequest),
+}
+
+/// What the user has typed for a website that asks for a name and a password.
+struct SignIn {
+    name: String,
+    password: String,
+    /// What asks for them.
+    url: Url,
+    /// Whether the website refused the ones before.
+    again: bool,
 }
 
 enum Answer {
@@ -102,7 +126,7 @@ enum Answer {
 impl Popup {
     /// Returns `None` for controls this browser has no interface for. Dropping those tells Servo
     /// that the user made no choice.
-    pub fn new(page: WebViewId, control: EmbedderControl) -> Option<Self> {
+    pub fn new(page: WebViewId, site: String, control: EmbedderControl) -> Option<Self> {
         let id = control.id();
         let kind = match control {
             EmbedderControl::SimpleDialog(dialog) => Kind::Dialog(dialog),
@@ -117,20 +141,49 @@ impl Popup {
             _ => return None,
         };
         Some(Self {
-            page,
             id: Some(id),
-            kind,
-            shown: false,
+            ..Self::question(page, site, kind)
         })
     }
 
     pub fn leave(page: WebViewId, request: AllowOrDenyRequest) -> Self {
+        Self::question(page, String::new(), Kind::Leave(request))
+    }
+
+    /// `again` is whether the website has just refused a name and a password.
+    pub fn sign_in(
+        page: WebViewId,
+        site: String,
+        url: Url,
+        request: AuthenticationRequest,
+        again: bool,
+    ) -> Self {
+        let typed = SignIn {
+            name: String::new(),
+            password: String::new(),
+            url,
+            again,
+        };
+        Self::question(page, site, Kind::SignIn(request, typed))
+    }
+
+    pub fn permission(page: WebViewId, site: String, request: PermissionRequest) -> Self {
+        Self::question(page, site, Kind::Permission(request))
+    }
+
+    fn question(page: WebViewId, site: String, kind: Kind) -> Self {
         Self {
             page,
+            site,
             id: None,
-            kind: Kind::Leave(request),
+            kind,
             shown: false,
         }
+    }
+
+    /// Whether this is about an address that the page is still on its way to.
+    pub fn is_sign_in(&self) -> bool {
+        matches!(self.kind, Kind::SignIn(..))
     }
 
     pub fn has_id(&self, id: EmbedderControlId) -> bool {
@@ -152,15 +205,18 @@ impl Popup {
         ctx: &Context,
         page: Rect,
         has_keys: bool,
+        answers: &mut Answers,
         commands: &mut Vec<Command>,
     ) -> Option<Self> {
         let page_origin = page.min;
         let answer = match &mut self.kind {
-            Kind::Dialog(question) => show_dialog(ctx, page, question, has_keys),
+            Kind::Dialog(question) => show_dialog(ctx, page, &self.site, question, has_keys),
             Kind::Select(select) => show_select(ctx, page_origin, select, !self.shown),
             Kind::Color(picker, color) => show_color(ctx, page_origin, picker.position(), color),
             Kind::Menu(menu) => show_menu(ctx, page_origin, menu),
             Kind::Leave(_) => show_leave(ctx, page, has_keys),
+            Kind::SignIn(_, typed) => show_sign_in(ctx, page, &self.site, typed, has_keys),
+            Kind::Permission(_) => show_permission(ctx, page, &self.site, has_keys),
         };
         self.shown = true;
         let Some(answer) = answer else {
@@ -204,8 +260,27 @@ impl Popup {
                 commands.push(Command::SaveAs(url));
             }
             (Kind::Menu(menu), _) => menu.dismiss(),
-            (Kind::Leave(request), Answer::Accept) => request.allow(),
-            (Kind::Leave(request), _) => request.deny(),
+            (Kind::Leave(request), answer) => {
+                let leave = matches!(answer, Answer::Accept);
+                answers.left(self.page, leave);
+                if leave {
+                    request.allow();
+                } else {
+                    request.deny();
+                }
+            }
+            (Kind::SignIn(request, typed), Answer::Accept) => {
+                let SignIn { name, password, .. } = typed;
+                answers.signed_in(self.page, typed.url, name.clone(), password.clone());
+                request.authenticate(name, password);
+            }
+            // Without an answer, the website shows what it has for strangers.
+            (Kind::SignIn(..), _) => {}
+            (Kind::Permission(request), Answer::Accept) => request.allow(),
+            (Kind::Permission(request), _) => {
+                answers.blocked(self.site);
+                request.deny();
+            }
         }
         None
     }
@@ -241,12 +316,13 @@ fn dialog(ctx: &Context, page: Rect, contents: impl FnOnce(&mut Ui)) {
 fn show_dialog(
     ctx: &Context,
     page: Rect,
+    site: &str,
     question: &mut SimpleDialog,
     has_keys: bool,
 ) -> Option<Answer> {
     let mut answer = None;
     dialog(ctx, page, |ui| {
-        ui.strong("This page says");
+        ui.strong(format!("{site} says"));
         ui.add_space(4.0);
         ScrollArea::vertical()
             .max_height(MAX_LIST_HEIGHT)
@@ -311,6 +387,82 @@ fn show_leave(ctx: &Context, page: Rect, has_keys: bool) -> Option<Answer> {
                 }
             },
         );
+    });
+    let escape = has_keys && ctx.input(|input| input.key_pressed(Key::Escape));
+    answer.or(escape.then_some(Answer::Dismiss))
+}
+
+fn show_sign_in(
+    ctx: &Context,
+    page: Rect,
+    site: &str,
+    typed: &mut SignIn,
+    has_keys: bool,
+) -> Option<Answer> {
+    let mut answer = None;
+    dialog(ctx, page, |ui| {
+        ui.strong(format!("Sign in to {site}"));
+        ui.add_space(4.0);
+        ui.label("This website asks for a name and a password.");
+        if typed.again {
+            let accent = theme::palette(ui.ctx()).accent;
+            ui.colored_label(accent, "These were not right. Try again.");
+        }
+        if typed.url.scheme() != "https" {
+            ui.weak("The connection is not encrypted, so others in the network can read them.");
+        }
+        ui.add_space(6.0);
+        let mut field = |text: &mut String, hint: &str, is_password| {
+            let field = egui::TextEdit::singleline(text)
+                .hint_text(hint)
+                .password(is_password)
+                .margin(Margin::symmetric(10, 7))
+                .desired_width(f32::INFINITY);
+            ui.add(field)
+        };
+        let name = field(&mut typed.name, "User name", false);
+        let password = field(&mut typed.password, "Password", true);
+        let is_done = |key| {
+            (name.lost_focus() || password.lost_focus()) && ui.input(|input| input.key_pressed(key))
+        };
+        let (enter, escape) = (is_done(Key::Enter), is_done(Key::Escape));
+        if enter && typed.password.is_empty() {
+            password.request_focus();
+        } else if enter {
+            answer = Some(Answer::Accept);
+        }
+        if escape {
+            answer = Some(Answer::Dismiss);
+        }
+        // Only now, since a field that gets the keyboard back does not count as done.
+        if has_keys && ui.memory(|memory| memory.focused().is_none()) {
+            name.request_focus();
+        }
+        ui.add_space(8.0);
+        let ready = !typed.name.is_empty() || !typed.password.is_empty();
+        let ((), (accept, cancel)) = answers(ui, "Sign in", "Cancel", ready, |_| {});
+        if accept {
+            answer = Some(Answer::Accept);
+        } else if cancel {
+            answer = Some(Answer::Dismiss);
+        }
+    });
+    answer
+}
+
+fn show_permission(ctx: &Context, page: Rect, site: &str, has_keys: bool) -> Option<Answer> {
+    let mut answer = None;
+    dialog(ctx, page, |ui| {
+        ui.strong(format!("{site} wants to show notifications"));
+        ui.add_space(4.0);
+        ui.label("They appear in this window, as long as the page is open.");
+        ui.add_space(8.0);
+        let ((), (allow, block)) = answers(ui, "Allow once", "Block", true, |_| {});
+        if allow {
+            answer = Some(Answer::Accept);
+        } else if block {
+            answer = Some(Answer::Dismiss);
+        }
     });
     let escape = has_keys && ctx.input(|input| input.key_pressed(Key::Escape));
     answer.or(escape.then_some(Answer::Dismiss))

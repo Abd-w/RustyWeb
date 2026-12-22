@@ -493,6 +493,7 @@ impl Browser {
 
     fn open_passwords(&mut self) {
         self.history = None;
+        self.settings_panel = None;
         self.downloads_open = false;
         self.page_focused = false;
         let passwords = &mut self.passwords;

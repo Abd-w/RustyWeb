@@ -4,8 +4,10 @@
 mod address;
 mod autofill;
 mod bookmarks_bar;
+mod bookmarks_file;
 mod browser;
 mod command;
+mod cookies;
 mod downloads;
 mod downloads_panel;
 mod events;
@@ -15,10 +17,12 @@ mod files;
 mod icons;
 mod input;
 mod instance;
+mod memory;
 mod panels;
 mod popup;
 mod reports;
 mod screenshot;
+mod settings;
 #[cfg(unix)]
 mod signals;
 mod store;

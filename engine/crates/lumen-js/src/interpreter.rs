@@ -5343,7 +5343,26 @@ impl Interp {
             .get_mut::<LazyGlobalHooks>()
             .expect("lazy global hooks")
             .0
-            .insert((Gc::as_ptr(global) as usize, name.to_string()), materialize);
+            .entry(Gc::as_ptr(global) as usize)
+            .or_default()
+            .insert(name.to_string(), materialize);
+    }
+
+    /// Take the lazy global `key` off `object` without making its value, for a host that is about
+    /// to define the property itself.
+    #[cfg(feature = "embed")]
+    pub fn forget_lazy_global(&mut self, object: &Value, key: &str) {
+        let Some(object) = object.as_obj() else {
+            return;
+        };
+        let forgotten = self
+            .host_state
+            .get_mut::<LazyGlobalHooks>()
+            .and_then(|hooks| hooks.0.get_mut(&(Gc::as_ptr(object) as usize))?.remove(key));
+        if forgotten.is_some() {
+            // The accessor, unless a script has replaced it: then its value goes all the same.
+            object.borrow_mut().props.remove(key);
+        }
     }
 
     /// Materialize `key` of `o` if it is a lazy global that has not been touched yet (`None`:
@@ -5356,16 +5375,13 @@ impl Interp {
         let Some(hooks) = self.host_state.get_mut::<LazyGlobalHooks>() else {
             return Ok(());
         };
-        if hooks.0.is_empty() {
-            return Ok(());
-        }
         let ptr = Gc::as_ptr(o) as usize;
         let due: Vec<_> = match key {
-            Some(k) => hooks.0.remove(&(ptr, k.to_string())).into_iter().collect(),
-            None => {
-                let names: Vec<_> = hooks.0.keys().filter(|(p, _)| *p == ptr).cloned().collect();
-                names.iter().filter_map(|n| hooks.0.remove(n)).collect()
+            Some(k) => {
+                let hook = hooks.0.get_mut(&ptr).and_then(|of_object| of_object.remove(k));
+                hook.into_iter().collect()
             }
+            None => hooks.0.remove(&ptr).unwrap_or_default().into_values().collect(),
         };
         for materialize in due {
             materialize(self)?;
@@ -5627,6 +5643,17 @@ impl Interp {
                 }
                 self.get_from_chain(&o, key, &receiver)
             }
+        }
+    }
+
+    /// Whether the host answers for `object`'s internal methods: a WindowProxy or a host proxy.
+    pub(crate) fn is_host_exotic(&self, object: &Gc) -> bool {
+        #[cfg(feature = "embed")]
+        return self.is_window_proxy(object);
+        #[cfg(not(feature = "embed"))]
+        {
+            let _ = object;
+            false
         }
     }
 
@@ -5925,6 +5952,7 @@ impl Interp {
         crate::embed_convert::retain_identity_receiver(self, &receiver);
         #[cfg(feature = "embed")]
         if let Value::Obj(object) = base {
+          if self.is_window_proxy(object) {
             let proxy_key = Gc::as_ptr(object) as usize;
             let key_value = self
                 .sym_from_key(key)
@@ -5970,6 +5998,7 @@ impl Interp {
                     }
                 };
             }
+          }
         }
         // A mapped `arguments` index aliases its parameter binding: writes update the parameter
         // (and the own property, so unmapped reads and enumeration stay consistent).
@@ -6021,7 +6050,8 @@ impl Interp {
                 while let Some(o) = cur {
                     self.materialize(&o);
                     // A proxy on the chain (or any accessor) takes over with the original receiver.
-                    if self.proxies.contains_key(&(Gc::as_ptr(&o) as usize)) {
+                    if self.proxies.contains_key(&(Gc::as_ptr(&o) as usize)) || self.is_host_exotic(&o)
+                    {
                         return self.set_member_recv(&Value::Obj(o), key, value, receiver);
                     }
                     let prop = o.borrow().props.get(key).map(|p| p.clone());
@@ -6138,6 +6168,9 @@ impl Interp {
             // A deferred namespace anywhere on the chain evaluates its module first.
             self.defer_trigger(&o, Some(key))?;
             // A proxy on the chain handles the write itself (with the original receiver).
+            if self.is_host_exotic(&o) {
+                return self.set_member_recv(&Value::Obj(o), key, value, receiver);
+            }
             let optr = Gc::as_ptr(&o) as usize;
             if let Some((target, handler)) = self.proxies.get(&optr).cloned() {
                 if matches!(handler, Value::Null) {
@@ -9966,11 +9999,21 @@ impl Drop for StrKeyIc {
     }
 }
 
-/// Materializers of lazily published globals, keyed by global object and name.
+type Materialize = Rc<dyn Fn(&mut Interp) -> Result<(), Value>>;
+
+/// Materializers of lazily published globals, by global object and name.
 #[derive(Default)]
 pub(crate) struct LazyGlobalHooks(
-    std::collections::HashMap<(usize, String), Rc<dyn Fn(&mut Interp) -> Result<(), Value>>>,
+    crate::fasthash::FastMap<usize, std::collections::HashMap<String, Materialize>>,
 );
+
+#[cfg(feature = "embed")]
+impl LazyGlobalHooks {
+    /// The object at `global` is gone.
+    pub(crate) fn sweep(&mut self, global: usize) {
+        self.0.remove(&global);
+    }
+}
 
 impl Interp {
     /// The park slot for the agent event loop, created on first use. `None` where the scheduler

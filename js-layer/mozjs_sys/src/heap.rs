@@ -12,6 +12,7 @@ use std::cell::Cell;
 
 use lumen_js::embed::{HostHeap, Value};
 
+use crate::api;
 use crate::cells::{class_of, realm_of, string_cell, ObjectCell, RealmCell};
 use crate::context::Cx;
 use crate::jsapi::{jsid, JSObject, JSString, JSTracer, JS};
@@ -172,6 +173,11 @@ impl HostHeap for ContextHeap {
             for &objects in &*(&raw const (*cx).object_lists) {
                 (*objects).iter().for_each(|object| trace_object(tracer, *object));
             }
+            for &descriptor in &*(&raw const (*cx).descriptors) {
+                trace_value(tracer, (*descriptor).value_);
+                trace_object(tracer, (*descriptor).getter_);
+                trace_object(tracer, (*descriptor).setter_);
+            }
         }
     }
 
@@ -187,7 +193,11 @@ impl HostHeap for ContextHeap {
             let realm = realm_of(object) as *mut RealmCell;
             if !realm.is_null() {
                 trace_object(tracer, (*realm).global);
+                if (*realm).global == object {
+                    trace_object(tracer, (*realm).window_proxy);
+                }
             }
+            api::trace_proxy(tracer, object);
             let ops = (*class_of(object)).cOps;
             if let Some(trace) = (!ops.is_null()).then(|| (*ops).trace).flatten() {
                 trace(tracer, object);
@@ -204,7 +214,8 @@ impl HostHeap for ContextHeap {
             let realms = &mut *(&raw mut (*cx).realms);
             if let Some(at) = realms.iter().position(|realm| realm.global == object) {
                 // The realm's other objects still point to it: they go in this collection too.
-                let dead = realms.swap_remove(at);
+                let mut dead = realms.swap_remove(at);
+                api::set_principals(&mut dead, std::ptr::null_mut());
                 (*(&raw mut (*cx).dead_realms)).push(dead);
             }
             (*cx).cells.remove(identity);
@@ -226,6 +237,7 @@ impl HostHeap for ContextHeap {
 
 /// Tell Servo that an object goes away. Its slots are still there to read.
 pub unsafe fn finalize(object: *mut JSObject) {
+    api::finalize_proxy(object);
     let ops = (*class_of(object)).cOps;
     if let Some(finalize) = (!ops.is_null()).then(|| (*ops).finalize).flatten() {
         // Servo's finalizers do not use the first argument.

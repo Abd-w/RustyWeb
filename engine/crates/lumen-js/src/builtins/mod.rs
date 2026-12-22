@@ -572,6 +572,10 @@ fn js_set_prototype_of(i: &mut Interp, obj: &Value, proto: &Value) -> Result<boo
     if Gc::ptr_eq(&o, &i.object_proto) {
         return Ok(false);
     }
+    #[cfg(feature = "embed")]
+    if o.borrow().props.contains(crate::embed_objects::FIXED_PROTOTYPE_SLOT) {
+        return Ok(false);
+    }
     if !o.borrow().extensible {
         return Ok(false);
     }
@@ -582,7 +586,7 @@ fn js_set_prototype_of(i: &mut Interp, obj: &Value, proto: &Value) -> Result<boo
         if Gc::ptr_eq(po, &o) {
             return Ok(false);
         }
-        if proxy_pair(i, &p).is_some() {
+        if proxy_pair(i, &p).is_some() || i.is_host_exotic(po) {
             break;
         }
         let next = po.borrow().proto.clone();
@@ -880,12 +884,53 @@ pub(crate) fn window_proxy_own_property_keys(
     Ok(None)
 }
 
+/// Whether `v` is an object whose internal methods the embedder answers (a WindowProxy or a host
+/// proxy), so that its own property map must not be read directly.
+pub(crate) fn is_host_exotic_value(i: &Interp, v: &Value) -> bool {
+    matches!(v, Value::Obj(object) if i.is_host_exotic(object))
+}
+
+fn descriptor_enumerable(i: &mut Interp, descriptor: &Value) -> Result<bool, Value> {
+    if !matches!(descriptor, Value::Obj(_)) {
+        return Ok(false);
+    }
+    let enumerable = ab(i.get_member(descriptor, "enumerable"))?;
+    Ok(i.to_boolean(&enumerable))
+}
+
+/// Own enumerable keys (strings, then symbols, as property keys) of a WindowProxy or host proxy;
+/// `None` for every other value.
+pub(crate) fn window_proxy_enum_keys(
+    i: &mut Interp,
+    object: &Value,
+) -> Result<Option<Vec<String>>, Value> {
+    let Some(keys) = window_proxy_own_property_keys(i, object)? else {
+        return Ok(None);
+    };
+    let mut enumerable = Vec::with_capacity(keys.len());
+    for key in keys {
+        let key = ab(i.to_property_key(&key))?.into_string();
+        let descriptor =
+            window_proxy_get_own_property(i, object, &key)?.unwrap_or(Value::Undefined);
+        if descriptor_enumerable(i, &descriptor)? {
+            enumerable.push(key);
+        }
+    }
+    Ok(Some(enumerable))
+}
+
 /// Own enumerable string keys of a WindowProxy, preserving internal-method authorization and
 /// child-index descriptors.
 pub(crate) fn window_proxy_enum_string_keys(
     i: &mut Interp,
     object: &Value,
 ) -> Result<Option<Vec<Value>>, Value> {
+    #[cfg(feature = "embed")]
+    if let Value::Obj(proxy) = object {
+        if let Some(Value::Obj(target)) = i.host_proxy_enumerable_target(proxy) {
+            return own_enum_string_keys(i, &target).map(Some);
+        }
+    }
     let Some(keys) = window_proxy_own_property_keys(i, object)? else {
         return Ok(None);
     };
@@ -1501,6 +1546,12 @@ pub(crate) fn json_is_array(i: &mut Interp, v: &Value) -> Result<bool, Value> {
         }
         cur = target;
     }
+    #[cfg(feature = "embed")]
+    if let Value::Obj(object) = &cur {
+        if let Some(target) = i.host_proxy_array_target(object) {
+            return json_is_array(i, &target);
+        }
+    }
     Ok(matches!(&cur, Value::Obj(o) if o.borrow().exotic.is_array()))
 }
 
@@ -1640,7 +1691,9 @@ fn reflect_ordinary_set(
     let mut current = target.clone();
     loop {
         i.materialize_val(&current);
-        if proxy_pair(i, &current).is_some() {
+        if proxy_pair(i, &current).is_some()
+            || current.as_obj().is_some_and(|object| i.is_host_exotic(object))
+        {
             // A proxy's [[Set]] returns its own success boolean (via the trap or a forwarded [[Set]]).
             return ab(i.set_member_recv(&current, key, value, receiver.clone()));
         }
@@ -1844,7 +1897,9 @@ pub(crate) fn reflect_ordinary_get(
     }
     let mut current = target.clone();
     loop {
-        if proxy_pair(i, &current).is_some() {
+        if proxy_pair(i, &current).is_some()
+            || current.as_obj().is_some_and(|object| i.is_host_exotic(object))
+        {
             // A proxy's [[Get]](P, Receiver) threads the explicit receiver.
             return ab(i.get_member_recv(&current, key, receiver.clone()));
         }
@@ -1900,6 +1955,16 @@ fn delete_or_throw(i: &mut Interp, holder: &Value, key: &str) -> Result<(), Valu
     if let Some((target, handler)) = proxy_pair(i, holder) {
         let ok = ab(i.proxy_delete(target, handler, key))?;
         if !ok {
+            return Err(i.make_error("TypeError", format!("Cannot delete property '{key}'")));
+        }
+        return Ok(());
+    }
+    if is_host_exotic_value(i, holder) {
+        let key_value = i
+            .sym_from_key(key)
+            .unwrap_or_else(|| Value::from_string(key.to_owned()));
+        let deleted = reflect::reflect_delete(i, Value::Undefined, &[holder.clone(), key_value])?;
+        if !i.to_boolean(&deleted) {
             return Err(i.make_error("TypeError", format!("Cannot delete property '{key}'")));
         }
         return Ok(());
@@ -2052,6 +2117,12 @@ fn set_integrity_level(i: &mut Interp, obj: &Value, freeze: bool) -> Result<bool
             ks.push(ab(i.to_property_key(&k))?.into_string());
         }
         ks
+    } else if let Some(host_keys) = window_proxy_own_property_keys(i, obj)? {
+        let mut ks = Vec::new();
+        for k in host_keys {
+            ks.push(ab(i.to_property_key(&k))?.into_string());
+        }
+        ks
     } else {
         obj.as_obj()
             .unwrap()
@@ -2066,6 +2137,8 @@ fn set_integrity_level(i: &mut Interp, obj: &Value, freeze: bool) -> Result<bool
     for key in keys {
         let is_accessor = if let Some((t, h)) = &proxy {
             let d = proxy_gopd_value(i, t, h, &key)?;
+            matches!(&d, Value::Obj(o) if o.borrow().props.contains("get") || o.borrow().props.contains("set"))
+        } else if let Some(d) = window_proxy_get_own_property(i, obj, &key)? {
             matches!(&d, Value::Obj(o) if o.borrow().props.contains("get") || o.borrow().props.contains("set"))
         } else {
             obj.as_obj()
@@ -2151,7 +2224,11 @@ fn object_define_properties(
     who: &str,
 ) -> Result<(), Value> {
     let props = Value::Obj(to_object_arg(i, props_arg, who)?);
-    let keys: Vec<String> = if let Some((t, h)) = proxy_pair(i, &props) {
+    let host_keys = window_proxy_enum_keys(i, &props)?;
+    let is_host = host_keys.is_some();
+    let keys: Vec<String> = if let Some(keys) = host_keys {
+        keys
+    } else if let Some((t, h)) = proxy_pair(i, &props) {
         let mut ks = Vec::new();
         for k in proxy_own_keys(i, &t, &h)? {
             ks.push(ab(i.to_property_key(&k))?.into_string());
@@ -2172,7 +2249,9 @@ fn object_define_properties(
     // Collect descriptor objects for enumerable own keys first (so all Gets precede any Defines).
     let mut descs: Vec<(String, Value)> = Vec::new();
     for key in keys {
-        let enumerable = if let Some((t, h)) = proxy_pair(i, &props) {
+        let enumerable = if is_host {
+            true
+        } else if let Some((t, h)) = proxy_pair(i, &props) {
             let d = proxy_gopd_value(i, &t, &h, &key)?;
             match &d {
                 Value::Obj(_) => {
@@ -2687,7 +2766,7 @@ fn update_regexp_legacy_statics_lazy(
 
 /// Materialize the pending legacy-statics match (if any) into its constructor's hidden props.
 /// Called by the `RegExp.$1`/`lastMatch`/… accessors before they read.
-pub(super) fn flush_regexp_legacy(i: &mut Interp) {
+pub(crate) fn flush_regexp_legacy(i: &mut Interp) {
     let Some(mut m) = i.regexp_last.take() else {
         return;
     };
@@ -3226,6 +3305,9 @@ fn promise_keyed_combinator(
     // allKeys = ? input.[[OwnPropertyKeys]](); keep enumerable string keys (GetOwnProperty each).
     let keys: Vec<String> = {
         let attempt = (|i: &mut Interp| -> Result<Vec<String>, Value> {
+            if let Some(keys) = window_proxy_enum_keys(i, &input)? {
+                return Ok(keys);
+            }
             let mut out = Vec::new();
             if let Some((target, handler)) = proxy_pair(i, &input) {
                 for k in proxy_own_keys(i, &target, &handler)? {
@@ -3514,8 +3596,12 @@ fn install_object(it: &mut Interp) {
         let mut cur = Value::Obj(o);
         loop {
             // [[GetOwnProperty]] goes through a proxy's trap, propagating abrupt completions.
-            if let Some((t, h)) = proxy_pair(i, &cur) {
-                let desc = proxy_gopd_value(i, &t, &h, &key)?;
+            let exotic = if let Some((t, h)) = proxy_pair(i, &cur) {
+                Some(proxy_gopd_value(i, &t, &h, &key)?)
+            } else {
+                window_proxy_get_own_property(i, &cur, &key)?
+            };
+            if let Some(desc) = exotic {
                 if let Value::Obj(d) = &desc {
                     let is_accessor =
                         d.borrow().props.contains("get") || d.borrow().props.contains("set");
@@ -4240,6 +4326,7 @@ fn test_integrity_level(i: &mut Interp, v: &Value, frozen: bool) -> Result<bool,
             }
         }
     }
+    // A host exotic object never gets here: it is always extensible.
     if let Some((t, h)) = proxy_pair(i, v) {
         for k in proxy_own_keys(i, &t, &h)? {
             let key = ab(i.to_property_key(&k))?;
@@ -4321,6 +4408,17 @@ impl PartialDesc {
 }
 
 /// Read + validate a descriptor object into a PartialDesc (ToPropertyDescriptor).
+/// ToPropertyDescriptor, for hosts.
+#[cfg(feature = "embed")]
+pub(crate) fn to_descriptor(
+    i: &mut Interp,
+    desc: &Value,
+) -> Result<crate::embed_objects::Descriptor, Value> {
+    let PartialDesc { value, get, set, writable, enumerable, configurable } =
+        ab(build_partial(i, desc))?;
+    Ok(crate::embed_objects::Descriptor { value, writable, get, set, enumerable, configurable })
+}
+
 fn build_partial(i: &mut Interp, desc: &Value) -> Result<PartialDesc, Abrupt> {
     let o = match desc {
         Value::Obj(o) => o.clone(),
@@ -5247,7 +5345,7 @@ fn install_array_rest(it: &mut Interp, ap: &Gc) {
                         return Err(i.make_error("TypeError", "proxy is revoked"));
                     }
                     Some((target, _)) => v = target,
-                    None => return Ok(Value::Bool(false)),
+                    None => return Ok(Value::Bool(json_is_array(i, &v)?)),
                 },
                 _ => return Ok(Value::Bool(false)),
             }
@@ -6782,7 +6880,11 @@ fn iterator_zip(i: &mut Interp, a: &[Value], keyed: bool) -> Result<Value, Value
     };
     if keyed {
         // zipKeyed: each own enumerable non-undefined-valued key of `iterables` is an input.
-        let all_keys: Vec<String> = if let Some((t, h)) = proxy_pair(i, &input) {
+        let host_keys = window_proxy_enum_keys(i, &input)?;
+        let is_host = host_keys.is_some();
+        let all_keys: Vec<String> = if let Some(keys) = host_keys {
+            keys
+        } else if let Some((t, h)) = proxy_pair(i, &input) {
             let mut ks = Vec::new();
             for k in proxy_own_keys(i, &t, &h)? {
                 ks.push(ab(i.to_property_key(&k))?.into_string());
@@ -6794,7 +6896,9 @@ fn iterator_zip(i: &mut Interp, a: &[Value], keyed: bool) -> Result<Value, Value
         };
         for k in all_keys {
             // [[GetOwnProperty]] fresh per key: skip missing or non-enumerable properties.
-            let enumerable = if let Some((t, h)) = proxy_pair(i, &input) {
+            let enumerable = if is_host {
+                true
+            } else if let Some((t, h)) = proxy_pair(i, &input) {
                 match proxy_gopd_value(i, &t, &h, &k) {
                     Ok(Value::Undefined) => false,
                     Ok(d) => {
@@ -9266,32 +9370,37 @@ pub(crate) fn nf_string_slice(i: &mut Interp, this: Value, args: &[Value]) -> Re
 /// `Object.keys(target)`: the enumerable own string keys as an array.
 pub(crate) fn object_keys_array(i: &mut Interp, target: Value) -> Result<Value, Value> {
     let o = to_object_arg(i, target, "Object.keys")?;
-    if let Some(keys) = i.object_keys_fast(&o) {
-        return Ok(i.make_array(keys));
+    let keys = own_enum_string_keys(i, &o)?;
+    Ok(i.make_array(keys))
+}
+
+/// The enumerable own string keys of any object.
+fn own_enum_string_keys(i: &mut Interp, o: &Gc) -> Result<Vec<Value>, Value> {
+    if let Some(keys) = i.object_keys_fast(o) {
+        return Ok(keys);
     }
-    ab(i.defer_trigger(&o, None))?;
+    ab(i.defer_trigger(o, None))?;
     if let Some(keys) = window_proxy_enum_string_keys(i, &Value::Obj(o.clone()))? {
-        return Ok(i.make_array(keys));
+        return Ok(keys);
     }
     if proxy_pair(i, &Value::Obj(o.clone())).is_some() {
-        let keys = proxy_enum_string_keys(i, &Value::Obj(o.clone()))?;
-        return Ok(i.make_array(keys));
+        return proxy_enum_string_keys(i, &Value::Obj(o.clone()));
     }
     // A TypedArray's enumerable own keys are its integer indices plus string expandos.
-    if let Some(info) = ta_info(i, &o) {
+    if let Some(info) = ta_info(i, o) {
         let n = i.ta_len(&info).unwrap_or(0);
         let mut keys: Vec<Value> = (0..n).map(|k| Value::from_string(k.to_string())).collect();
-        for k in ordered_enum_keys(&o) {
+        for k in ordered_enum_keys(o) {
             if k.parse::<usize>().is_err() && !TA_META_KEYS.contains(&&*k) {
                 keys.push(Value::Str(crate::value::key_value(&k)));
             }
         }
-        return Ok(i.make_array(keys));
+        return Ok(keys);
     }
-    let names = ordered_enum_keys(&o);
+    let names = ordered_enum_keys(o);
     // A module namespace's Object.keys reads each binding's [[GetOwnProperty]], throwing for an
     // uninitialized export.
-    let ptr = Gc::as_ptr(&o) as usize;
+    let ptr = Gc::as_ptr(o) as usize;
     if i.is_namespace(ptr) {
         for k in &names {
             if let Some(res) = i.namespace_own_property(ptr, k) {
@@ -9299,8 +9408,7 @@ pub(crate) fn object_keys_array(i: &mut Interp, target: Value) -> Result<Value, 
             }
         }
     }
-    let keys: Vec<Value> = names.into_iter().map(|k| Value::Str(crate::value::key_value(&k))).collect();
-    Ok(i.make_array(keys))
+    Ok(names.into_iter().map(|k| Value::Str(crate::value::key_value(&k))).collect())
 }
 
 /// Box a Number/String/Boolean primitive into a wrapper object (right prototype + exotic). Other

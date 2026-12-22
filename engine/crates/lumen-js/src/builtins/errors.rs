@@ -92,6 +92,8 @@ pub(super) fn install_errors(it: &mut Interp) {
         // [[GetOwnProperty]]("stack") (proxy-aware): does the receiver already have its own stack?
         let has_own = if let Some((t, h)) = proxy_pair(i, &this) {
             !matches!(proxy_gopd_value(i, &t, &h, "stack")?, Value::Undefined)
+        } else if let Some(descriptor) = window_proxy_get_own_property(i, &this, "stack")? {
+            !matches!(descriptor, Value::Undefined)
         } else {
             o.borrow().props.contains("stack")
         };

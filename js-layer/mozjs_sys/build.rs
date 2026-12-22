@@ -105,7 +105,9 @@ fn main() {
             // Rust cannot define C's variable arguments. Where they are pointers, the systems we
             // build for pass them like the named ones, and no caller has more than two.
             let signature = signature.replace("...", "a: *const std::ffi::c_char, b: *const std::ffi::c_char");
-            if implemented.contains(&name) {
+            // The other one of these has C++ types that only SpiderMonkey itself can use.
+            let foreign = file == "jsapi" && name == "NewProxyObject";
+            if implemented.contains(&name) && !foreign {
                 *uses.entry(name.clone()).or_default() += 1;
                 let args = arguments(&signature).join(", ");
                 writeln!(out, "    #[export_name = \"{link}\"]\n    unsafe extern \"C\" fn {name}{signature} {{ crate::api::{name}({args}) }}").unwrap();

@@ -1229,7 +1229,7 @@ pub mod embed {
     pub use crate::embed_jobs::{HostJob, RejectionTracker};
     pub use crate::embed_objects::Descriptor;
     pub use crate::embed_realms::{
-        HostGlobalThisError, HostRealmDisposeError, HostRealmEvalError, HostRealmScopeError,
+        HostGlobalThisError, HostProxy, HostRealmDisposeError, HostRealmEvalError, HostRealmScopeError,
         RealmHandle, WindowProxyDisposition, WindowProxyError, WindowProxyOperation,
         WindowProxyPolicy, WindowProxyResult,
     };

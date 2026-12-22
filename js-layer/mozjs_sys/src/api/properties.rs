@@ -42,7 +42,7 @@ fn accessor(get: Value, set: Value, attrs: c_uint) -> Descriptor {
     }
 }
 
-unsafe fn from_descriptor(d: &JS::PropertyDescriptor) -> Descriptor {
+pub(super) unsafe fn from_descriptor(d: &JS::PropertyDescriptor) -> Descriptor {
     let function = |f: *mut JSObject| if f.is_null() { Value::Undefined } else { object_value(f) };
     Descriptor {
         value: d.hasValue_().then(|| from_js(d.value_)),
@@ -54,7 +54,7 @@ unsafe fn from_descriptor(d: &JS::PropertyDescriptor) -> Descriptor {
     }
 }
 
-unsafe fn to_descriptor(cx: Cx, d: &Descriptor) -> JS::PropertyDescriptor {
+pub(super) unsafe fn to_descriptor(cx: Cx, d: &Descriptor) -> JS::PropertyDescriptor {
     let mut out = JS::PropertyDescriptor::default();
     let function = |f: &Value| if matches!(f, Value::Obj(_)) { cx.object(f) } else { std::ptr::null_mut() };
     if let Some(value) = &d.value {
@@ -87,6 +87,10 @@ unsafe fn to_descriptor(cx: Cx, d: &Descriptor) -> JS::PropertyDescriptor {
 /// Define a property, or throw a TypeError if the object refuses.
 unsafe fn define(cx: Cx, object: *mut JSObject, key: Value, descriptor: &Descriptor) -> bool {
     let object = object_value(object);
+    if let Value::Str(name) = &key {
+        // Servo defines a class while it makes it, which is no reason to make it once more.
+        cx.engine().forget_lazy_global(&object, name.as_str());
+    }
     let result = cx.with(|ctx| ctx.define_own(&object, &key, descriptor));
     match cx.check(result) {
         Some(true) => true,
@@ -499,7 +503,7 @@ unsafe fn descriptor(
             if !inherited {
                 break;
             }
-            at = ctx.prototype_of(&at);
+            at = ctx.reflect_get_prototype_of(&at)?;
         }
         Ok(None)
     });
@@ -647,7 +651,7 @@ pub unsafe fn GetPropertyKeys(cx: *mut JSContext, object: JS::HandleObject, flag
             if flags & JSITER_OWNONLY != 0 {
                 break;
             }
-            at = ctx.prototype_of(&at);
+            at = ctx.reflect_get_prototype_of(&at)?;
         }
         Ok(keys)
     });

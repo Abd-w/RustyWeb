@@ -2133,6 +2133,20 @@ impl Interp {
         // ownKeys/getOwnPropertyDescriptor traps), re-checking each descriptor before its Get;
         // every attribute value must be a string.
         let mut ty = None;
+        if let Some(keys) =
+            crate::builtins::window_proxy_enum_string_keys(self, &with).map_err(Abrupt::Throw)?
+        {
+            for key in keys {
+                let name = self.to_property_key(&key)?.into_string();
+                let Value::Str(value) = self.get_member(&with, &name)? else {
+                    return Err(self.throw("TypeError", "import attribute values must be strings"));
+                };
+                if name == "type" {
+                    ty = Some(value.to_string());
+                }
+            }
+            return Ok(ty);
+        }
         if let Some((t, h)) = crate::builtins::proxy_pair(self, &with) {
             let keys = crate::builtins::proxy_own_keys(self, &t, &h).map_err(Abrupt::Throw)?;
             for k in keys {
@@ -5689,6 +5703,20 @@ impl Interp {
             }
             return Ok(());
         }
+        if let Some(keys) =
+            crate::builtins::window_proxy_enum_keys(self, value).map_err(Abrupt::Throw)?
+        {
+            for key in keys {
+                if is_excluded(&key) {
+                    continue;
+                }
+                let v = self.get_member(value, &key)?;
+                rest.borrow_mut()
+                    .props
+                    .insert(key, crate::value::Property::plain(v));
+            }
+            return Ok(());
+        }
         // The key walk below reads the source's property map: a split view becomes an Array.
         self.materialize_val(value);
         match value {
@@ -7431,10 +7459,14 @@ impl Interp {
         // With no proxies in the realm, [[GetPrototypeOf]] is a direct field read for every hop.
         // Keep the walk in `Gc`s so the common `instanceof` path avoids a proxy-table probe and
         // two `Value` constructions per prototype level. The moment a realm contains any proxy,
-        // retain the fully observable path below (a proxy may appear anywhere in the chain).
+        // retain the fully observable path below (a proxy may appear anywhere in the chain); an
+        // object with a host's internal methods leads there too.
         if self.proxies.is_empty() {
-            let mut cur = o_obj;
+            let mut cur = o_obj.clone();
             loop {
+                if self.is_host_exotic(&cur) {
+                    break;
+                }
                 let next = cur.borrow().proto.clone();
                 match next {
                     Some(x) => {

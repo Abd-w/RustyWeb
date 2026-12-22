@@ -129,7 +129,7 @@ pub(crate) fn copy(slots: &mut [Value], slot: u16) {
 fn tdz(i: &mut Interp, name: &str) -> Abrupt {
     i.throw(
         "ReferenceError",
-        format!("cannot access '{name}' before initialization"),
+        format!("Cannot access '{name}' before initialization"),
     )
 }
 

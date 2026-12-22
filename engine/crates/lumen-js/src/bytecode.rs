@@ -2260,7 +2260,7 @@ fn run_vm_frames<const ONE: bool>(
                     return Err(i.throw(
                         "ReferenceError",
                         format!(
-                            "cannot access '{}' before initialization",
+                            "Cannot access '{}' before initialization",
                             chunk.slot_names[s as usize]
                         ),
                     ));
@@ -2279,7 +2279,7 @@ fn run_vm_frames<const ONE: bool>(
                         return Err(i.throw(
                             "ReferenceError",
                             format!(
-                                "cannot access '{}' before initialization",
+                                "Cannot access '{}' before initialization",
                                 chunk.slot_names[idx]
                             ),
                         ));
@@ -2362,7 +2362,7 @@ fn run_vm_frames<const ONE: bool>(
                     let b = env.borrow();
                     let bd = b.vars.get(name).expect("captured binding missing");
                     if !bd.initialized {
-                        let msg = format!("cannot access '{name}' before initialization");
+                        let msg = format!("Cannot access '{name}' before initialization");
                         drop(b);
                         return Err(i.throw("ReferenceError", msg));
                     }
@@ -2442,7 +2442,7 @@ fn run_vm_frames<const ONE: bool>(
                     return Err(i.throw(
                         "ReferenceError",
                         format!(
-                            "cannot access '{}' before initialization",
+                            "Cannot access '{}' before initialization",
                             chunk.slot_names[s as usize]
                         ),
                     ));
@@ -2488,7 +2488,7 @@ fn run_vm_frames<const ONE: bool>(
                     return Err(i.throw(
                         "ReferenceError",
                         format!(
-                            "cannot access '{}' before initialization",
+                            "Cannot access '{}' before initialization",
                             chunk.slot_names[s as usize]
                         ),
                     ));
@@ -4323,7 +4323,7 @@ impl Chunk {
             return Err(i.throw(
                 "ReferenceError",
                 format!(
-                    "cannot access '{}' before initialization",
+                    "Cannot access '{}' before initialization",
                     self.names[n as usize]
                 ),
             ));
@@ -4344,7 +4344,7 @@ impl Chunk {
             return Err(i.throw(
                 "ReferenceError",
                 format!(
-                    "cannot access '{}' before initialization",
+                    "Cannot access '{}' before initialization",
                     self.names[n as usize]
                 ),
             ));
@@ -4630,7 +4630,7 @@ fn tdz_check(
             return Err(i.throw(
                 "ReferenceError",
                 format!(
-                    "cannot access '{}' before initialization",
+                    "Cannot access '{}' before initialization",
                     chunk.slot_names[s as usize]
                 ),
             ));

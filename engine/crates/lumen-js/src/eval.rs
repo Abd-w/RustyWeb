@@ -1542,9 +1542,12 @@ impl Interp {
             Some(s) => Interp::sym_key(s),
             None => return Err(self.throw("TypeError", "no iterator symbol")),
         };
+        if matches!(v, Value::Undefined | Value::Null) {
+            return Err(self.not_iterable(v));
+        }
         let itfn = self.get_member(v, &key)?;
         if !itfn.is_callable() {
-            return Err(self.throw("TypeError", "value is not iterable"));
+            return Err(self.not_iterable(v));
         }
         self.get_iterator_from_method(v,itfn)
     }
@@ -1704,12 +1707,14 @@ impl Interp {
         // General iterator protocol.
         if let Some(sym) = self.iterator_sym.clone() {
             let key = Interp::sym_key(&sym);
-            let itfn = self.get_member(v, &key)?;
-            if itfn.is_callable() {
-                return self.iterate_with(v, itfn);
+            if !matches!(v, Value::Undefined | Value::Null) {
+                let itfn = self.get_member(v, &key)?;
+                if itfn.is_callable() {
+                    return self.iterate_with(v, itfn);
+                }
             }
         }
-        Err(self.throw("TypeError", "value is not iterable"))
+        Err(self.not_iterable(v))
     }
 
     /// The argument list a default derived constructor forwards: the elements of its own rest
@@ -2012,7 +2017,7 @@ impl Interp {
                 if !binding.initialized {
                     return Err(self.throw(
                         "ReferenceError",
-                        format!("cannot access '{name}' before initialization"),
+                        format!("Cannot access '{name}' before initialization"),
                     ));
                 }
                 // A live module import reads through to the exporter's binding.
@@ -2389,7 +2394,7 @@ impl Interp {
                         // expression's own name) is a silent no-op in sloppy code.
                         if binding.strict_immutable || self.strict {
                             return Err(
-                                self.throw("TypeError", format!("assignment to constant '{name}'"))
+                                self.throw("TypeError", "Assignment to constant variable.")
                             );
                         }
                         return Ok(());
@@ -7135,7 +7140,15 @@ impl Interp {
                     let key = self.to_property_key(&l)?;
                     Ok(Value::Bool(self.js_has_property(&r, &key)?))
                 } else {
-                    Err(self.throw("TypeError", "'in' requires an object on the right"))
+                    let show = |v: &Value| match v {
+                        Value::Num(n) => self.num_to_str(*n).to_string(),
+                        Value::Str(s) => s.to_string(),
+                        Value::Bool(b) => b.to_string(),
+                        Value::Sym(_) => "#<Symbol>".into(),
+                        v => super::interpreter::type_name(v).into(),
+                    };
+                    let message = format!("Cannot use 'in' operator to search for '{}' in {}", show(&l), show(&r));
+                    Err(self.throw("TypeError", message))
                 }
             }
             _ => unreachable!("binary {op}"),
@@ -7276,7 +7289,7 @@ impl Interp {
         if !matches!(r, Value::Obj(_)) {
             return Err(self.throw(
                 "TypeError",
-                "right-hand side of instanceof is not an object",
+                "Right-hand side of 'instanceof' is not an object",
             ));
         }
         // Defer to a `@@hasInstance` method if the RHS has one.
@@ -7325,7 +7338,7 @@ impl Interp {
             }
         }
         if !r.is_callable() {
-            return Err(self.throw("TypeError", "right-hand side of instanceof is not callable"));
+            return Err(self.throw("TypeError", "Right-hand side of 'instanceof' is not callable"));
         }
         Ok(Value::Bool(self.ordinary_has_instance(r, l)?))
     }
@@ -8257,7 +8270,11 @@ fn dec_add_initializer(i: &mut Interp, _this: Value, args: &[Value]) -> Result<V
 fn describe_callee(callee: &Expr) -> String {
     match callee {
         Expr::Ident(n) => n.clone(),
-        Expr::Member { prop, .. } => format!("(intermediate value).{prop}"),
+        Expr::This => "this".to_string(),
+        Expr::Member { obj, prop, .. } => match &**obj {
+            Expr::Ident(_) | Expr::This | Expr::Member { .. } => format!("{}.{prop}", describe_callee(obj)),
+            _ => format!("(intermediate value).{prop}"),
+        },
         _ => "expression".to_string(),
     }
 }
@@ -8662,7 +8679,7 @@ impl Interp {
                     if !initialized {
                         return Err(self.throw(
                             "ReferenceError",
-                            format!("cannot access '{name}' before initialization"),
+                            format!("Cannot access '{name}' before initialization"),
                         ));
                     }
                     if let Some((src_env, local)) = import {
@@ -8742,7 +8759,7 @@ impl Interp {
                                 if !bd.initialized {
                                     return Err(self.throw(
                                         "ReferenceError",
-                                        format!("cannot access '{name}' before initialization"),
+                                        format!("Cannot access '{name}' before initialization"),
                                     ));
                                 }
                                 if !bd.mutable {
@@ -8752,7 +8769,7 @@ impl Interp {
                                     if bd.strict_immutable || self.strict {
                                         return Err(self.throw(
                                             "TypeError",
-                                            format!("assignment to constant '{name}'"),
+                                            "Assignment to constant variable.",
                                         ));
                                     }
                                     return Ok(());

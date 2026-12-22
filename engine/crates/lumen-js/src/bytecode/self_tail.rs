@@ -225,7 +225,7 @@ mod tests {
                 () => { o.p(...arr); }, function () { 'use strict'; return o.p(...arr); },
             ];
             fs.map(f => { try { f(); return 'ok'; } catch (e) { return e.message; } }).join('|')";
-        let (x, p, e) = ("x", "(intermediate value).p", "expression");
+        let (x, p, e) = ("x", "o.p", "expression");
         let want = [x, x, p, e, x, p, e, e, p, x, x, p, p]
             .map(|d| format!("{d} is not a function"))
             .join("|");

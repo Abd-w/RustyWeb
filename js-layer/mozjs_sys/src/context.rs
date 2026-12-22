@@ -282,6 +282,12 @@ impl Cx {
         self.finish(result, rval)
     }
 
+    /// The same for what runs scripts.
+    pub unsafe fn run(self, rval: JS::MutableHandle<JS::Value>, f: impl FnOnce(&mut Ctx) -> Result<Value, Value>) -> bool {
+        crate::api::provide_classes(self, self.realm());
+        self.eval(rval, f)
+    }
+
     /// Store an engine result for Servo.
     pub unsafe fn finish(self, result: Result<Value, Value>, rval: JS::MutableHandle<JS::Value>) -> bool {
         match self.check(result) {

@@ -16,15 +16,7 @@ pub(super) fn install_reflect(it: &mut Interp) {
     });
     it.def_method(&r, "setPrototypeOf", 2, reflect_set_prototype_of);
     it.def_method(&r, "defineProperty", 3, reflect_define);
-    it.def_method(&r, "apply", 3, |i, _t, a| {
-        crate::bytecode::reflect::native_transparent(i);
-        // IsCallable(target) is checked before the argument list is read.
-        if !arg(a, 0).is_callable() {
-            return Err(i.make_error("TypeError", "Reflect.apply target is not callable"));
-        }
-        let args = create_list_from_array_like(i, &arg(a, 2))?;
-        ab(i.call(arg(a, 0), arg(a, 1), &args))
-    });
+    it.def_method(&r, "apply", 3, nf_reflect_apply);
     it.def_method(&r, "construct", 2, |i, _t, a| {
         crate::bytecode::reflect::native_transparent(i);
         let target = arg(a, 0);
@@ -61,6 +53,16 @@ pub(super) fn install_reflect(it: &mut Interp) {
     set_builtin(&it.global, "Reflect", Value::Obj(r));
 }
 
+pub(crate) fn nf_reflect_apply(i: &mut Interp, _this: Value, a: &[Value]) -> Result<Value, Value> {
+    crate::bytecode::reflect::native_transparent(i);
+    // IsCallable(target) is checked before the argument list is read.
+    if !arg(a, 0).is_callable() {
+        return Err(i.make_error("TypeError", "Reflect.apply target is not callable"));
+    }
+    let args = create_list_from_array_like(i, &arg(a, 2))?;
+    ab(i.call(arg(a, 0), arg(a, 1), &args))
+}
+
 pub(crate) fn reflect_set_prototype_of(
     i: &mut Interp,
     _this: Value,
@@ -82,6 +84,9 @@ pub(crate) fn reflect_get(i: &mut Interp, _t: Value, a: &[Value]) -> Result<Valu
     if !matches!(target, Value::Obj(_)) {
         return Err(i.make_error("TypeError", "Reflect.get called on non-object"));
     }
+    if let Some(v) = a.get(1).and_then(|key| i.plain_get(&target, key)) {
+        return Ok(v);
+    }
     let key = ab(i.to_property_key(&arg(a, 1)))?;
     // Reflect.get(target, key, receiver) — the receiver is the third argument.
     let receiver = if a.len() > 2 {
@@ -98,7 +103,15 @@ pub(crate) fn reflect_set(i: &mut Interp, _t: Value, a: &[Value]) -> Result<Valu
         return Err(i.make_error("TypeError", "Reflect.set called on non-object"));
     }
     let key = ab(i.to_property_key(&arg(a, 1)))?;
-    let value = arg(a, 2);
+    let value = match a {
+        [_, k @ Value::Str(_), v, rest @ ..] => {
+            match i.plain_set(&target, k, v.clone(), rest.first().unwrap_or(&target)) {
+                Ok(()) => return Ok(Value::Bool(true)),
+                Err(v) => v,
+            }
+        }
+        _ => arg(a, 2),
+    };
     // A proxy's [[Set]] returns the ToBoolean of its trap result; surface that as Reflect.set's
     // own boolean rather than always reporting success.
     if let Some((ptarget, handler)) = proxy_pair(i, &target) {

@@ -199,6 +199,7 @@ pub unsafe fn LoadRequestedModules1(
 ) -> bool {
     let cx = Cx::of(cx);
     let data = module_data(*module).clone();
+    super::provide_classes(cx, data.realm);
     let promise = within(cx, data.realm, |ctx| ctx.new_pending_promise());
     let state = Loading { pending: Cell::new(1), running: Cell::new(true), visited: RefCell::default() };
     let slots = [cx.to_js(&promise), *host_defined];
@@ -360,6 +361,7 @@ pub unsafe fn ModuleEvaluate(
     let cx = Cx::of(cx);
     clear(rval);
     let data = module_data(*module).clone();
+    super::provide_classes(cx, data.realm);
     let promise = within(cx, data.realm, |ctx| ctx.evaluate_host_module(module_of(&data)));
     if cx.was_stopped() {
         return false;

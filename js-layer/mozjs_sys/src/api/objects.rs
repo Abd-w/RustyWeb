@@ -278,7 +278,7 @@ pub unsafe fn Call(
     rval: JS::MutableHandle<JS::Value>,
 ) -> bool {
     let (this, function, args) = (from_js(*this), from_js(*function), arguments(args));
-    Cx::of(cx).eval(rval, |ctx| ctx.invoke(function, this, &args))
+    Cx::of(cx).run(rval, |ctx| ctx.invoke(function, this, &args))
 }
 
 pub unsafe fn JS_CallFunctionValue(
@@ -289,7 +289,7 @@ pub unsafe fn JS_CallFunctionValue(
     rval: JS::MutableHandle<JS::Value>,
 ) -> bool {
     let (this, function, args) = (object_value(*object), from_js(*function), arguments(args));
-    Cx::of(cx).eval(rval, |ctx| ctx.invoke(function, this, &args))
+    Cx::of(cx).run(rval, |ctx| ctx.invoke(function, this, &args))
 }
 
 pub unsafe fn JS_CallFunctionName(
@@ -300,13 +300,14 @@ pub unsafe fn JS_CallFunctionName(
     rval: JS::MutableHandle<JS::Value>,
 ) -> bool {
     let (this, name, args) = (object_value(*object), Value::from_string(text(name)), arguments(args));
-    Cx::of(cx).eval(rval, |ctx| {
+    Cx::of(cx).run(rval, |ctx| {
         let function = ctx.reflect_get(&this, &name, &this)?;
         ctx.invoke(function, this, &args)
     })
 }
 
 unsafe fn construct(cx: Cx, function: Value, target: Value, args: &[Value], object: JS::MutableHandle<*mut JSObject>) -> bool {
+    super::provide_classes(cx, cx.realm());
     let result = cx.with(|ctx| ctx.construct_for(&function, args, &target));
     let Some(value) = cx.check(result) else { return false };
     *object.ptr = cx.object(&value);

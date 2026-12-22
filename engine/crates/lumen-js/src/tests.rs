@@ -12777,3 +12777,197 @@ fn direct_calls_stay_in_the_callees_realm() {
         ""
     );
 }
+
+/// `apply`, `Reflect.apply`, bound functions, spread calls and accessors enter the callee's frame
+/// directly; arguments, `this` and errors must be those of the generic call.
+#[test]
+fn forwarded_calls_keep_arguments_receiver_and_errors() {
+    assert_eq!(
+        run(r#"
+            const bad = new Set();
+            const is = (got, want) => { if (got !== want) bad.add(got + ' != ' + want) };
+            const thrown = f => { try { f() } catch (e) { return e.message || e.name } };
+            function all() {
+                let s = this && this.n || '';
+                for (let i = 0; i < arguments.length; i++) s += arguments[i] + ',';
+                return s;
+            }
+            function three(a, b, c) { return a + '|' + b + '|' + c }
+            function fail() { throw new Error('x') }
+            const o = { n: 'o:', all, three };
+            class K {
+                constructor() { this.a = 1 }
+                get v() { return this.a }
+                set v(x) { this.a = x + 1 }
+                get t() { throw new Error('g') }
+                set t(x) { throw new Error('s') }
+                get self() { return this }
+            }
+            const k = new K, loop = { get x() { return loop.x } };
+            const bound = all.bind(o, 1, 2);
+            for (let n = 0; n < 60; n++) {
+                is(all(...[]), ''); is(all(0, ...[1, 2]), '0,1,2,');
+                is(three(...[1]), '1|undefined|undefined'); is(three(9, ...[1, 2, 3]), '9|1|2');
+                is(o.all(5, ...[1]), 'o:5,1,'); is(o.three(...[1, 2, 3, 4, 5, 6, 7]), '1|2|3');
+                is(Math.max(...[1, 5, 3]), 5);
+                is(all.apply(), ''); is(all.apply(o), 'o:'); is(all.apply(o, null), 'o:');
+                is(all.apply(o, [1, , 3], 9), 'o:1,undefined,3,');
+                is(all.apply(o, { length: 2, 0: 'a', 1: 'b' }), 'o:a,b,');
+                is(three.apply(null, [1, 2, 3, 4]), '1|2|3');
+                is(Reflect.apply(three, null, [3, 4]), '3|4|undefined');
+                is(bound(), 'o:1,2,'); is(bound(3), 'o:1,2,3,');
+                is(bound.bind(null, 4)(5), 'o:1,2,4,5,'); is(bound.apply(null, [6]), 'o:1,2,6,');
+                is(bound.call(null, 7), 'o:1,2,7,'); is(three.bind(null, 1)(2, 3, 4), '1|2|3');
+                is(thrown(() => all.apply(o, 1)) !== undefined, true);
+                is(thrown(() => Reflect.apply(all, o)) !== undefined, true);
+                is(thrown(() => fail(...[1])), 'x'); is(thrown(() => fail.apply(0, [1])), 'x');
+                k.v = n; is(k.v, n + 1); is(k.self.v + k.v * k.self.self.v, (n + 1) + (n + 1) * (n + 1));
+                is(thrown(() => k.t), 'g'); is(thrown(() => { k.t = 1 }), 's');
+            }
+            is(thrown(() => loop.x), 'Maximum call stack size exceeded');
+            is(thrown(() => (function f() { f(...[1]) })()), 'Maximum call stack size exceeded');
+            [...bad].join('; ')"#),
+        ""
+    );
+}
+
+/// Reads and writes through a proxy to a plain target skip the generic walk: receivers, handlers
+/// that change, invariants and the traps a forwarded write calls must stay observable.
+#[test]
+fn proxy_shortcuts_keep_receivers_traps_and_invariants() {
+    assert_eq!(
+        run(r#"
+            const bad = new Set();
+            const is = (got, want) => { if (got !== want) bad.add(got + ' != ' + want) };
+            const thrown = f => { try { f() } catch (e) { return e.name } };
+            const pinned = Object.defineProperty({}, 'x', { value: 1 });
+            const liar = new Proxy(pinned, {
+                get() { return 2 }, set() { return true }, has() { return false }, ownKeys() { return [] }
+            });
+            const keysOf = (target, keys) => Reflect.ownKeys(new Proxy(target, { ownKeys: () => keys })).join();
+            for (let n = 0; n < 50; n++) {
+                const o = { a: n, get me() { return this === p } }, seen = [];
+                const p = new Proxy(o, {
+                    get(t, k, r) { return Reflect.get(t, k, r) },
+                    set(t, k, v, r) { return Reflect.set(t, k, v, r) }
+                });
+                is(p.a, n); is(p.me, true); is(p.none, undefined);
+                p.a = 'x'; p.b = 'y'; is(o.a + o.b, 'xy');
+                const watched = new Proxy(o, {
+                    set(t, k, v, r) { return Reflect.set(t, k, v, r) },
+                    getOwnPropertyDescriptor(t, k) { seen.push('own ' + k); return Reflect.getOwnPropertyDescriptor(t, k) },
+                    defineProperty(t, k, d) { seen.push('define ' + k); return Reflect.defineProperty(t, k, d) }
+                });
+                watched.a = 1; is(seen.join(), 'own a,define a'); is(o.a, 1);
+                const other = {}, elsewhere = new Proxy(other, {});
+                is(Reflect.set(o, 'a', 2, elsewhere), true); is(o.a, 1); is(other.a, 2);
+                is(Reflect.set(o, 'a', 2, 5), false);
+                is(Reflect.set(Object.freeze([1]), '0', 2), false);
+
+                const list = new Proxy([1, 2, 3], {});
+                list.push(4); list[0] = 9; is(list.join(), '9,2,3,4'); list.length = 1; is(list.length, 1);
+
+                class Handler { get(t, k) { return 'proto ' + k } }
+                const h = new Handler, q = new Proxy({}, h);
+                is(q.a, 'proto a'); h.get = () => 'own'; is(q.a, 'own');
+                delete h.get; Handler.prototype.get = undefined; is(q.a, undefined);
+
+                is(thrown(() => liar.x), 'TypeError'); is(thrown(() => { liar.x = 3 }), 'TypeError');
+                is(thrown(() => 'x' in liar), 'TypeError'); is(thrown(() => Object.keys(liar)), 'TypeError');
+                is(liar.y, 2);
+                is(keysOf({}, ['b', 'a']), 'b,a');
+                is(thrown(() => keysOf({}, ['a', 'a'])), 'TypeError');
+                is(thrown(() => keysOf(Object.freeze({ a: 1 }), ['a', 'b'])), 'TypeError');
+            }
+            [...bad].join('; ')"#),
+        ""
+    );
+}
+
+/// Private names, `super`, block scopes and the one-operand ops run straight on the loop's
+/// registers; what they cannot do there keeps the errors and order of the generic op.
+#[test]
+fn member_and_scope_ops_on_registers_keep_their_semantics() {
+    assert_eq!(
+        run(r#"
+            const bad = new Set();
+            const is = (got, want) => { if (got !== want) bad.add(got + ' != ' + want) };
+            const thrown = f => { try { f() } catch (e) { return e.name } };
+            class A { m() { return this.k } get g() { return this.k } }
+            A.prototype.d = 'd';
+            class B extends A {
+                k = 5; #x = 1; z = [1];
+                #pm() { return this.#x } get #twice() { return this.#x * 2 } set #twice(v) { this.#x = v }
+                m() { return super.m() + super.g + super.d } miss() { return super.none } call() { return super.none() }
+                read(o) { return o.#x } write(o, v) { return o.#x = v } method(o) { return o.#pm() }
+                pin() { this.#pm = 1 } accessor() { this.#twice = 7; return this.#twice }
+            }
+            for (let n = 0; n < 50; n++) {
+                const b = new B;
+                is(b.m(), '10d'); is(b.miss(), undefined); is(thrown(() => b.call()), 'TypeError');
+                is(b.read(b), 1); is(b.write(b, 9), 9); is(b.method(b), 9); is(b.accessor(), 14);
+                is(thrown(() => b.read({})), 'TypeError'); is(thrown(() => b.write(1, 1)), 'TypeError');
+                is(thrown(() => b.pin()), 'TypeError'); is(b.z.length, 1);
+
+                const fs = [];
+                for (let i = 0; i < 3; i++) { let j = i * 2; fs.push(() => i++ + j++ + i) }
+                is(fs.map(f => f() + f()).join(), '5,13,21');
+                is(thrown(() => { { const f = () => u; f(); let u = 1 } }), 'ReferenceError');
+                is(thrown(() => { for (const c of [1]) { (() => c)(); c = 2 } }), 'TypeError');
+                let s = '5'; (() => { s++ })(); is(s, 6);
+
+                is(thrown(() => { const { a } = null }), 'TypeError'); is((({ a }) => a)(5), undefined);
+                is(thrown(() => 'a' in 1), 'TypeError'); is(~5.7 + ~'3' + ~{ valueOf() { return 8 } }, -19);
+                is(thrown(() => { 'use strict'; delete Object.freeze({ a: 1 })['a'] }), 'TypeError');
+                is(`${{ toString() { return 't' } }}-${n}`, 't-' + n); is(thrown(() => `${Symbol()}`), 'TypeError');
+            }
+            [...bad].join('; ')"#),
+        ""
+    );
+}
+
+/// Constructors, those of base classes included, are entered directly on the loop, and for-of
+/// reads a generator without its result objects.
+#[test]
+fn direct_constructors_and_generator_steps() {
+    assert_eq!(
+        run(r#"
+            const bad = new Set();
+            const is = (got, want) => { if (got !== want) bad.add(got + ' != ' + want) };
+            const thrown = f => { try { f() } catch (e) { return e.message } };
+            const g = () => 1;
+            function P() { g() }
+            class NoThis { constructor() { g() } }
+            class Returns { x = 1; constructor(o) { g(); return o } }
+            class Fields { a = g(); #p = [1]; constructor(b = 3, ...r) { this.v = this.#p.length + b + r.length; g() } }
+            class BadField { a = (() => { throw new Error('field') })(); constructor() { g() } }
+            class Target { constructor() { g(); this.n = new.target.name } }
+            class Derived extends Fields { c = 2; constructor() { super(5); g(); this.d = 1 } }
+            class Nested { constructor(n) { this.c = n ? new Nested(n - 1) : null } }
+            class Endless { constructor() { g(); new Endless } }
+            function* two(log) { try { log.push('in'); const got = yield 1; log.push(got); yield 2; return 3 } finally { log.push('out') } }
+            function* outer() { yield* two([]); yield* [7, { value: 8, done: true }]; throw new Error('gen') }
+            for (let n = 0; n < 50; n++) {
+                is(new P instanceof P, true); is(new NoThis instanceof NoThis, true);
+                is(new Returns(5).x, 1); is(new Returns({ x: 2 }).x, 2);
+                is(new Fields().v, 4); is(new Fields(1, 2, 3).v, 4); is(Object.keys(new Fields).join(), 'a,v');
+                is(thrown(() => new BadField), 'field'); is(new Target().n, 'Target');
+                is(Reflect.construct(Target, [], P).n, 'P'); is(Object.keys(new Derived).join(), 'a,v,c,d');
+                is(new Nested(20).c.c.c !== null, true);
+
+                const log = [], seen = [];
+                for (const x of two(log)) seen.push(x);
+                for (const x of two(log)) { seen.push(x); break }
+                is(seen.join() + ' ' + log.join(), '1,2,1 in,,out,in,out');
+                is(thrown(() => { for (const x of outer()) seen.push(typeof x) }), 'gen');
+                is(seen.join(), '1,2,1,number,number,number,object');
+                const it = two([]); is(JSON.stringify(it.next()) + [...it] + JSON.stringify(it.next()),
+                    '{"value":1,"done":false}2{"done":true}');
+                const self = (function* () { for (const x of self) yield x })();
+                is(thrown(() => { for (const x of self); }) !== undefined, true);
+            }
+            is(thrown(() => new Endless), 'Maximum call stack size exceeded');
+            [...bad].join('; ')"#),
+        ""
+    );
+}

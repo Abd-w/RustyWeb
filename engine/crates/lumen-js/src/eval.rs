@@ -1586,7 +1586,21 @@ impl Interp {
                 return Ok(step);
             }
         }
-        let res = self.call(next.clone(), iter.clone(), &[])?;
+        let generator_next = crate::builtins::generator_next as NativeFn as usize;
+        let res = match self.leaf_native(next).filter(|f| *f as usize == generator_next) {
+            Some(f) => {
+                self.gen_step = GenStep::Wanted;
+                let r = self.call_native_fast(f, iter.clone(), &[]);
+                let step = std::mem::take(&mut self.gen_step);
+                let r = r?;
+                match step {
+                    GenStep::Yielded => return Ok(Some(r)),
+                    GenStep::Done => return Ok(None),
+                    _ => r,
+                }
+            }
+            None => self.call(next.clone(), iter.clone(), &[])?,
+        };
         if !matches!(res, Value::Obj(_)) {
             return Err(self.throw("TypeError", "iterator result is not an object"));
         }
@@ -1957,15 +1971,26 @@ impl Interp {
         self.get_var_with(name, env).map(|(v, _)| v)
     }
 
-    /// Compiled `typeof freeName`: unlike an ordinary name load, an unresolved name produces the
-    /// string "undefined". A declared lexical still in its TDZ continues to throw.
-    pub(crate) fn typeof_name_vm(&mut self, name: &str, env: &Env) -> Result<Value, Abrupt> {
-        match self.get_var(name, env) {
-            Ok(v) if self.is_htmldda(&v) => Ok(Value::str("undefined")),
-            Ok(v) => Ok(Value::from_string(v.type_of().to_string())),
-            Err(e) if self.binding_in_tdz(name, env) => Err(e),
-            Err(_) => Ok(Value::str("undefined")),
+    /// The value `typeof name` tests, for a name no cache serves: `undefined` when it is
+    /// unresolvable, found out without making the ReferenceError.
+    pub(crate) fn typeof_operand(&mut self, name: &str, env: &Env) -> Result<Value, Abrupt> {
+        let mut scope = Some(env.clone());
+        while let Some(s) = scope {
+            let b = s.borrow();
+            if b.vars.contains_key(name) || b.with_obj().is_some() {
+                drop(b);
+                return match self.get_var(name, env) {
+                    Err(_) if !self.binding_in_tdz(name, env) => Ok(Value::Undefined),
+                    r => r,
+                };
+            }
+            scope = b.parent.clone();
         }
+        let global = Value::Obj(self.name_global().clone());
+        if self.js_has_property(&global, name)? {
+            return self.get_member(&global, name);
+        }
+        Ok(Value::Undefined)
     }
 
     /// Resolve like [`Interp::get_var`], also yielding the `with` object the binding came from —
@@ -2083,33 +2108,26 @@ impl Interp {
         false
     }
 
-    fn peek_binding(&self, name: &str, env: &Env) -> Option<Value> {
-        let mut cur = Some(env.clone());
-        while let Some(s) = cur {
-            let b = s.borrow();
+    pub(crate) fn peek_binding(&self, name: &str, env: &Env) -> Option<Value> {
+        let mut cur = Rc::as_ptr(env);
+        loop {
+            // SAFETY: `env` keeps its chain of parents alive, and nothing runs during the walk.
+            let b = unsafe { (*cur).borrow() };
             if let Some(binding) = b.vars.get(name) {
                 return Some(binding.value.clone());
             }
-            cur = b.parent.clone();
+            cur = Rc::as_ptr(b.parent.as_ref()?);
         }
-        None
     }
 
     /// Resolve a source-level private name (`#x`) to this class evaluation's runtime key through
     /// the scope chain (each class evaluation binds its private names in its class scope — the
     /// spec's PrivateEnvironment). An unresolved name keeps its literal spelling.
     pub(crate) fn resolve_private(&self, name: &str, env: &Env) -> String {
-        let mut cur = Some(env.clone());
-        while let Some(s) = cur {
-            let b = s.borrow();
-            if let Some(binding) = b.vars.get(name) {
-                if let Value::Str(k) = &binding.value {
-                    return k.to_string();
-                }
-            }
-            cur = b.parent.clone();
+        match self.peek_binding(name, env) {
+            Some(Value::Str(k)) => k.to_string(),
+            _ => name.to_string(),
         }
-        name.to_string()
     }
 
     /// Validate a dynamic import's already-evaluated options value, returning the `with.type`
@@ -2429,6 +2447,29 @@ impl Interp {
     /// `[[HasProperty]]`: the trap-aware `in` check. Handles a proxy anywhere on the chain (its `has`
     /// trap, or forwarding to the target's own `[[HasProperty]]`), TypedArray index slots, then the
     /// ordinary own-property + prototype walk.
+    /// [[HasProperty]] of ordinary objects and arrays all the way (no proxy, host object,
+    /// namespace, typed array or wrapper: those clear `ic_plain` or are exotic): the entries walk
+    /// alone. `None`: something else is on the chain.
+    #[inline]
+    pub(crate) fn has_property_plain(o: &Gc, key: &str) -> Option<bool> {
+        // Walked by raw pointer: every level is kept alive by `o` for the duration.
+        let mut cur: *const crate::value::ObjCell = Gc::as_ptr(o);
+        loop {
+            // SAFETY: see above.
+            let b = unsafe { (*cur).try_borrow() }.ok()?;
+            if !matches!(b.exotic, crate::value::Exotic::None | crate::value::Exotic::Array) || !b.ic_plain.get() {
+                return None;
+            }
+            if b.props.contains(key) {
+                return Some(true);
+            }
+            match b.proto.as_ref() {
+                Some(p) => cur = Gc::as_ptr(p),
+                None => return Some(false),
+            }
+        }
+    }
+
     pub(crate) fn js_has_property(&mut self, obj: &Value, key: &str) -> Result<bool, Abrupt> {
         let o = match obj {
             Value::Obj(o) => o,
@@ -2469,30 +2510,8 @@ impl Interp {
                 };
             }
         }
-        // Ordinary objects and arrays all the way (no proxy, namespace, typed array, wrapper —
-        // those clear `ic_plain` or are exotic): [[HasProperty]] is the entries walk alone.
-        // Walked by raw pointer: every level is kept alive by `o` for the duration.
-        {
-            let mut cur: *const crate::value::ObjCell = Gc::as_ptr(o);
-            loop {
-                let Ok(b) = (unsafe { (*cur).try_borrow() }) else {
-                    break;
-                };
-                if !(matches!(
-                    b.exotic,
-                    crate::value::Exotic::None | crate::value::Exotic::Array
-                ) && b.ic_plain.get())
-                {
-                    break;
-                }
-                if b.props.contains(key) {
-                    return Ok(true);
-                }
-                match b.proto.as_ref() {
-                    Some(p) => cur = Gc::as_ptr(p),
-                    None => return Ok(false),
-                }
-            }
+        if let Some(has) = Interp::has_property_plain(o, key) {
+            return Ok(has);
         }
         let o = o.clone();
         // A deferred namespace evaluates on [[HasProperty]] with a string key.
@@ -2511,9 +2530,7 @@ impl Interp {
                 return Err(self.throw("TypeError", "proxy 'has' trap is not callable"));
             }
             // The trap receives the original property key — a symbol stays a symbol.
-            let key_val = self
-                .sym_from_key(key)
-                .unwrap_or_else(|| Value::from_string(key.to_string()));
+            let key_val = self.interned(key);
             let res = self.call(trap, handler, &[target.clone(), key_val])?;
             let present = self.to_boolean(&res);
             if !present {
@@ -3362,40 +3379,44 @@ impl Interp {
         quasis: &[(Option<String>, String)],
         site: u32,
     ) -> Result<Value, Abrupt> {
-        let strings = match self.template_cache.get(&site) {
-            Some(v) => v.clone(),
-            None => {
-                let cooked: Vec<Value> = quasis
-                    .iter()
-                    .map(|(c, _)| {
-                        c.as_ref()
-                            .map(|s| Value::from_string(s.clone()))
-                            .unwrap_or(Value::Undefined)
-                    })
-                    .collect();
-                let raw: Vec<Value> = quasis
-                    .iter()
-                    .map(|(_, r)| Value::from_string(r.clone()))
-                    .collect();
-                let strings = self.make_array(cooked);
-                let raw_arr = self.make_array(raw);
-                self.freeze_object(&raw_arr);
-                if let Value::Obj(so) = &strings {
-                    // `raw` is a non-enumerable data property (then frozen with the rest).
-                    so.borrow_mut().props.insert(
-                        "raw",
-                        crate::value::Property::data(raw_arr, false, false, false),
-                    );
-                }
-                self.freeze_object(&strings);
-                if let Value::Obj(o) = &strings {
-                    self.gc_pin(o);
-                }
-                self.template_cache.insert(site, strings.clone());
-                strings
-            }
-        };
-        Ok(strings)
+        if let Some(strings) = self.template_cache.get(&site) {
+            return Ok(strings.clone());
+        }
+        let pieces = quasis.iter().map(|(cooked, raw)| {
+            let cooked = cooked.as_ref().map_or(Value::Undefined, |s| Value::from_string(s.clone()));
+            (cooked, Value::from_string(raw.clone()))
+        });
+        Ok(self.make_template_object(pieces.unzip(), site))
+    }
+
+    /// [`Interp::template_object`] of a compiled site (`Op::TemplateObject`): `pieces` alternate
+    /// cooked and raw strings.
+    pub(crate) fn template_object_of(&mut self, pieces: &[Rc<str>], site: u32) -> Value {
+        if let Some(strings) = self.template_cache.get(&site) {
+            return strings.clone();
+        }
+        let string = |s: &Rc<str>| Value::from_string(s.to_string());
+        let pieces = pieces.chunks_exact(2).map(|p| (string(&p[0]), string(&p[1])));
+        self.make_template_object(pieces.unzip(), site)
+    }
+
+    fn make_template_object(&mut self, (cooked, raw): (Vec<Value>, Vec<Value>), site: u32) -> Value {
+        let strings = self.make_array(cooked);
+        let raw_arr = self.make_array(raw);
+        self.freeze_object(&raw_arr);
+        if let Value::Obj(so) = &strings {
+            // `raw` is a non-enumerable data property (then frozen with the rest).
+            so.borrow_mut().props.insert(
+                "raw",
+                crate::value::Property::data(raw_arr, false, false, false),
+            );
+        }
+        self.freeze_object(&strings);
+        if let Value::Obj(o) = &strings {
+            self.gc_pin(o);
+        }
+        self.template_cache.insert(site, strings.clone());
+        strings
     }
 
     /// Evaluate a `return` operand, treating the expression's tail positions as proper tail
@@ -4171,7 +4192,7 @@ impl Interp {
                 _ => self.extra_protos.get("RegExp").cloned(),
             }
         } else {
-            self.extra_protos.get("RegExp").cloned()
+            self.regexp_proto()
         })
     }
 
@@ -6384,9 +6405,7 @@ impl Interp {
         if !trap.is_callable() {
             return Err(self.throw("TypeError", "proxy 'deleteProperty' trap is not callable"));
         }
-        let kv = self
-            .sym_from_key(key)
-            .unwrap_or_else(|| Value::from_string(key.to_string()));
+        let kv = self.interned(key);
         let res = self.call(trap, handler, &[target.clone(), kv])?;
         if !self.to_boolean(&res) {
             return Ok(false);
@@ -7319,71 +7338,78 @@ impl Interp {
         r: &Value,
         cache: &std::cell::Cell<crate::bytecode::IcState>,
     ) -> Option<bool> {
-        let key = crate::builtins::well_known_key(self, "hasInstance");
         // The cached RHS shape proves no own @@hasInstance appeared, while the inherited
         // intrinsic is read live.
         let cached = cache.get();
-        if self.inline_ic_safe.get() && cached.depth == 0 {
-            if let (Some(key), Value::Obj(rhs)) = (key.as_deref(), r) {
-                let canonical = self
-                    .function_proto
-                    .borrow()
-                    .props
-                    .get(key)
-                    .filter(|property| !property.accessor())
-                    .map(|p| p.value())
-                    .is_some_and(|value| {
-                        matches!(
-                            value,
-                            Value::Obj(ref function)
-                                if matches!(
-                                    function.borrow().call,
-                                    Callable::Native(native)
-                                        if native as usize
-                                            == crate::builtins::default_has_instance
-                                                as *const () as usize
-                                )
-                        )
-                    });
-                let target = if canonical {
-                    let b = rhs.borrow();
-                    (b.is_constructor
-                        && !matches!(b.call, Callable::Bound(_))
-                        && matches!(b.exotic, Exotic::None)
-                        && b.ic_plain.get()
-                        && b.props.shape() == cached.recv_shape
-                        && b.proto
-                            .as_ref()
-                            .is_some_and(|p| Gc::ptr_eq(p, &self.function_proto)))
-                    .then(|| {
-                        b.props
-                            .entry_at(cached.slot as usize)
-                            .and_then(|property| (!property.accessor()).then(|| property.value()))
-                    })
-                    .flatten()
-                } else {
-                    None
-                };
-                if let Some(Value::Obj(target)) = target {
-                    // OrdinaryHasInstance: a primitive is never an instance.
-                    let Value::Obj(lhs) = l else {
-                        return Some(false);
-                    };
-                    let mut cur = Some(lhs.clone());
-                    while let Some(object) = cur {
-                        let next = object.borrow().proto.clone();
-                        match next {
-                            Some(proto) if Gc::ptr_eq(&proto, &target) => {
-                                return Some(true);
-                            }
-                            Some(proto) => cur = Some(proto),
-                            None => return Some(false),
-                        }
-                    }
-                }
+        let Value::Obj(rhs) = r else { return None };
+        if cached.depth != 0 {
+            return None;
+        }
+        let target = {
+            let b = rhs.try_borrow().ok()?;
+            if !b.is_constructor
+                || matches!(b.call, Callable::Bound(_))
+                || !matches!(b.exotic, Exotic::None)
+                || !b.ic_plain.get()
+                || b.props.shape() != cached.recv_shape
+                || !self.inherits_has_instance(b.proto.as_ref())
+            {
+                return None;
+            }
+            let p = b.props.entry_at(cached.slot as usize)?;
+            match p.value() {
+                Value::Obj(target) if !p.accessor() => target,
+                _ => return None,
+            }
+        };
+        // OrdinaryHasInstance: a primitive is never an instance.
+        let Value::Obj(lhs) = l else {
+            return Some(false);
+        };
+        // Walked by raw pointer: every level is kept alive by `lhs`.
+        let mut cur: *const crate::value::ObjCell = Gc::as_ptr(lhs);
+        loop {
+            // SAFETY: see above. A proxy or a host object is never `ic_plain`.
+            let b = unsafe { (*cur).try_borrow() }.ok()?;
+            if !b.ic_plain.get() {
+                return None;
+            }
+            match &b.proto {
+                Some(p) if Gc::ptr_eq(p, &target) => return Some(true),
+                Some(p) => cur = Gc::as_ptr(p),
+                None => return Some(false),
             }
         }
-        None
+    }
+
+    /// Whether a constructor whose prototype is `proto` (`Function.prototype`, or superclasses
+    /// up to it) inherits the intrinsic `Function.prototype[@@hasInstance]`.
+    #[inline]
+    fn inherits_has_instance(&self, proto: Option<&Gc>) -> bool {
+        const HOPS: usize = 8;
+        let Some(key) = self.wk_syms.get(2).map(|(_, _, key)| key) else { return false };
+        let Some(mut p) = proto.map(Gc::as_ptr) else { return false };
+        for _ in 0..HOPS {
+            // SAFETY: each level is held by the one before it, the first by the constructor.
+            let Ok(b) = (unsafe { (*p).try_borrow() }) else { return false };
+            if !b.ic_plain.get() || !matches!(b.exotic, Exotic::None) {
+                return false;
+            }
+            if std::ptr::eq(p, Gc::as_ptr(&self.function_proto)) {
+                let Some(prop) = self.lang.has_instance.get(&b.props, key) else { return false };
+                return !prop.accessor()
+                    && matches!(prop.value(), Value::Obj(f) if matches!(f.borrow().call, Callable::Native(f)
+                        if f as usize == crate::builtins::default_has_instance as crate::value::NativeFn as usize));
+            }
+            if self.lang.super_has_instance.get(&b.props, key).is_some() {
+                return false;
+            }
+            match &b.proto {
+                Some(next) => p = Gc::as_ptr(next),
+                None => return false,
+            }
+        }
+        false
     }
 
     /// Execute `instanceof` through a narrow ordinary-constructor cache. Filling is
@@ -7406,9 +7432,7 @@ impl Interp {
                     && !matches!(b.call, Callable::Bound(_))
                     && matches!(b.exotic, Exotic::None)
                     && b.ic_plain.get()
-                    && b.proto
-                        .as_ref()
-                        .is_some_and(|p| Gc::ptr_eq(p, &self.function_proto))
+                    && self.inherits_has_instance(b.proto.as_ref())
                     && !b.props.contains(key)
                 {
                     b.props.prototype_slot().and_then(|slot| {

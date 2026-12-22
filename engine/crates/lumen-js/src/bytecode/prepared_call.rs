@@ -7,8 +7,9 @@
 //! closure environment, argument clones. A [`PreparedCall`] does that work in [`PreparedCall::new`]
 //! and keeps its own slot / operand / handler buffers, so a call of a plain compiled function is
 //! just the per-call engine bookkeeping (recursion depth, GC poll, the reflection frame, the
-//! per-body flags), the arguments moved into the slots, and the body run on the shared loop (or
-//! [`drive_vm`] for a chunk it does not translate).
+//! per-body flags), the arguments moved into the slots, and the body run by [`drive_vm`]. That is
+//! for a chunk the shared loop does not translate; any other function is a [`Kind::Direct`]
+//! callee, entered like a call on the loop (`shared::NestedCall`).
 //!
 //! Only what can't change between calls is hoisted: the callee's identity and kind, its chunk,
 //! environment and flags. Everything the ordinary path checks that CAN change mid-iteration (the
@@ -30,8 +31,11 @@ enum Kind {
     Generic,
     /// A plain native function (`Boolean`, `Number`, `Math.abs`, …).
     Native(NativeFn),
+    /// A user function that runs on the shared loop, reading at most this many arguments.
+    #[cfg(feature = "compiler")]
+    Direct(usize),
     /// A synchronous compiled user function without an activation environment, `arguments`
-    /// object or rest parameter.
+    /// object or rest parameter that does not run on the shared loop.
     Compiled(Box<Compiled>),
 }
 
@@ -58,6 +62,22 @@ impl PreparedCall {
     /// left `undefined`, or cloned when the call takes the generic path).
     #[inline]
     pub(crate) fn call(&mut self, i: &mut Interp, args: &mut [Value]) -> Result<Value, Abrupt> {
+        #[cfg(feature = "compiler")]
+        if let Kind::Direct(reads) = self.kind {
+            let n = args.len().min(reads);
+            if let Some(mut call) = super::shared::NestedCall::new(i, &self.callee, n) {
+                let slots = call.args();
+                let mut out = Value::Undefined;
+                // SAFETY: the slots are the `n` arguments', and the call is for this callee.
+                unsafe {
+                    for (k, arg) in args[..n].iter_mut().enumerate() {
+                        slots.add(k).write(std::mem::take(arg));
+                    }
+                    call.run(i, self.callee.clone(), self.this.clone(), &mut out)?;
+                }
+                return Ok(out);
+            }
+        }
         match &mut self.kind {
             Kind::Compiled(c) if compiled_ok(i, c) => {
                 call_compiled_prepared(i, c, &self.this, |s| {
@@ -69,7 +89,9 @@ impl PreparedCall {
                     }
                 })
             }
-            Kind::Native(f) if i.depth < i.depth_limit && !i.multi_realm() => {
+            Kind::Native(f)
+                if i.depth < i.depth_limit && (!i.multi_realm() || i.leaf_native(&self.callee).is_some()) =>
+            {
                 let f = *f;
                 call_native_prepared(i, f, &self.this, args)
             }
@@ -87,6 +109,32 @@ impl PreparedCall {
         b: Value,
         obj: &Value,
     ) -> Result<Value, Value> {
+        #[cfg(feature = "compiler")]
+        if let Kind::Direct(reads) = self.kind {
+            let n = reads.min(3);
+            if let Some(mut call) = super::shared::NestedCall::new(i, &self.callee, n) {
+                let slots = call.args();
+                let mut out = Value::Undefined;
+                // SAFETY: the slots are the `n` arguments', and the call is for this callee.
+                let r = unsafe {
+                    if n > 0 {
+                        slots.write(a);
+                    }
+                    if n > 1 {
+                        slots.add(1).write(b);
+                    }
+                    if n > 2 {
+                        slots.add(2).write(obj.clone());
+                    }
+                    call.run(i, self.callee.clone(), self.this.clone(), &mut out)
+                };
+                return match r {
+                    Ok(()) => Ok(out),
+                    Err(Abrupt::Throw(e)) => Err(e),
+                    Err(_) => Err(Value::Undefined),
+                };
+            }
+        }
         let r = match &mut self.kind {
             Kind::Compiled(c) if compiled_ok(i, c) => {
                 call_compiled_prepared(i, c, &self.this, |s| {
@@ -156,6 +204,12 @@ fn resolve(i: &mut Interp, callee: &Value) -> Kind {
             let Some(Some(chunk)) = f.code.get() else {
                 return Kind::Generic;
             };
+            #[cfg(feature = "compiler")]
+            if !f.is_generator && !f.is_async && super::shared_closure(chunk).is_some() {
+                let all = chunk.arguments_slot.is_some() || chunk.rest_slot.is_some();
+                let reads = if all { usize::MAX } else { chunk.n_params };
+                return Kind::Direct(reads);
+            }
             if f.is_generator
                 || f.is_async
                 || (!i.class_info.is_empty() && i.class_info.contains_key(&key))
@@ -231,47 +285,35 @@ fn call_compiled_prepared(
         i.in_field_init_code = false;
         i.in_async_gen_body = false;
     }
-    // The shared loop runs the body; a chunk it cannot translate runs on the stack interpreter.
-    #[cfg(feature = "compiler")]
-    let shared = super::shared_closure(chunk);
-    #[cfg(not(feature = "compiler"))]
-    let shared: Option<()> = None;
-    let r = match shared {
-        #[cfg(feature = "compiler")]
-        Some(sc) => super::shared::run_frame_seeded(i, chunk, sc, &c.env, this_val, seed).map(VmStep::Done),
-        _ => {
-            let slots = &mut c.slots;
-            slots.clear();
-            slots.reserve(chunk.n_slots);
-            // SAFETY: the seed writes at most `min(n_params, n_slots)` values into the reserved
-            // capacity, which then become the vector's first elements.
-            unsafe {
-                let n = super::seed::seed_raw(slots.as_mut_ptr(), chunk, seed);
-                slots.set_len(n);
-            }
-            while slots.len() < chunk.n_slots {
-                slots.push(Value::Undefined);
-            }
-            for &s in &chunk.var_force_resets {
-                slots[s as usize] = Value::Undefined;
-            }
-            let r = drive_vm(
-                i,
-                chunk,
-                &c.env,
-                slots,
-                &mut c.stack,
-                &mut 0usize,
-                &this_val,
-                &mut c.handlers,
-                None,
-            );
-            clear_values_fast(&mut c.slots);
-            clear_values_fast(&mut c.stack);
-            c.handlers.clear();
-            drop_value_fast(this_val);
-            r
+    let r = {
+        let slots = &mut c.slots;
+        slots.clear();
+        slots.reserve(chunk.n_slots);
+        // SAFETY: the seed writes at most `min(n_params, n_slots)` values into the reserved
+        // capacity, which then become the vector's first elements.
+        unsafe {
+            let n = super::seed::seed_raw(slots.as_mut_ptr(), chunk, seed);
+            slots.set_len(n);
         }
+        while slots.len() < chunk.n_slots {
+            slots.push(Value::Undefined);
+        }
+        let r = drive_vm(
+            i,
+            chunk,
+            &c.env,
+            slots,
+            &mut c.stack,
+            &mut 0usize,
+            &this_val,
+            &mut c.handlers,
+            None,
+        );
+        clear_values_fast(&mut c.slots);
+        clear_values_fast(&mut c.stack);
+        c.handlers.clear();
+        drop_value_fast(this_val);
+        r
     };
     // leave_frame
     i.strict = saved_strict;
@@ -343,24 +385,8 @@ fn call_native_prepared(
 /// `Interp::call`'s tail: run a pending proper tail call out of the callee, then give back the
 /// recursion depth.
 #[inline(always)]
-fn finish_call(i: &mut Interp, mut r: Result<Value, Abrupt>) -> Result<Value, Abrupt> {
-    while r.is_ok() {
-        match i.pending_tail.take() {
-            Some(bx) => {
-                let (f, t, a) = *bx;
-                if let Err(e) = i.gc_check_amortized() {
-                    r = Err(e);
-                    break;
-                }
-                // A strict tail caller: hidden from `fn.caller` (see `bytecode::tail_leave`).
-                let site = i.cur_site;
-                i.cur_site = site | crate::interpreter::frames::SITE_NATIVE;
-                r = i.call_inner(f, t, &a);
-                i.cur_site = site;
-            }
-            None => break,
-        }
-    }
+fn finish_call(i: &mut Interp, r: Result<Value, Abrupt>) -> Result<Value, Abrupt> {
+    let r = i.run_parked_tail(r);
     i.depth -= 1;
     r
 }

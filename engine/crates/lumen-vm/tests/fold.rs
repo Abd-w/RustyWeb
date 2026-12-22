@@ -28,7 +28,7 @@ fn folded(params: u8, emit: impl Fn(&mut Builder<Toy>), args: &[Vec<Value>]) -> 
         let mut b = Builder::<Toy>::new("folded", params, false);
         emit(&mut b);
         if fold {
-            b.fold(Fold { temps: params as usize, entries: Vec::new() });
+            b.fold(Fold { temps: params as usize, entries: Vec::new(), forward: false });
         }
         build(b)
     };
@@ -276,7 +276,7 @@ fn variables_are_left_alone() {
     b.load_int(1, 2).unwrap();
     b.abc(Op::Add, 2, 0, 1);
     b.abc(Op::Return, 2, 2, 0);
-    b.fold(Fold { temps: 2, entries: Vec::new() });
+    b.fold(Fold { temps: 2, entries: Vec::new(), forward: false });
     assert_eq!(ops(&build(b)), [Op::LoadInt, Op::LoadInt, Op::Add, Op::Return]);
 }
 
@@ -294,7 +294,7 @@ fn entries_stay() {
     let entry = b.pc();
     b.load_int(0, 3).unwrap();
     b.abc(Op::Return, 0, 2, 0);
-    b.fold(Fold { temps: 0, entries: vec![entry] });
+    b.fold(Fold { temps: 0, entries: vec![entry], forward: false });
     assert_eq!(ops(&build(b)), [Op::LoadInt, Op::Return, Op::LoadInt, Op::Return]);
 }
 
@@ -309,7 +309,7 @@ fn integers() {
         b.load_k(1, y);
         b.abc(Op::Add, 0, 0, 1);
         b.abc(Op::Return, 0, 2, 0);
-        b.fold(Fold { temps: 0, entries: Vec::new() });
+        b.fold(Fold { temps: 0, entries: Vec::new(), forward: false });
         let p = int::build(b);
         let adds = p.insns().any(|(_, i)| matches!(i.op(), Some(Op::Add | Op::AddK)));
         assert_eq!(adds, !folds);

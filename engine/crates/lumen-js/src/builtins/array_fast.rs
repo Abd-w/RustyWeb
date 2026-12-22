@@ -81,6 +81,12 @@ pub(super) fn has_get(
     if let Some(v) = own_elem(o, k) {
         return Ok(Some(v));
     }
+    has_get_slow(i, ov, k)
+}
+
+/// [`has_get`] of an element that is not an own plain data element.
+#[inline(never)]
+fn has_get_slow(i: &mut Interp, ov: &Value, k: usize) -> Result<Option<Value>, Value> {
     ab(i.poll_native(k))?;
     let key = k.to_string();
     if !ab(i.js_has_property(ov, &key))? {
@@ -239,6 +245,32 @@ fn species_is_default_array(i: &Interp, ctor: &Gc) -> bool {
     };
     let gb = g.borrow();
     matches!(gb.call, Callable::Native(f) if f as usize == nf_species_getter as NativeFn as usize)
+}
+
+/// Whether ArraySpeciesCreate for an Array of this realm without an own `constructor` makes a
+/// plain Array: `Array.prototype.constructor` is the constructor [`species_is_default_array`]
+/// accepts. That proof holds until the constructor's properties change (see
+/// `value::proto_epoch`).
+pub(super) fn default_species(i: &Interp) -> bool {
+    let ap = i.array_proto.borrow();
+    let Some(p) = i.lang.array_ctor.get(&ap.props, "constructor") else {
+        return false;
+    };
+    let epoch = crate::value::proto_epoch();
+    if let Some((e, ctor)) = &*i.lang.array_species.borrow() {
+        if *e == epoch && epoch != u32::MAX && p.holds_weak(ctor) {
+            return true;
+        }
+    }
+    let Value::Obj(c) = (if p.accessor() { Value::Undefined } else { p.value() }) else {
+        return false;
+    };
+    let ok = species_is_default_array(i, &c);
+    if ok {
+        c.borrow().props.mark_proto();
+        *i.lang.array_species.borrow_mut() = Some((epoch, Gc::downgrade(&c)));
+    }
+    ok
 }
 
 /// ArraySpeciesCreate(original, len), except that the default outcome (a fresh ordinary Array,
@@ -615,7 +647,7 @@ pub(super) fn array_some_every_impl(
 
 /// Strict equality with no side effects (no coercion exists for `===`).
 #[inline]
-fn strict_eq(a: &Value, b: &Value) -> bool {
+pub(super) fn strict_eq(a: &Value, b: &Value) -> bool {
     match (a, b) {
         (Value::Num(x), Value::Num(y)) => x == y,
         (Value::Str(x), Value::Str(y)) => {

@@ -42,15 +42,15 @@ fn read(i: &Interp, this: &Value, key: &Value, id: u8) -> Result<Value, Value> {
     })
 }
 
-pub(super) fn map_get(i: &mut Interp, this: Value, args: &[Value]) -> Result<Value, Value> {
+pub(in crate::builtins) fn map_get(i: &mut Interp, this: Value, args: &[Value]) -> Result<Value, Value> {
     read(i, &this, args.first().unwrap_or(&Value::Undefined), MAP_GET)
 }
 
-pub(super) fn map_has(i: &mut Interp, this: Value, args: &[Value]) -> Result<Value, Value> {
+pub(in crate::builtins) fn map_has(i: &mut Interp, this: Value, args: &[Value]) -> Result<Value, Value> {
     read(i, &this, args.first().unwrap_or(&Value::Undefined), MAP_HAS)
 }
 
-pub(super) fn set_has(i: &mut Interp, this: Value, args: &[Value]) -> Result<Value, Value> {
+pub(in crate::builtins) fn set_has(i: &mut Interp, this: Value, args: &[Value]) -> Result<Value, Value> {
     read(i, &this, args.first().unwrap_or(&Value::Undefined), SET_HAS)
 }
 

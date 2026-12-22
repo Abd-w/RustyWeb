@@ -378,8 +378,9 @@ pub(crate) fn own_props(i: &Interp) -> Option<[(&'static str, Property); 2]> {
 /// The finished map of one legacy function's closures: the function's template with this realm's
 /// `arguments` / `caller` accessors in place, held as a shared entry block so a closure owns no
 /// entries until something writes to it. Kept per realm (not in the AST, which must not retain
-/// realm values). The collector does not count a shared block's references (see
-/// `Props::visit_object_refs`): they are the realm's own intrinsics, which it keeps anyway.
+/// realm values). A closure does not show the collector its shared block's references (see
+/// `Props::visit_object_refs`): they are the realm's own intrinsics, which it keeps anyway. The
+/// cache does, or they would keep a realm that can go.
 pub(crate) struct LegacyFnProps {
     func: std::rc::Weak<Function>,
     plain: crate::value::Props,
@@ -390,14 +391,27 @@ pub(crate) struct LegacyFnProps {
 /// whenever the map doubles.
 #[derive(Default)]
 pub(crate) struct LegacyFnCache {
-    map: crate::fasthash::FastMap<usize, LegacyFnProps>,
+    /// By [`Interp::legacy_key`].
+    map: crate::fasthash::FastMap<(usize, usize), LegacyFnProps>,
     prune_at: usize,
 }
 
 impl LegacyFnCache {
-    pub(crate) fn clear(&mut self) {
-        self.map.clear();
-        self.prune_at = 0;
+    /// The objects that the shared blocks name, once for each reference. No closure visits those
+    /// of its block, and a block is always one of an entry here.
+    pub(crate) fn visit_object_refs(&self, f: &mut impl FnMut(&Gc)) {
+        for entry in self.map.values() {
+            entry.plain.visit_shared_refs(f);
+            if let Some((_, named)) = &entry.named {
+                named.visit_shared_refs(f);
+            }
+        }
+    }
+
+    /// The realm with this %Function.prototype% is gone.
+    pub(crate) fn forget_realm(&mut self, function_proto: &Gc) {
+        let realm = Gc::as_ptr(function_proto) as usize;
+        self.map.retain(|(_, of), _| *of != realm);
     }
 }
 
@@ -410,6 +424,12 @@ impl Interp {
         }
     }
 
+    /// [`LegacyFnCache`]'s key: the function and the active realm, named by the address of its
+    /// %Function.prototype%, which the entry's accessors keep alive.
+    fn legacy_key(&self, func: &Rc<Function>) -> (usize, usize) {
+        (Rc::as_ptr(func) as usize, Gc::as_ptr(&self.function_proto) as usize)
+    }
+
     /// The shared map for a closure of the legacy function `func` whose template is `base` (the
     /// non-eager `fn_map`, holding the accessor placeholders), with its inferred `name` when one
     /// is given and the function has none. The flag says whether the name was applied. `None`
@@ -420,10 +440,10 @@ impl Interp {
         base: &crate::value::Props,
         name: Option<&str>,
     ) -> Option<(crate::value::Props, bool)> {
-        let own = own_props(self)?;
         let mut cache = self.legacy_fn_cache.borrow_mut();
-        let key = Rc::as_ptr(func) as usize;
+        let key = self.legacy_key(func);
         if !cache.map.contains_key(&key) {
+            let own = own_props(self)?;
             if !(base.contains("arguments") && base.contains("caller")) {
                 return None;
             }
@@ -477,7 +497,7 @@ impl Interp {
             .legacy_fn_cache
             .borrow()
             .map
-            .get(&(Rc::as_ptr(func) as usize))
+            .get(&self.legacy_key(func))
             .is_some_and(|e| current.shares_entries_with(&e.plain));
         if !shares {
             return None;

@@ -48,7 +48,6 @@
 //! flags          u8: 1 uses_this, 2 env_this, 4 has arguments_slot, 8 has rest_slot
 //! arguments_slot uv (only with flag 4)
 //! rest_slot      uv (only with flag 8)
-//! var_force_resets  uv count, uv each
 //! funcs          uv count, uv unit function index each
 //! cap_inits      uv count, u8 tag (0 Param(k,name) 1 Var(name) 2 Fn(k,name) 3 Lexical(name,
 //!                const)) + operands
@@ -87,7 +86,7 @@ use crate::ast::Function;
 type R<T> = Result<T, String>;
 
 /// Bump on any change to the chunk layout that the tables below do not capture.
-const CODEC_VERSION: u32 = 4;
+const CODEC_VERSION: u32 = 6;
 
 // ---- runtime counters (verification / diagnostics) --------------------------------------------
 
@@ -353,7 +352,7 @@ op_codec! {
     78 => BitNot;
     79 => Typeof;
     80 => TypeofIs(a: TypeofKind, b: bool);
-    81 => TypeofName(a: u32);
+    81 => LoadNameOrUndef(a: u32, b: u32);
     82 => Void;
     83 => Jump(a: u32);
     84 => JumpIfFalse(a: u32);
@@ -443,12 +442,13 @@ op_codec! {
     168 => Concat(a: u16);
     169 => ApplyArgs(a: u16, b: u16);
     170 => Debugger;
+    171 => TemplateObject(a: u32, b: u32, c: u16);
 }
 
 /// The chunk fields this codec writes, in order (hand-maintained next to `enc_chunk`, whose
 /// exhaustive destructuring of `Chunk` forces a look here when a field is added).
 const CHUNK_SIG: &str = "max_stack ops consts(undef null false true num str bigint) names slot_names \
-    n_params flags(uses_this env_this arguments_slot rest_slot derived reflect_args virt_base) var_force_resets funcs \
+    n_params flags(uses_this env_this arguments_slot rest_slot derived reflect_args virt_base) funcs \
     cap_inits(param var fn lexical) caches obj_maps name_caches positions";
 
 use lumen_common::fasthash::{fnv1a64 as fnv, FNV1A64_OFFSET};
@@ -611,7 +611,6 @@ fn enc_chunk(
         slot_names,
         n_params,
         arguments_slot,
-        var_force_resets,
         uses_this,
         funcs,
         classes,
@@ -683,10 +682,6 @@ fn enc_chunk(
     }
     if let Some(s) = virt_base {
         uv(out, *s as u64);
-    }
-    uv(out, var_force_resets.len() as u64);
-    for &s in var_force_resets {
-        uv(out, s as u64);
     }
     uv(out, funcs.len() as u64);
     for f in funcs {
@@ -778,11 +773,6 @@ fn dec_chunk(
         None
     };
     let n = r.len()?;
-    let mut var_force_resets = Vec::with_capacity(n);
-    for _ in 0..n {
-        var_force_resets.push(u16::get(r)?);
-    }
-    let n = r.len()?;
     let mut funcs = Vec::with_capacity(n);
     for _ in 0..n {
         let i = r.usize()?;
@@ -846,7 +836,6 @@ fn dec_chunk(
         slot_names,
         n_params,
         arguments_slot,
-        var_force_resets,
         uses_this: flags & 1 != 0,
         funcs,
         classes: Vec::new(),

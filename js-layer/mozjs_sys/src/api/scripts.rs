@@ -210,7 +210,7 @@ pub unsafe fn JS_ExecuteScript(
     clear(rval);
     let _script = object_value(*of as *mut JSObject);
     let code = script(*of).code.as_ref().expect("a script with code");
-    cx.eval(rval, |ctx| ctx.run_host_script(code))
+    cx.run(rval, |ctx| ctx.run_host_script(code))
 }
 
 unsafe fn evaluate(
@@ -224,7 +224,7 @@ unsafe fn evaluate(
     let data = ScriptData::new(cx, cx.realm());
     let (name, source) = source(options, text, Some(data));
     let source = source(&name);
-    cx.eval(rval, |ctx| {
+    cx.run(rval, |ctx| {
         let code = ctx.compile_host_script(&source, is_strict(options))?;
         ctx.run_host_script(&code)
     })

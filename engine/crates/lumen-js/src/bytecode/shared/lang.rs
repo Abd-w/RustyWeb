@@ -46,6 +46,19 @@ impl JsLang {
         r.map_err(|a| self.abrupt(a))
     }
 
+    /// The call window of an accessor function that runs on the loop, its receiver below it.
+    #[inline]
+    fn accessor_window(&self, th: &mut JsThread, this: Value, f: Value) -> Option<(usize, usize)> {
+        if !matches!(self.callee_in(&f), Callee::Closure(_)) {
+            return None;
+        }
+        let at = th.top();
+        let w = th.window_mut(at, at + 2);
+        w[0] = this;
+        w[1] = f;
+        Some((at + 1, 0))
+    }
+
     /// The chunk name of a field key constant (see `translate::T::name_key`).
     fn field_name(&self, key: &Value) -> std::rc::Rc<str> {
         self.field_name_ref(key).clone()
@@ -268,7 +281,10 @@ impl Lang for JsLang {
     }
     #[inline(always)]
     fn from_num(n: f64) -> Value {
-        Value::Num(n)
+        // One full-width store wherever it goes, so that a later move of the register does not
+        // wait for a tag and a payload stored apart.
+        // SAFETY: tag 4 is a number (see `Value`).
+        unsafe { crate::value::value_from_words(4, n.to_bits()) }
     }
     #[inline(always)]
     fn from_bool(b: bool) -> Value {
@@ -434,6 +450,32 @@ impl Lang for JsLang {
         self.lift(r)
     }
 
+    const FIELD_CALLS: bool = true;
+
+    #[inline]
+    fn get_field_call(&mut self, th: &mut JsThread, obj: &Value, name: &Value, ic: &Cell<IcState>) -> Option<(usize, usize)> {
+        let Value::Obj(o) = obj else { return None };
+        let getter = self.0.try_ic_getter(o, self.field_name_ref(name), ic)?;
+        self.accessor_window(th, obj.clone(), getter)
+    }
+
+    #[inline]
+    fn set_field_call(
+        &mut self,
+        th: &mut JsThread,
+        obj: &Value,
+        name: &Value,
+        val: &Value,
+        ic: &Cell<IcState>,
+    ) -> Option<(usize, usize)> {
+        let Value::Obj(o) = obj else { return None };
+        let setter = self.0.known_ic_setter(o, self.field_name_ref(name), ic)?;
+        let val = val.clone();
+        let (func, _) = self.accessor_window(th, obj.clone(), setter)?;
+        th.set_slot(func + 1, val);
+        Some((func, 1))
+    }
+
     #[inline]
     fn set_field_fast(&mut self, obj: &Value, name: &Value, val: &Value, ic: &Cell<IcState>) -> bool {
         match obj {
@@ -498,6 +540,16 @@ impl Lang for JsLang {
     }
 
     fn call_other(&mut self, th: &mut JsThread, call: NativeCall) -> Result<CallOther, Value> {
+        if leaf_call(&mut self.0, th, call.func, call.nargs) {
+            return Ok(CallOther::Return(1));
+        }
+        if let Some(nargs) = forward_call(th, &call) {
+            // `hasOwnProperty.call(o, k)`
+            if leaf_call(&mut self.0, th, call.func, nargs) {
+                return Ok(CallOther::Return(1));
+            }
+            return Ok(CallOther::Retry { nargs });
+        }
         let callee = th.slot(call.func).clone();
         let this = th.slot(call.func - 1).clone();
         let site = th.frames().next().and_then(|f| Some((f.proto.data.call_site(f.pc.checked_sub(1)?)?, f.proto.data.chunk)));
@@ -594,6 +646,16 @@ impl Lang for JsLang {
                 _ => None,
             },
             _ => None,
+        }
+    }
+
+    fn forward_ext(insn: &Insn) -> (bool, bool) {
+        match insn.opcode() {
+            ext::LOOSE_EQ | ext::LOOSE_NE => (true, true),
+            op if (ext::BIT..ext::BIT_END).contains(&op) => (true, true),
+            // The op at the aux pc names the slot it reads.
+            ext::LOAD_LOCAL | ext::LOAD_NAME => (false, true),
+            _ => (false, false),
         }
     }
 
@@ -731,6 +793,7 @@ impl Lang for JsLang {
             ext::OP_LEAF => {
                 super::ext::op_leaf(self as *mut Self as *mut u8, p as *const _ as *const u8, pc as u32, regs as *mut u8) == 0
             }
+            ext::OP_SLOTS => super::ext::slots_leaf(&mut self.0, p, pc, a, regs),
             _ => false,
         }
     }
@@ -874,6 +937,128 @@ fn elem_set_num_native(
     miss: lumen_codegen::Block,
 ) {
     super::emit::layout::elem_set_num_native(fb, obj, idx, n, miss)
+}
+
+/// `f.call(t, ..args)`, `f.apply(t, array)`, `Reflect.apply(f, t, array)` and a bound function:
+/// the call window becomes that of the function they forward to, which then runs on this loop.
+/// Returns its argument count, or `None` (nothing changed) for any other callee.
+#[inline]
+fn forward_call(th: &mut JsThread, call: &NativeCall) -> Option<usize> {
+    use crate::value::NativeFn;
+    let Value::Obj(o) = th.slot(call.func) else { return None };
+    let b = o.try_borrow().ok()?;
+    match &b.call {
+        crate::value::Callable::Native(f) if *f as usize == crate::builtins::nf_function_call as NativeFn as usize => {
+            drop(b);
+            if !th.slot(call.func - 1).is_callable() {
+                return None;
+            }
+            let end = call.func + 1 + call.nargs;
+            let w = th.window_mut(call.func - 1, end);
+            if call.nargs == 0 {
+                w[1] = std::mem::take(&mut w[0]);
+                return Some(0);
+            }
+            // [f, call, t, args..] -> [t, f, args.., undefined]
+            w.swap(0, 1);
+            w.swap(0, 2);
+            w[2..].rotate_left(1);
+            w[call.nargs + 1] = Value::Undefined;
+            Some(call.nargs - 1)
+        }
+        crate::value::Callable::Native(f) if *f as usize == crate::builtins::nf_function_apply as NativeFn as usize => {
+            drop(b);
+            forward_apply(th, call, call.func - 1, call.func + 1)
+        }
+        crate::value::Callable::Native(f) if *f as usize == crate::builtins::nf_reflect_apply as NativeFn as usize => {
+            drop(b);
+            // Its argument list is required.
+            if call.nargs < 3 || !matches!(th.slot(call.func + 3), Value::Obj(_)) {
+                return None;
+            }
+            forward_apply(th, call, call.func + 1, call.func + 2)
+        }
+        crate::value::Callable::Bound(bound) => {
+            let bound = bound.clone();
+            drop(b);
+            let k = bound.args.len();
+            let first = call.func + 1;
+            let w = th.window_mut(call.func - 1, first + call.nargs + k);
+            w[0] = bound.this.clone();
+            w[1] = Value::Obj(bound.target.clone());
+            if k != 0 {
+                for n in (2..2 + call.nargs).rev() {
+                    w[n + k] = std::mem::take(&mut w[n]);
+                }
+                w[2..2 + k].clone_from_slice(&bound.args);
+            }
+            Some(call.nargs + k)
+        }
+        _ => None,
+    }
+}
+
+/// The most arguments [`forward_apply`] spreads over the thread's stack, which never shrinks.
+const APPLY_MAX: usize = 1024;
+
+/// [`forward_call`] of `apply`: the function to call is in slot `f`, its receiver and argument
+/// list in slots `t` and `t + 1` (where the call passes them). Only a list that reads without
+/// running code: none, or a packed plain Array.
+fn forward_apply(th: &mut JsThread, call: &NativeCall, f: usize, t: usize) -> Option<usize> {
+    let end = call.func + 1 + call.nargs;
+    if !th.slot(f).is_callable() {
+        return None;
+    }
+    let list = if t + 1 < end { th.slot(t + 1).clone() } else { Value::Undefined };
+    let borrowed = match &list {
+        Value::Undefined | Value::Null => None,
+        Value::Obj(o) => Some(o.try_borrow().ok()?),
+        _ => return None,
+    };
+    let args = match &borrowed {
+        None => &[][..],
+        Some(b) => {
+            let packed = b.props.packed_elements()?;
+            let len = b.props.length_property().filter(|p| !p.accessor())?.value();
+            if b.exotic != crate::value::Exotic::Array
+                || !b.ic_plain.get()
+                || packed.len() > APPLY_MAX
+                || !matches!(len, Value::Num(n) if n == packed.len() as f64)
+                || packed.iter().any(|p| p.is_hole())
+            {
+                return None;
+            }
+            packed
+        }
+    };
+    let first = call.func + 1;
+    let w = th.window_mut(call.func - 1, end.max(first + args.len()));
+    let at = call.func - 1;
+    let callee = std::mem::take(&mut w[f - at]);
+    let this = if t < end { std::mem::take(&mut w[t - at]) } else { Value::Undefined };
+    w[0] = this;
+    w[1] = callee;
+    for (slot, p) in w[2..].iter_mut().zip(args) {
+        *slot = p.unpack();
+    }
+    for slot in &mut w[(2 + args.len()).min(end - at)..end - at] {
+        *slot = Value::Undefined;
+    }
+    Some(args.len())
+}
+
+/// Make the call of slot `func` with `nargs` arguments when it is of a native with a direct path
+/// that takes it (see `builtins::leaf`): the result is then on top, in slot `func`.
+#[inline]
+fn leaf_call(i: &mut Interp, th: &mut JsThread, func: usize, nargs: usize) -> bool {
+    let Some(leaf) = i.leaf_native(th.slot(func)).and_then(|f| crate::builtins::leaf::leaf_fn(f as usize)) else {
+        return false;
+    };
+    let w = th.window_mut(func - 1, func + 1 + nargs);
+    let Some(v) = leaf(i, w) else { return false };
+    w[1] = v;
+    th.set_top(func + 1);
+    true
 }
 
 /// `Lang::JIT_RESOLVE`: the closure native code calls directly for the value at `v`.

@@ -340,13 +340,29 @@ fn leafable(op: &Op) -> bool {
         op,
         Op::InstanceOf(_)
             | Op::TypeofIs(..)
+            | Op::LoadNameOrUndef(..)
             | Op::MakeClosure(..)
             | Op::MakeRegExp(..)
+            | Op::TemplateObject(..)
             | Op::MakeArray(_)
             | Op::MakeObject(..)
             | Op::ArgsLen(..)
             | Op::ArgsGet(..)
             | Op::UpdateNameCached(..)
+            | Op::GenBin(_)
+            | Op::DestructureGuard
+            | Op::ToStr
+            | Op::Concat(_)
+            | Op::Plus
+            | Op::BitNot
+            | Op::Typeof
+            | Op::ToPropKey
+            | Op::NewObject
+            | Op::NewArrayLit
+            | Op::ArrayAppend
+            | Op::InitProp(_, false)
+            | Op::CopyDataProps
+            | Op::LoadCallee
     )
 }
 
@@ -523,7 +539,7 @@ pub(crate) fn translate(chunk: &Chunk) -> Result<Proto<JsLang>, Bail> {
         },
     };
     // A `SwitchLK` continues at the jumps of the chain after it, which are reached without it.
-    t.b.fold(Fold { temps: s0, entries: vec![end as usize] });
+    t.b.fold(Fold { temps: s0, entries: vec![end as usize], forward: true });
     t.b.finish(data).map_err(|e| e.to_string())
 }
 
@@ -753,6 +769,9 @@ impl T<'_> {
             }
             Op::Neg => {
                 self.b.abc(V::Neg, top(1), top(1), 0);
+            }
+            Op::Void => {
+                self.b.abc(V::LoadNil, top(1), 0, 0);
             }
             Op::Not => {
                 self.b.abc(V::Not, top(1), top(1), 0);

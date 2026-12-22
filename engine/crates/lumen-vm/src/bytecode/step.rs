@@ -582,6 +582,68 @@ pub(super) unsafe fn get_field<L: Lang>(
     })
 }
 
+/// [`get_field`] in the dispatch loop, which can enter a getter's or setter's frame itself.
+#[allow(clippy::too_many_arguments)]
+#[inline(always)]
+pub(super) unsafe fn get_field_or_call<L: Lang>(
+    lang: &mut L,
+    th: &mut Thread<L>,
+    regs: &mut *mut L::Value,
+    a: usize,
+    b: usize,
+    name: &L::Value,
+    ic: &Cell<L::Ic>,
+    at: impl FnOnce() -> usize,
+) -> Result<FieldFlow, L::Value> {
+    let o = &*(*regs).add(b);
+    if let Some(v) = lang.get_field_fast(o, name, ic) {
+        put::<L>((*regs).add(a), v);
+        return Ok(FieldFlow::Done);
+    }
+    slow_entry(th, at());
+    if L::FIELD_CALLS {
+        // `o` is read before the hook can grow the stack.
+        if let Some((func, nargs)) = lang.get_field_call(th, o, name, ic) {
+            return enter_field_call(lang, th, func, nargs, super::run::WANT_REG - a as i32);
+        }
+    }
+    let o = (*(*regs).add(b)).clone();
+    let v = lang.get_field_slow(th, o, name, ic);
+    *regs = regs_of(th);
+    put::<L>((*regs).add(a), v?);
+    Ok(FieldFlow::Done)
+}
+
+/// How a field access ended.
+pub(super) enum FieldFlow {
+    Done,
+    /// It runs a function, whose frame was pushed (with whether to run its native code).
+    Entered(bool),
+}
+
+/// Push the frame of the call a field hook set up ([`Lang::get_field_call`]).
+#[inline]
+unsafe fn enter_field_call<L: Lang>(
+    lang: &mut L,
+    th: &mut Thread<L>,
+    func: usize,
+    nargs: usize,
+    want: i32,
+) -> Result<FieldFlow, L::Value> {
+    let c = match lang.callee_in(&*th.stack.as_ptr().add(func)) {
+        super::Callee::Closure(c) => c as *const Closure<L>,
+        _ => unreachable!("a field call of something else than a closure"),
+    };
+    match super::run::enter(lang, th, c, func, nargs, want) {
+        Ok(nat) => Ok(FieldFlow::Entered(nat)),
+        Err(e) => {
+            let end = (func + 1 + nargs).max(th.top);
+            th.clear(th.frames.last().unwrap_unchecked().extent as usize, end);
+            Err(e)
+        }
+    }
+}
+
 /// `R(b).name = R(a)`.
 #[allow(clippy::too_many_arguments)]
 #[inline(always)]
@@ -601,6 +663,35 @@ pub(super) unsafe fn set_field<L: Lang>(
         let (o, v) = (o.clone(), v.clone());
         lang.set_field_slow(th, o, name, v, ic)
     })
+}
+
+/// [`set_field`] in the dispatch loop, which can enter a getter's or setter's frame itself.
+#[allow(clippy::too_many_arguments)]
+#[inline(always)]
+pub(super) unsafe fn set_field_or_call<L: Lang>(
+    lang: &mut L,
+    th: &mut Thread<L>,
+    regs: &mut *mut L::Value,
+    a: usize,
+    b: usize,
+    name: &L::Value,
+    ic: &Cell<L::Ic>,
+    at: impl FnOnce() -> usize,
+) -> Result<FieldFlow, L::Value> {
+    let (o, v) = (&*(*regs).add(b), &*(*regs).add(a));
+    if lang.set_field_fast(o, name, v, ic) {
+        return Ok(FieldFlow::Done);
+    }
+    slow_entry(th, at());
+    if L::FIELD_CALLS {
+        if let Some((func, nargs)) = lang.set_field_call(th, o, name, v, ic) {
+            return enter_field_call(lang, th, func, nargs, 0);
+        }
+    }
+    let (o, v) = ((*(*regs).add(b)).clone(), (*(*regs).add(a)).clone());
+    let r = lang.set_field_slow(th, o, name, v, ic);
+    *regs = regs_of(th);
+    r.map(|()| FieldFlow::Done)
 }
 
 /// `R(a + 1) = R(b); R(a) = R(b):name` (the method of an `obj:name(...)` call).

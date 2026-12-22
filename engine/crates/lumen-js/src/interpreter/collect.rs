@@ -312,7 +312,7 @@ impl CollectHost<Object> for JsCollect<'_> {
         if self.vm_realms {
             // Per-realm `arguments` templates are rebuilt on demand; they must not pin a realm.
             interp.args_tpls.clear();
-            interp.legacy_fn_cache.borrow_mut().clear();
+            interp.legacy_fn_cache.borrow().visit_object_refs(&mut |o| c.edge(o));
             // So must the last match, which its realm's RegExp constructor can take over.
             let free = |last: &super::RegexpLastMatch| last.ctor.try_borrow_mut().is_ok();
             if interp.regexp_last.as_ref().is_some_and(free) {
@@ -531,6 +531,7 @@ impl CollectHost<Object> for JsCollect<'_> {
                         interp.eval_realm_fns.remove(&(Gc::as_ptr(ef) as usize));
                     }
                     crate::bytecode::reflect::release_getters(&r.extra_protos);
+                    interp.legacy_fn_cache.get_mut().forget_realm(&r.function_proto);
                     self.dead_realms.push(r);
                 }
             }

@@ -852,15 +852,9 @@ impl Compiler {
         let mut resets = Vec::new();
         if concise.is_none() {
             for op in crate::interpreter::collect_hoist_ops(body, f.is_strict, &[]) {
-                let forced = matches!(op, HoistOp::VarForce(_));
                 match op {
-                    HoistOp::Var(name) | HoistOp::VarForce(name) => {
+                    HoistOp::Var(name) => {
                         if pnames.contains(&name) {
-                            // A `for (var p …)` head re-declaring a parameter resets it at entry
-                            // (see `Chunk::var_force_resets`); not modeled here.
-                            if forced {
-                                return Err(Bail);
-                            }
                             continue;
                         }
                         if self

@@ -94,6 +94,10 @@ pub enum ExtFlow<V> {
     Next,
     /// The instruction at this pc of the same prototype (must start an instruction).
     Jump(usize),
+    /// Call the value in slot `func` (at or above the frame's extent, or the frame's own
+    /// registers from there up) with the `nargs` arguments after it, its first result going to
+    /// register `dst`, then the next instruction.
+    Call { func: usize, nargs: usize, dst: u8 },
     /// Suspend the coroutine (`Yield` / `Await`); the resume values land in registers
     /// `dst..` (`want` of them, or all with `want < 0`).
     Suspend { s: Suspend<V>, dst: u8, want: i32 },
@@ -342,6 +346,23 @@ pub trait Lang: Sized + 'static {
         val: Self::Value,
     ) -> Result<(), Self::Value>;
 
+    /// Whether [`get_field_call`](Self::get_field_call) and [`set_field_call`](Self::set_field_call)
+    /// may answer.
+    const FIELD_CALLS: bool = false;
+    /// `obj.name`, which missed [`get_field_fast`](Self::get_field_fast), runs a function (a
+    /// getter the site knows): its call is set up from slot `th.top()` on (function value and
+    /// arguments, after whatever the language keeps below them). Returns the function's slot and
+    /// the argument count; `None`, having changed nothing, leaves it to
+    /// [`get_field_slow`](Self::get_field_slow). The interpreter then enters the frame on its own
+    /// loop, so only for a value that [`callee_in`](Self::callee_in) finds a closure in.
+    fn get_field_call(&mut self, _: &mut Thread<Self>, _obj: &Self::Value, _name: &Self::Value, _: &Cell<Self::Ic>) -> Option<(usize, usize)> {
+        None
+    }
+    /// [`get_field_call`](Self::get_field_call) for `obj.name = val` and a setter.
+    fn set_field_call(&mut self, _: &mut Thread<Self>, _obj: &Self::Value, _name: &Self::Value, _val: &Self::Value, _: &Cell<Self::Ic>) -> Option<(usize, usize)> {
+        None
+    }
+
     /// `obj.name` with the site's IC (its first way; see [`IcPages::way`](crate::exec::IcPages::way)).
     #[inline]
     fn get_field_fast(&mut self, obj: &Self::Value, name: &Self::Value, ic: &Cell<Self::Ic>) -> Option<Self::Value> {
@@ -587,6 +608,13 @@ pub trait Lang: Sized + 'static {
     fn fold_ext<'a>(insn: &Insn, reg: &dyn Fn(usize) -> Option<&'a Self::Value>) -> Option<Self::Value> {
         let _ = (insn, reg);
         None
+    }
+    /// What [`Fold::forward`](super::Fold::forward) may change in extension instruction `insn`:
+    /// whether `B` and `C` are registers it only reads and any others do as well, and whether all
+    /// it writes is its result, to `R(A)`, as the last thing it does.
+    fn forward_ext(insn: &Insn) -> (bool, bool) {
+        let _ = insn;
+        (false, false)
     }
     /// Folding moved the instructions of the prototype being built: correct the pcs in `data`.
     fn fold_moved(data: &mut Self::ProtoData, moved: &Moved) {

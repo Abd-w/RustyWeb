@@ -68,6 +68,9 @@ pub unsafe fn StealArrayBufferContents(cx: *mut JSContext, buffer: Handle<*mut J
 }
 
 pub unsafe fn DetachArrayBuffer(cx: *mut JSContext, buffer: Handle<*mut JSObject>) -> bool {
+    if IsDetachedArrayBufferObject(*buffer) {
+        return true;
+    }
     let (cx, buffer) = (Cx::of(cx), object_value(*buffer));
     let taken = cx.with(|ctx| ctx.take_buffer_bytes(&buffer));
     cx.check(taken).is_some()

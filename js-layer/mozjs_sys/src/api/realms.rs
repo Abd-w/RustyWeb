@@ -28,7 +28,7 @@ pub unsafe fn JS_NewGlobalObject(
     class: *const JSClass,
     principals: *mut JSPrincipals,
     _hook: OnNewGlobalHookOption,
-    _options: *const RealmOptions,
+    options: *const RealmOptions,
 ) -> *mut JSObject {
     let cx = Cx::of(cx);
     let ctx = cx.engine();
@@ -36,11 +36,18 @@ pub unsafe fn JS_NewGlobalObject(
     let first = (*cx.0).realms.is_empty();
     let handle = if first { ctx.current_host_realm() } else { ctx.create_host_realm() };
     let value = handle.global();
+    for name in ["$262", "ShadowRealm", "console", "print"] {
+        // Not in SpiderMonkey, or the engine's own version of what Servo makes.
+        let deleted = ctx.reflect_delete(&value, &Value::str(name));
+        assert!(matches!(deleted, Ok(true)), "a new global");
+    }
     let mut realm = Box::new(RealmCell {
         handle,
         global: std::ptr::null_mut(),
         window_proxy: std::ptr::null_mut(),
         principals: std::ptr::null_mut(),
+        trace_global: (*options).creationOptions_.traceGlobal_,
+        lacks_classes: false,
     });
     set_principals(&mut realm, principals);
     realm.global = (*cx.0).cells.new_object(&value, class, &mut *realm as *mut RealmCell as *mut Realm);
@@ -115,22 +122,33 @@ pub unsafe fn GetFunctionRealm(_cx: *mut JSContext, function: crate::jsapi::JS::
     realm_of(*function)
 }
 
-/// Servo has made `global` and set it up as far as its own code needs. Now it can be asked which
-/// classes the global has. Each one is made when a script first uses it.
-pub unsafe fn JS_FireOnNewGlobalObject(cx: *mut JSContext, global: JS::HandleObject) {
-    let ops = (*class_of(*global)).cOps;
+/// Servo has made `global` and set it up as far as its own code needs.
+pub unsafe fn JS_FireOnNewGlobalObject(_cx: *mut JSContext, global: JS::HandleObject) {
+    (*(realm_of(*global) as *mut RealmCell)).lacks_classes = true;
+}
+
+/// Give the scripts of `realm` the classes of its global, if they do not have them yet.
+///
+/// Servo decides by the page's address which classes there are, so this has to wait until the
+/// window has a document: it is done when the first script runs, or another realm looks. Each
+/// class is made when a script first uses it.
+pub(crate) unsafe fn provide_classes(cx: Cx, realm: *mut RealmCell) {
+    if realm.is_null() || !std::mem::replace(&mut (*realm).lacks_classes, false) {
+        return;
+    }
+    let object = (*realm).global;
+    let ops = (*class_of(object)).cOps;
     if ops.is_null() {
         return;
     }
     let (Some(enumerate), Some(resolve)) = ((*ops).newEnumerate, (*ops).resolve) else { return };
+    let outer = std::mem::replace(&mut (*cx.0).rooting.realm_, realm as *mut Realm);
     let mut names: Vec<jsid> = Vec::new();
-    let cx = Cx::of(cx);
+    let global = handle(&object);
     let lists = &raw mut (*cx.0).id_lists;
     (*lists).push(&mut names);
     let done = enumerate(cx.raw(), global, JS::MutableHandleIdVector { ptr: &raw mut names as *mut _ }, false);
     assert!(done, "the names of the classes");
-    let global = *global;
-    let realm = cx.realm();
     for &name in &names {
         let Value::Str(name) = key(name) else { continue };
         let name = name.as_str().to_owned();
@@ -138,7 +156,7 @@ pub unsafe fn JS_FireOnNewGlobalObject(cx: *mut JSContext, global: JS::HandleObj
         let make = move |engine: &mut Ctx, _: &Value| {
             let name = of_closure.clone();
             // SAFETY: the engine lives no longer than the context, and this belongs to the global.
-            let run = move |engine: &mut Ctx| unsafe { make_class(cx, engine, realm, global, resolve, &name) };
+            let run = move |engine: &mut Ctx| unsafe { make_class(cx, engine, realm, object, resolve, &name) };
             if engine.is_off_driver() {
                 return engine.on_driver(move |engine| run(engine).map(|()| Value::Undefined)).map(|_| ());
             }
@@ -147,6 +165,7 @@ pub unsafe fn JS_FireOnNewGlobalObject(cx: *mut JSContext, global: JS::HandleObj
         cx.with(|ctx| ctx.install_lazy_global_group(&[&name], Rc::new(make)));
     }
     (*lists).pop();
+    (*cx.0).rooting.realm_ = outer;
 }
 
 type Resolve = unsafe extern "C" fn(*mut JSContext, JS::HandleObject, JS::HandleId, *mut bool) -> bool;

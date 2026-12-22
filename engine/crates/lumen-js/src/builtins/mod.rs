@@ -25,8 +25,10 @@ mod disposable;
 mod errors;
 pub(crate) mod function_proto;
 pub(crate) use function_proto::nf_function_call;
+pub(crate) use reflect::nf_reflect_apply;
 mod globals;
 mod host;
+pub(crate) mod leaf;
 pub(crate) mod json;
 pub(crate) fn parse_json_module_default(i:&mut Interp,text:&str)->Result<Value,Value> {
     json::parse_module_default(i,text)
@@ -365,6 +367,23 @@ pub(crate) fn intl_delegate(
     ab(i.call(f, inst, call_args))
 }
 
+/// Whether the few `keys` an `ownKeys` trap returned are distinct and those of an extensible
+/// plain `target` whose non-configurable properties are among them.
+fn own_keys_unpinned(target: &Value, keys: &[crate::eval::KeyStr]) -> bool {
+    let Value::Obj(target) = target else {
+        return false;
+    };
+    let target = target.borrow();
+    if keys.len() > 16 || !target.ic_plain.get() || !target.extensible {
+        return false;
+    }
+    let distinct = keys.iter().enumerate().all(|(n, key)| keys[..n].iter().all(|k| **k != **key));
+    distinct
+        && target.props.keys().into_iter().all(|key| {
+            target.props.get(&key).is_none_or(|p| p.configurable()) || keys.iter().any(|k| **k == *key)
+        })
+}
+
 /// Proxy `[[OwnPropertyKeys]]`: the trap result (must be a list of strings/symbols) or the target's
 /// own keys.
 pub(crate) fn proxy_own_keys(
@@ -385,7 +404,7 @@ pub(crate) fn proxy_own_keys(
             return Err(i.make_error("TypeError", "ownKeys trap must return an array-like object"));
         }
         let keys = ab(i.create_list_from_arraylike(&res))?;
-        let mut key_strs: Vec<String> = Vec::with_capacity(keys.len());
+        let mut key_strs: Vec<crate::eval::KeyStr> = Vec::with_capacity(keys.len());
         for k in &keys {
             if !matches!(k, Value::Str(_) | Value::Sym(_)) {
                 return Err(i.make_error(
@@ -393,7 +412,10 @@ pub(crate) fn proxy_own_keys(
                     "ownKeys trap result must contain only strings and symbols",
                 ));
             }
-            key_strs.push(ab(i.to_property_key(k))?.into_string());
+            key_strs.push(ab(i.to_property_key(k))?);
+        }
+        if own_keys_unpinned(target, &key_strs) {
+            return Ok(keys);
         }
         // No duplicate keys.
         let result_set: std::collections::HashSet<&str> =
@@ -988,6 +1010,13 @@ pub(crate) fn proxy_target_property(
     target: &Value,
     key: &str,
 ) -> Result<Option<Property>, Value> {
+    // A plain object's property is its descriptor.
+    if let Value::Obj(object) = target {
+        let object = object.borrow();
+        if object.ic_plain.get() {
+            return Ok(object.props.get(key).map(|property| property.clone()));
+        }
+    }
     let descriptor = proxy_target_own_property(i, target, key)?;
     if matches!(descriptor, Value::Undefined) {
         return Ok(None);
@@ -1129,9 +1158,7 @@ pub(crate) fn proxy_gopd_value(
             "proxy 'getOwnPropertyDescriptor' trap is not callable",
         ));
     }
-    let key_val = i
-        .sym_from_key(key)
-        .unwrap_or_else(|| Value::from_string(key.to_string()));
+    let key_val = i.interned(key);
     let res = ab(i.call(trap, handler.clone(), &[target.clone(), key_val]))?;
     let target_descriptor = proxy_target_own_property(i, target, key)?;
     let target_exists = !matches!(target_descriptor, Value::Undefined);
@@ -1288,9 +1315,7 @@ fn proxy_key_enumerable(
 ) -> Result<bool, Value> {
     let trap = ab(i.proxy_trap(handler, "getOwnPropertyDescriptor"))?;
     if trap.is_callable() {
-        let kv = i
-            .sym_from_key(key)
-            .unwrap_or_else(|| Value::from_string(key.to_string()));
+        let kv = i.interned(key);
         let res = ab(i.call(trap, handler.clone(), &[target.clone(), kv]))?;
         if matches!(res, Value::Undefined) {
             return Ok(false);
@@ -2448,7 +2473,10 @@ pub(crate) fn regexp_exec(i: &mut Interp, this: Value, args: &[Value]) -> Result
     if !i.regexps.contains_key(&ptr) {
         return Err(i.make_error("TypeError", "exec on non-RegExp"));
     }
-    let input = ab(i.to_string(&arg(args, 0)))?;
+    let input = match args.first() {
+        Some(Value::Str(s)) => s.clone(),
+        v => ab(i.to_string(v.unwrap_or(&Value::Undefined)))?,
+    };
     // lastIndex is read (and length-coerced) unconditionally; it only *steers* the match when
     // the regexp is global or sticky. Its valueOf can recompile the regexp (`compile()`), so the
     // matcher slot is only sampled afterwards. Reading an own non-accessor `lastIndex` (its
@@ -2469,7 +2497,10 @@ pub(crate) fn regexp_exec(i: &mut Interp, this: Value, args: &[Value]) -> Result
             None => ab(i.get_member(&this, "lastIndex"))?,
         }
     };
-    let read_units = to_length_val(i, &li)?;
+    let read_units = match li {
+        Value::Num(n) if n >= 0.0 && n <= u32::MAX as f64 => n as usize,
+        li => to_length_val(i, &li)?,
+    };
     let re = i
         .regexps
         .get(&ptr)
@@ -2610,14 +2641,7 @@ pub(crate) fn regexp_exec_discard_fast(
         if !matches!(b.exotic, Exotic::None) {
             return None;
         }
-        let p = b.props.get("lastIndex")?;
-        if p.accessor() || !p.writable() {
-            return None;
-        }
-        match p.value() {
-            Value::Num(n) if n.is_finite() && n >= 0.0 && n.fract() == 0.0 => {}
-            _ => return None,
-        }
+        regexp::plain_last_index(&b)?;
     }
     Some(regexp_exec_discard_direct(i, obj, &re, input))
 }
@@ -2692,20 +2716,8 @@ fn update_regexp_legacy_statics(
     text: &Rc<crate::regex::ReText>,
     input: &crate::lstr::LStr,
 ) {
-    let ctor = match i.extra_protos.get("%RegExpCtor%") {
-        Some(c) => c.clone(),
-        None => return,
-    };
-    if let Some(prev) = &i.regexp_last {
-        if !Gc::ptr_eq(&prev.ctor, &ctor) {
-            flush_regexp_legacy(i);
-        }
-    }
-    if let Some(previous) = i
-        .regexp_last
-        .as_mut()
-        .filter(|previous| Gc::ptr_eq(&previous.ctor, &ctor))
-    {
+    let same_realm = i.regexp_last.as_ref().is_some_and(|prev| i.is_regexp_ctor(&prev.ctor));
+    if let Some(previous) = i.regexp_last.as_mut().filter(|_| same_realm) {
         previous.input = input.clone();
         previous.text = text.clone();
         previous.caps.clear();
@@ -2714,6 +2726,10 @@ fn update_regexp_legacy_statics(
         previous.lazy_captures = None;
         return;
     }
+    let Some(ctor) = i.extra_protos.get("%RegExpCtor%").cloned() else {
+        return;
+    };
+    flush_regexp_legacy(i);
     i.regexp_last = Some(crate::interpreter::RegexpLastMatch {
         ctor,
         input: input.clone(),
@@ -2732,20 +2748,8 @@ fn update_regexp_legacy_statics_lazy(
     text: &Rc<crate::regex::ReText>,
     input: &crate::lstr::LStr,
 ) {
-    let ctor = match i.extra_protos.get("%RegExpCtor%") {
-        Some(c) => c.clone(),
-        None => return,
-    };
-    if let Some(prev) = &i.regexp_last {
-        if !Gc::ptr_eq(&prev.ctor, &ctor) {
-            flush_regexp_legacy(i);
-        }
-    }
-    if let Some(previous) = i
-        .regexp_last
-        .as_mut()
-        .filter(|previous| Gc::ptr_eq(&previous.ctor, &ctor))
-    {
+    let same_realm = i.regexp_last.as_ref().is_some_and(|prev| i.is_regexp_ctor(&prev.ctor));
+    if let Some(previous) = i.regexp_last.as_mut().filter(|_| same_realm) {
         previous.input = input.clone();
         previous.text = text.clone();
         previous.caps.clear();
@@ -2754,6 +2758,10 @@ fn update_regexp_legacy_statics_lazy(
         previous.lazy_captures = Some((re.clone(), search_start));
         return;
     }
+    let Some(ctor) = i.extra_protos.get("%RegExpCtor%").cloned() else {
+        return;
+    };
+    flush_regexp_legacy(i);
     i.regexp_last = Some(crate::interpreter::RegexpLastMatch {
         ctor,
         input: input.clone(),
@@ -3714,14 +3722,17 @@ fn install_object(it: &mut Interp) {
         } else {
             builtin_tag(i, &this)
         };
-        let tag = match to_string_tag_key(i) {
-            Some(key) => match ab(i.get_member(&this, &key))? {
-                Value::Str(s) => s.to_string(),
-                _ => builtin.to_string(),
-            },
-            None => builtin.to_string(),
-        };
-        Ok(Value::str(format!("[object {tag}]")))
+        if let Some(key) = to_string_tag_key(i) {
+            if let Value::Str(tag) = ab(i.get_member(&this, &key))? {
+                return Ok(Value::str(format!("[object {tag}]")));
+            }
+        }
+        Ok(i.interned(match builtin {
+            "Object" => "[object Object]",
+            "Array" => "[object Array]",
+            "Function" => "[object Function]",
+            other => return Ok(Value::str(format!("[object {other}]"))),
+        }))
     });
     it.def_method(&op, "valueOf", 0, |i, this, _args| {
         to_object_arg(i, this, "Object.prototype.valueOf").map(Value::Obj)
@@ -3829,7 +3840,7 @@ fn install_object(it: &mut Interp) {
         }
         Ok(Value::Obj(result))
     });
-    it.def_method(&ctor, "keys", 1, |i, _this, args| object_keys_array(i, arg(args, 0)));
+    it.def_method(&ctor, "keys", 1, nf_object_keys);
     it.def_method(&ctor, "getOwnPropertyNames", 1, |i, _this, args| {
         let o = to_object_arg(i, arg(args, 0), "Object.getOwnPropertyNames")?;
         ab(i.defer_trigger(&o, None))?;
@@ -3904,25 +3915,7 @@ fn install_object(it: &mut Interp) {
             .collect();
         Ok(i.make_array(syms))
     });
-    it.def_method(&ctor, "getPrototypeOf", 1, |i, _this, args| {
-        match arg(args, 0) {
-            Value::Obj(o) => js_get_prototype_of(i, &Value::Obj(o)),
-            // ToObject coerces a primitive (Object.getPrototypeOf('') → String.prototype).
-            Value::Undefined | Value::Empty | Value::Null => {
-                Err(i.make_error("TypeError", "Cannot convert undefined or null to object"))
-            }
-            Value::Str(_) => Ok(Value::Obj(i.string_proto.clone())),
-            Value::Num(_) => Ok(Value::Obj(i.number_proto.clone())),
-            Value::Bool(_) => Ok(Value::Obj(i.boolean_proto.clone())),
-            Value::Sym(_) => Ok(Value::Obj(i.symbol_proto.clone())),
-            Value::BigInt(_) => Ok(i
-                .extra_protos
-                .get("BigInt")
-                .cloned()
-                .map(Value::Obj)
-                .unwrap_or(Value::Null)),
-        }
-    });
+    it.def_method(&ctor, "getPrototypeOf", 1, nf_object_get_prototype_of);
     it.def_method(&ctor, "setPrototypeOf", 2, |i, _this, args| {
         let proto = arg(args, 1);
         if !matches!(proto, Value::Obj(_) | Value::Null) {
@@ -4078,83 +4071,9 @@ fn install_object(it: &mut Interp) {
         }
         Ok(obj)
     });
-    it.def_method(&ctor, "isExtensible", 1, |i, _this, args| {
-        let obj = arg(args, 0);
-        // Object.isExtensible returns false for a non-object (ES2015+).
-        if !matches!(obj, Value::Obj(_)) {
-            return Ok(Value::Bool(false));
-        }
-        Ok(Value::Bool(js_is_extensible(i, &obj)?))
-    });
-    it.def_method(&ctor, "assign", 2, |i, _this, args| {
-        // ToObject(target) — throws a TypeError for null/undefined.
-        let to = to_object_arg(i, arg(args, 0), "Object.assign")?;
-        let to_val = Value::Obj(to.clone());
-        for (n, src) in args.iter().skip(1).enumerate() {
-            if matches!(src, Value::Undefined | Value::Null) {
-                continue;
-            }
-            // An empty ordinary target and a plain data-only source: one bulk copy.
-            if let (0, Value::Obj(so)) = (n, src) {
-                if i.assign_props_fast(&to, so) {
-                    continue;
-                }
-            }
-            let from = Value::Obj(to_object_arg(i, src.clone(), "Object.assign")?);
-            if let Some((t, h)) = proxy_pair(i, &from) {
-                // Proxy source: enumerate all own keys (string + symbol) via the traps, copying each
-                // enumerable one.
-                for key in proxy_own_keys(i, &t, &h)? {
-                    let pk = ab(i.to_property_key(&key))?;
-                    if proxy_key_enumerable(i, &t, &h, &pk)? {
-                        let v = ab(i.get_member(&from, &pk))?;
-                        assign_set(i, &to_val, &pk, v)?;
-                    }
-                }
-                continue;
-            }
-            if let Some(keys) = window_proxy_own_property_keys(i, &from)? {
-                for key_value in keys {
-                    let key = ab(i.to_property_key(&key_value))?;
-                    let descriptor = window_proxy_get_own_property(i, &from, &key)?
-                        .expect("WindowProxy descriptor operation remains registered");
-                    let enumerable = match &descriptor {
-                        Value::Obj(descriptor) => matches!(
-                            descriptor
-                                .borrow()
-                                .props
-                                .get("enumerable")
-                                .map(|property| property.value()),
-                            Some(Value::Bool(true))
-                        ),
-                        _ => false,
-                    };
-                    if enumerable {
-                        let value = ab(i.get_member(&from, &key))?;
-                        assign_set(i, &to_val, &key, value)?;
-                    }
-                }
-                continue;
-            }
-            let o = from.as_obj().unwrap();
-            let keys: Vec<Rc<str>> = {
-                let b = o.borrow();
-                b.props
-                    .ordered_keys()
-                    .into_iter()
-                    .filter(|k| b.props.get(k).map(|p| p.enumerable()).unwrap_or(false))
-                    .collect()
-            };
-            for k in keys {
-                let v = ab(i.get_member(&from, &k))?;
-                assign_set(i, &to_val, &k, v)?;
-            }
-        }
-        Ok(to_val)
-    });
-    it.def_method(&ctor, "is", 2, |_i, _this, args| {
-        Ok(Value::Bool(same_value(&arg(args, 0), &arg(args, 1))))
-    });
+    it.def_method(&ctor, "isExtensible", 1, nf_object_is_extensible);
+    it.def_method(&ctor, "assign", 2, nf_object_assign);
+    it.def_method(&ctor, "is", 2, nf_object_is);
     it.def_method(&ctor, "values", 1, |i, _this, args| {
         let o = to_object_arg(i, arg(args, 0), "Object.values")?;
         ab(i.defer_trigger(&o, None))?;
@@ -5332,25 +5251,7 @@ fn install_array_rest(it: &mut Interp, ap: &Gc) {
     ap.borrow_mut()
         .props
         .insert("constructor", Property::builtin(Value::Obj(ctor.clone())));
-    it.def_method(&ctor, "isArray", 1, |i, _this, args| {
-        // IsArray unwraps Proxies: a proxy of an array is an array (a revoked proxy throws).
-        let mut v = arg(args, 0);
-        loop {
-            match &v {
-                Value::Obj(o) if o.borrow().exotic.is_array() => {
-                    return Ok(Value::Bool(true));
-                }
-                Value::Obj(_) => match proxy_pair(i, &v) {
-                    Some((_, Value::Null)) => {
-                        return Err(i.make_error("TypeError", "proxy is revoked"));
-                    }
-                    Some((target, _)) => v = target,
-                    None => return Ok(Value::Bool(json_is_array(i, &v)?)),
-                },
-                _ => return Ok(Value::Bool(false)),
-            }
-        }
-    });
+    it.def_method(&ctor, "isArray", 1, nf_array_is_array);
     it.def_method(&ctor, "of", 0, |i, this, args| {
         // If `this` is a constructor, build the result via `new this(len)`; else a plain Array.
         let len = args.len();
@@ -7712,6 +7613,8 @@ fn drive_generator(
     signal: crate::coroutine::Resume,
 ) -> Result<Value, Value> {
     use crate::coroutine::{Resume, Suspend};
+    use crate::interpreter::GenStep;
+    let bare = std::mem::take(&mut i.gen_step) == GenStep::Wanted;
     let key = match this {
         Value::Obj(o) => Gc::as_ptr(o) as usize,
         _ => return Err(i.make_error("TypeError", "Generator method called on a non-generator")),
@@ -7734,6 +7637,14 @@ fn drive_generator(
     let raw = std::mem::take(&mut i.yield_raw_result);
     match suspend {
         Suspend::Yield(v) if raw && matches!(v, Value::Obj(_)) => Ok(v),
+        Suspend::Yield(v) if bare => {
+            i.gen_step = GenStep::Yielded;
+            Ok(v)
+        }
+        Suspend::Done(_) if bare => {
+            i.gen_step = GenStep::Done;
+            Ok(Value::Undefined)
+        }
         Suspend::Yield(v) => Ok(iter_result(i, v, false)),
         Suspend::Done(v) => Ok(iter_result(i, v, true)),
         Suspend::Throw(e) => Err(e),
@@ -8636,6 +8547,9 @@ pub(crate) fn nf_string_replace(
     // An object search value with a @@replace method handles the operation.
     let search = arg(args, 0);
     if matches!(search, Value::Obj(_)) {
+        if let Some(r) = regexp::string_replace_pristine(i, &this, args) {
+            return r;
+        }
         if let Some(key) = well_known_key(i, "replace") {
             let replacer = ab(i.get_member(&search, &key))?;
             if !matches!(replacer, Value::Undefined | Value::Null) {
@@ -9256,19 +9170,7 @@ fn install_string(it: &mut Interp) {
         Ok(Value::from_string(out))
     });
 
-    let ctor = it.make_native("String", 1, |i, _this, args| {
-        let s = match args.first() {
-            None => Value::str(""),
-            // `String(sym)` stringifies a symbol to its descriptive string; `new String(sym)`
-            // instead throws (via ToString below).
-            Some(Value::Sym(s)) if !i.constructing => Value::from_string(format!(
-                "Symbol({})",
-                s.description.as_deref().unwrap_or("")
-            )),
-            Some(v) => Value::Str(ab(i.to_string(v))?),
-        };
-        maybe_box(i, s)
-    });
+    let ctor = it.make_native("String", 1, nf_string);
     ctor.borrow_mut().props.insert(
         "prototype",
         Property::data(Value::Obj(sp.clone()), false, false, false),
@@ -9370,15 +9272,15 @@ pub(crate) fn nf_string_slice(i: &mut Interp, this: Value, args: &[Value]) -> Re
 /// `Object.keys(target)`: the enumerable own string keys as an array.
 pub(crate) fn object_keys_array(i: &mut Interp, target: Value) -> Result<Value, Value> {
     let o = to_object_arg(i, target, "Object.keys")?;
+    if let Some(keys) = i.object_keys_fast(&o) {
+        return Ok(keys);
+    }
     let keys = own_enum_string_keys(i, &o)?;
     Ok(i.make_array(keys))
 }
 
 /// The enumerable own string keys of any object.
 fn own_enum_string_keys(i: &mut Interp, o: &Gc) -> Result<Vec<Value>, Value> {
-    if let Some(keys) = i.object_keys_fast(o) {
-        return Ok(keys);
-    }
     ab(i.defer_trigger(o, None))?;
     if let Some(keys) = window_proxy_enum_string_keys(i, &Value::Obj(o.clone()))? {
         return Ok(keys);
@@ -9671,4 +9573,149 @@ fn this_number(i: &mut Interp, this: &Value) -> Result<f64, Value> {
         },
         _ => Err(i.make_error("TypeError", "Number method called on incompatible receiver")),
     }
+}
+
+/// `Object.isExtensible`.
+pub(super) fn nf_object_is_extensible(i: &mut Interp, _this: Value, args: &[Value]) -> Result<Value, Value> {
+    let obj = arg(args, 0);
+    // Object.isExtensible returns false for a non-object (ES2015+).
+    if !matches!(obj, Value::Obj(_)) {
+        return Ok(Value::Bool(false));
+    }
+    Ok(Value::Bool(js_is_extensible(i, &obj)?))
+}
+
+/// `Object.assign`.
+pub(super) fn nf_object_assign(i: &mut Interp, _this: Value, args: &[Value]) -> Result<Value, Value> {
+    // ToObject(target) — throws a TypeError for null/undefined.
+    let to = to_object_arg(i, arg(args, 0), "Object.assign")?;
+    let to_val = Value::Obj(to.clone());
+    for (n, src) in args.iter().skip(1).enumerate() {
+        if matches!(src, Value::Undefined | Value::Null) {
+            continue;
+        }
+        // An empty ordinary target and a plain data-only source: one bulk copy.
+        if let (0, Value::Obj(so)) = (n, src) {
+            if i.assign_props_fast(&to, so) {
+                continue;
+            }
+        }
+        let from = Value::Obj(to_object_arg(i, src.clone(), "Object.assign")?);
+        if let Some((t, h)) = proxy_pair(i, &from) {
+            // Proxy source: enumerate all own keys (string + symbol) via the traps, copying each
+            // enumerable one.
+            for key in proxy_own_keys(i, &t, &h)? {
+                let pk = ab(i.to_property_key(&key))?;
+                if proxy_key_enumerable(i, &t, &h, &pk)? {
+                    let v = ab(i.get_member(&from, &pk))?;
+                    assign_set(i, &to_val, &pk, v)?;
+                }
+            }
+            continue;
+        }
+        if let Some(keys) = window_proxy_own_property_keys(i, &from)? {
+            for key_value in keys {
+                let key = ab(i.to_property_key(&key_value))?;
+                let descriptor = window_proxy_get_own_property(i, &from, &key)?
+                    .expect("WindowProxy descriptor operation remains registered");
+                let enumerable = match &descriptor {
+                    Value::Obj(descriptor) => matches!(
+                        descriptor
+                            .borrow()
+                            .props
+                            .get("enumerable")
+                            .map(|property| property.value()),
+                        Some(Value::Bool(true))
+                    ),
+                    _ => false,
+                };
+                if enumerable {
+                    let value = ab(i.get_member(&from, &key))?;
+                    assign_set(i, &to_val, &key, value)?;
+                }
+            }
+            continue;
+        }
+        let o = from.as_obj().unwrap();
+        let keys: Vec<Rc<str>> = {
+            let b = o.borrow();
+            b.props
+                .ordered_keys()
+                .into_iter()
+                .filter(|k| b.props.get(k).map(|p| p.enumerable()).unwrap_or(false))
+                .collect()
+        };
+        for k in keys {
+            let v = ab(i.get_member(&from, &k))?;
+            assign_set(i, &to_val, &k, v)?;
+        }
+    }
+    Ok(to_val)
+}
+
+/// `Object.is`.
+pub(super) fn nf_object_is(_i: &mut Interp, _this: Value, args: &[Value]) -> Result<Value, Value> {
+    Ok(Value::Bool(same_value(&arg(args, 0), &arg(args, 1))))
+}
+
+/// `Object.keys`.
+pub(super) fn nf_object_keys(i: &mut Interp, _this: Value, args: &[Value]) -> Result<Value, Value> {
+    object_keys_array(i, arg(args, 0))
+}
+
+/// `Object.getPrototypeOf`.
+pub(super) fn nf_object_get_prototype_of(i: &mut Interp, _this: Value, args: &[Value]) -> Result<Value, Value> {
+    match arg(args, 0) {
+        Value::Obj(o) => js_get_prototype_of(i, &Value::Obj(o)),
+        // ToObject coerces a primitive (Object.getPrototypeOf('') → String.prototype).
+        Value::Undefined | Value::Empty | Value::Null => {
+            Err(i.make_error("TypeError", "Cannot convert undefined or null to object"))
+        }
+        Value::Str(_) => Ok(Value::Obj(i.string_proto.clone())),
+        Value::Num(_) => Ok(Value::Obj(i.number_proto.clone())),
+        Value::Bool(_) => Ok(Value::Obj(i.boolean_proto.clone())),
+        Value::Sym(_) => Ok(Value::Obj(i.symbol_proto.clone())),
+        Value::BigInt(_) => Ok(i
+            .extra_protos
+            .get("BigInt")
+            .cloned()
+            .map(Value::Obj)
+            .unwrap_or(Value::Null)),
+    }
+}
+
+/// `Array.isArray`.
+pub(super) fn nf_array_is_array(i: &mut Interp, _this: Value, args: &[Value]) -> Result<Value, Value> {
+    // IsArray unwraps Proxies: a proxy of an array is an array (a revoked proxy throws).
+    let mut v = arg(args, 0);
+    loop {
+        match &v {
+            Value::Obj(o) if o.borrow().exotic.is_array() => {
+                return Ok(Value::Bool(true));
+            }
+            Value::Obj(_) => match proxy_pair(i, &v) {
+                Some((_, Value::Null)) => {
+                    return Err(i.make_error("TypeError", "proxy is revoked"));
+                }
+                Some((target, _)) => v = target,
+                None => return Ok(Value::Bool(json_is_array(i, &v)?)),
+            },
+            _ => return Ok(Value::Bool(false)),
+        }
+    }
+}
+
+/// `String` as a function and as a constructor.
+pub(super) fn nf_string(i: &mut Interp, _this: Value, args: &[Value]) -> Result<Value, Value> {
+    let s = match args.first() {
+        None => Value::str(""),
+        // `String(sym)` stringifies a symbol to its descriptive string; `new String(sym)`
+        // instead throws (via ToString below).
+        Some(Value::Sym(s)) if !i.constructing => Value::from_string(format!(
+            "Symbol({})",
+            s.description.as_deref().unwrap_or("")
+        )),
+        Some(v) => Value::Str(ab(i.to_string(v))?),
+    };
+    maybe_box(i, s)
 }

@@ -13,6 +13,7 @@ mod constructor_body;
 mod generator_body;
 mod heap_snapshot;
 pub(crate) mod name_cache;
+mod proxy_ops;
 pub(crate) mod ta_meta;
 mod this_binding;
 pub(crate) use bindings::BindingLayout;
@@ -353,6 +354,9 @@ pub struct Scope {
     /// Unique per scope allocation (see `value::register_scope`): lets the per-site name cache
     /// tell a live environment from a later one reusing its address.
     pub serial: u64,
+    /// The outermost scope of the chain, which `parent` keeps alive; null when it is this one.
+    /// It names the realm the scope belongs to (see [`scope_root`]).
+    root: *const RefCell<Scope>,
 }
 
 #[derive(Default)]
@@ -375,11 +379,13 @@ pub(crate) const SCOPE_CATCH_PARAM: u8 = 4;
 
 impl Scope {
     fn new(vars: VarMap, parent: Option<Env>, flags: u8, rare: Option<Box<ScopeRare>>) -> Scope {
+        let root = parent.as_ref().map_or(std::ptr::null(), scope_root);
         let mut s = Scope {
             vars,
             parent,
             rare,
             serial: 0,
+            root,
         };
         s.vars.set_scope_flags(flags);
         s
@@ -502,7 +508,7 @@ pub struct Binding {
 
 const _: () = assert!(std::mem::size_of::<Binding>() == 24);
 #[cfg(target_pointer_width = "64")]
-const _: () = assert!(std::mem::size_of::<Scope>() == 56);
+const _: () = assert!(std::mem::size_of::<Scope>() == 64);
 
 impl Binding {
     pub(crate) fn data(value: Value, mutable: bool, initialized: bool) -> Binding {
@@ -971,6 +977,8 @@ pub struct Interp {
         crate::fasthash::FastMap<(usize, bool), (crate::lstr::LStr, Rc<crate::regex::ReText>)>,
     /// Bytes pinned by `re_texts` (subject strings plus element vectors).
     pub(crate) re_texts_bytes: usize,
+    /// The last short subject viewed (see [`Interp::re_text`]).
+    pub(crate) re_text_last: Option<(crate::lstr::LStr, Rc<crate::regex::ReText>)>,
     /// The last successful `exec` match, kept raw for the legacy `RegExp.$1`-style statics:
     /// the 14 strings materialize into the constructor's hidden props only when an accessor
     /// actually reads them (see `builtins::flush_regexp_legacy`), not on every match.
@@ -1287,6 +1295,8 @@ pub struct Interp {
     /// an intermediate built-in call, not an author call site, so it keeps the outer invocation
     /// caller instead of pushing the realm the native switched into.
     pub(crate) in_native_call: bool,
+    /// A window proxy with an origin policy has existed: calls record the realm they come from.
+    pub(crate) records_callers: bool,
     /// The call site the running code is at (a source position, or a [`frames::SITE_PC`]-tagged
     /// pc; [`frames::NO_SITE`] before its first call): set by each tier right before it calls
     /// out, saved into the callee's [`FnFrame::caller_site`] on entry and restored on exit — so
@@ -1300,6 +1310,8 @@ pub struct Interp {
     /// Set by `yield*` just before parking: the yielded value is the inner iterator's result
     /// object and must pass through the generator driver unwrapped.
     pub(crate) yield_raw_result: bool,
+    /// How the next generator step reports its result (see [`GenStep`]).
+    pub(crate) gen_step: GenStep,
     /// True while statements *directly* in an async generator's body run (nested ordinary
     /// functions clear it; arrows inherit): `return <expr>` awaits its value only there.
     pub(crate) in_async_gen_body: bool,
@@ -1339,6 +1351,8 @@ pub struct Interp {
     pub(crate) deferred_ns: crate::fasthash::FastMap<usize, crate::modules::DeferredModuleKey>,
     /// [`Interp::fast_get_str`]'s own-property memo.
     pub(crate) str_key_ic: StrKeyIc,
+    /// Caches of the proxy operations.
+    proxy_traps: proxy_ops::ProxyTraps,
     /// module key → its (single) deferred namespace object.
     pub(crate) deferred_ns_objs: crate::modules::SettingsModuleMap<Value>,
     /// Mapped `arguments` objects: object ptr → (function scope, per-index parameter name — None
@@ -1590,16 +1604,16 @@ impl RealmState {
     }
 }
 
-/// The outermost scope of `env`'s chain. Every hop is kept alive transitively by `env` and
-/// nothing mutates the parent links, so the walk goes by raw pointer, without a refcount
-/// round-trip per hop.
+/// The outermost scope of `env`'s chain (nothing changes the parent links once a scope exists).
+#[inline]
 fn scope_root(env: &Env) -> *const RefCell<Scope> {
-    let mut cur = Rc::as_ptr(env);
-    // SAFETY: see above.
-    while let Some(p) = unsafe { (*cur).borrow().parent.as_ref().map(Rc::as_ptr) } {
-        cur = p;
+    // SAFETY: `root` is written once, before the scope is shared.
+    let root = unsafe { (*env.as_ptr()).root };
+    if root.is_null() {
+        Rc::as_ptr(env)
+    } else {
+        root
     }
-    cur
 }
 
 impl Interp {
@@ -2148,6 +2162,7 @@ impl Interp {
             str_units: Vec::new(),
             re_texts: Default::default(),
             re_texts_bytes: 0,
+            re_text_last: None,
             regexp_last: None,
             map_data: Default::default(),
             extra_protos: Default::default(),
@@ -2227,11 +2242,13 @@ impl Interp {
             jit_mode: crate::JitMode::Hot,
             native_top: 0,
             in_native_call: false,
+            records_callers: false,
             cur_site: frames::NO_SITE,
             sources: Default::default(),
             module_async_seq: 0,
             in_field_init_code: false,
             yield_raw_result: false,
+            gen_step: GenStep::Object,
             in_async_gen_body: false,
             pending_fn_name: None,
             pending_tail: None,
@@ -2244,6 +2261,7 @@ impl Interp {
             annexb_fn_sync: Default::default(),
             deferred_ns: Default::default(),
             str_key_ic: StrKeyIc::new(),
+            proxy_traps: proxy_ops::ProxyTraps::new(),
             deferred_ns_objs: Default::default(),
             mapped_arguments: Default::default(),
             legacy_fn_cache: Default::default(),
@@ -2613,7 +2631,21 @@ impl Interp {
     /// The internal property-map key a symbol maps to. A leading NUL never appears in a real
     /// JS-authored property name in the suite, so it cleanly separates symbol keys from string keys.
     pub(crate) fn sym_key(data: &SymbolData) -> String {
-        format!("\u{0}{}", data.id)
+        // The digits are written by hand: `format!` costs more than the lookups that follow.
+        let mut digits = [0u8; 21];
+        let (mut at, mut id) = (digits.len(), data.id);
+        loop {
+            at -= 1;
+            digits[at] = b'0' + (id % 10) as u8;
+            id /= 10;
+            if id == 0 {
+                break;
+            }
+        }
+        let mut key = String::with_capacity(1 + digits.len() - at);
+        key.push('\u{0}');
+        key.extend(digits[at..].iter().map(|&d| d as char));
+        key
     }
     pub(crate) fn is_sym_key(key: &str) -> bool {
         // `\0<digits>` (symbol slot) or `\0<lowercase word>` (internal marker) — a user-authored
@@ -3649,8 +3681,8 @@ impl Interp {
         // shares the template's entry block until (if ever) something writes to it.
         // An ordinary function's `.prototype` is created on first observation instead (see
         // [`Interp::materialize`]): until then the closure shares the template's entry block
-        // like a prototype-less one. Only while a single realm exists, so materializing never
-        // has to ask which realm's %Object.prototype% to use for a closure made elsewhere.
+        // like a prototype-less one. Materializing takes the %Object.prototype% of the realm the
+        // closure's scope chain ends in.
         let lazy_kind = has_prototype && !is_generator;
         let crate::value::FnMaps {
             fn_map,
@@ -3718,7 +3750,7 @@ impl Interp {
                 named: std::cell::OnceCell::new(),
             })
         });
-        let lazy = lazy_kind && !self.multi_realm();
+        let lazy = lazy_kind;
         let eager = has_prototype && !lazy;
         let mut named_done = false;
         let legacy = crate::bytecode::reflect::is_legacy(&func);
@@ -4019,7 +4051,7 @@ impl Interp {
     /// exotic receiver, non-index number) — never "absent".
     #[inline]
     /// `o[key]` for a String `key` that is not an array index, when `o` and every object on
-    /// its prototype chain up to the one holding `key` are plain (no exotic behavior, no side
+    /// its prototype chain up to the one holding `key` are plain (ordinary or arrays, no side
     /// table) and the property found is a data property. `None` = take the generic path.
     ///
     /// Own hits are memoized by (shape id, key string identity) in a small direct-mapped
@@ -4035,7 +4067,7 @@ impl Interp {
         }
         {
             let b = o.try_borrow().ok()?;
-            if !b.ic_plain.get() || !matches!(b.exotic, Exotic::None) {
+            if !b.ic_plain.get() || !matches!(b.exotic, Exotic::None | Exotic::Array) {
                 return None;
             }
             let slot = self.str_key_slot(&b.props, lkey);
@@ -4048,7 +4080,7 @@ impl Interp {
         loop {
             let next = {
                 let b = cur.try_borrow().ok()?;
-                if !b.ic_plain.get() || !matches!(b.exotic, Exotic::None) {
+                if !b.ic_plain.get() || !matches!(b.exotic, Exotic::None | Exotic::Array) {
                     return None;
                 }
                 if let Some(slot) = b.props.slot_of(key) {
@@ -4061,6 +4093,27 @@ impl Interp {
                 }
             };
             cur = next;
+        }
+    }
+
+    /// The own data property `key` (not an index) of `o`; `None` when absent or an accessor.
+    pub(crate) fn own_data(&self, o: &Gc, key: &crate::lstr::LStr) -> Option<Value> {
+        let b = o.try_borrow().ok()?;
+        let p = b.props.entry_at(self.str_key_slot(&b.props, key)?)?;
+        (!p.accessor()).then(|| p.value())
+    }
+
+    /// Overwrite the own writable data property `key` (not an index) of `o`; `false`: it is
+    /// absent, read-only or an accessor.
+    pub(crate) fn set_own_data(&self, o: &Gc, key: &crate::lstr::LStr, v: &Value) -> bool {
+        let Ok(mut b) = o.try_borrow_mut() else { return false };
+        let Some(slot) = self.str_key_slot(&b.props, key) else { return false };
+        match b.props.entry_at_mut(slot) {
+            Some(p) if !p.accessor() && p.writable() => {
+                p.set_value(v.clone());
+                true
+            }
+            _ => false,
         }
     }
 
@@ -4280,6 +4333,11 @@ impl Interp {
             }
         }
         let k = self.to_property_key(key)?;
+        if let Value::Obj(o) = base {
+            if let Some(r) = self.proxy_get(o, &k, base) {
+                return r;
+            }
+        }
         self.get_member(base, &k)
     }
 
@@ -4395,19 +4453,22 @@ impl Interp {
             return None;
         };
         let st = cache.get();
-        // Depth 0 or 1 with no flag bits (`IC_GETTER`/`IC_ARR_KEYCHK` are bits 5 and 6;
-        // `IC_EMPTY`, `IC_ABSENT` and `IC_CREATE` are all >= 0x80).
-        if st.depth > 1 {
+        // Depth 0 or 1, perhaps held by an Array or `Array.prototype` (`arr.length`,
+        // `arr.push`): `IC_GETTER` is bit 5, and `IC_EMPTY`, `IC_ABSENT` and `IC_CREATE` are all
+        // >= 0x80. An array state is only made for names that are no index.
+        let arrays = st.depth & crate::bytecode::IC_ARR_KEYCHK != 0;
+        let depth = st.depth & !crate::bytecode::IC_ARR_KEYCHK;
+        if depth > 1 {
             return None;
         }
+        let ordinary = |b: &Object| {
+            (matches!(b.exotic, Exotic::None) || arrays && matches!(b.exotic, Exotic::Array)) && b.ic_plain.get()
+        };
         let b = o.borrow();
-        if !matches!(b.exotic, Exotic::None)
-            || !b.ic_plain.get()
-            || b.props.shape() != st.recv_shape
-        {
+        if b.props.shape() != st.recv_shape || !ordinary(&b) {
             return None;
         }
-        if st.depth == 0 {
+        if depth == 0 {
             let p = b.props.entry_at(st.slot as usize)?;
             return (!p.accessor()).then(|| p.value());
         }
@@ -4416,10 +4477,7 @@ impl Interp {
         // SAFETY: the receiver (alive through `base`) keeps its prototype alive, and no code
         // runs during the read; `ic_shape_probe` walks the chain the same way.
         let hb = unsafe { (*hp).borrow() };
-        if !matches!(hb.exotic, Exotic::None)
-            || !hb.ic_plain.get()
-            || hb.props.shape() != st.holder_shape
-        {
+        if hb.props.shape() != st.holder_shape || !ordinary(&hb) {
             return None;
         }
         let p = hb.props.entry_at(st.slot as usize)?;
@@ -4514,6 +4572,9 @@ impl Interp {
     ) -> Result<Value, Abrupt> {
         match base {
             Value::Obj(o) => {
+                if let Some(r) = self.proxy_get(o, name, base) {
+                    return r;
+                }
                 // A getter resolved by an earlier read at this site: call it directly.
                 if let Some(g) = self.try_ic_getter(o, name, cache) {
                     return self.call(g, base.clone(), &[]);
@@ -4608,7 +4669,7 @@ impl Interp {
     /// The getter function a getter state ([`crate::bytecode::IC_GETTER`]) of the site resolves
     /// `o.<name>` to, validated like a data hit. `None`: no such state, or it no longer holds.
     #[inline(always)]
-    fn try_ic_getter(
+    pub(crate) fn try_ic_getter(
         &self,
         o: &Gc,
         name: &str,
@@ -4960,6 +5021,25 @@ impl Interp {
         self.set_member(base, name, v)
     }
 
+    /// The setter a setter state of the site resolves `o.<name> = v` to (see `try_ic_getter`).
+    #[inline(always)]
+    pub(crate) fn known_ic_setter(
+        &self,
+        o: &Gc,
+        name: &str,
+        cache: &std::cell::Cell<crate::bytecode::IcState>,
+    ) -> Option<Value> {
+        for k in 0..crate::bytecode::PROP_IC_WAYS {
+            let st = self.ic_way(cache, k).get();
+            if st.depth < 0x80 && st.depth & crate::bytecode::IC_GETTER != 0 {
+                if let Some(s) = self.ic_shape_probe(Gc::as_ptr(o), name, st, true, true) {
+                    return Some(s);
+                }
+            }
+        }
+        None
+    }
+
     /// The setter `o.<name> = v` calls, from the site's setter states (`IC_GETTER` on a set site),
     /// or by filling one when the receiver is a plain ordinary object without an own `name`
     /// whose immediate prototype holds `name` as an accessor with a setter: the shape of a class
@@ -4971,14 +5051,8 @@ impl Interp {
         cache: &std::cell::Cell<crate::bytecode::IcState>,
     ) -> Option<Value> {
         use crate::bytecode::{IcState, IC_GETTER};
-        let head = Gc::as_ptr(o);
-        for k in 0..crate::bytecode::PROP_IC_WAYS {
-            let st = self.ic_way(cache, k).get();
-            if st.depth < 0x80 && st.depth & IC_GETTER != 0 {
-                if let Some(s) = self.ic_shape_probe(head, name, st, true, true) {
-                    return Some(s);
-                }
-            }
+        if let Some(s) = self.known_ic_setter(o, name, cache) {
+            return Some(s);
         }
         if name.as_bytes().first().is_some_and(|c| c.is_ascii_digit()) {
             return None;
@@ -5579,31 +5653,7 @@ impl Interp {
                 // Proxy: invoke the `get` trap, or forward to the target.
                 if !self.proxies.is_empty() {
                     if let Some((target, handler)) = self.proxy_at(ptr) {
-                        #[cfg(feature="embed")]
-                        if let Some(result)=crate::embed_convert::indexed_wrapper_get(self,&o,&target,&handler,key,&receiver) {
-                            let result=result?;
-                            self.proxy_get_invariant(&target,key,&result)?;
-                            return Ok(result);
-                        }
-                        let trap = self.proxy_trap(&handler, "get")?;
-                        if matches!(trap, Value::Undefined | Value::Null) {
-                            // Forward to the target's [[Get]], preserving the original Receiver.
-                            return self.get_member_recv(&target, key, receiver);
-                        }
-                        if !trap.is_callable() {
-                            return Err(self.throw("TypeError", "proxy 'get' trap is not callable"));
-                        }
-                        let res = self.call(
-                            trap,
-                            handler,
-                            &[
-                                target.clone(),
-                                self.sym_from_key(key).unwrap_or_else(|| Value::str(key)),
-                                receiver.clone(),
-                            ],
-                        )?;
-                        self.proxy_get_invariant(&target, key, &res)?;
-                        return Ok(res);
+                        return self.proxy_get_through(&o, target, handler, key, &receiver);
                     }
                 }
                 // TypedArray integer-index reads come from the backing buffer, not the property map.
@@ -5730,33 +5780,10 @@ impl Interp {
                 }
             }
             if let Some((target, handler)) = self.proxy_at(ptr) {
-                #[cfg(feature="embed")]
-                if let Some(result)=crate::embed_convert::indexed_wrapper_get(self,&obj,&target,&handler,key,receiver) {
-                    let result=result?;
-                    self.proxy_get_invariant(&target,key,&result)?;
-                    return Ok(result);
-                }
                 if matches!(handler, Value::Null) {
                     return Err(self.throw("TypeError", "cannot perform 'get' on a revoked proxy"));
                 }
-                let trap = self.proxy_trap(&handler, "get")?;
-                if matches!(trap, Value::Undefined | Value::Null) {
-                    return self.get_member_recv(&target, key, receiver.clone());
-                }
-                if !trap.is_callable() {
-                    return Err(self.throw("TypeError", "proxy 'get' trap is not callable"));
-                }
-                let res = self.call(
-                    trap,
-                    handler,
-                    &[
-                        target.clone(),
-                        self.sym_from_key(key).unwrap_or_else(|| Value::str(key)),
-                        receiver.clone(),
-                    ],
-                )?;
-                self.proxy_get_invariant(&target, key, &res)?;
-                return Ok(res);
+                return self.proxy_get_through(&obj, target, handler, key, receiver);
             }
             // Clone only the fields the branches read (value / accessor-get), not the whole
             // Property — data reads are the hot path and were paying for three Rc bumps.
@@ -6113,30 +6140,7 @@ impl Interp {
         // Proxy: invoke the `set` trap, or forward to the target.
         if !self.proxies.is_empty() {
             if let Some((target, handler)) = self.proxy_at(ptr) {
-                let trap = self.proxy_trap(&handler, "set")?;
-                if matches!(trap, Value::Undefined | Value::Null) {
-                    // Forward to the target's [[Set]], preserving the original Receiver.
-                    return self.set_member_recv(&target, key, value, receiver);
-                }
-                if !trap.is_callable() {
-                    return Err(self.throw("TypeError", "proxy 'set' trap is not callable"));
-                }
-                let ok = self.call(
-                    trap,
-                    handler,
-                    &[
-                        target.clone(),
-                        self.sym_from_key(key).unwrap_or_else(|| Value::str(key)),
-                        value.clone(),
-                        receiver.clone(),
-                    ],
-                )?;
-                // A successful `set` can't contradict a non-configurable property on the target.
-                let success = self.to_boolean(&ok);
-                if success {
-                    self.proxy_set_invariant(&target, key, &value)?;
-                }
-                return Ok(success);
+                return self.proxy_set_through(target, handler, key, value, receiver);
             }
         }
         // TypedArray integer-index writes go straight to the backing buffer; a canonical-numeric key
@@ -6176,28 +6180,7 @@ impl Interp {
                 if matches!(handler, Value::Null) {
                     return Err(self.throw("TypeError", "cannot perform 'set' on a revoked proxy"));
                 }
-                let trap = self.proxy_trap(&handler, "set")?;
-                if matches!(trap, Value::Undefined | Value::Null) {
-                    return self.set_member_recv(&target, key, value, receiver);
-                }
-                if !trap.is_callable() {
-                    return Err(self.throw("TypeError", "proxy 'set' trap is not callable"));
-                }
-                let ok = self.call(
-                    trap,
-                    handler,
-                    &[
-                        target.clone(),
-                        self.sym_from_key(key).unwrap_or_else(|| Value::str(key)),
-                        value.clone(),
-                        receiver.clone(),
-                    ],
-                )?;
-                let success = self.to_boolean(&ok);
-                if success {
-                    self.proxy_set_invariant(&target, key, &value)?;
-                }
-                return Ok(success);
+                return self.proxy_set_through(target, handler, key, value, receiver);
             }
             // A TypedArray reached via the prototype chain: its integer-indexed elements are its own
             // properties, so the search must stop here (never consulting the TA prototype's
@@ -7016,6 +6999,19 @@ impl Interp {
         // megabytes retained for nothing.
         const RE_TEXT_CACHE_BYTES: usize = 4 << 20;
         const RE_TEXT_CACHE_MAX_SUBJECT: usize = 256 << 10;
+        // A short ASCII subject costs less to view again than to look up; a loop over one
+        // subject still finds the last view.
+        const SHORT: usize = 64;
+        if s.ascii_hint() && s.len() <= SHORT {
+            if let Some((last, t)) = &self.re_text_last {
+                if last.as_ptr() == s.as_ptr() && last.len() == s.len() && t.is_unicode() == unicode {
+                    return t.clone();
+                }
+            }
+            let t = Rc::new(crate::regex::ReText::new_rc(unicode, s));
+            self.re_text_last = Some((s.clone(), t.clone()));
+            return t;
+        }
         let key = (s.as_ptr() as usize, unicode);
         if let Some((_, t)) = self.re_texts.get(&key) {
             return t.clone();
@@ -7043,6 +7039,19 @@ impl Interp {
             drop(callee);
             return self.call_native_fast(f, this, args);
         }
+        #[cfg(feature = "compiler")]
+        if let Some(mut call) = crate::bytecode::shared::NestedCall::new(self, &callee, args.len()) {
+            let slots = call.args();
+            let mut out = Value::Undefined;
+            // SAFETY: the slots are the arguments', and the call is for this callee.
+            unsafe {
+                for (k, arg) in args.iter().enumerate() {
+                    slots.add(k).write(arg.clone());
+                }
+                call.run(self, callee, this, &mut out)?;
+            }
+            return Ok(out);
+        }
         self.depth += 1;
         if self.depth > self.max_depth || self.stack_guard() {
             self.depth -= 1;
@@ -7058,8 +7067,27 @@ impl Interp {
             Some(c) => crate::bytecode::call_compiled(self, callee, this, args, c),
             None => self.call_inner(callee, this, args),
         };
-        // Trampoline: a proper tail call unwound out of the callee re-dispatches here, in the
-        // same stack frame, so mutual tail recursion runs in constant stack space.
+        r = self.run_parked_tail(r);
+        self.depth -= 1;
+        r
+    }
+
+    /// [`run_parked_tail`](Interp::run_parked_tail) after a `bytecode::shared::NestedCall`,
+    /// whose frame has given back its recursion depth.
+    #[cold]
+    #[inline(never)]
+    pub(crate) fn finish_tail(&mut self, out: &mut Value) -> Result<(), Abrupt> {
+        self.depth += 1;
+        let r = self.run_parked_tail(Ok(std::mem::take(out)));
+        self.depth -= 1;
+        *out = r?;
+        Ok(())
+    }
+
+    /// Trampoline: a proper tail call unwound out of the callee re-dispatches here, in the
+    /// same stack frame, so mutual tail recursion runs in constant stack space.
+    #[inline]
+    pub(crate) fn run_parked_tail(&mut self, mut r: Result<Value, Abrupt>) -> Result<Value, Abrupt> {
         while r.is_ok() {
             match self.pending_tail.take() {
                 Some(bx) => {
@@ -7077,7 +7105,6 @@ impl Interp {
                 None => break,
             }
         }
-        self.depth -= 1;
         r
     }
 
@@ -7105,22 +7132,16 @@ impl Interp {
         }
     }
 
-    /// GetMethod(handler, name) for a proxy internal method. Every proxy forwarding step goes
-    /// through here, so a chain of trap-less proxies hits the stack guard instead of overflowing.
-    #[inline]
-    pub(crate) fn proxy_trap(&mut self, handler: &Value, name: &str) -> Result<Value, Abrupt> {
-        self.check_native_stack()?;
-        self.get_member(handler, name)
-    }
-
     /// The bare `fn` behind `callee` when a call can skip the generic dispatch chain: a plain
-    /// native function (`Callable::Native`) in a single-realm engine. A proxy wrapping a
-    /// callable also carries a `Callable::Native` (its placeholder) but is never `ic_plain`, and
-    /// with one realm there is no realm switch and no foreign `eval` to intercept — exactly the
-    /// cases `call_inner` / `call_dispatch` handle before reaching a native.
+    /// native function (`Callable::Native`) of the active realm. A proxy wrapping a callable
+    /// also carries a `Callable::Native` (its placeholder) but is never `ic_plain`, and a native
+    /// whose prototype is the active realm's %Function.prototype% needs no realm switch and is
+    /// no foreign `eval` — exactly the cases `call_inner` / `call_dispatch` handle before
+    /// reaching a native.
     ///
     /// This fast path does not set `in_native_call`; that is valid only because it is limited to
-    /// single-realm engines, where no invocation caller is recorded.
+    /// engines that record no invocation caller: with one realm, or without the window proxies
+    /// that ask for it.
     #[inline(always)]
     pub(crate) fn leaf_native(&self, callee: &Value) -> Option<crate::value::NativeFn> {
         let Value::Obj(o) = callee else {
@@ -7128,7 +7149,14 @@ impl Interp {
         };
         let b = o.borrow();
         match b.call {
-            Callable::Native(f) if b.ic_plain.get() && !self.multi_realm() => Some(f),
+            Callable::Native(f)
+                if b.ic_plain.get()
+                    && (!self.multi_realm()
+                        || !self.records_callers
+                            && b.proto.as_ref().is_some_and(|p| Gc::ptr_eq(p, &self.function_proto))) =>
+            {
+                Some(f)
+            }
             _ => None,
         }
     }
@@ -9269,64 +9297,6 @@ impl Interp {
 
     // ----- program / statement execution ------------------------------------------------------
 
-    /// Proxy `[[Get]]` invariant: a non-configurable non-writable data property on the target must be
-    /// reported with its actual value; a non-configurable accessor with no getter must report
-    /// undefined. (`Abrupt` carries the thrown TypeError.)
-    fn proxy_get_invariant(
-        &mut self,
-        target: &Value,
-        key: &str,
-        result: &Value,
-    ) -> Result<(), Abrupt> {
-        let prop =
-            crate::builtins::proxy_target_property(self, target, key).map_err(Abrupt::Throw)?;
-        if let Some(p) = prop {
-            if !p.configurable() {
-                let bad = if p.accessor() {
-                    matches!(p.getter(), None | Some(Value::Undefined))
-                        && !matches!(result, Value::Undefined)
-                } else {
-                    !p.writable() && !crate::builtins::same_value_pub(result, &p.value())
-                };
-                if bad {
-                    return Err(self.throw(
-                        "TypeError",
-                        "proxy 'get' trap violated an invariant for a non-configurable property",
-                    ));
-                }
-            }
-        }
-        Ok(())
-    }
-
-    /// Proxy `[[Set]]` invariant: a `true` result can't contradict a non-configurable non-writable
-    /// data property (value must match) or a non-configurable accessor with no setter.
-    pub(crate) fn proxy_set_invariant(
-        &mut self,
-        target: &Value,
-        key: &str,
-        value: &Value,
-    ) -> Result<(), Abrupt> {
-        let prop =
-            crate::builtins::proxy_target_property(self, target, key).map_err(Abrupt::Throw)?;
-        if let Some(p) = prop {
-            if !p.configurable() {
-                let bad = if p.accessor() {
-                    matches!(p.setter(), None | Some(Value::Undefined))
-                } else {
-                    !p.writable() && !crate::builtins::same_value_pub(value, &p.value())
-                };
-                if bad {
-                    return Err(self.throw(
-                        "TypeError",
-                        "proxy 'set' trap violated an invariant for a non-configurable property",
-                    ));
-                }
-            }
-        }
-        Ok(())
-    }
-
     pub(crate) fn run_program(&mut self, body: &[Stmt]) -> Result<Value, Value> {
         if !cfg!(feature = "compiler") {
             return Err(self.make_error("Error", "AST execution is unavailable in the Aot profile"));
@@ -9572,12 +9542,6 @@ impl Interp {
                             .insert(name.clone(), undef_var_binding());
                     }
                 }
-                HoistOp::VarForce(name) => {
-                    scope
-                        .borrow_mut()
-                        .vars
-                        .insert(name.clone(), undef_var_binding());
-                }
                 HoistOp::Fn(name, func) => {
                     let f = self.make_function(func.clone(), scope.clone());
                     if name == "*default*" {
@@ -9636,7 +9600,6 @@ pub(crate) fn hoisted_names(ops: &[HoistOp]) -> Vec<String> {
     ops.iter()
         .filter_map(|op| {
             let (HoistOp::Var(name)
-            | HoistOp::VarForce(name)
             | HoistOp::Fn(name, _)
             | HoistOp::AnnexB(name, _)) = op;
             seen.insert(name.as_str()).then(|| name.clone())
@@ -9689,8 +9652,7 @@ pub(crate) fn collect_hoist_ops(
 }
 
 /// Hoist `var` declarations from one statement (function declarations and Annex B promotions are
-/// collected by the later phases). `for`/`for-in/of` heads bind unconditionally (VarForce),
-/// matching the runtime behavior this replaced.
+/// collected by the later phases).
 fn collect_hoist_stmt(stmt: &Stmt, out: &mut Vec<HoistOp>) {
     match stmt {
         Stmt::ExportDecl(inner) | Stmt::ExportDefault(inner) => collect_hoist_stmt(inner, out),
@@ -9729,7 +9691,7 @@ fn collect_hoist_stmt(stmt: &Stmt, out: &mut Vec<HoistOp>) {
                     for (pat, _) in decls {
                         let mut names = Vec::new();
                         pattern_idents(pat, &mut names);
-                        out.extend(names.into_iter().map(HoistOp::VarForce));
+                        out.extend(names.into_iter().map(HoistOp::Var));
                     }
                 }
             }
@@ -9743,7 +9705,7 @@ fn collect_hoist_stmt(stmt: &Stmt, out: &mut Vec<HoistOp>) {
         } => {
             let mut names = Vec::new();
             pattern_idents(left, &mut names);
-            out.extend(names.into_iter().map(HoistOp::VarForce));
+            out.extend(names.into_iter().map(HoistOp::Var));
             collect_hoist_stmt(body, out);
         }
         Stmt::ForInOf { body, .. } => collect_hoist_stmt(body, out),
@@ -9997,6 +9959,21 @@ impl Drop for StrKeyIc {
             )))
         };
     }
+}
+
+/// The hand-over between [`Interp::iterator_step`] and the generator `next` it calls, which
+/// spares the `{ value, done }` object only that caller would read.
+#[derive(Clone, Copy, Default, PartialEq)]
+pub(crate) enum GenStep {
+    /// The result is an iterator result object.
+    #[default]
+    Object,
+    /// The caller also takes a bare value; reset when the generator resumes.
+    Wanted,
+    /// The result is a bare yielded value.
+    Yielded,
+    /// The generator completed.
+    Done,
 }
 
 type Materialize = Rc<dyn Fn(&mut Interp) -> Result<(), Value>>;

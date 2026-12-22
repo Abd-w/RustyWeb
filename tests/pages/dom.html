@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>The page and its scripts</title>
+<style>#box { color: rgb(1, 2, 3); width: 100px; height: 20px }</style>
+<div id="box" class="a b" data-some-name="1"><span name="inner">one</span><span>two</span></div>
+<form id="form"><input name="field" value="text"><select name="choice"><option>x<option selected>y</select></form>
+<script>
+"use strict";
+const checks = [];
+function check(name, run) { checks.push([name, run]); }
+function same(got, wanted) {
+    const [a, b] = [got, wanted].map(value => JSON.stringify(value));
+    if (a !== b) throw new Error(`got ${a}, not ${b}`);
+}
+function throws(name, run) {
+    try { run(); } catch (e) { same(e.name, name); return e; }
+    throw new Error(`no ${name}`);
+}
+const box = document.getElementById("box");
+const event = (target, type) => new Promise(done => target.addEventListener(type, done, { once: true }));
+
+check("window", () => {
+    same([window === self, window === top, window.window === globalThis, typeof Window], [true, true, true, "function"]);
+    same([Object.prototype.toString.call(window), document.nodeName, location.protocol], ["[object Window]", "#document", location.protocol]);
+    same([window instanceof Window, Object.getPrototypeOf(window) === Window.prototype, box.id === window.box.id], [true, true, true]);
+    same("nothingHere" in window, false);
+});
+check("classes", () => {
+    same([box instanceof HTMLDivElement, box instanceof Node, box.constructor.name, HTMLDivElement.length], [true, true, "HTMLDivElement", 0]);
+    same(Object.getPrototypeOf(HTMLElement) === Element, true);
+    throws("TypeError", () => new Node());
+    throws("TypeError", () => HTMLDivElement());
+    throws("TypeError", () => Object.getOwnPropertyDescriptor(Node.prototype, "nodeType").get.call({}));
+    same([Node.ELEMENT_NODE, box.nodeType], [1, 1]);
+});
+check("lists", () => {
+    same([box.children.length, box.children[1].textContent, [...box.children].map(c => c.localName)], [2, "two", ["span", "span"]]);
+    same([box.children.inner.textContent, "inner" in box.children, Object.keys(box.children)], ["one", true, ["0", "1"]]);
+    same([...document.querySelectorAll("span")].length, 2);
+    same(Array.prototype.map.call(box.childNodes, n => n.nodeType), [1, 1]);
+    let names = [];
+    box.childNodes.forEach(n => names.push(n.nodeName));
+    same(names, ["SPAN", "SPAN"]);
+    same([box.classList.contains("b"), [...box.classList], String(box.classList)], [true, ["a", "b"], "a b"]);
+});
+check("dataset", () => {
+    same([box.dataset.someName, Object.keys(box.dataset), "other" in box.dataset], ["1", ["someName"], false]);
+    box.dataset.other = 5;
+    same([box.getAttribute("data-other"), JSON.stringify(box.dataset)], ["5", '{"someName":"1","other":"5"}']);
+    delete box.dataset.other;
+    same(box.hasAttribute("data-other"), false);
+});
+check("changes", () => {
+    const p = document.createElement("p");
+    p.innerHTML = "<b>bold</b> &amp; more";
+    box.append(p, "end");
+    same([p.textContent, box.lastChild.data, p.firstChild.outerHTML], ["bold & more", "end", "<b>bold</b>"]);
+    box.lastChild.remove();
+    p.remove();
+    same(box.childNodes.length, 2);
+    throws("HierarchyRequestError", () => box.appendChild(document.documentElement));
+    throws("SyntaxError", () => document.querySelector("[["));
+    p.mine = { kept: true };
+    box.append(p);
+    same(box.lastChild.mine.kept, true);
+    p.remove();
+});
+check("styles", () => {
+    same([getComputedStyle(box).color, box.offsetWidth, box.getBoundingClientRect().height], ["rgb(1, 2, 3)", 100, 20]);
+    box.style.width = "50px";
+    box.style.setProperty("--mine", "7");
+    same([box.offsetWidth, box.style.length, getComputedStyle(box).getPropertyValue("--mine")], [50, 2, "7"]);
+    same(document.styleSheets[0].cssRules[0].selectorText, "#box");
+});
+check("events", () => {
+    let log = [];
+    const once = e => log.push([e.type, e.target === box.firstChild, e.currentTarget === box, e.detail]);
+    box.addEventListener("mine", once);
+    box.onclick = function (e) { log.push([this === box, e instanceof MouseEvent, e.bubbles]); };
+    box.firstChild.dispatchEvent(new CustomEvent("mine", { bubbles: true, detail: { a: 1 } }));
+    box.firstChild.click();
+    box.removeEventListener("mine", once);
+    box.firstChild.dispatchEvent(new Event("mine", { bubbles: true }));
+    same(log, [["mine", true, true, { a: 1 }], [true, true, true]]);
+    box.setAttribute("onclick", "window.clicked = [this.id, event.type]");
+    box.click();
+    same(window.clicked, ["box", "click"]);
+});
+check("timers and promises", async () => {
+    const log = [];
+    setTimeout(a => log.push(a), 0, "timer");
+    queueMicrotask(() => log.push("microtask"));
+    Promise.resolve().then(() => log.push("then"));
+    log.push("now");
+    await new Promise(done => setTimeout(done, 20));
+    same(log, ["now", "microtask", "then", "timer"]);
+    const time = await new Promise(requestAnimationFrame);
+    same(typeof time, "number");
+});
+check("mutation observer", async () => {
+    const records = await new Promise(done => {
+        new MutationObserver(done).observe(box, { attributes: true, childList: true });
+        box.title = "x";
+        box.append("y");
+    });
+    same(records.map(r => [r.type, r.attributeName, r.addedNodes.length]), [["attributes", "title", 0], ["childList", null, 1]]);
+    box.lastChild.remove();
+});
+check("forms", () => {
+    const form = document.forms.form;
+    same([form.elements.field.value, form.field.name, form.choice.value, form.length], ["text", "field", "y", 2]);
+    same([...new FormData(form)], [["field", "text"], ["choice", "y"]]);
+});
+check("URLs and text", () => {
+    const url = new URL("../a b?x=1&y=2#z", "http://example.com/c/d/");
+    same([url.href, [...url.searchParams], String(new URLSearchParams({ q: "é" }))], ["http://example.com/c/a%20b?x=1&y=2#z", [["x", "1"], ["y", "2"]], "q=%C3%A9"]);
+    same([...new TextEncoder().encode("é€")], [195, 169, 226, 130, 172]);
+    same(new TextDecoder().decode(new Uint8Array([226, 130, 172])), "€");
+    same([btoa("hello"), atob("aGVsbG8=")], ["aGVsbG8=", "hello"]);
+    throws("TypeError", () => new URL("nothing"));
+});
+check("frame", async () => {
+    const frame = document.createElement("iframe");
+    frame.srcdoc = "<script>var inner = { list: [1, 2] }; function whoami() { return this === window }<\/script><p>in</p>";
+    document.body.append(frame);
+    await event(frame, "load");
+    const other = frame.contentWindow;
+    same([other.parent === window, other.document.querySelector("p").textContent, other.inner.list.length], [true, "in", 2]);
+    same([other.whoami(), other.Array === Array, other.inner.list instanceof other.Array, Array.isArray(other.inner.list)], [true, false, true, true]);
+    same([frames.length, frames[0] === other, window[0] === other], [1, true, true]);
+    other.added = 5;
+    same(other.eval("added + 1"), 6);
+    frame.remove();
+    same(frames.length, 0);
+});
+check("messages", async () => {
+    const { port1, port2 } = new MessageChannel();
+    const got = new Promise(done => port2.onmessage = e => done(e.data));
+    port1.postMessage({ map: new Map([[1, new Date(5)]]), bytes: new Uint8Array([1, 2]) });
+    const data = await got;
+    same([data.map.get(1).getTime(), [...data.bytes]], [5, [1, 2]]);
+    window.postMessage("to myself", "*");
+    same((await event(window, "message")).data, "to myself");
+    same(structuredClone({ a: [1, { b: 2 }] }), { a: [1, { b: 2 }] });
+});
+check("worker", async () => {
+    const code = "onmessage = e => postMessage([e.data * 2, typeof window, self instanceof WorkerGlobalScope])";
+    const worker = new Worker(URL.createObjectURL(new Blob([code])));
+    worker.postMessage(21);
+    same((await event(worker, "message")).data, [42, "undefined", true]);
+    worker.terminate();
+});
+check("fetch", async () => {
+    const blob = new Blob(['{"a": [1, 2]}'], { type: "application/json" });
+    const response = await fetch(URL.createObjectURL(blob));
+    same([response.status, response.headers.get("content-type"), await response.json()], [200, "application/json", { a: [1, 2] }]);
+    same(await new Response("text").text(), "text");
+    const reader = new Response("streamed").body.getReader();
+    const { value, done } = await reader.read();
+    same([value.length, done], [8, false]);
+});
+check("custom element", () => {
+    const log = [];
+    class MyElement extends HTMLElement {
+        static observedAttributes = ["a"];
+        constructor() { super(); log.push("made"); }
+        connectedCallback() { log.push("connected"); this.attachShadow({ mode: "open" }).innerHTML = "<i>shadow</i>"; }
+        attributeChangedCallback(name, old, now) { log.push([name, old, now]); }
+    }
+    customElements.define("my-element", MyElement);
+    const element = document.createElement("my-element");
+    element.setAttribute("a", "1");
+    document.body.append(element);
+    same(log, ["made", ["a", null, "1"], "connected"]);
+    same([element.shadowRoot.firstChild.textContent, element instanceof MyElement], ["shadow", true]);
+    element.remove();
+});
+check("module", async () => {
+    const script = document.createElement("script");
+    script.type = "module";
+    const lib = URL.createObjectURL(new Blob(["export let n = 1; export const add = () => ++n"], { type: "text/javascript" }));
+    script.textContent = `import { n, add } from "${lib}"; add(); const again = await import("${lib}"); window.dispatchEvent(new CustomEvent("module", { detail: [n, again.n, typeof import.meta.url] }))`;
+    const got = event(window, "module");
+    document.body.append(script);
+    same((await got).detail, [2, 2, "string"]);
+});
+check("errors", async () => {
+    const got = event(window, "error");
+    setTimeout(() => { nothingHere(); }, 0);
+    const e = await got;
+    e.preventDefault();
+    same([e.error instanceof ReferenceError, e.message.includes("nothingHere")], [true, true]);
+    const rejected = event(window, "unhandledrejection");
+    const reason = new Error("mine");
+    Promise.reject(reason);
+    const r = await rejected;
+    r.preventDefault();
+    same(r.reason === reason, true);
+});
+check("storage", () => {
+    if (origin === "null") return;
+    localStorage.clear();
+    localStorage.a = 1;
+    localStorage.setItem("b", "2");
+    same([localStorage.length, localStorage.getItem("a"), Object.keys(localStorage).sort(), "a" in localStorage, localStorage.none], [2, "1", ["a", "b"], true, undefined]);
+    delete localStorage.a;
+    same(localStorage.length, 1);
+});
+check("canvas", () => {
+    const canvas = document.createElement("canvas");
+    const context = canvas.getContext("2d");
+    context.fillStyle = "red";
+    context.fillRect(0, 0, 5, 5);
+    const { data } = context.getImageData(0, 0, 1, 1);
+    same([data instanceof Uint8ClampedArray, [...data]], [true, [255, 0, 0, 255]]);
+});
+check("crypto", async () => {
+    same(crypto.getRandomValues(new Uint8Array(8)).length, 8);
+    if (!crypto.subtle) return;
+    const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(""));
+    same(new Uint8Array(hash)[0], 0xe3);
+});
+check("memory", async () => {
+    for (let i = 0; i < 200000; i++) {
+        const node = document.createElement("div");
+        node.back = { node };
+    }
+    await new Promise(done => setTimeout(done, 10));
+    same(box.children.length, 2);
+});
+onload = async () => {
+    const only = new URLSearchParams(location.search).get("only");
+    for (const [name, run] of checks) {
+        if (only && only !== name) continue;
+        const start = performance.now();
+        try {
+            await Promise.race([run(), new Promise((_, fail) => setTimeout(() => fail(new Error("not done after 5 seconds")), 5000))]);
+            console.log(`ok ${name} (${Math.round(performance.now() - start)} ms)`);
+        } catch (e) {
+            console.log(`FAIL ${name}: ${e.name}: ${e.message}`);
+        }
+    }
+    console.log("DONE");
+};
+</script>

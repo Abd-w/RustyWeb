@@ -1,5 +1,7 @@
 [workspace]
 members = ["media"]
+# Workspaces of their own.
+exclude = ["engine", "js-layer"]
 
 [package]
 name = "rustyweb"

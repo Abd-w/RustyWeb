@@ -19,7 +19,7 @@ mod translate;
 use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering::Relaxed};
 
-use lumen_vm::bytecode::{call_closure, call_closure_with, Closure, FrameEntry};
+use lumen_vm::bytecode::{call_closure, call_resolved, resolved_args, Closure, FrameEntry};
 
 pub use lang::JsLang;
 use lang::JsThread;
@@ -41,24 +41,28 @@ pub(crate) struct Frame {
     /// the frame's callee slot keeps alive for the call.
     env: std::mem::ManuallyDrop<Env>,
     /// `F_*`.
-    bits: u8,
+    bits: u16,
     saved_nt: Option<Value>,
 }
 
 /// [`Frame::bits`]: the environment is owned, the frame was entered by a direct call, it is a
 /// `[[Construct]]`, and the engine flags the entry saved (`constructing`, `strict`, `tco_ok`,
 /// `in_field_init_code`, `in_async_gen_body`).
-const F_OWNED: u8 = 1 << 0;
-const F_DIRECT: u8 = 1 << 1;
-const F_CONSTRUCT: u8 = 1 << 2;
-const F_CTOR: u8 = 1 << 3;
-const F_STRICT: u8 = 1 << 4;
-const F_TCO: u8 = 1 << 5;
-const F_FIELD_INIT: u8 = 1 << 6;
-const F_AGB: u8 = 1 << 7;
+const F_OWNED: u16 = 1 << 0;
+const F_DIRECT: u16 = 1 << 1;
+const F_CONSTRUCT: u16 = 1 << 2;
+const F_CTOR: u16 = 1 << 3;
+const F_STRICT: u16 = 1 << 4;
+const F_TCO: u16 = 1 << 5;
+const F_FIELD_INIT: u16 = 1 << 6;
+const F_AGB: u16 = 1 << 7;
+/// A direct frame native code entered ([`NestedCall`]): its caller runs a parked tail call.
+const F_NESTED: u16 = 1 << 8;
+/// `Frame::saved_nt` holds the caller's `new.target`; rare, so that calls test only this bit.
+const F_NT: u16 = 1 << 9;
 
 #[inline(always)]
-fn bit(on: bool, b: u8) -> u8 {
+fn bit(on: bool, b: u16) -> u16 {
     if on {
         b
     } else {
@@ -164,8 +168,9 @@ impl CallEpoch {
 /// The interpreter's shared-loop state.
 #[derive(Default)]
 pub(crate) struct State {
-    /// Idle threads (one per nested run).
-    threads: Vec<JsThread>,
+    /// Idle threads (one per nested run), boxed: a run takes one and puts it back.
+    #[allow(clippy::vec_box)]
+    threads: Vec<Box<JsThread>>,
     frames: Vec<Frame>,
     /// The innermost frame's environment (an `Env`'s bits, 0 with no frame), which native code
     /// reads names under (see `lang::name_read`).
@@ -208,6 +213,34 @@ impl State {
         self.frames.push(f);
     }
 
+    /// [`push_frame`](Self::push_frame) of a direct frame, written field by field: read back
+    /// whole, a frame put together on the stack would wait for its parts to be stored.
+    #[inline(always)]
+    fn push_direct(&mut self, chunk: *const Chunk, env: std::mem::ManuallyDrop<Env>, bits: u16, saved_nt: Option<Value>) {
+        self.cur_env = env_bits(&env);
+        let n = self.frames.len();
+        if n == self.frames.capacity() {
+            self.frames.reserve(1);
+        }
+        // SAFETY: there is room for one more frame, whose every field is written.
+        unsafe {
+            let f = self.frames.as_mut_ptr().add(n);
+            (&raw mut (*f).chunk).write(chunk);
+            (&raw mut (*f).env).write(env);
+            match saved_nt {
+                None => {
+                    (&raw mut (*f).bits).write(bits);
+                    (&raw mut (*f).saved_nt).write(None);
+                }
+                nt => {
+                    (&raw mut (*f).bits).write(bits | F_NT);
+                    (&raw mut (*f).saved_nt).write(nt);
+                }
+            }
+            self.frames.set_len(n + 1);
+        }
+    }
+
     #[inline]
     fn pop_frame(&mut self) -> Option<Frame> {
         let f = self.frames.pop();
@@ -216,22 +249,22 @@ impl State {
     }
 
     /// [`pop_frame`](Self::pop_frame) of the innermost frame, handing out what the exit needs
-    /// (bits, chunk, saved `new.target`) so a frame that owns nothing is discarded without
-    /// running its drop glue.
+    /// (bits, chunk) so a frame that owns nothing is discarded without running its drop glue.
+    /// The saved `new.target` was restored before (see [`leave_state`]).
     #[inline(always)]
-    fn pop_direct(&mut self) -> Option<(u8, *const Chunk, Option<Value>)> {
+    fn pop_direct(&mut self) -> Option<(u16, *const Chunk)> {
         let n = self.frames.len();
         let top = self.frames.last_mut()?;
-        let (bits, chunk, nt) = (top.bits, top.chunk, top.saved_nt.take());
-        if bits & F_OWNED == 0 {
-            // SAFETY: the frame's environment is borrowed (never dropped) and `saved_nt` was
-            // taken, so nothing is left to drop.
+        let (bits, chunk) = (top.bits, top.chunk);
+        if bits & (F_OWNED | F_NT) == 0 {
+            // SAFETY: the frame's environment is borrowed (never dropped) and it saved no
+            // `new.target`, so nothing is left to drop.
             unsafe { self.frames.set_len(n - 1) };
         } else {
             self.frames.pop();
         }
         self.cur_env = self.frames.last().map_or(0, |f| env_bits(&f.env));
-        Some((bits, chunk, nt))
+        Some((bits, chunk))
     }
 }
 
@@ -316,49 +349,75 @@ pub(crate) fn run_frame(
     out
 }
 
-/// [`run_frame`] with the parameters written by `seed` straight into the thread's argument
-/// window (no intermediate slot vector); `this_val` is moved in.
-#[inline(never)]
-pub(crate) fn run_frame_seeded(
-    i: &mut Interp,
-    chunk: &Chunk,
-    c: &Closure<JsLang>,
-    env: &Env,
-    this_val: Value,
-    seed: impl FnOnce(&mut super::seed::Seed),
-) -> Result<Value, Abrupt> {
-    let mut th = i.vm_shared.threads.pop().unwrap_or_default();
-    i.vm_shared.push_frame(Frame::root(chunk, env.clone()));
-    let lang = JsLang::of(i);
-    let n_slots = chunk.n_slots;
-    // SAFETY: the chunk owns `c` and outlives this call.
-    let r = unsafe {
-        call_closure_with(lang, &mut th, c, n_slots + 1, |win| {
-            // SAFETY: the window holds `n_slots + 1` default (`undefined`) values, which need no
-            // drop, and the seed writes at most `min(n_params, n_slots)` of them.
-            super::seed::seed_raw(win.as_mut_ptr(), chunk, seed);
-            for &s in &chunk.var_force_resets {
-                win[s as usize] = Value::Undefined;
-            }
-            win[n_slots] = this_val;
-        })
-    };
-    let out = match r {
-        Ok(rets) => {
-            let v = th.rets(rets).first().cloned().unwrap_or_default();
-            th.pop_rets(rets);
-            Ok(v)
+/// A call from native code of a compiled function of the active realm that a call on the loop
+/// would enter directly: its frame is the same ([`enter_direct`]), at the base of an idle thread.
+pub(crate) struct NestedCall {
+    c: *const Closure<JsLang>,
+    th: Box<JsThread>,
+    nargs: usize,
+}
+
+impl NestedCall {
+    /// Set up a call of `callee` with `nargs` arguments, to be written to [`args`](Self::args);
+    /// `None` when it takes the ordinary path.
+    #[inline(always)]
+    pub(crate) fn new(i: &mut Interp, callee: &Value, nargs: usize) -> Option<NestedCall> {
+        let c = match callee {
+            Value::Obj(o) if !i.multi_realm() || !i.foreign_function(o) => direct_closure(o)?,
+            _ => return None,
+        };
+        let th = i.vm_shared.threads.pop().unwrap_or_default();
+        Some(NestedCall { c, th, nargs })
+    }
+
+    /// The `nargs` argument slots, holding `undefined`.
+    #[inline(always)]
+    pub(crate) fn args(&mut self) -> *mut Value {
+        // SAFETY: the thread is idle, and `run` makes the call.
+        unsafe { resolved_args(&mut self.th, self.nargs) }
+    }
+
+    /// Make the call: what `Interp::call` does, the result going to `out`.
+    ///
+    /// # Safety
+    /// `callee` is the value the call was set up with, and nothing ran since.
+    #[inline(always)]
+    pub(crate) unsafe fn run(mut self, i: &mut Interp, callee: Value, this: Value, out: &mut Value) -> Result<(), Abrupt> {
+        if i.depth >= i.max_depth || i.stack_guard() {
+            return Err(self.overflow(i));
         }
-        Err(Value::Empty) => Err(i
-            .vm_shared
-            .abrupt
-            .take()
-            .unwrap_or_else(|| Abrupt::Throw(Value::Undefined))),
-        Err(e) => Err(Abrupt::Throw(e)),
-    };
-    i.vm_shared.pop_frame();
-    i.vm_shared.threads.push(th);
-    out
+        let r = call_resolved(JsLang::of(i), &mut self.th, self.c, this, callee, self.nargs, out);
+        i.vm_shared.threads.push(self.th);
+        if let Err(e) = r {
+            return Err(nested_error(i, e));
+        }
+        if i.pending_tail.is_some() {
+            i.finish_tail(out)?;
+        }
+        Ok(())
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn overflow(mut self, i: &mut Interp) -> Abrupt {
+        let args = self.args();
+        for k in 0..self.nargs {
+            // SAFETY: the argument slots are initialized.
+            unsafe { *args.add(k) = Value::Undefined };
+        }
+        i.vm_shared.threads.push(self.th);
+        i.throw("RangeError", "Maximum call stack size exceeded")
+    }
+}
+
+/// The completion behind the error `e` of a run (see [`JsLang::abrupt`]).
+#[cold]
+#[inline(never)]
+fn nested_error(i: &mut Interp, e: Value) -> Abrupt {
+    match e {
+        Value::Empty => i.vm_shared.abrupt.take().unwrap_or(Abrupt::Throw(Value::Undefined)),
+        e => Abrupt::Throw(e),
+    }
 }
 
 /// An iterator of a known length.
@@ -435,14 +494,16 @@ pub(crate) fn enter_direct(i: &mut Interp, th: &mut JsThread, at: FrameEntry) ->
     // SAFETY: the callee slot holds the function for the whole call; nothing below writes it.
     let fo = unsafe { &*fo };
     let fn_ptr = crate::value::Gc::as_ptr(fo) as usize;
-    let (data, caller_site) = {
+    let (data, caller_site, nested) = {
         let mut fr = th.frames();
         let me = fr.next().expect("the entered frame");
-        let site = fr
-            .next()
-            .and_then(|c| c.proto.data.call_site(c.pc))
-            .map_or(NO_SITE, |p| SITE_PC | p as u32);
-        (&me.proto.data as *const translate::Data, site)
+        let (site, nested) = match fr.next() {
+            // Other ops that call (a getter, a spread call) leave their site in `cur_site`.
+            Some(c) => (c.proto.data.call_site(c.pc).map_or(i.cur_site, |p| SITE_PC | p as u32), 0),
+            // Entered by native code ([`NestedCall`]), which was called from this site.
+            None => (i.cur_site, F_NESTED),
+        };
+        (&me.proto.data as *const translate::Data, site, nested)
     };
     // SAFETY: the chunk owns the callee's prototype, alive while its frame is.
     let data = unsafe { &*data };
@@ -469,7 +530,7 @@ pub(crate) fn enter_direct(i: &mut Interp, th: &mut JsThread, at: FrameEntry) ->
         && !traced
         && (i.class_info.is_empty() || !i.class_info.contains_key(&fn_ptr))
     {
-        return enter_plain(i, th, at, data.chunk(), env0, fn_ptr, caller_site, strict, arrow);
+        return enter_plain(i, th, at, data.chunk(), env0, fn_ptr, caller_site, nested, strict, arrow);
     }
     let env0: Env = (*env0).clone();
     let construct = std::mem::take(&mut i.vm_shared.construct_next);
@@ -517,8 +578,11 @@ pub(crate) fn enter_direct(i: &mut Interp, th: &mut JsThread, at: FrameEntry) ->
     if i.call_trace.is_some() {
         i.trace_enter();
     }
-    let this_val = if chunk.uses_this() {
-        i.bind_compiled_this_flags(strict, chunk, this_in, construct)
+    // An instance is kept even when the body never reads it: `leave_direct` returns it.
+    let this_val = if construct {
+        this_in
+    } else if chunk.uses_this() {
+        i.bind_compiled_this_flags(strict, chunk, this_in, false)
     } else {
         drop(this_in);
         Value::Undefined
@@ -553,23 +617,17 @@ pub(crate) fn enter_direct(i: &mut Interp, th: &mut JsThread, at: FrameEntry) ->
     if rest {
         chunk.seed_rest(i, slots, &argv);
     }
-    for &s in &chunk.var_force_resets {
-        slots[s as usize] = Value::Undefined;
-    }
     args[ns] = this_val;
-    i.vm_shared.push_frame(Frame {
-        chunk: chunk as *const Chunk,
-        env: std::mem::ManuallyDrop::new(env),
-        bits: F_OWNED
-            | F_DIRECT
-            | bit(construct, F_CONSTRUCT)
-            | bit(saved_ctor, F_CTOR)
-            | bit(saved_strict, F_STRICT)
-            | bit(saved_tco, F_TCO)
-            | bit(saved_field_init, F_FIELD_INIT)
-            | bit(saved_agb, F_AGB),
-        saved_nt,
-    });
+    let bits = F_OWNED
+        | F_DIRECT
+        | nested
+        | bit(construct, F_CONSTRUCT)
+        | bit(saved_ctor, F_CTOR)
+        | bit(saved_strict, F_STRICT)
+        | bit(saved_tco, F_TCO)
+        | bit(saved_field_init, F_FIELD_INIT)
+        | bit(saved_agb, F_AGB);
+    i.vm_shared.push_direct(chunk, std::mem::ManuallyDrop::new(env), bits, saved_nt);
     Ok(())
 }
 
@@ -579,8 +637,7 @@ fn fn_flags_of(u: &crate::value::UserCallable, chunk: &Chunk) -> u8 {
     let plain = chunk.activation_layout.is_none()
         && chunk.arguments_slot.is_none()
         && chunk.rest_slot.is_none()
-        && chunk.virt_base.is_none()
-        && chunk.var_force_resets.is_empty();
+        && chunk.virt_base.is_none();
     FN_KNOWN
         | if u.func.is_strict { FN_STRICT } else { 0 }
         | if u.func.is_arrow { FN_ARROW } else { 0 }
@@ -599,6 +656,7 @@ fn enter_plain(
     env: std::mem::ManuallyDrop<Env>,
     fn_ptr: usize,
     caller_site: u32,
+    nested: u16,
     strict: bool,
     arrow: bool,
 ) -> Result<(), Abrupt> {
@@ -611,13 +669,18 @@ fn enter_plain(
         i.depth -= 1;
         return Err(e);
     }
-    let this_in = std::mem::take(&mut th.window_mut(at.func - 1, at.func)[0]);
-    let this_val = if chunk.uses_this() {
-        i.bind_compiled_this_flags(strict, chunk, this_in, false)
-    } else {
-        discard(this_in);
-        Value::Undefined
-    };
+    let this_slot = &mut th.window_mut(at.func - 1, at.func)[0];
+    let uses_this = chunk.uses_this();
+    // A receiver that needs no conversion moves to its register below.
+    let moved = uses_this && (strict || matches!(this_slot, Value::Obj(_)));
+    if !moved {
+        let this_in = std::mem::take(this_slot);
+        if uses_this {
+            *this_slot = i.bind_compiled_this_flags(strict, chunk, this_in, false);
+        } else {
+            discard(this_in);
+        }
+    }
     let saved_ctor = std::mem::replace(&mut i.constructing, false);
     let saved_nt = if !arrow && !matches!(i.new_target, Value::Undefined) {
         Some(std::mem::replace(&mut i.new_target, Value::Undefined))
@@ -642,22 +705,20 @@ fn enter_plain(
         i.in_async_gen_body = false;
     }
     let (base, nargs, np, ns) = (at.base, at.nargs, chunk.n_params, chunk.n_slots);
+    let this_val = std::mem::take(&mut th.window_mut(at.func - 1, at.func)[0]);
     let args = th.window_mut(base, base + nargs.max(ns + 1));
     for v in &mut args[np.min(nargs)..nargs] {
         store(v, Value::Undefined);
     }
     store(&mut args[ns], this_val);
-    i.vm_shared.push_frame(Frame {
-        chunk: chunk as *const Chunk,
-        env,
-        bits: F_DIRECT
-            | bit(saved_ctor, F_CTOR)
-            | bit(saved_strict, F_STRICT)
-            | bit(saved_tco, F_TCO)
-            | bit(saved_field_init, F_FIELD_INIT)
-            | bit(saved_agb, F_AGB),
-        saved_nt,
-    });
+    let bits = F_DIRECT
+        | nested
+        | bit(saved_ctor, F_CTOR)
+        | bit(saved_strict, F_STRICT)
+        | bit(saved_tco, F_TCO)
+        | bit(saved_field_init, F_FIELD_INIT)
+        | bit(saved_agb, F_AGB);
+    i.vm_shared.push_direct(chunk, env, bits, saved_nt);
     Ok(())
 }
 
@@ -668,7 +729,8 @@ pub(crate) fn leave_direct(i: &mut Interp, th: &mut JsThread, ret: Option<(usize
     if !in_direct_frame(i) {
         return;
     }
-    let (bits, chunk, nt) = i.vm_shared.pop_direct().expect("a direct frame");
+    restore_new_target(i);
+    let (bits, chunk) = i.vm_shared.pop_direct().expect("a direct frame");
     if bits & F_CONSTRUCT != 0 {
         if let (Some((src, n)), Some((func, base))) = (ret, th.frame_func_base()) {
             // SAFETY: the frame's chunk outlives it.
@@ -686,7 +748,7 @@ pub(crate) fn leave_direct(i: &mut Interp, th: &mut JsThread, ret: Option<(usize
     if i.call_trace.is_some() {
         i.trace_exit(i.fn_frames.len());
     }
-    leave_state(i, bits, nt);
+    leave_state(i, bits);
 }
 
 #[inline]
@@ -694,10 +756,25 @@ pub(crate) fn in_direct_frame(i: &Interp) -> bool {
     i.vm_shared.frames.last().is_some_and(|f| f.bits & F_DIRECT != 0)
 }
 
-/// Put back the engine state a direct frame (popped) saved when it was entered: its `bits` and
-/// saved `new.target`.
+/// Whether the innermost frame returns to the loop, so that a tail call it parked would not run.
+#[inline]
+pub(crate) fn returns_to_loop(i: &Interp) -> bool {
+    i.vm_shared.frames.last().is_some_and(|f| f.bits & (F_DIRECT | F_NESTED) == F_DIRECT)
+}
+
+/// Put back the `new.target` the innermost frame saved, if it did.
 #[inline(always)]
-fn leave_state(i: &mut Interp, b: u8, nt: Option<Value>) {
+fn restore_new_target(i: &mut Interp) {
+    if i.vm_shared.frames.last().is_some_and(|f| f.bits & F_NT != 0) {
+        if let Some(nt) = i.vm_shared.frames.last_mut().and_then(|f| f.saved_nt.take()) {
+            discard(std::mem::replace(&mut i.new_target, nt));
+        }
+    }
+}
+
+/// Put back the engine state a direct frame (popped) saved in its `bits` when it was entered.
+#[inline(always)]
+fn leave_state(i: &mut Interp, b: u16) {
     i.strict = b & F_STRICT != 0;
     i.tco_ok = b & F_TCO != 0;
     i.in_field_init_code = b & F_FIELD_INIT != 0;
@@ -705,9 +782,6 @@ fn leave_state(i: &mut Interp, b: u8, nt: Option<Value>) {
     let top = i.fn_frames.pop().expect("the frame's call record");
     i.cur_site = top.caller_site;
     i.constructing = b & F_CTOR != 0;
-    if let Some(nt) = nt {
-        discard(std::mem::replace(&mut i.new_target, nt));
-    }
     i.depth -= 1;
 }
 
@@ -745,7 +819,6 @@ pub(super) fn bind_site(i: &Interp, callee: &Value, caller: &lumen_vm::bytecode:
     let site = caller.data.call_site(pc).map_or(NO_SITE, |p| SITE_PC | p as u32);
     let simple = chunk.activation_layout.is_none()
         && (chunk.virt_base.is_some() || (chunk.arguments_slot.is_none() && chunk.rest_slot.is_none()))
-        && chunk.var_force_resets.is_empty()
         && !i.class_info.contains_key(&fn_ptr)
         && chunk.n_params < (1 << SITE_COUNT_BITS)
         && chunk.n_slots < (1 << SITE_COUNT_BITS);
@@ -757,7 +830,7 @@ pub(super) fn bind_site(i: &Interp, callee: &Value, caller: &lumen_vm::bytecode:
     if !plain_call {
         w |= SITE_NEW;
     }
-    if chunk.uses_this() {
+    if chunk.uses_this() || !plain_call {
         w |= SITE_THIS;
     }
     if chunk.virt_base.is_some() {
@@ -877,7 +950,7 @@ pub(super) unsafe extern "C" fn enter_fast(lang: *mut u8, words: *const u64, reg
     // SAFETY: the function in the callee slot owns the environment for the whole call; the
     // frame borrows it (no `F_OWNED`).
     let env = std::mem::ManuallyDrop::new(Env::from_raw(envp as *const std::cell::RefCell<crate::interpreter::Scope>));
-    i.vm_shared.push_frame(Frame { chunk, env, bits, saved_nt });
+    i.vm_shared.push_direct(chunk, env, bits, saved_nt);
     0
 }
 
@@ -922,22 +995,35 @@ pub(super) unsafe extern "C" fn leave_fast(lang: *mut u8, regs: *mut u8, ret: *m
             *ret = inst.clone();
         }
     }
-    let (bits, _, nt) = i.vm_shared.pop_direct().expect("a direct frame");
-    leave_state(i, bits, nt);
+    restore_new_target(i);
+    let (bits, _) = i.vm_shared.pop_direct().expect("a direct frame");
+    leave_state(i, bits);
     0
 }
 
 /// `ext::NEW_PREP` on a direct construct: the instance (`OrdinaryCreateFromConstructor` with
-/// `new.target` the callee), when `callee` is entered directly as a constructor.
+/// `new.target` the callee), when `callee` is entered directly as a constructor. That of a base
+/// class has its fields already, which are initialized before the constructor's body.
 pub(crate) fn direct_instance(i: &mut Interp, callee: &Value) -> Result<Option<crate::value::Gc>, Abrupt> {
     let Value::Obj(o) = callee else { return Ok(None) };
-    if direct_closure(o).is_none() || !super::is_inline_ctor(i, callee) {
+    if direct_closure(o).is_none() {
+        return Ok(None);
+    }
+    let class = !super::is_inline_ctor(i, callee);
+    if class && super::class_fields::inline_class_ctor(i, callee).is_none() {
         return Ok(None);
     }
     i.materialize_fn(o);
     let own = super::class_fields::own_prototype(o);
     let proto = own.map_or_else(|| i.get_member(callee, "prototype"), Ok)?;
-    Ok(Some(instance(i, o, proto)))
+    let inst = instance(i, o, proto);
+    if class {
+        i.depth += 1;
+        let r = i.init_instance_fields(callee, &Value::Obj(inst.clone()));
+        i.depth -= 1;
+        r?;
+    }
+    Ok(Some(inst))
 }
 
 /// [`direct_instance`] when the constructor's `prototype` is an own data property (nothing

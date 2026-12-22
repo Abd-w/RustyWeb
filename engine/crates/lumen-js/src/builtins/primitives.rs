@@ -144,26 +144,14 @@ pub(super) fn install_number(it: &mut Interp) {
             .props
             .insert(name, Property::data(Value::Num(val), false, false, false));
     }
-    it.def_method(&ctor, "isNaN", 1, |_i, _this, args| {
-        Ok(Value::Bool(
-            matches!(arg(args, 0), Value::Num(n) if n.is_nan()),
-        ))
-    });
-    it.def_method(&ctor, "isFinite", 1, |_i, _this, args| {
-        Ok(Value::Bool(
-            matches!(arg(args, 0), Value::Num(n) if n.is_finite()),
-        ))
-    });
+    it.def_method(&ctor, "isNaN", 1, nf_number_is_nan);
+    it.def_method(&ctor, "isFinite", 1, nf_number_is_finite);
     it.def_method(&ctor, "isSafeInteger", 1, |_i, _this, args| {
         Ok(Value::Bool(
             matches!(arg(args, 0), Value::Num(n) if n.is_finite() && n.fract() == 0.0 && n.abs() <= 9007199254740991.0),
         ))
     });
-    it.def_method(&ctor, "isInteger", 1, |_i, _this, args| {
-        Ok(Value::Bool(
-            matches!(arg(args, 0), Value::Num(n) if n.is_finite() && n.fract() == 0.0),
-        ))
-    });
+    it.def_method(&ctor, "isInteger", 1, nf_number_is_integer);
     set_builtin(&it.global, "Number", Value::Obj(ctor));
 }
 
@@ -585,4 +573,25 @@ pub(super) fn install_bigint(it: &mut Interp) {
             Property::data(Value::from_string("BigInt".to_string()), false, false, true),
         );
     }
+}
+
+/// `Number.isNaN`.
+pub(super) fn nf_number_is_nan(_i: &mut Interp, _this: Value, args: &[Value]) -> Result<Value, Value> {
+    Ok(Value::Bool(
+        matches!(arg(args, 0), Value::Num(n) if n.is_nan()),
+    ))
+}
+
+/// `Number.isFinite`.
+pub(super) fn nf_number_is_finite(_i: &mut Interp, _this: Value, args: &[Value]) -> Result<Value, Value> {
+    Ok(Value::Bool(
+        matches!(arg(args, 0), Value::Num(n) if n.is_finite()),
+    ))
+}
+
+/// `Number.isInteger`.
+pub(super) fn nf_number_is_integer(_i: &mut Interp, _this: Value, args: &[Value]) -> Result<Value, Value> {
+    Ok(Value::Bool(
+        matches!(arg(args, 0), Value::Num(n) if n.is_finite() && n.fract() == 0.0),
+    ))
 }

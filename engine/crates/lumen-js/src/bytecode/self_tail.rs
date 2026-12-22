@@ -68,7 +68,7 @@ impl Compiler {
                 self.patch(j);
                 self.emit_return_tail()
             }
-            Expr::Call { .. } => {
+            Expr::Call { .. } | Expr::TaggedTemplate { .. } => {
                 self.expr(e)?;
                 self.retag_tail_call();
                 self.emit_return_tail()
@@ -165,6 +165,23 @@ mod tests {
             [deep(10), deep(120)].join('|')";
         let want = "true,false,false,function|true,false,false,function";
         assert_eq!(run(src, Tier::Bytecode), want);
+    }
+
+    #[test]
+    fn tagged_templates_compile_and_tail_call() {
+        let src = "'use strict';
+            const seen = new Set();
+            const o = { k: 7, tag(s, ...v) { seen.add(s); return s.raw.join('|') + v + this.k; } };
+            const site = x => o.tag`a\\n${x}b${x + 1}`;
+            const down = (s, n) => n === 0 ? s.length : down`${n - 1}`;
+            const elem = x => o['tag']`${x}`;
+            const plain = () => ((s, v) => s === undefined ? 'none' : [s.length, v, Object.isFrozen(s)].join())`x${1}y`;
+            const bad = () => { try { return o.nope`x`; } catch (e) { return e.name; } };
+            [site(1), site(2), seen.size, down`${1e5}`, elem(3), plain(), bad()].join(' ')";
+        let want = "a\\n|b|1,27 a\\n|b|2,37 1 2 |37 2,1,true TypeError";
+        for tier in [Tier::Bytecode, Tier::Interp] {
+            assert_eq!(run(src, tier), want);
+        }
     }
 
     /// Positions the spec excludes (a `try` block, for-of) and sloppy code keep ordinary calls

@@ -342,6 +342,7 @@ fn leafable(op: &Op) -> bool {
             | Op::TypeofIs(..)
             | Op::MakeClosure(..)
             | Op::MakeRegExp(..)
+            | Op::TemplateObject(..)
             | Op::MakeArray(_)
             | Op::MakeObject(..)
             | Op::ArgsLen(..)

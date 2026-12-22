@@ -685,6 +685,9 @@ pub enum Op {
     /// A regexp literal: source and flags indices in `names`. Each execution allocates a fresh
     /// JS RegExp object while `Interp::regexp_programs` shares the immutable compiled matcher.
     MakeRegExp(u32, u32),
+    /// The strings object of a tagged template: its site, and `count` pieces starting at
+    /// names[start], each its cooked string and then its raw one.
+    TemplateObject(u32, u32, u16),
     MakeArray(u16),
     /// Object literal: `count` plain data keys starting at names[start], values on the stack.
     MakeObject(u32, u16, u32),
@@ -3217,6 +3220,10 @@ fn run_vm_frames<const ONE: bool>(
                     &chunk.names[flags as usize],
                 )?);
             }
+            Op::TemplateObject(site, start, count) => {
+                let at = start as usize;
+                stack.push(i.template_object_of(&chunk.names[at..at + 2 * count as usize], site));
+            }
             Op::MakeArray(n) => {
                 let at = stack.len() - n as usize;
                 // Elements move straight from the stack into the new array (no temporary Vec).
@@ -4552,7 +4559,7 @@ impl Chunk {
                 (*argc as usize + 1 + *this as usize, 1)
             }
             Op::New(argc) => (*argc as usize + 1, 1),
-            Op::MakeRegExp(..) => (0, 1),
+            Op::MakeRegExp(..) | Op::TemplateObject(..) => (0, 1),
             Op::MakeArray(n) => (*n as usize, 1),
             Op::MakeObject(_, count, _) => (*count as usize, 1),
             Op::Throw | Op::Return => (1, 0),

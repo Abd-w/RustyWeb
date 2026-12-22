@@ -3363,40 +3363,44 @@ impl Interp {
         quasis: &[(Option<String>, String)],
         site: u32,
     ) -> Result<Value, Abrupt> {
-        let strings = match self.template_cache.get(&site) {
-            Some(v) => v.clone(),
-            None => {
-                let cooked: Vec<Value> = quasis
-                    .iter()
-                    .map(|(c, _)| {
-                        c.as_ref()
-                            .map(|s| Value::from_string(s.clone()))
-                            .unwrap_or(Value::Undefined)
-                    })
-                    .collect();
-                let raw: Vec<Value> = quasis
-                    .iter()
-                    .map(|(_, r)| Value::from_string(r.clone()))
-                    .collect();
-                let strings = self.make_array(cooked);
-                let raw_arr = self.make_array(raw);
-                self.freeze_object(&raw_arr);
-                if let Value::Obj(so) = &strings {
-                    // `raw` is a non-enumerable data property (then frozen with the rest).
-                    so.borrow_mut().props.insert(
-                        "raw",
-                        crate::value::Property::data(raw_arr, false, false, false),
-                    );
-                }
-                self.freeze_object(&strings);
-                if let Value::Obj(o) = &strings {
-                    self.gc_pin(o);
-                }
-                self.template_cache.insert(site, strings.clone());
-                strings
-            }
-        };
-        Ok(strings)
+        if let Some(strings) = self.template_cache.get(&site) {
+            return Ok(strings.clone());
+        }
+        let pieces = quasis.iter().map(|(cooked, raw)| {
+            let cooked = cooked.as_ref().map_or(Value::Undefined, |s| Value::from_string(s.clone()));
+            (cooked, Value::from_string(raw.clone()))
+        });
+        Ok(self.make_template_object(pieces.unzip(), site))
+    }
+
+    /// [`Interp::template_object`] of a compiled site (`Op::TemplateObject`): `pieces` alternate
+    /// cooked and raw strings.
+    pub(crate) fn template_object_of(&mut self, pieces: &[Rc<str>], site: u32) -> Value {
+        if let Some(strings) = self.template_cache.get(&site) {
+            return strings.clone();
+        }
+        let string = |s: &Rc<str>| Value::from_string(s.to_string());
+        let pieces = pieces.chunks_exact(2).map(|p| (string(&p[0]), string(&p[1])));
+        self.make_template_object(pieces.unzip(), site)
+    }
+
+    fn make_template_object(&mut self, (cooked, raw): (Vec<Value>, Vec<Value>), site: u32) -> Value {
+        let strings = self.make_array(cooked);
+        let raw_arr = self.make_array(raw);
+        self.freeze_object(&raw_arr);
+        if let Value::Obj(so) = &strings {
+            // `raw` is a non-enumerable data property (then frozen with the rest).
+            so.borrow_mut().props.insert(
+                "raw",
+                crate::value::Property::data(raw_arr, false, false, false),
+            );
+        }
+        self.freeze_object(&strings);
+        if let Value::Obj(o) = &strings {
+            self.gc_pin(o);
+        }
+        self.template_cache.insert(site, strings.clone());
+        strings
     }
 
     /// Evaluate a `return` operand, treating the expression's tail positions as proper tail

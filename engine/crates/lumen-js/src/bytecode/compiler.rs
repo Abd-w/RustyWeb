@@ -4048,6 +4048,55 @@ impl Compiler {
                 }
                 Ok(())
             }
+            Expr::TaggedTemplate { tag, quasis, site, subs } => {
+                let this = match &**tag {
+                    Expr::Member { obj, prop, optional: false }
+                        if !matches!(**obj, Expr::Super) && !prop.starts_with('#') =>
+                    {
+                        self.expr(obj)?;
+                        let i = self.name_idx(prop);
+                        let c = self.new_cache();
+                        self.emit(Op::GetMethod(i, c));
+                        true
+                    }
+                    Expr::Index { obj, index, optional: false } if !matches!(**obj, Expr::Super) => {
+                        self.expr(obj)?;
+                        self.expr(index)?;
+                        self.emit(Op::GetMethodElem);
+                        true
+                    }
+                    Expr::Ident(name) if self.home(name).is_none() => {
+                        let i = self.name_idx(name);
+                        let c = self.new_name_cache();
+                        self.emit(Op::LoadNameForCall(i, c));
+                        true
+                    }
+                    Expr::Member { .. } | Expr::Index { .. } | Expr::OptionalChain(_) | Expr::Paren(_) => {
+                        return Err(Bail)
+                    }
+                    other => {
+                        self.expr(other)?;
+                        false
+                    }
+                };
+                let start = self.names.len() as u32;
+                let count = u16::try_from(quasis.len()).map_err(|_| Bail)?;
+                if count > u16::MAX / 2 {
+                    return Err(Bail);
+                }
+                for (cooked, raw) in quasis {
+                    // A piece with an invalid escape has no cooked string.
+                    let Some(cooked) = cooked else { return Err(Bail) };
+                    self.names.extend([Rc::from(cooked.as_str()), Rc::from(raw.as_str())]);
+                }
+                self.emit(Op::TemplateObject(*site, start, count));
+                for s in subs {
+                    self.expr(s)?;
+                }
+                let argc = subs.len() as u16 + 1;
+                self.emit(if this { Op::CallWithThis(argc) } else { Op::Call(argc) });
+                Ok(())
+            }
             Expr::New { callee, args, .. } => {
                 self.expr(callee)?;
                 if self.call_args(args)? {

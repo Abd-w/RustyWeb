@@ -543,6 +543,10 @@ pub(super) unsafe extern "C" fn op_leaf(lang: *mut u8, proto: *const u8, pc: u32
                 Err(_) => return 1,
             }
         }
+        Op::TemplateObject(site, ..) => match i.template_cache.get(&site) {
+            Some(v) => v.clone(),
+            None => return 1,
+        },
         Op::MakeArray(n) => {
             let vals = std::slice::from_raw_parts_mut(regs, n as usize);
             i.make_array_iter(vals.iter_mut().map(std::mem::take))

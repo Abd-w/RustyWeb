@@ -134,6 +134,9 @@ pub(super) fn operands(c: &Chunk) -> Result<(), String> {
                 name(a)?;
                 name(b)?;
             }
+            Op::TemplateObject(_, n, count) => {
+                names(n, count.checked_mul(2).ok_or("template pieces")?)?;
+            }
             Op::MakeObject(n, count, map) => {
                 names(n, count)?;
                 if map != u32::MAX {

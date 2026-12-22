@@ -1500,6 +1500,8 @@ impl Browser {
                         self.page_ime = false;
                     }
                 }
+                // A dialog of the system would get the rest of what the user is typing.
+                EmbedderControl::FilePicker(_) if self.is_typing_secret() => {}
                 EmbedderControl::FilePicker(picker) => {
                     self.files
                         .open(picker, &self.window, &self.reports, self.waker.clone());

@@ -68,6 +68,8 @@ const APP_NAME: &str = "RustyWeb";
 const ICON: &[u8] = include_bytes!("../assets/icon.png");
 /// Tells the browser about links to downloads.
 const PAGE_SCRIPT: &str = include_str!("downloads.js");
+/// Shows on the page which file the user has chosen.
+const FILE_SCRIPT: &str = include_str!("uploads.js");
 const HOME_PAGE: &str = include_str!("home.html");
 /// Explains the errors that Servo shows instead of a page. These are the titles that it uses.
 const ERROR_PAGE: &str = include_str!("error_page.js");
@@ -295,7 +297,7 @@ impl Browser {
         let style_url = Url::parse("about:blank").expect("the URL is valid");
         let style = UserStyleSheet::new(PAGE_STYLE.to_owned(), style_url);
         user_content.add_stylesheet(Rc::new(style));
-        for script in [autofill::MARK_SCRIPT, PAGE_SCRIPT] {
+        for script in [autofill::MARK_SCRIPT, PAGE_SCRIPT, FILE_SCRIPT] {
             user_content.add_script(Rc::new(UserScript::new(script.to_owned(), None)));
         }
 

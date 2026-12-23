@@ -1,5 +1,6 @@
 //! Turns what comes from the other side into pictures and sound again.
 
+use std::io;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, AtomicU64, AtomicUsize, Ordering};
 use std::sync::mpsc::{Sender, channel};
@@ -43,29 +44,30 @@ pub struct Pictures {
 
 impl Pictures {
     /// `ask` is called when only a new keyframe helps.
-    pub fn new(feed: Feed, counts: Arc<Counts>, ask: impl Fn() + Send + 'static) -> Self {
+    pub fn new(
+        feed: Feed,
+        counts: Arc<Counts>,
+        ask: impl Fn() + Send + 'static,
+    ) -> io::Result<Self> {
         let (sender, receiver) = channel::<Coded>();
         let own = counts.clone();
-        std::thread::Builder::new()
-            .name("call video".into())
-            .spawn(move || {
-                let mut show = Show {
-                    feed,
-                    decoder: None,
-                    codec: None,
-                    parameters: Vec::new(),
-                    waits_for_key: true,
-                    counts: own,
-                };
-                for coded in receiver {
-                    let waiting = show.counts.waiting.fetch_sub(1, Ordering::Relaxed);
-                    if !show.show(coded, waiting > MOST_WAITING) {
-                        ask();
-                    }
+        super::thread("call video", move || {
+            let mut show = Show {
+                feed,
+                decoder: None,
+                codec: None,
+                parameters: Vec::new(),
+                waits_for_key: true,
+                counts: own,
+            };
+            for coded in receiver {
+                let waiting = show.counts.waiting.fetch_sub(1, Ordering::Relaxed);
+                if !show.show(coded, waiting > MOST_WAITING) {
+                    ask();
                 }
-            })
-            .expect("the system can start a thread");
-        Self { sender, counts }
+            }
+        })?;
+        Ok(Self { sender, counts })
     }
 
     pub fn push(&self, coded: Coded) {

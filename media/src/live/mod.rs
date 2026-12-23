@@ -53,6 +53,8 @@ struct Shared {
     kind: Kind,
     /// For people, such as the name of the camera.
     label: String,
+    /// What the system knows the device by. Two can have the same name.
+    device_id: String,
     listeners: Mutex<HashMap<u64, Entry>>,
     /// The newest picture, so that those who come later do not have to wait for the next one.
     newest: Mutex<Option<Piece>>,
@@ -94,9 +96,20 @@ pub struct Feed(Weak<Shared>);
 
 /// Makes a feed with its first track.
 pub fn feed(kind: Kind, label: &str) -> (Feed, Track) {
+    feed_of(
+        kind,
+        &Device {
+            id: String::new(),
+            name: label.into(),
+        },
+    )
+}
+
+fn feed_of(kind: Kind, device: &Device) -> (Feed, Track) {
     let shared = Arc::new(Shared {
         kind,
-        label: label.into(),
+        label: device.name.clone(),
+        device_id: device.id.clone(),
         listeners: Mutex::default(),
         newest: Mutex::default(),
         rate: Mutex::default(),
@@ -215,6 +228,7 @@ pub struct Track {
     gate: Arc<Gate>,
     kind: Kind,
     label: String,
+    device_id: String,
 }
 
 impl Track {
@@ -226,6 +240,7 @@ impl Track {
             }),
             kind: shared.kind,
             label: shared.label.clone(),
+            device_id: shared.device_id.clone(),
             shared: Mutex::new(Some(shared)),
         }
     }
@@ -236,6 +251,11 @@ impl Track {
 
     pub fn label(&self) -> &str {
         &self.label
+    }
+
+    /// Empty for what is not from a device.
+    pub fn device_id(&self) -> &str {
+        &self.device_id
     }
 
     pub fn is_enabled(&self) -> bool {
@@ -282,6 +302,7 @@ impl Track {
             }),
             kind: self.kind,
             label: self.label.clone(),
+            device_id: self.device_id.clone(),
             shared: Mutex::new(shared),
         }
     }

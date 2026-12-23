@@ -26,6 +26,10 @@ pub trait MediaStream: Any + Send {
     fn label(&self) -> String {
         String::new()
     }
+    /// What the system knows the device by. Two can have the same name.
+    fn device_id(&self) -> String {
+        String::new()
+    }
     fn is_enabled(&self) -> bool {
         true
     }

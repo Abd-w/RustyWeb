@@ -56,6 +56,56 @@ impl Text {
         port == Some("0") && !is_shared
     }
 
+    /// Whether everything is there that a connection needs. The library finds that out too late.
+    pub fn check(&self) -> Result<(), &'static str> {
+        if self.sections.is_empty() {
+            return Err("the description has no lines for media or messages");
+        }
+        for section in &self.sections {
+            let count = |start| {
+                let lines = section.lines.iter();
+                lines.filter(|line| line.starts_with(start)).count()
+            };
+            if count("a=mid:") != 1 || count("a=setup:") > 1 {
+                return Err("each line needs one a=mid, and at most one a=setup");
+            }
+            let is_direction = |line: &&String| DIRECTIONS.contains(&line.as_str());
+            let directions = section.lines.iter().filter(is_direction).count();
+            if section.kind() != "application" && directions != 1 {
+                return Err("each line for media needs one direction");
+            }
+        }
+        // All lines share the connection of the first one in the group.
+        let mut session = self.session.iter();
+        let group = session.find_map(|line| line.strip_prefix("a=group:BUNDLE "));
+        let first = group.and_then(|names| names.split(' ').next());
+        let has = |start: &str| {
+            let sections = self.sections.iter();
+            let sections = sections.filter(|section| first.is_none() || section.mid() == first);
+            let lines = sections.flat_map(|section| &section.lines);
+            let mut lines = lines.chain(&self.session);
+            lines.any(|line| line.starts_with(start))
+        };
+        if !has("a=ice-ufrag:") || !has("a=ice-pwd:") {
+            return Err("the description has no a=ice-ufrag or no a=ice-pwd");
+        }
+        if !has("a=fingerprint:") {
+            return Err("the description has no a=fingerprint");
+        }
+        Ok(())
+    }
+
+    /// Whether this can be the answer to the offer.
+    pub fn check_lines(&self, offer: &Self) -> Result<(), &'static str> {
+        let own = self.sections.iter().map(|own| (own.kind(), own.mid()));
+        let theirs = offer.sections.iter();
+        if own.eq(theirs.map(|section| (section.kind(), section.mid()))) {
+            Ok(())
+        } else {
+            Err("the answer has other lines than the offer")
+        }
+    }
+
     /// Takes out all addresses. Pages can write names there that the library does not know.
     pub fn take_candidates(&mut self) -> Vec<String> {
         let mut candidates = Vec::new();

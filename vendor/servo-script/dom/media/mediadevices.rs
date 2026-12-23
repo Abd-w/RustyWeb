@@ -76,8 +76,6 @@ struct Request {
     visit: Visit,
     audio: Option<Wish>,
     video: Option<Wish>,
-    /// The names for people and for the page of all devices.
-    names: Vec<(String, String)>,
 }
 
 enum Refusal {
@@ -204,9 +202,6 @@ impl Request {
         let is_microphone = |kind: &DeviceKind| matches!(kind, DeviceKind::AudioInput);
         let chosen = choose(&mut self.video, is_camera, "camera")
             .and_then(|_| choose(&mut self.audio, is_microphone, "microphone"));
-        self.names = (found.iter())
-            .map(|device| (device.label.clone(), devices.page_id(&device.device_id)))
-            .collect();
         match chosen {
             Ok(()) => self.ask_for_camera(cx),
             Err(refusal) => self.refuse(cx, refusal),
@@ -325,15 +320,9 @@ impl Request {
         let global = devices.global();
         let stream = MediaStream::new(cx, &global);
         for Opened { id, ty, wish } in opened {
-            let device_id = match &wish.set.device_id {
-                Some(id) => devices.page_id(id),
-                // It was up to the browser. Only its name says which one it took.
-                None => {
-                    let label = get_stream(&id).map(|stream| stream.lock().unwrap().label());
-                    let name = self.names.iter().find(|(name, _)| Some(name) == label.as_ref());
-                    name.map(|(_, id)| id.clone()).unwrap_or_default()
-                },
-            };
+            // The stream knows which one it is, also when it was up to the browser.
+            let device_id = get_stream(&id).map(|stream| stream.lock().unwrap().device_id());
+            let device_id = device_id.map(|id| devices.page_id(&id)).unwrap_or_default();
             let track =
                 MediaStreamTrack::new_captured(cx, &global, id, ty, device_id.into(), wish.set);
             stream.add_track(&track);
@@ -415,7 +404,6 @@ impl MediaDevicesMethods<crate::DomTypeHolder> for MediaDevices {
             visit: Visit::new(global.pipeline_id()),
             audio,
             video,
-            names: Vec::new(),
         };
         self.find_devices(move |cx, found| request.choose(cx, &found));
         promise

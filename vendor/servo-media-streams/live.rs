@@ -85,11 +85,17 @@ impl MediaStream for LiveStream {
                     ..StreamSettings::default()
                 }
             }
-            Kind::Sound => StreamSettings {
-                sample_rate: Some(live::RATE),
-                channels: Some(1),
-                ..StreamSettings::default()
-            },
+            Kind::Sound => {
+                let cleaning = self.0.cleaning();
+                StreamSettings {
+                    sample_rate: Some(live::RATE),
+                    channels: Some(1),
+                    echo_cancellation: cleaning.map(|cleaning| cleaning.removes_echo),
+                    noise_suppression: cleaning.map(|cleaning| cleaning.removes_noise),
+                    auto_gain_control: cleaning.map(|cleaning| cleaning.adjusts_gain),
+                    ..StreamSettings::default()
+                }
+            }
         }
     }
 }

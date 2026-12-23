@@ -61,8 +61,8 @@ Videos and sound play inside pages, and also when you open the address of a file
 | Sound | AAC, HE-AAC, Opus, Vorbis, MP3, FLAC, PCM |
 | Streaming sites | Media Source Extensions with MP4 and WebM |
 
-Websites can use the camera and the microphone after you allowed it, and the toolbar shows a red sign meanwhile. There is
-no echo cancelling yet.
+Websites can use the camera and the microphone after you allowed it, and the toolbar shows a red sign meanwhile. In
+calls, RustyWeb removes the echo of your speakers and background noise from the microphone, and evens out its loudness.
 
 Calls (WebRTC) work with pictures, sound and messages. They were tested with Chromium on one computer, also with a
 connection that loses packets, but not yet over the internet. This side always sends VP8 and plays VP8, VP9, H.264 and

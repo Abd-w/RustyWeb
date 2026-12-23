@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use malloc_size_of::{MallocSizeOf, MallocSizeOfOps};
 use rustyweb_media::audio::Sound;
-use rustyweb_media::live::{self, CameraWish, Device, Feed, Kind, Piece, Track, now};
+use rustyweb_media::live::{self, CameraWish, Cleaning, Device, Feed, Kind, Piece, Track, now};
 use servo_media::audio::AudioStreamReader;
 use servo_media::audio::block::{Block, FRAMES_PER_BLOCK_USIZE};
 use servo_media::streams::MediaSocket;
@@ -29,7 +29,18 @@ pub fn open_camera(wanted: &MediaTrackConstraintSet) -> Option<MediaStreamId> {
 }
 
 pub fn open_microphone(wanted: &MediaTrackConstraintSet) -> Option<MediaStreamId> {
-    remember(live::open_microphone(APP_NAME, wanted.device_id.as_deref()))
+    // Pages that do not say anything expect all of it.
+    let wants = |wish: &Option<Constrain<bool>>| {
+        let wish = wish.as_ref().and_then(Constrain::target);
+        wish.unwrap_or(true)
+    };
+    let cleaning = Cleaning {
+        removes_echo: wants(&wanted.echo_cancellation),
+        removes_noise: wants(&wanted.noise_suppression),
+        adjusts_gain: wants(&wanted.auto_gain_control),
+    };
+    let id = wanted.device_id.as_deref();
+    remember(live::open_microphone(APP_NAME, id, cleaning))
 }
 
 fn remember(opened: Result<Track, live::DeviceError>) -> Option<MediaStreamId> {

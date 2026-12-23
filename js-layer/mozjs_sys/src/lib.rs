@@ -33,6 +33,10 @@ mod generated {
     include!("generated/jsapi.rs");
 }
 
+/// Scripts make and drop small objects all the time, for which the system's allocator is slow.
+#[global_allocator]
+static ALLOCATOR: lumen_js::fastalloc::ClassAlloc = lumen_js::fastalloc::ClassAlloc;
+
 /// What the declared functions link to (see `build.rs`).
 mod exports {
     #![allow(clashing_extern_declarations, non_snake_case, unused_imports, unused_variables)]

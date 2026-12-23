@@ -176,7 +176,7 @@ impl Initialize for *mut JSObject {
 
 impl GCMethods for *mut JSObject {
     unsafe fn post_barrier(v: *mut *mut JSObject, prev: *mut JSObject, next: *mut JSObject) {
-        JS::HeapObjectWriteBarriers(v, prev, next);
+        crate::api::HeapObjectWriteBarriers(v, prev, next);
     }
 }
 
@@ -188,7 +188,7 @@ impl Initialize for *mut JSFunction {
 
 impl GCMethods for *mut JSFunction {
     unsafe fn post_barrier(v: *mut *mut JSFunction, prev: *mut JSFunction, next: *mut JSFunction) {
-        JS::HeapObjectWriteBarriers(
+        crate::api::HeapObjectWriteBarriers(
             mem::transmute(v),
             mem::transmute(prev),
             mem::transmute(next),
@@ -204,7 +204,7 @@ impl Initialize for *mut JSString {
 
 impl GCMethods for *mut JSString {
     unsafe fn post_barrier(v: *mut *mut JSString, prev: *mut JSString, next: *mut JSString) {
-        JS::HeapStringWriteBarriers(v, prev, next);
+        crate::api::HeapStringWriteBarriers(v, prev, next);
     }
 }
 
@@ -226,7 +226,7 @@ impl Initialize for *mut JS::BigInt {
 
 impl GCMethods for *mut JS::BigInt {
     unsafe fn post_barrier(v: *mut *mut JS::BigInt, prev: *mut JS::BigInt, next: *mut JS::BigInt) {
-        JS::HeapBigIntWriteBarriers(v, prev, next);
+        crate::api::HeapBigIntWriteBarriers(v, prev, next);
     }
 }
 
@@ -238,7 +238,7 @@ impl Initialize for *mut JSScript {
 
 impl GCMethods for *mut JSScript {
     unsafe fn post_barrier(v: *mut *mut JSScript, prev: *mut JSScript, next: *mut JSScript) {
-        JS::HeapScriptWriteBarriers(v, prev, next);
+        crate::api::HeapScriptWriteBarriers(v, prev, next);
     }
 }
 
@@ -260,7 +260,7 @@ impl Initialize for JS::Value {
 
 impl GCMethods for JS::Value {
     unsafe fn post_barrier(v: *mut JS::Value, prev: JS::Value, next: JS::Value) {
-        JS::HeapValueWriteBarriers(v, &prev, &next);
+        crate::api::HeapValueWriteBarriers(v, &prev, &next);
     }
 }
 

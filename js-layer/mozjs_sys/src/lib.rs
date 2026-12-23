@@ -7,6 +7,9 @@
 //! `generated/` and the public modules are those of the original crate. The original links C++
 //! code for the functions they declare; here `build.rs` connects each of them to the function of
 //! the same name in [`api`], or to one that stops the program and names what is missing.
+//!
+//! Within this crate, call the functions in [`api`] and not the declared ones: with both in one
+//! crate, optimized builds have dropped the linked function as unused.
 
 mod api;
 mod cells;

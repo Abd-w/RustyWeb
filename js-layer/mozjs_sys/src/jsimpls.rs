@@ -2,7 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
-use crate::jsapi::glue::{
+use crate::api::{
     JS_ForOfIteratorInit, JS_ForOfIteratorNext, JS_ForOfIteratorValueIsIterable,
 };
 use crate::jsapi::jsid;
@@ -66,7 +66,7 @@ impl Default for JS::PropertyDescriptor {
 impl Drop for JSAutoRealm {
     fn drop(&mut self) {
         unsafe {
-            JS::LeaveRealm(self.cx_, self.oldRealm_);
+            crate::api::LeaveRealm(self.cx_, self.oldRealm_);
         }
     }
 }
@@ -182,7 +182,7 @@ impl JSAutoRealm {
     pub fn new(cx: *mut JSContext, target: *mut JSObject) -> JSAutoRealm {
         JSAutoRealm {
             cx_: cx,
-            oldRealm_: unsafe { JS::EnterRealm(cx, target) },
+            oldRealm_: unsafe { crate::api::EnterRealm(cx, target) },
         }
     }
 }

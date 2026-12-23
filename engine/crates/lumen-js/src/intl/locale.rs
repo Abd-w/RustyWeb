@@ -286,7 +286,7 @@ fn get_str(i: &mut Interp, options: &Value, prop: &str) -> Result<Option<String>
 }
 
 fn locale_construct(i: &mut Interp, _t: Value, a: &[Value]) -> Result<Value, Value> {
-    if !i.constructing {
+    if !i.flags.constructing {
         return Err(i.make_error("TypeError", "Intl.Locale requires 'new'"));
     }
     let tag_arg = super::arg(a, 0);

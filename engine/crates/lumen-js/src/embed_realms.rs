@@ -1218,8 +1218,8 @@ struct HostScriptStrictScope<'a> {
 
 impl<'a> HostScriptStrictScope<'a> {
     fn enter(ctx: &'a mut Interp, strict: bool) -> Self {
-        let previous = ctx.strict;
-        ctx.strict = strict;
+        let previous = ctx.flags.strict;
+        ctx.flags.strict = strict;
         Self { ctx, previous }
     }
 
@@ -1230,7 +1230,7 @@ impl<'a> HostScriptStrictScope<'a> {
 
 impl Drop for HostScriptStrictScope<'_> {
     fn drop(&mut self) {
-        self.ctx.strict = self.previous;
+        self.ctx.flags.strict = self.previous;
     }
 }
 
@@ -1268,7 +1268,7 @@ impl HostScriptExecutionCheckpoint {
             depth: ctx.depth,
             native_top: ctx.native_top,
             cur_site: ctx.cur_site,
-            constructing: ctx.constructing,
+            constructing: ctx.flags.constructing,
             super_call_ok: ctx.super_call_ok,
             new_target: ctx.new_target.clone(),
             pending_new_target: ctx.pending_new_target.clone(),
@@ -1283,9 +1283,9 @@ impl HostScriptExecutionCheckpoint {
             pending_fn_name: ctx.pending_fn_name.clone(),
             short_circuit: ctx.short_circuit,
             yield_raw_result: ctx.yield_raw_result,
-            in_async_gen_body: ctx.in_async_gen_body,
-            in_field_init_code: ctx.in_field_init_code,
-            tco_ok: ctx.tco_ok,
+            in_async_gen_body: ctx.flags.in_async_gen_body,
+            in_field_init_code: ctx.flags.in_field_init_code,
+            tco_ok: ctx.flags.tco_ok,
             decorator_initializers: ctx.decorator_initializers.len(),
         }
     }
@@ -1294,7 +1294,7 @@ impl HostScriptExecutionCheckpoint {
         ctx.depth = self.depth;
         ctx.native_top = self.native_top;
         ctx.cur_site = self.cur_site;
-        ctx.constructing = self.constructing;
+        ctx.flags.constructing = self.constructing;
         ctx.super_call_ok = self.super_call_ok;
         ctx.new_target = self.new_target;
         ctx.pending_new_target = self.pending_new_target;
@@ -1307,9 +1307,9 @@ impl HostScriptExecutionCheckpoint {
         ctx.pending_fn_name = self.pending_fn_name;
         ctx.short_circuit = self.short_circuit;
         ctx.yield_raw_result = self.yield_raw_result;
-        ctx.in_async_gen_body = self.in_async_gen_body;
-        ctx.in_field_init_code = self.in_field_init_code;
-        ctx.tco_ok = self.tco_ok;
+        ctx.flags.in_async_gen_body = self.in_async_gen_body;
+        ctx.flags.in_field_init_code = self.in_field_init_code;
+        ctx.flags.tco_ok = self.tco_ok;
         ctx.decorator_initializers
             .truncate(self.decorator_initializers);
     }
@@ -1643,7 +1643,7 @@ mod tests {
     ) -> Result<Value, Value> {
         // Simulate a native callback that temporarily changes interpreter execution state and
         // then unwinds. The host-script scope must restore its caller's strictness.
-        ctx.strict = false;
+        ctx.flags.strict = false;
         panic!("host script native panic sentinel");
     }
 
@@ -2547,7 +2547,7 @@ mod tests {
         let ctx = engine.ctx();
         let parent_global = ctx.global_object();
         let parent_id = object_id(ctx, &parent_global);
-        ctx.strict = true;
+        ctx.flags.strict = true;
 
         let child = ctx.create_host_realm();
         ctx.with_host_realm(&child, |ctx| {
@@ -2557,7 +2557,7 @@ mod tests {
             ctx.def_method(&global, "panicHostScript", 0, panic_during_host_script);
         })
         .expect("enter child realm to install test native");
-        assert!(ctx.strict, "direct host setup preserves caller strictness");
+        assert!(ctx.flags.strict, "direct host setup preserves caller strictness");
         let depth_before = ctx.depth;
         let native_top_before = ctx.native_top;
         let site_before = ctx.cur_site;
@@ -2570,7 +2570,7 @@ mod tests {
             panic.is_err(),
             "native callback should unwind through script eval"
         );
-        assert!(ctx.strict, "parent strictness should survive child unwind");
+        assert!(ctx.flags.strict, "parent strictness should survive child unwind");
         assert_eq!(object_id(ctx, &ctx.global_object()), parent_id);
         assert_eq!(ctx.depth, depth_before, "call depth should be restored");
         assert_eq!(
@@ -2595,7 +2595,7 @@ mod tests {
             Err(error) => panic!("child script parses after panic: {error}"),
         };
         assert!(matches!(child_eval, Value::Bool(true)));
-        assert!(ctx.strict, "child execution must restore parent strictness");
+        assert!(ctx.flags.strict, "child execution must restore parent strictness");
         assert_eq!(object_id(ctx, &ctx.global_object()), parent_id);
         let parent_isolated = ctx
             .eval_in_realm(&parent_global, "typeof afterHostPanic === 'undefined'")

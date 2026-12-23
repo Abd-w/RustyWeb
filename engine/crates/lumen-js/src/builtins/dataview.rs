@@ -218,7 +218,7 @@ pub(super) fn install_dataview(it: &mut Interp) {
     });
 
     let ctor = it.make_native("DataView", 1, |i, _t, a| {
-        if !i.constructing {
+        if !i.flags.constructing {
             return Err(i.make_error("TypeError", "DataView constructor requires 'new'"));
         }
         // An ArrayBuffer object is identified by its [[ArrayBufferData]] slot (the internal

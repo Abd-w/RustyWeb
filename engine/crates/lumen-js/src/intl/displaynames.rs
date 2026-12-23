@@ -18,7 +18,7 @@ pub fn install(it: &mut Interp, ns: &Gc) {
 }
 
 fn construct(i: &mut Interp, _t: Value, a: &[Value]) -> Result<Value, Value> {
-    if !i.constructing {
+    if !i.flags.constructing {
         return Err(i.make_error("TypeError", "Intl.DisplayNames requires 'new'"));
     }
     // OrdinaryCreateFromConstructor first: a poisoned newTarget.prototype getter fires before

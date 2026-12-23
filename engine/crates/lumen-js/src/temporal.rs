@@ -2739,7 +2739,7 @@ fn ctor_calendar(i: &mut Interp, v: &Value) -> Result<std::rc::Rc<str>, Value> {
 }
 
 fn require_new(i: &Interp) -> Result<(), Value> {
-    if !i.constructing {
+    if !i.flags.constructing {
         return Err(i.make_error("TypeError", "constructor requires 'new'"));
     }
     Ok(())

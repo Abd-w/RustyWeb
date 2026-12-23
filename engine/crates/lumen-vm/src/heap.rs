@@ -497,7 +497,7 @@ impl<T: GcPayload> Gc<T> {
 }
 
 impl<T: GcPayload> Clone for Gc<T> {
-    #[inline]
+    #[inline(always)]
     fn clone(&self) -> Gc<T> {
         strong_bump(self.inner());
         Gc::of(self.0)

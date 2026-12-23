@@ -35,11 +35,7 @@ pub(super) fn copy_val<L: Lang>(v: &L::Value) -> L::Value {
 /// Overwrite `*slot`, skipping drop glue for a trivial old value.
 #[inline(always)]
 pub(super) unsafe fn put<L: Lang>(slot: *mut L::Value, v: L::Value) {
-    if L::trivial(&*slot) {
-        ptr::write(slot, v);
-    } else {
-        *slot = v;
-    }
+    L::put(slot, v);
 }
 
 /// Release a frame in increasing slot order. Most temporaries are trivial,
@@ -73,22 +69,6 @@ pub(super) fn clear_values<L: Lang>(slots: &mut [L::Value]) {
     for slot in slots {
         // SAFETY: every slot in the slice is initialized.
         unsafe { put::<L>(slot, Default::default()) };
-    }
-}
-
-/// Copy one register or constant. Keep the common case as a single bit copy
-/// without constructing an owned temporary or entering per-variant drop glue.
-/// The slots are valid and may be the same (self-move).
-#[inline(always)]
-pub(super) unsafe fn copy_slot<L: Lang>(dst: *mut L::Value, src: *const L::Value) {
-    if L::trivial(&*src) {
-        if L::trivial(&*dst) {
-            ptr::copy(src, dst, 1);
-        } else {
-            *dst = ptr::read(src);
-        }
-    } else {
-        put::<L>(dst, (*src).clone());
     }
 }
 
@@ -618,11 +598,10 @@ pub(super) unsafe fn get_field_or_call<L: Lang>(
     ic: &Cell<L::Ic>,
     at: impl FnOnce() -> usize,
 ) -> Result<FieldFlow, L::Value> {
-    let o = &*(*regs).add(b);
-    if let Some(v) = lang.get_field_fast(o, name, ic) {
-        put::<L>((*regs).add(a), v);
+    if lang.get_field_to((*regs).add(b), name, ic, (*regs).add(a)) {
         return Ok(FieldFlow::Done);
     }
+    let o = &*(*regs).add(b);
     slow_entry(th, at());
     if L::FIELD_CALLS {
         // `o` is read before the hook can grow the stack.

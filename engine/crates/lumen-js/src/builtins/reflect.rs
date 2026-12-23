@@ -149,10 +149,10 @@ pub(crate) fn reflect_set(i: &mut Interp, _t: Value, a: &[Value]) -> Result<Valu
         } else {
             target.clone()
         };
-        let saved = i.strict;
-        i.strict = false;
+        let saved = i.flags.strict;
+        i.flags.strict = false;
         let r = i.set_member_recv(&ptarget, &key, value, receiver);
-        i.strict = saved;
+        i.flags.strict = saved;
         return Ok(Value::Bool(ab(r)?));
     }
     let receiver = if a.len() > 3 {

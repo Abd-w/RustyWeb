@@ -226,6 +226,33 @@ pub trait Lang: Sized + 'static {
     unsafe fn put_bool(slot: *mut Self::Value, b: bool) {
         super::step::put::<Self>(slot, Self::from_bool(b));
     }
+    /// `*slot = v`. A language that counts references gives one up here without calling its drop
+    /// glue when other owners remain.
+    ///
+    /// # Safety
+    /// `slot` points to an initialized register.
+    #[inline(always)]
+    unsafe fn put(slot: *mut Self::Value, v: Self::Value) {
+        if Self::trivial(&*slot) {
+            std::ptr::write(slot, v);
+        } else {
+            *slot = v;
+        }
+    }
+    /// `*dst = (*src).clone()`, for registers or constants that may be the same one.
+    ///
+    /// # Safety
+    /// Both point to initialized values.
+    #[inline(always)]
+    unsafe fn copy(dst: *mut Self::Value, src: *const Self::Value) {
+        let v = if Self::trivial(&*src) {
+            // A trivial value clones by copying its bits.
+            std::ptr::read(src)
+        } else {
+            (*src).clone()
+        };
+        Self::put(dst, v);
+    }
     /// `v` has no drop glue and clones as a bit copy (nil, booleans, numbers): the loop then
     /// overwrites and copies it without the per-tag drop and clone code.
     #[inline(always)]
@@ -386,6 +413,21 @@ pub trait Lang: Sized + 'static {
     fn get_field_fast(&mut self, obj: &Self::Value, name: &Self::Value, ic: &Cell<Self::Ic>) -> Option<Self::Value> {
         let _ = (obj, name, ic);
         None
+    }
+    /// `*dst = obj.name`, when [`Lang::get_field_fast`] answers: whether it did. A language whose
+    /// property storage differs from its values writes the register in one store here.
+    ///
+    /// # Safety
+    /// `dst` points to an initialized register; it may be `obj` itself.
+    #[inline(always)]
+    unsafe fn get_field_to(&mut self, obj: *const Self::Value, name: &Self::Value, ic: &Cell<Self::Ic>, dst: *mut Self::Value) -> bool {
+        match self.get_field_fast(&*obj, name, ic) {
+            Some(v) => {
+                super::step::put::<Self>(dst, v);
+                true
+            }
+            None => false,
+        }
     }
     fn get_field_slow(
         &mut self,
@@ -733,15 +775,15 @@ pub trait Lang: Sized + 'static {
 
     /// The interpreter offers extension instructions to [`Lang::ext_quick`] first.
     const EXT_QUICK: bool = false;
-    /// Run extension instruction `op` when it is two words long and needs only its operands `a`,
-    /// `b`, `c` and the registers: `true` when it did the op, `false` to decline having changed
-    /// nothing. The hooks below get the same instruction next.
+    /// Run extension instruction `op` of the running closure `cl` when it is two words long and
+    /// needs only its operands `a`, `b`, `c` and the registers: `true` when it did the op, `false`
+    /// to decline having changed nothing. The hooks below get the same instruction next.
     ///
     /// # Safety
     /// As for [`Lang::ext_leaf`].
     #[inline(always)]
-    unsafe fn ext_quick(op: u8, [a, b, c]: [usize; 3], regs: *mut Self::Value) -> bool {
-        let _ = (op, a, b, c, regs);
+    unsafe fn ext_quick(&mut self, cl: &super::Closure<Self>, op: u8, [a, b, c]: [usize; 3], regs: *mut Self::Value) -> bool {
+        let _ = (cl, op, a, b, c, regs);
         false
     }
 

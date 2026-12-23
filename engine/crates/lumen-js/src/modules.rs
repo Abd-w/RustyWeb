@@ -1468,12 +1468,12 @@ impl Interp {
             )
         };
         let saved_meta = self.import_meta.take();
-        let saved_strict = self.strict;
+        let saved_strict = self.flags.strict;
         self.import_meta = Some(meta);
-        self.strict = true;
+        self.flags.strict = true;
         let result = self.with_script_frame(src, false, |i| i.run_stmt_list(&body, &env));
         self.import_meta = saved_meta;
-        self.strict = saved_strict;
+        self.flags.strict = saved_strict;
 
         let rec = self.module_recs.get_mut(key).unwrap();
         rec.evaluating = false;
@@ -1814,12 +1814,12 @@ impl Interp {
             let closure: Box<dyn FnOnce(&mut Interp) -> crate::coroutine::Suspend> =
                 Box::new(move |i| {
                     let saved_meta = i.import_meta.take();
-                    let saved_strict = i.strict;
+                    let saved_strict = i.flags.strict;
                     i.import_meta = Some(meta);
-                    i.strict = true;
+                    i.flags.strict = true;
                     let result = i.run_stmt_list(&body, &env);
                     i.import_meta = saved_meta;
-                    i.strict = saved_strict;
+                    i.flags.strict = saved_strict;
                     
                     match result {
                         Ok(_) => {
@@ -1855,13 +1855,13 @@ impl Interp {
             return;
         }
         let saved_meta = self.import_meta.take();
-        let saved_strict = self.strict;
+        let saved_strict = self.flags.strict;
         self.import_meta = Some(meta);
-        self.strict = true;
+        self.flags.strict = true;
         self.module_recs.get_mut(key).unwrap().evaluating = true;
         let result = self.with_script_frame(src, false, |i| i.run_stmt_list(&body, &env));
         self.import_meta = saved_meta;
-        self.strict = saved_strict;
+        self.flags.strict = saved_strict;
         self.module_recs.get_mut(key).unwrap().evaluating = false;
         match result {
             Ok(_) => {
@@ -2928,7 +2928,7 @@ mod namespace_lifetime_tests {
         );
         assert!(!interp.gc_pins.contains_key(&ptr));
         let ordinary = Value::Obj(Object::new(None));
-        interp.strict = true;
+        interp.flags.strict = true;
         assert!(interp
             .set_member(&ordinary, "PATH", Value::str("fixture"))
             .is_ok());
@@ -2995,7 +2995,7 @@ mod namespace_lifetime_tests {
             interp.get_member(&ns, "answer").ok().expect("read export"),
             Value::Num(42.0)
         ));
-        interp.strict = true;
+        interp.flags.strict = true;
         assert!(interp.set_member(&ns, "answer", Value::Num(7.0)).is_err());
     }
 }

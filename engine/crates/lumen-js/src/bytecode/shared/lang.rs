@@ -293,20 +293,28 @@ impl Lang for JsLang {
     #[inline(always)]
     unsafe fn put_num(slot: *mut Value, n: f64) {
         if !Self::trivial(&*slot) {
-            std::ptr::drop_in_place(slot);
+            Value::release(slot);
         }
         crate::bytecode::vm_regs::write_num(slot, n);
     }
     #[inline(always)]
     unsafe fn put_bool(slot: *mut Value, b: bool) {
         if !Self::trivial(&*slot) {
-            std::ptr::drop_in_place(slot);
+            Value::release(slot);
         }
         crate::bytecode::vm_regs::write_bool(slot, b);
     }
     #[inline(always)]
+    unsafe fn put(slot: *mut Value, v: Value) {
+        Value::store(slot, v);
+    }
+    #[inline(always)]
+    unsafe fn copy(dst: *mut Value, src: *const Value) {
+        Value::copy(dst, src);
+    }
+    #[inline(always)]
     fn trivial(v: &Value) -> bool {
-        matches!(v, Value::Undefined | Value::Empty | Value::Null | Value::Bool(_) | Value::Num(_))
+        !v.is_handle()
     }
     #[inline(always)]
     fn is_nil(v: &Value) -> bool {
@@ -455,6 +463,20 @@ impl Lang for JsLang {
             Value::Obj(_) => Interp::ic_data_hit(obj, ic),
             Value::Str(_) => self.0.ic_string_proto_hit(self.field_name_ref(name), ic),
             _ => None,
+        }
+    }
+
+    #[inline(always)]
+    unsafe fn get_field_to(&mut self, obj: *const Value, name: &Value, ic: &Cell<IcState>, dst: *mut Value) -> bool {
+        if matches!(*obj, Value::Obj(_)) {
+            return object_field_to(obj, ic, dst);
+        }
+        match self.get_field_fast(&*obj, name, ic) {
+            Some(v) => {
+                Value::store(dst, v);
+                true
+            }
+            None => false,
         }
     }
 
@@ -763,17 +785,26 @@ impl Lang for JsLang {
     const EXT_QUICK: bool = true;
 
     #[inline(always)]
-    unsafe fn ext_quick(op: u8, [a, b, c]: [usize; 3], regs: *mut Value) -> bool {
+    unsafe fn ext_quick(&mut self, cl: &lumen_vm::bytecode::Closure<Self>, op: u8, [a, b, c]: [usize; 3], regs: *mut Value) -> bool {
         let kind = op.wrapping_sub(ext::BIT);
-        if kind >= ext::BIT_END - ext::BIT {
+        if kind < ext::BIT_END - ext::BIT {
+            let (Value::Num(x), Value::Num(y)) = (&*regs.add(b), &*regs.add(c)) else {
+                return false;
+            };
+            let v = BIT_KINDS[kind as usize].num(*x, *y);
+            Self::put_num(regs.add(a), v);
+            return true;
+        }
+        if op != ext::LOAD_NAME && op != ext::LOAD_NAME_CALL {
             return false;
         }
-        let (Value::Num(x), Value::Num(y)) = (&*regs.add(b), &*regs.add(c)) else {
-            return false;
-        };
-        let v = BIT_KINDS[kind as usize].num(*x, *y);
-        Self::put_num(regs.add(a), v);
-        true
+        let Some(site) = ext::name_site(b, c) else { return false };
+        let call = op == ext::LOAD_NAME_CALL;
+        let done = name_to(cl.proto.data.chunk(), site, self.0.vm_shared.cur_env, regs.add(a + call as usize));
+        if done && call {
+            Value::store(regs.add(a), Value::Undefined);
+        }
+        done
     }
 
     const EXT_LEAF: bool = true;
@@ -788,7 +819,7 @@ impl Lang for JsLang {
                 if matches!(src, Value::Empty) {
                     return false;
                 }
-                put_reg(regs.add(a), src.clone());
+                Value::copy(regs.add(a), src);
                 true
             }
             ext::LOOSE_EQ | ext::LOOSE_NE => {
@@ -852,16 +883,38 @@ impl Lang for JsLang {
     }
 }
 
-/// Overwrite register `dst`, skipping the drop of a trivial old value.
+/// `*dst = obj.name` for a data property the site's cache `ic` finds (see
+/// [`Interp::ic_data_hit`]); whether it did. A call of its own, not part of the loop: the loop then
+/// keeps its state in registers over the most frequent op, where the code inlined spilled it.
 ///
 /// # Safety
-/// `dst` points to an initialized register.
-#[inline(always)]
-unsafe fn put_reg(dst: *mut Value, v: Value) {
-    if <JsLang as Lang>::trivial(&*dst) {
-        std::ptr::write(dst, v);
-    } else {
-        *dst = v;
+/// `obj` is a live value, `dst` an initialized register (perhaps the same one).
+#[inline(never)]
+unsafe fn object_field_to(obj: *const Value, ic: &Cell<IcState>, dst: *mut Value) -> bool {
+    let Value::Obj(o) = &*obj else { return false };
+    match Interp::ic_data_entry(o, ic) {
+        Some(p) => {
+            p.value_to(dst);
+            true
+        }
+        None => false,
+    }
+}
+
+/// `*dst` = the binding name cache `site` of `chunk` resolves to under the running environment
+/// `env` ([`Chunk::name_direct`](crate::bytecode::Chunk::name_direct)); whether it did. A call of
+/// its own as [`object_field_to`] is.
+///
+/// # Safety
+/// As for `name_direct`; `dst` is an initialized register.
+#[inline(never)]
+unsafe fn name_to(chunk: &crate::bytecode::Chunk, site: usize, env: usize, dst: *mut Value) -> bool {
+    match chunk.name_direct(site, env) {
+        Some(v) => {
+            Value::copy(dst, v);
+            true
+        }
+        None => false,
     }
 }
 

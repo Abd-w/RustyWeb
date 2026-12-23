@@ -41,13 +41,13 @@ impl Interp {
         // constructors); parameters seed straight into slots and their defaults run in the
         // body's prologue, so a throw there rejects the promise like any body throw.
         let this_val = self.bind_compiled_this(func, &chunk, this.clone(), false);
-        let saved_strict = std::mem::replace(&mut self.strict, func.is_strict);
-        let saved_field_init = self.in_field_init_code;
-        let saved_agb = self.in_async_gen_body;
+        let saved_strict = std::mem::replace(&mut self.flags.strict, func.is_strict);
+        let saved_field_init = self.flags.in_field_init_code;
+        let saved_agb = self.flags.in_async_gen_body;
         if !func.is_arrow {
-            self.in_field_init_code = false;
+            self.flags.in_field_init_code = false;
         }
-        self.in_async_gen_body = false;
+        self.flags.in_async_gen_body = false;
         // Consume a `Call; Await` fusion request aimed at exactly this call (see
         // `note_await_call`).
         let fused = self.take_await_call(fn_obj) && self.promise_hooks.is_none();
@@ -63,9 +63,9 @@ impl Interp {
         // The first step runs before the promise exists: nothing in the body can reach its
         // own result promise, so creating it afterwards is unobservable.
         let suspend = coro.resume(self, crate::coroutine::Resume::Next(Value::Undefined));
-        self.strict = saved_strict;
-        self.in_field_init_code = saved_field_init;
-        self.in_async_gen_body = saved_agb;
+        self.flags.strict = saved_strict;
+        self.flags.in_field_init_code = saved_field_init;
+        self.flags.in_async_gen_body = saved_agb;
         use crate::coroutine::Suspend;
         // `await f()` of a body that returned a primitive without suspending: the promise would
         // be fulfilled at once and only ever awaited, and awaiting it (a silent `constructor`

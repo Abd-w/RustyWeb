@@ -254,7 +254,7 @@ fn call_compiled_prepared(
     let chunk: &Chunk = &c.chunk;
     // call_dispatch: a plain call is never constructing, and clears new.target (an arrow
     // inherits it).
-    let saved_ctor = std::mem::replace(&mut i.constructing, false);
+    let saved_ctor = std::mem::replace(&mut i.flags.constructing, false);
     let saved_nt = if !c.arrow && !matches!(i.new_target, Value::Undefined) {
         Some(std::mem::replace(&mut i.new_target, Value::Undefined))
     } else {
@@ -277,13 +277,13 @@ fn call_compiled_prepared(
     } else {
         Value::Undefined
     };
-    let saved_strict = std::mem::replace(&mut i.strict, c.strict);
-    let saved_tco = std::mem::replace(&mut i.tco_ok, c.strict);
-    let saved_field_init = i.in_field_init_code;
-    let saved_agb = i.in_async_gen_body;
+    let saved_strict = std::mem::replace(&mut i.flags.strict, c.strict);
+    let saved_tco = std::mem::replace(&mut i.flags.tco_ok, c.strict);
+    let saved_field_init = i.flags.in_field_init_code;
+    let saved_agb = i.flags.in_async_gen_body;
     if !c.arrow {
-        i.in_field_init_code = false;
-        i.in_async_gen_body = false;
+        i.flags.in_field_init_code = false;
+        i.flags.in_async_gen_body = false;
     }
     let r = {
         let slots = &mut c.slots;
@@ -316,10 +316,10 @@ fn call_compiled_prepared(
         r
     };
     // leave_frame
-    i.strict = saved_strict;
-    i.tco_ok = saved_tco;
-    i.in_field_init_code = saved_field_init;
-    i.in_async_gen_body = saved_agb;
+    i.flags.strict = saved_strict;
+    i.flags.tco_ok = saved_tco;
+    i.flags.in_field_init_code = saved_field_init;
+    i.flags.in_async_gen_body = saved_agb;
     #[cfg(feature = "profiler")]
     if i.call_trace.is_some() {
         i.trace_exit(i.fn_frames.len());
@@ -327,7 +327,7 @@ fn call_compiled_prepared(
     if let Some(f) = i.fn_frames.pop() {
         i.cur_site = f.caller_site;
     }
-    i.constructing = saved_ctor;
+    i.flags.constructing = saved_ctor;
     if let Some(nt) = saved_nt {
         drop_value_fast(std::mem::replace(&mut i.new_target, nt));
     }
@@ -360,7 +360,7 @@ fn call_native_prepared(
         i.depth -= 1;
         return Err(e);
     }
-    let saved_ctor = std::mem::replace(&mut i.constructing, false);
+    let saved_ctor = std::mem::replace(&mut i.flags.constructing, false);
     let saved_nt = std::mem::replace(&mut i.new_target, Value::Undefined);
     // The builtin-caller tag and frame record (see `Interp::dispatch_native`); the prepared
     // receiver outlives the call.
@@ -377,7 +377,7 @@ fn call_native_prepared(
     let mut scope = crate::interpreter::NativeFrameScope::enter(i, &ctx, site);
     let r = f(scope.interp(), this.clone(), args).map_err(Abrupt::Throw);
     drop(scope);
-    i.constructing = saved_ctor;
+    i.flags.constructing = saved_ctor;
     drop_value_fast(std::mem::replace(&mut i.new_target, saved_nt));
     finish_call(i, r)
 }

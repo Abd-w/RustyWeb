@@ -183,17 +183,165 @@ impl Default for Value {
 impl Clone for Value {
     #[inline(always)]
     fn clone(&self) -> Value {
-        match self {
-            Value::BigInt(b) => std::mem::forget(b.clone()),
-            Value::Str(s) => std::mem::forget(s.clone()),
-            Value::Sym(s) => std::mem::forget(s.clone()),
-            Value::Obj(o) => std::mem::forget(o.clone()),
-            Value::Undefined | Value::Empty | Value::Null | Value::Bool(_) | Value::Num(_) => {}
-        }
+        // SAFETY: the copy below owns the count.
+        unsafe { self.retain() };
         // SAFETY: every payload's `clone` is a refcount increment returning the same pointer
         // (`JsBigInt`/`Sym` are `Rc`, `LStr` and `Gc` bump their header), so a bitwise copy is
         // exactly the clone, and the increment above is the one it owns.
         unsafe { std::ptr::read(self) }
+    }
+}
+
+/// Objects and strings, by tag: the handles whose `u32` count, saturating at `u32::MAX`, is the
+/// first word of what they point to.
+const COUNTED: u32 = 1 << 8 | 1 << 6;
+const _: () = assert!(GC_STRONG_OFFSET == 0 && crate::lstr::LSTR_STRONG_OFFSET == 0);
+
+impl Value {
+    #[inline(always)]
+    pub(crate) fn tag(&self) -> u8 {
+        // SAFETY: every value starts with its tag byte (see `Value`).
+        unsafe { *(self as *const Value as *const u8) }
+    }
+
+    /// Whether the value holds a count (every tag above the number's is a handle).
+    #[inline(always)]
+    pub(crate) fn is_handle(&self) -> bool {
+        self.tag() > 4
+    }
+
+    /// Add the count that a bitwise copy of the value owns.
+    ///
+    /// # Safety
+    /// Such a copy is made, or the count is never given back.
+    #[inline(always)]
+    unsafe fn retain(&self) {
+        if !self.is_handle() {
+            return;
+        }
+        let tag = self.tag();
+        if COUNTED >> tag & 1 != 0 {
+            let count = &*(Self::payload_word(self).assume_init() as usize as *const std::cell::Cell<u32>);
+            let n = count.get();
+            count.set(n + (n != u32::MAX) as u32);
+        } else {
+            self.retain_rare();
+        }
+    }
+
+    #[inline(never)]
+    unsafe fn retain_rare(&self) {
+        match self {
+            Value::BigInt(b) => std::mem::forget(b.clone()),
+            Value::Sym(s) => std::mem::forget(s.clone()),
+            _ => unreachable!("counted in place"),
+        }
+    }
+
+    /// Drop the handle value of tag `tag` and payload `payload`: counting down in place when
+    /// that is all there is to do.
+    ///
+    /// # Safety
+    /// The words are those of a value the caller owns and gives up.
+    #[inline(always)]
+    unsafe fn release_words(tag: u8, payload: u64) {
+        if COUNTED >> tag & 1 != 0 {
+            let count = &*(payload as usize as *const std::cell::Cell<u32>);
+            let n = count.get();
+            // Not the last count, nor the last but one (an object may then have work to do, see
+            // `GcPayload::last_but_one`), nor a saturated one.
+            if n.wrapping_sub(3) < u32::MAX - 3 {
+                count.set(n - 1);
+                return;
+            }
+        }
+        Self::drop_words(tag as u64, payload);
+    }
+
+    #[inline(never)]
+    unsafe fn drop_words(tag: u64, payload: u64) {
+        drop(value_from_words::<Value>(tag, payload));
+    }
+
+    /// The payload word of a value (at byte 8, see `Value`): initialized for a handle or a
+    /// number, maybe not for the others.
+    #[inline(always)]
+    unsafe fn payload_word(slot: *const Value) -> std::mem::MaybeUninit<u64> {
+        *((slot as *const u8).add(8) as *const std::mem::MaybeUninit<u64>)
+    }
+
+    /// Drop `*slot`, which holds a handle.
+    ///
+    /// # Safety
+    /// `slot` points to an initialized value, which is overwritten without being dropped next.
+    #[inline(always)]
+    pub(crate) unsafe fn release(slot: *mut Value) {
+        Self::release_words((*slot).tag(), Self::payload_word(slot).assume_init());
+    }
+
+    /// `*dst = v`, the old value dropped after the store, so that nothing has to be kept over
+    /// that call.
+    ///
+    /// # Safety
+    /// `dst` points to an initialized value.
+    #[inline(always)]
+    pub(crate) unsafe fn store(dst: *mut Value, v: Value) {
+        let (tag, payload) = ((*dst).tag(), Self::payload_word(dst));
+        std::ptr::write(dst, v);
+        if tag > 4 {
+            Self::release_words(tag, payload.assume_init());
+        }
+    }
+
+    /// `*dst = (*src).clone()`. They may be the same.
+    ///
+    /// # Safety
+    /// Both point to initialized values.
+    #[inline(always)]
+    pub(crate) unsafe fn copy(dst: *mut Value, src: *const Value) {
+        (*src).retain();
+        Self::store(dst, std::ptr::read(src));
+    }
+
+    /// `*dst = w.unpack()`, in one store.
+    ///
+    /// # Safety
+    /// `dst` points to an initialized value.
+    #[inline(always)]
+    pub(crate) unsafe fn unpack_to(w: &PackedValue, dst: *mut Value) {
+        let tag = w.tag();
+        // The words, not a `Value`: the compiler takes one apart that crosses branches, and
+        // stores it byte by byte.
+        let (t, payload) = if tag == PACK_OBJ {
+            let v: Value = value_from_words(8, w.payload());
+            std::mem::forget(v.clone());
+            std::mem::forget(v);
+            (8, w.payload())
+        } else if tag == PACK_STR {
+            let v: Value = value_from_words(6, w.payload());
+            std::mem::forget(v.clone());
+            std::mem::forget(v);
+            (6, w.payload())
+        } else if tag.wrapping_sub(PACK_UNDEFINED) > PACK_SYM - PACK_UNDEFINED {
+            (4, w.bits())
+        } else if tag <= PACK_BOOL {
+            // `undefined`, empty, `null` and the booleans: packed tags in the order of the value
+            // tags 0..=3, with a payload (the bool, at `VALUE_BOOL_OFFSET`) for the last only.
+            const _: () = assert!(PACK_BOOL - PACK_UNDEFINED == 3 << 48 && PACK_NULL - PACK_UNDEFINED == 2 << 48);
+            ((tag - PACK_UNDEFINED) >> 48 | w.payload() << 8, 0)
+        } else {
+            return Self::unpack_rare(w, dst);
+        };
+        let (old, word) = ((*dst).tag(), Self::payload_word(dst));
+        crate::bytecode::vm_regs::write_words(dst, t, payload);
+        if old > 4 {
+            Self::release_words(old, word.assume_init());
+        }
+    }
+
+    #[inline(never)]
+    unsafe fn unpack_rare(w: &PackedValue, dst: *mut Value) {
+        *dst = w.unpack();
     }
 }
 
@@ -1813,6 +1961,14 @@ impl Property {
     #[inline]
     pub(crate) fn value(&self) -> Value {
         self.packed.unpack()
+    }
+    /// `*dst = self.value()`.
+    ///
+    /// # Safety
+    /// `dst` points to an initialized value.
+    #[inline(always)]
+    pub(crate) unsafe fn value_to(&self, dst: *mut Value) {
+        Value::unpack_to(&self.packed, dst);
     }
     /// The number held by a data property, if any (no clone).
     #[inline]

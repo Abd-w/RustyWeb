@@ -13159,3 +13159,10 @@ fn direct_constructors_and_generator_steps() {
         ""
     );
 }
+
+#[test]
+fn only_type_is_an_import_attribute() {
+    let refused = crate::parser::parse_module("import x from 'a' with { type: 'json', other: 'b' };").unwrap_err();
+    assert_eq!(refused.message, "import attribute 'other' is not supported");
+    assert!(crate::parser::parse_module("import x from 'a' with { type: 'json' };").is_ok());
+}

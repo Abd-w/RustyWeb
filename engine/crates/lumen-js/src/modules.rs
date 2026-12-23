@@ -808,8 +808,9 @@ impl Interp {
     /// Every `export { x } from 'dep'` entry must resolve to a single binding (spec: unresolvable or
     /// ambiguous indirect exports are a link-time SyntaxError).
     fn validate_indirect_exports(&mut self, key: &ModuleKey) -> Result<(), Abrupt> {
-        let names: Vec<String> = self.module_recs[key].indirect.keys().cloned().collect();
-        for name in names {
+        let names: Vec<(String, ModuleKey)> =
+            self.module_recs[key].indirect.iter().map(|(name, (dep, _))| (name.clone(), dep.clone())).collect();
+        for (name, dep) in names {
             match self.resolve_export(key, &name, &mut Vec::new()) {
                 Resolution::Local(..) | Resolution::Ns(..) | Resolution::DeferNs(..) => {}
                 Resolution::Ambiguous => {
@@ -821,7 +822,7 @@ impl Interp {
                 Resolution::NotFound => {
                     return Err(self.throw(
                         "SyntaxError",
-                        format!("the requested module does not provide an export named '{name}'"),
+                        format!("the requested module '{dep}' does not provide an export named '{name}'"),
                     ));
                 }
             }

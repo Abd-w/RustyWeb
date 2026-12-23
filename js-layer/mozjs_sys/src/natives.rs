@@ -160,7 +160,10 @@ unsafe fn call(
             }
             Ok(object)
         }
-        Err(Some(thrown)) => Err(thrown),
+        Err(Some(thrown)) => {
+            engine.note_throw(&thrown);
+            Err(thrown)
+        }
         Err(None) => {
             engine.stop_script();
             Err(engine.make_error("Error", "the script was stopped"))

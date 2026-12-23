@@ -633,6 +633,14 @@ impl Lang for JsLang {
         }
     }
 
+    #[inline(never)]
+    fn throw_at(&mut self, exc: &mut Value, at: lumen_vm::bytecode::Site<'_, Self>) {
+        if at.raised {
+            let (chunk, pc) = (at.proto.data.chunk(), at.proto.data.js_pc(at.pc));
+            self.0.thrown_at(exc, chunk, pc);
+        }
+    }
+
     const FRAME_HOOKS: bool = true;
 
     #[inline]

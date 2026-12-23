@@ -1363,8 +1363,9 @@ fn enc_stmt(w: &mut Writer, s: &Stmt) {
             w.u8(11);
             enc_opt_str(w, l);
         }
-        Stmt::Throw(e) => {
+        Stmt::Throw(e, pos) => {
             w.u8(12);
+            enc_pos(w, *pos);
             enc_expr(w, e);
         }
         Stmt::Try {
@@ -1520,7 +1521,10 @@ fn dec_stmt(r: &mut Reader) -> R<Stmt> {
         }
         10 => Stmt::Break(dec_opt_str(r)?),
         11 => Stmt::Continue(dec_opt_str(r)?),
-        12 => Stmt::Throw(dec_expr(r)?),
+        12 => {
+            let pos = dec_pos(r)?;
+            Stmt::Throw(dec_expr(r)?, pos)
+        }
         13 => {
             let block = dec_stmts(r)?;
             let handler = if r.u8()? == 1 {

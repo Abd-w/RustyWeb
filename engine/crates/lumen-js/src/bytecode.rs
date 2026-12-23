@@ -73,6 +73,7 @@ use std::rc::Rc;
 
 use crate::ast::*;
 use crate::coroutine::Parked;
+use crate::interpreter::stack_trace::place::Named;
 use crate::interpreter::{Abrupt, Env, Interp};
 use crate::value::Value;
 use lumen_common::limits::size;
@@ -985,6 +986,49 @@ impl Chunk {
         positions::lookup(&self.ops, &self.positions, pc)
     }
 
+    pub(crate) fn ops(&self) -> &[Op] {
+        &self.ops
+    }
+
+    /// The property or variable that the op at `pc` names in the text, if it can fail.
+    pub(crate) fn named(&self, pc: usize) -> Option<Named<'_>> {
+        let name = |n: u32| self.names.get(n as usize).map(|name| &**name);
+        match *self.ops.get(pc)? {
+            Op::LoadName(n, _)
+            | Op::LoadNameForCall(n, _)
+            | Op::StoreName(n)
+            | Op::StoreNameCached(n, _)
+            | Op::UpdateName(n, _)
+            | Op::UpdateNameCached(n, _, _)
+            | Op::LoadCap(n)
+            | Op::StoreCap(n)
+            | Op::UpdateCap(n, _) => name(n).map(Named::Variable),
+            Op::LoadLocal(slot) | Op::UpdateLocal(slot, _) => {
+                self.slot_names.get(slot as usize).map(|name| Named::Variable(name))
+            }
+            Op::GetProp(n, _)
+            | Op::GetPropThis(n, _)
+            | Op::GetPropLocal(_, n, _)
+            | Op::GetMethod(n, _)
+            | Op::SetProp(n, _)
+            | Op::SetPropDrop(n, _)
+            | Op::SetPropThisDrop(n, _)
+            | Op::SetPropLocalDrop(_, n, _)
+            | Op::UpdateProp(n, _, _)
+            | Op::DeleteProp(n, _)
+            | Op::GetPrivate(n)
+            | Op::SetPrivate(n)
+            | Op::GetPrivateMethod(n)
+            | Op::UpdatePrivate(n, _)
+            | Op::SuperGet(n) => name(n).map(Named::Property),
+            // The first property that the pattern takes.
+            Op::DestructureGuard => {
+                (pc + 1..pc + 4).find_map(|next| self.named(next)).filter(|named| matches!(named, Named::Property(_)))
+            }
+            _ => None,
+        }
+    }
+
     /// Compiled in derived-constructor mode (see [`derived`]).
     pub(crate) fn is_derived(&self) -> bool {
         self.derived
@@ -1272,6 +1316,14 @@ fn drive_vm(
                         leave_inline(i, &mut frames);
                     }
                     break Err(Abrupt::Throw(e));
+                }
+                match frames.top() {
+                    Some(f) => {
+                        if let Some(chunk) = f.chunk.clone() {
+                            i.thrown_at(&e, &chunk, f.pc.saturating_sub(1));
+                        }
+                    }
+                    None => i.thrown_at(&e, chunk, pc.saturating_sub(1)),
                 }
                 let mut unwinding = Unwinding {
                     i,

@@ -1724,13 +1724,14 @@ impl Parser {
                 Ok(Stmt::Continue(label))
             }
             Tok::Keyword(Keyword::Throw) => {
+                let pos = self.tok_pos(self.pos);
                 self.advance();
                 if self.nl_before() {
                     return self.err("illegal newline after throw");
                 }
                 let arg = self.parse_expr()?;
                 self.consume_semicolon()?;
-                Ok(Stmt::Throw(arg))
+                Ok(Stmt::Throw(arg, pos))
             }
             Tok::Keyword(Keyword::Try) => self.parse_try(),
             // `import …` declaration (but `import(` / `import.meta` are expressions).
@@ -6055,7 +6056,7 @@ fn pn_stmts(stmts: &[Stmt], st: &mut Vec<Vec<String>>) -> Result<(), String> {
 
 fn pn_stmt(stmt: &Stmt, st: &mut Vec<Vec<String>>) -> Result<(), String> {
     match stmt {
-        Stmt::Expr(e) | Stmt::Throw(e) => pn_expr(e, st)?,
+        Stmt::Expr(e) | Stmt::Throw(e, _) => pn_expr(e, st)?,
         Stmt::VarDecl { decls, .. } => {
             for (pat, init) in decls {
                 pn_pattern(pat, st)?;

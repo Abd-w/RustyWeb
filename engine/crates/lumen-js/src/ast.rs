@@ -75,7 +75,8 @@ pub enum Stmt {
     },
     Break(Option<String>),
     Continue(Option<String>),
-    Throw(Expr),
+    /// The position is that of `throw`, for the place of values that are no errors.
+    Throw(Expr, u32),
     Try {
         block: Vec<Stmt>,
         handler: Option<P<(Option<Pattern>, Vec<Stmt>)>>,
@@ -820,7 +821,7 @@ fn scan_stmts(body: &[Stmt], flags: &mut u8) {
 
 fn scan_stmt(s: &Stmt, flags: &mut u8) {
     match s {
-        Stmt::Expr(e) | Stmt::Throw(e) => scan_expr(e, flags),
+        Stmt::Expr(e) | Stmt::Throw(e, _) => scan_expr(e, flags),
         Stmt::VarDecl { kind: _, decls } => {
             for (pat, init) in decls {
                 scan_pattern(pat, flags);

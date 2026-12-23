@@ -124,6 +124,11 @@ impl Data {
         Some(self.marks[i].1)
     }
 
+    /// The JS pc of the op that the instruction at `pc` is part of.
+    pub(crate) fn js_pc(&self, pc: usize) -> usize {
+        self.pc_map.partition_point(|&start| start as usize <= pc).saturating_sub(1)
+    }
+
     /// The JS pc of the call op whose `Call` is at `pc`.
     pub(crate) fn call_site(&self, pc: usize) -> Option<usize> {
         match self.calls.get(pc) {

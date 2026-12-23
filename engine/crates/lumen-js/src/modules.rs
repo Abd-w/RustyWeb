@@ -2403,7 +2403,7 @@ pub(crate) fn typed_module_source(text: String, attr_type: Option<&str>) -> Stri
 pub(crate) fn body_has_tla(body: &[Stmt]) -> bool {
     fn stmt(s: &Stmt) -> bool {
         match s {
-            Stmt::Expr(e) | Stmt::Throw(e) => expr(e),
+            Stmt::Expr(e) | Stmt::Throw(e, _) => expr(e),
             Stmt::Return(v) => v.as_ref().map(expr).unwrap_or(false),
             Stmt::VarDecl { kind, decls } => {
                 matches!(kind, crate::ast::DeclKind::AwaitUsing)

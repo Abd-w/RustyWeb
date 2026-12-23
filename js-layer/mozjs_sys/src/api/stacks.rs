@@ -309,12 +309,15 @@ pub unsafe fn PendingExceptionStackInfo(
         *line = base.lineno;
         *column = base.column._base as c_uint;
     } else {
-        // `throw 1` and such. The conversion can run script, and fail.
+        // `throw 1` and such.
+        let place = cx.engine().throw_place(&_root);
+        // The conversion can run script, and fail.
         let text = cx.with(|ctx| ctx.coerce_string(&_root));
         let text = text.unwrap_or_else(|_| "unknown (can't convert to string)".into());
         send(callback, message, &format!("uncaught exception: {text}"));
-        *line = 0;
-        *column = 1;
+        send(callback, file, place.as_ref().map_or("", |place| &place.file));
+        *line = place.as_ref().map_or(0, |place| place.line);
+        *column = place.map_or(1, |place| place.column.max(1));
     }
     *dest.ptr = thrown;
     true

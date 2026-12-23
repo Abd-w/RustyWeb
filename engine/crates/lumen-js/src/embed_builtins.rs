@@ -268,10 +268,12 @@ impl Interp {
 
     /// Detach an ArrayBuffer and return its bytes, or throw if it has to stay.
     pub fn take_buffer_bytes(&mut self, buffer: &Value) -> Result<Vec<u8>, Value> {
-        if !self.is_transferable_array_buffer(buffer) {
+        let id = identity(buffer);
+        let free = self.array_buffers.get(&id).is_some_and(|store| !store.is_readonly() && store.can_detach());
+        if !free || self.shared_buffers.contains_key(&id) {
             return Err(self.make_error("TypeError", "the buffer cannot be detached"));
         }
-        let store = self.array_buffers.remove(&identity(buffer)).expect("an attached buffer");
+        let store = self.array_buffers.remove(&id).expect("an attached buffer");
         store.detach().map_err(|_| self.make_error("TypeError", "the buffer is in use"))
     }
 

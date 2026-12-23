@@ -242,6 +242,23 @@ const SCRIPT: &str = r#"
     same(clone(thrown).stack, "changed", "changed stack");
     thrown.stack = { toString() { throw 1; } };
     same(clone(thrown).stack, undefined, "stack that is no string");
+    const reason = [1];
+    const caused = clone(new RangeError("because", { cause: { reason, again: reason } }));
+    same(caused.cause.reason[0], 1, "cause");
+    same(caused.cause.again, caused.cause.reason, "objects in a cause");
+    same(Object.getOwnPropertyDescriptor(caused, "cause").enumerable, false, "cause is hidden");
+    same("cause" in clone(new Error("alone")), false, "no cause");
+    const itself = new Error("itself");
+    itself.cause = itself;
+    const circle = clone(itself);
+    same(circle.cause, circle, "an error that caused itself");
+    const growing = new ArrayBuffer(8, { maxByteLength: 64 });
+    const views = clone({ words: new Uint16Array(growing, 2), fixed: new Uint8Array(growing, 0, 8), data: new DataView(growing) });
+    same(views.words.length, 3, "length of a view that follows its buffer");
+    views.data.buffer.resize(16);
+    same([views.words.length, views.fixed.length, views.data.byteLength].join(), "7,8,16", "views after their buffer grew");
+    const taken = clone(growing, [growing]);
+    same([growing.byteLength, taken.byteLength, taken.maxByteLength].join(), "0,8,64", "a resizable buffer moves");
     // Binary data
     const bytes = new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8]);
     const parts = clone({ whole: bytes.buffer, part: new Uint16Array(bytes.buffer, 2, 2), view: new DataView(bytes.buffer, 1, 3) });
@@ -318,6 +335,6 @@ fn structured_clone() {
             let text = mozjs::rust::ToString(context, thrown.handle());
             panic!("{}", mozjs::conversions::jsstr_to_string(context, ptr::NonNull::new(text).unwrap()));
         }
-        assert_eq!(result.get().to_int32(), 85);
+        assert_eq!(result.get().to_int32(), 93);
     }
 }

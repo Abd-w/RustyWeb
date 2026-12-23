@@ -320,15 +320,22 @@ pub unsafe fn FinishLoadingImportedModuleFailedWithPendingException(
 /// A script ran `import()`.
 pub(crate) unsafe fn import(cx: Cx, engine: &mut Ctx, import: HostImport) {
     let from = import.data.and_then(|data| data.downcast::<ScriptData>().ok());
-    let realm = match &from {
-        Some(from) => from.realm,
-        None => {
-            let active = engine.current_host_realm();
-            cx.realm_cell(&active).expect("script runs in a realm of Servo's")
-        }
-    };
+    // Not the realm of `from`, if that gave the text to the `eval` of another window.
+    let active = engine.current_host_realm();
+    let realm = cx.realm_cell(&active).expect("script runs in a realm of Servo's");
     cx.native(engine, realm, || {
-        let from = from.unwrap_or_else(|| ScriptData::new(cx, realm));
+        let from = match from {
+            Some(from) if from.realm == realm => from,
+            // The code of an `eval` is a script of its own, with the private value of the script
+            // that called it.
+            other => {
+                let code = ScriptData::new(cx, realm);
+                if let Some(caller) = other {
+                    code.set_private(caller.private());
+                }
+                code
+            }
+        };
         if !load(cx, from, import.request, UndefinedValue(), &import.promise) {
             fail(cx, &import.promise);
         }

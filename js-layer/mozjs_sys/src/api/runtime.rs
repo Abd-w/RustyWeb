@@ -16,12 +16,20 @@ pub unsafe fn JS_Init() -> bool {
 pub unsafe fn JS_ShutDown() {}
 
 pub unsafe fn JS_NewContext(_max_bytes: u32, parent: *mut JSRuntime) -> *mut JSContext {
-    Cx::new(parent).raw()
+    let cx = Cx::new(parent);
+    if let Some(path) = std::env::var_os("RUSTYWEB_JS_PROFILE") {
+        // Each context has a file of its own.
+        let mut path = std::path::PathBuf::from(path);
+        path.add_extension(format!("{:x}", cx.0 as usize));
+        cx.engine().start_cpu_profile(Some(path), 1000);
+    }
+    cx.raw()
 }
 
 pub unsafe fn JS_DestroyContext(cx: *mut JSContext) {
     let cx = Cx::of(cx);
     super::webassembly::forget_event_loop(cx);
+    cx.engine().write_cpu_profile();
     let objects: Vec<*mut ObjectCell> = (*cx.0).cells.objects().collect();
     for object in objects {
         crate::heap::finalize(object as *mut JSObject);

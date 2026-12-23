@@ -16,7 +16,6 @@
 //! recursion limit, a second realm appearing, `f.arguments` reflection being switched on) is
 //! re-checked per call, and anything unusual takes [`Interp::call`] with identical semantics.
 use super::*;
-use crate::interpreter::FnFrame;
 use crate::value::{Callable, NativeFn};
 
 /// A callee resolved for repeated calls with a fixed `this` (see the module docs).
@@ -260,14 +259,8 @@ fn call_compiled_prepared(
     } else {
         None
     };
-    i.fn_frames.push(FnFrame {
-        fn_ptr: c.fn_ptr,
-        coro: i.cur_coro,
-        caller_site: std::mem::replace(&mut i.cur_site, crate::interpreter::frames::NO_SITE),
-        strict: c.strict,
-        construct: false,
-        extra: None,
-    });
+    let caller_site = std::mem::replace(&mut i.cur_site, crate::interpreter::frames::NO_SITE);
+    crate::interpreter::FnFrame::push(&mut i.fn_frames, c.fn_ptr, i.cur_coro, caller_site, c.strict, false);
     #[cfg(feature = "profiler")]
     if i.call_trace.is_some() {
         i.trace_enter();

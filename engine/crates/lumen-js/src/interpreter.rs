@@ -1625,9 +1625,12 @@ pub const MAX_ARRAY_OP_LEN: usize = 1 << 27; // ~134M elements
 
 /// Byte ceiling for a single ArrayBuffer/SharedArrayBuffer allocation (real programs allocate
 /// tens of MB; runaway growth is still stopped well below the process heap cap).
-pub const MAX_BUFFER_BYTES: usize = 1 << 28; // 256 MiB
-                                             // Large enough for suite tests that build 2^24-char escape strings, small enough that runaway
-                                             // string growth still dies as a RangeError rather than an OOM.
+#[cfg(target_pointer_width = "64")]
+pub const MAX_BUFFER_BYTES: usize = 1 << 31;
+#[cfg(not(target_pointer_width = "64"))]
+pub const MAX_BUFFER_BYTES: usize = 1 << 28;
+/// Large enough for suite tests that build 2^24-char escape strings, small enough that runaway
+/// string growth still dies as a RangeError rather than an OOM.
 pub const MAX_STR_LEN: usize = 1 << 26; // ~67M
 const _: () = assert!(MAX_STR_LEN < MAX_ARRAY_OP_LEN, "split relies on it");
 
@@ -8479,14 +8482,8 @@ impl Interp {
                 "interpreted functions are unavailable in the Aot profile",
             ));
         }
-        self.fn_frames.push(FnFrame {
-            fn_ptr: Gc::as_ptr(fn_obj) as usize,
-            coro: self.cur_coro,
-            caller_site: std::mem::replace(&mut self.cur_site, frames::NO_SITE),
-            strict: func.is_strict,
-            construct: is_construct,
-            extra: None,
-        });
+        let caller_site = std::mem::replace(&mut self.cur_site, frames::NO_SITE);
+        crate::interpreter::FnFrame::push(&mut self.fn_frames, Gc::as_ptr(fn_obj) as usize, self.cur_coro, caller_site, func.is_strict, is_construct);
         #[cfg(feature = "profiler")]
         if self.call_trace.is_some() {
             self.trace_enter();

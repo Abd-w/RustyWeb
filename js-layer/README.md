@@ -5,7 +5,7 @@ functions. This workspace has a `mozjs_sys` of our own that links no C++. It pro
 [`../engine`](../engine), so Servo and `mozjs` can stay as they are.
 
 It is not finished, and the browser is still built with SpiderMonkey. With this layer it opens pages, plays media and runs
-nearly all of the web apps in Speedometer 3, which then take about twice as long as with SpiderMonkey.
+all of the web apps in Speedometer 3, which then take about 2.5 times as long as with SpiderMonkey.
 
 ## How it works
 
@@ -86,6 +86,9 @@ PAGES=http://127.0.0.1:8123/dom.html cargo test --release --test media -- --noca
 
 One check in `dom.html` throws an error on purpose, so the test itself reports a failure. A page that passes says "DONE"
 and no "FAIL".
+
+To see which script functions take the time, set `RUSTYWEB_JS_PROFILE=/tmp/profile.txt`. Each context then samples its
+scripts, prints the top 30 when it ends, and writes all stacks to a file with that name and a number.
 
 ## Known gaps
 

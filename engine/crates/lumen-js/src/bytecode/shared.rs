@@ -567,14 +567,7 @@ fn enter_general(
     } else if !arrow && !matches!(i.new_target, Value::Undefined) {
         saved_nt = Some(std::mem::replace(&mut i.new_target, Value::Undefined));
     }
-    i.fn_frames.push(crate::interpreter::FnFrame {
-        fn_ptr,
-        coro: i.cur_coro,
-        caller_site,
-        strict,
-        construct,
-        extra: None,
-    });
+    crate::interpreter::FnFrame::push(&mut i.fn_frames, fn_ptr, i.cur_coro, caller_site, strict, construct);
     i.cur_site = NO_SITE;
     #[cfg(feature = "profiler")]
     if i.call_trace.is_some() {
@@ -680,14 +673,7 @@ unsafe fn enter_plain(
     } else {
         None
     };
-    i.fn_frames.push(crate::interpreter::FnFrame {
-        fn_ptr: fn_ptr as usize,
-        coro: i.cur_coro,
-        caller_site,
-        strict,
-        construct: false,
-        extra: None,
-    });
+    crate::interpreter::FnFrame::push(&mut i.fn_frames, fn_ptr as usize, i.cur_coro, caller_site, strict, false);
     i.cur_site = crate::interpreter::frames::NO_SITE;
     if !chunk.uses_this() {
         discard(this_in);
@@ -896,31 +882,9 @@ pub(super) unsafe extern "C" fn enter_fast(lang: *mut u8, words: *const u64, reg
     } else if !arrow && !matches!(i.new_target, Value::Undefined) {
         saved_nt = Some(std::mem::replace(&mut i.new_target, Value::Undefined));
     }
-    i.fn_frames.push(crate::interpreter::FnFrame {
-        fn_ptr: fn_ptr as usize,
-        coro: i.cur_coro,
-        caller_site: w as u32,
-        strict,
-        construct,
-        extra: None,
-    });
+    let caller_site = w as u32;
+    crate::interpreter::FnFrame::push(&mut i.fn_frames, fn_ptr as usize, i.cur_coro, caller_site, strict, construct);
     i.cur_site = NO_SITE;
-    let this_in = std::mem::take(&mut *regs.sub(2));
-    let this_val = if w & SITE_THIS == 0 {
-        discard(this_in);
-        Value::Undefined
-    } else if strict || construct || matches!(this_in, Value::Obj(_)) {
-        this_in
-    } else {
-        i.bind_compiled_this_flags(false, &*chunk, this_in, false)
-    };
-    let bits = F_DIRECT | bit(construct, F_CONSTRUCT);
-    let saved = i.flags;
-    i.flags = saved.of_call(strict, arrow);
-    if construct {
-        i.flags.tco_ok = false;
-        i.flags.constructing = saved.constructing;
-    }
     for k in np.min(nargs)..nargs.max(ns) {
         Value::store(regs.add(k), Value::Undefined);
     }
@@ -930,7 +894,25 @@ pub(super) unsafe extern "C" fn enter_fast(lang: *mut u8, words: *const u64, reg
         let s = chunk.arguments_slot.or(chunk.rest_slot).expect("virtual object slot");
         Value::store(regs.add(s as usize), Value::Num(nargs.saturating_sub(base as usize) as f64));
     }
-    Value::store(regs.add(ns), this_val);
+    // Without a value on the stack, which would be stored in parts and read back whole.
+    if w & SITE_THIS == 0 {
+        Value::store(regs.sub(2), Value::Undefined);
+        Value::store(regs.add(ns), Value::Undefined);
+    } else {
+        let this = std::mem::take(&mut *regs.sub(2));
+        if strict || construct || matches!(this, Value::Obj(_)) {
+            Value::store(regs.add(ns), this);
+        } else {
+            Value::store(regs.add(ns), i.bind_compiled_this_flags(false, &*chunk, this, false));
+        }
+    }
+    let bits = F_DIRECT | bit(construct, F_CONSTRUCT);
+    let saved = i.flags;
+    i.flags = saved.of_call(strict, arrow);
+    if construct {
+        i.flags.tco_ok = false;
+        i.flags.constructing = saved.constructing;
+    }
     // SAFETY: the function in the callee slot owns the environment for the whole call; the
     // frame borrows it (no `F_OWNED`).
     let env = std::mem::ManuallyDrop::new(Env::from_raw(envp as *const std::cell::RefCell<crate::interpreter::Scope>));

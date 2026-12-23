@@ -285,7 +285,7 @@ mod tests {
         let mut engine = Engine::new();
         let mut place = |text: &str| {
             let source = HostSource { text, name: "a.js", line: 10, column: 5, data: None };
-            let script = engine.interp.compile_host_script(&source, false).unwrap();
+            let script = engine.interp.compile_host_script(&source, false).ok().expect("a script");
             let thrown = engine.interp.run_host_script(&script).map(|_| ()).unwrap_err();
             let place = engine.interp.throw_place(&thrown).expect("a place");
             (place.function, place.file, place.line, place.column)

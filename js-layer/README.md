@@ -91,7 +91,7 @@ and no "FAIL".
 
 - An error that is thrown outside of a call (`null.x`) reports where its function starts, not the exact place.
 - The place that `import` hands to Servo is always 1:1.
-- Structured clone cannot share memory between threads, and copies iterators and generators as plain objects.
+- Structured clone cannot share memory between threads.
 - The `enumerate` and `className` traps are not asked, and `getOwnEnumerablePropertyKeys` is worked out from the other traps.
 - There is no `Debugger` object, which only Servo's developer tools use.
 - WebAssembly has no shared memory yet, and an instance lives as long as the page that made it.

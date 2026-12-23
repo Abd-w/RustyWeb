@@ -72,7 +72,9 @@ const _: () = assert!(std::mem::size_of::<VarMap>() == 32);
 
 thread_local! {
     /// Layouts recently given to per-iteration copies, keyed by their names' identities.
-    static COPY_LAYOUTS: std::cell::RefCell<Vec<Rc<BindingLayout>>> = const { std::cell::RefCell::new(Vec::new()) };
+    /// Never dropped: when the worker thread of a coroutine ends, its driver can be using them.
+    static COPY_LAYOUTS: std::mem::ManuallyDrop<std::cell::RefCell<Vec<Rc<BindingLayout>>>> =
+        const { std::mem::ManuallyDrop::new(std::cell::RefCell::new(Vec::new())) };
 }
 
 /// Forget the recently shared per-iteration layouts (a pure reuse cache).

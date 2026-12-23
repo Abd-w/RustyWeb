@@ -21,11 +21,13 @@ use super::{step_and_store, Op, PushValue};
 use super::{Bail, Compiler, BLK_BIT};
 use crate::interpreter::{new_scope, Abrupt, Binding, Env, Interp};
 use crate::value::{Callable, Object, Value};
+use std::mem::ManuallyDrop;
 use std::rc::Rc;
 
 thread_local! {
     /// The function template every carrier shares (never called: carriers never reach JS).
-    static CARRIER_FN: Rc<crate::ast::Function> = {
+    /// Not dropped with the thread, which can be the worker of a coroutine: its driver has some too.
+    static CARRIER_FN: ManuallyDrop<Rc<crate::ast::Function>> = ManuallyDrop::new({
         let body = crate::parser::parse_script("(function(){})", true)
             .expect("carrier template parses");
         match body.into_iter().next() {
@@ -36,13 +38,13 @@ thread_local! {
             },
             _ => unreachable!("carrier template is a function expression"),
         }
-    };
+    });
 }
 
 /// Wrap a block env in a carrier value (see the module docs).
 fn carrier(env: Env) -> Value {
     let o = Object::new(None);
-    o.borrow_mut().call = Callable::user(CARRIER_FN.with(|f| f.clone()), env);
+    o.borrow_mut().call = Callable::user(CARRIER_FN.with(|f| Rc::clone(f)), env);
     Value::Obj(o)
 }
 

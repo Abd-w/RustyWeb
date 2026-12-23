@@ -6706,10 +6706,12 @@ pub(crate) fn iter_result(i: &mut Interp, value: Value, done: bool) -> Value {
     // CreateIterResultObject: a fresh ordinary object with exactly `value` then `done` as plain
     // data properties — instantiated from one shared shape instead of two keyed inserts.
     thread_local! {
-        static TEMPLATE: (std::cell::OnceCell<crate::value::Props>, [Rc<str>; 2]) =
-            (std::cell::OnceCell::new(), [Rc::from("value"), Rc::from("done")]);
+        // Never dropped: when the worker thread of a coroutine ends, its driver can be using them.
+        static TEMPLATE: std::mem::ManuallyDrop<(std::cell::OnceCell<crate::value::Props>, [Rc<str>; 2])> =
+            std::mem::ManuallyDrop::new((std::cell::OnceCell::new(), [Rc::from("value"), Rc::from("done")]));
     }
-    TEMPLATE.with(|(tmpl, keys)| {
+    TEMPLATE.with(|template| {
+        let (tmpl, keys) = &**template;
         let map = tmpl.get_or_init(|| {
             let mut p = crate::value::Props::new();
             for k in keys {

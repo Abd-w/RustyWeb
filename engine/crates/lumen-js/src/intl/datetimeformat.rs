@@ -72,9 +72,18 @@ pub fn install(it: &mut Interp, ns: &Gc) {
     });
     it.def_method(&proto, "formatRangeToParts", 2, |i, this, a| {
         let o = brand_slot(i, &this, "__dtf")?;
-        let parts = range_parts(i, &o, &arg(a, 0), &arg(a, 1))?
+        let parts = range_parts(i, &o, &arg(a, 0), &arg(a, 1))?;
+        let single = parts.iter().all(|p| p.1 == Source::Shared);
+        let parts = parts
             .into_iter()
-            .map(|(part, source)| part_object(i, part, Some(source)))
+            .map(|((kind, text), source)| {
+                let text = if single {
+                    with_plain_space(&text)
+                } else {
+                    text
+                };
+                part_object(i, (kind, text), Some(source))
+            })
             .collect();
         Ok(i.make_array(parts))
     });
@@ -665,7 +674,12 @@ impl Format {
         let Some(time) = time else {
             return date_pattern.to_string();
         };
-        let time_pattern = match self.locale_hour {
+        // An option for 12 hours sets aside a tag for 24, which would leave two digits for the hour.
+        let twelve = matches!(self.cycle, "h11" | "h12");
+        let tag_hour = self
+            .locale_hour
+            .filter(|hour| !(twelve && matches!(hour, 'H' | 'k')));
+        let time_pattern = match tag_hour {
             // The locale's own time patterns may have another hour than the tag asks for.
             Some(hour) => {
                 let hour = match hour {

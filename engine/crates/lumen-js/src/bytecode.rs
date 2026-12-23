@@ -765,6 +765,9 @@ pub enum Op {
     ArrayAppendSpread,
     /// An elision: grows the array literal beneath by one, leaving the index absent.
     ArrayHole,
+    /// Makes the array literal on top the arguments of the next spread call, which then come from
+    /// its elements whatever scripts did to array iteration (see [`iter_fast::seal_arguments`]).
+    ArrayAsArgs,
     /// Inlined array callback guard (see [`inline_callback`]): `[O, F]` → `[O, F, ok]`,
     /// ok = the method call may run as the inlined loop (`CbMethod` operand). Never throws.
     ArrayCbGuard(u8),
@@ -3468,6 +3471,10 @@ fn run_vm_frames<const ONE: bool>(
                 }
             }
             Op::ArrayHole => stack.with_vec(|s| ext_ops::array_append(s, std::iter::empty(), true)),
+            Op::ArrayAsArgs => stack.with_vec(|s| {
+                let list = s.last().expect("the literal just made");
+                iter_fast::seal_arguments(i, list)
+            }),
             Op::ArrayCbGuard(k) => stack.with_vec(|s| inline_callback::guard(i, k, *pc - 1, s)),
             Op::ArrayCbHas => {
                 let k = pop!();
@@ -4636,7 +4643,7 @@ impl Chunk {
             Op::ObjRest(..) => (1, 2),
             Op::NewArrayLit => (0, 1),
             Op::ArrayAppend | Op::ArrayAppendSpread => (2, 1),
-            Op::ArrayHole => (1, 1),
+            Op::ArrayHole | Op::ArrayAsArgs => (1, 1),
             Op::ArrayCbGuard(_) => (2, 3),
             Op::ArrayCbHas => (2, 1),
             Op::ArrayCbDone(_) => (0, 0),

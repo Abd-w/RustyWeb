@@ -25,13 +25,7 @@ impl Compiler {
             return Err(super::Bail);
         }
         self.emit(Op::SuperCtor);
-        let argc = args.len() as u16;
-        if self.call_args(args)? {
-            self.emit(Op::SuperCallSpread(argc));
-        } else {
-            self.emit(Op::SuperCall(argc));
-        }
-        Ok(())
+        self.call_with(args, Op::SuperCallSpread, Op::SuperCall)
     }
 }
 

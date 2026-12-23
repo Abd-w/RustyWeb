@@ -30,7 +30,7 @@ use std::cell::{Cell, RefCell};
 
 use crate::builtins::collection_data::CollectionKind;
 use crate::interpreter::{Abrupt, Interp};
-use crate::value::{proto_epoch, Callable, Exotic, Gc, Value};
+use crate::value::{proto_epoch, Callable, Exotic, Gc, Value, EXOTIC_SLOT};
 
 /// Iteration kinds (the `__ai_kind` / `__ci_kind` codes).
 const VALUES: u8 = 0;
@@ -788,10 +788,40 @@ pub(crate) fn array_packed(i: &Interp, v: &Value, max: usize, mut push: impl FnM
     }
 }
 
+/// `Op::ArrayAsArgs`: `list` is a fresh array of arguments that no script has seen. Where scripts
+/// changed how arrays iterate, it stops being an ordinary array, and [`sealed_arguments`] knows
+/// it by its payload.
+pub(crate) fn seal_arguments(i: &Interp, list: &Value) {
+    if let Value::Obj(o) = list {
+        if disabled() || !array_ok(i, o) {
+            let mut o = o.borrow_mut();
+            o.proto = None;
+            o.set_exotic(Exotic::Array, Some(Value::Bool(true)));
+        }
+    }
+}
+
+/// The arguments of a list that [`seal_arguments`] sealed.
+fn sealed_arguments(v: &Value) -> Option<Vec<Value>> {
+    let Value::Obj(o) = v else { return None };
+    let o = o.borrow();
+    if o.proto.is_some() || !matches!(o.exotic, Exotic::Array) || o.props.get(EXOTIC_SLOT).is_none() {
+        return None;
+    }
+    let mut out = Vec::new();
+    while let Some(p) = o.props.get_index(out.len() as u32) {
+        out.push(p.value());
+    }
+    Some(out)
+}
+
 /// [`array_values`] into `push`: all-or-nothing (`false` = nothing was pushed).
 pub(crate) fn array_elems(i: &Interp, v: &Value, mut push: impl FnMut(Value)) -> bool {
     let Some((o, len)) = pristine_len(i, v) else {
-        return false;
+        let list = sealed_arguments(v);
+        let sealed = list.is_some();
+        list.into_iter().flatten().for_each(push);
+        return sealed;
     };
     // SAFETY: a pure read; `array_append_unshadowed` only takes shared borrows.
     let Ok(b) = (unsafe { o.try_borrow_unguarded() }) else {
@@ -846,7 +876,7 @@ pub(crate) fn coll_values(i: &Interp, v: &Value) -> Option<Vec<Value>> {
     Some(out)
 }
 
-/// [`array_values`], else [`coll_values`].
+/// [`array_values`], else [`coll_values`], else [`sealed_arguments`].
 pub(crate) fn values(i: &Interp, v: &Value) -> Option<Vec<Value>> {
-    array_values(i, v).or_else(|| coll_values(i, v))
+    array_values(i, v).or_else(|| coll_values(i, v)).or_else(|| sealed_arguments(v))
 }

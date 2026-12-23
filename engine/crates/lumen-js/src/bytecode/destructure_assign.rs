@@ -4,11 +4,24 @@
 //! refinement), and lowers through `destructure_store` in *assignment mode*
 //! (`Compiler::assign_mode`): every leaf is a PutValue on an identifier reference — a slot, an
 //! activation binding or a free name, exactly the plain `name = v` lowering — instead of a
-//! binding initialization. Member-expression leaves (`[o.x] = …`) bail: their Reference must
-//! be evaluated before the element's value is read, which the store-after-read shape can't
-//! express.
+//! binding initialization. A member-expression leaf (`[o.x] = …`) evaluates its object and key
+//! into hidden slots before the element's value is read, and stores after.
 use super::{Bail, CResult, Compiler, Home, Op};
-use crate::ast::Expr;
+use crate::ast::{DeclKind, Expr, Pattern};
+
+/// A member target (`o.x`, `o[k]`, `o.#x`) of a destructuring assignment.
+pub(super) struct Target {
+    /// The hidden slot of its object.
+    object: u16,
+    place: Place,
+}
+
+enum Place {
+    Name(u32),
+    Private(u32),
+    /// The hidden slot of the key's value.
+    Key(u16),
+}
 
 impl Compiler {
     /// `target = value` with an array/object literal target; `keep`: leave the RHS value (the
@@ -28,6 +41,61 @@ impl Compiler {
         let r = self.destructure_store(&pat, crate::ast::DeclKind::Var);
         self.assign_mode = saved;
         r
+    }
+
+    /// Evaluate the object and the key of a member target, which its value is stored to later.
+    /// `None`: the pattern is not such a target.
+    pub(super) fn member_target(&mut self, pattern: &Pattern) -> Result<Option<Target>, Bail> {
+        let Pattern::Member(target) = pattern else {
+            return Ok(None);
+        };
+        let (obj, place) = match &**target {
+            Expr::Member { obj, prop, optional: false } if !matches!(**obj, Expr::Super) => {
+                let name = self.name_idx(prop);
+                (obj, if prop.starts_with('#') { Place::Private(name) } else { Place::Name(name) })
+            }
+            Expr::Index { obj, optional: false, .. } if !matches!(**obj, Expr::Super) => {
+                (obj, Place::Key(self.fresh_slot("%target_key%")))
+            }
+            _ => return Err(Bail),
+        };
+        let object = self.fresh_slot("%target%");
+        self.expr(obj)?;
+        self.emit(Op::StoreLocal(object));
+        if let (Place::Key(key), Expr::Index { index, .. }) = (&place, &**target) {
+            self.expr(index)?;
+            self.emit(Op::StoreLocal(*key));
+        }
+        Ok(Some(Target { object, place }))
+    }
+
+    /// Bind the value on the stack, consuming it: to `target` where [`Self::member_target`] gave
+    /// one, else to `pattern`.
+    pub(super) fn destructure_leaf(&mut self, pattern: &Pattern, target: Option<Target>, kind: DeclKind) -> CResult {
+        let Some(Target { object, place }) = target else {
+            return self.destructure_store(pattern, kind);
+        };
+        let value = self.fresh_slot("%target_value%");
+        self.emit(Op::StoreLocal(value));
+        self.emit(Op::LoadLocal(object));
+        if let Place::Key(key) = place {
+            self.emit(Op::LoadLocal(key));
+        }
+        self.emit(Op::LoadLocal(value));
+        match place {
+            Place::Name(name) => {
+                let cache = self.new_cache();
+                self.emit(Op::SetPropDrop(name, cache));
+            }
+            Place::Key(_) => {
+                self.emit(Op::SetElemDrop);
+            }
+            Place::Private(name) => {
+                self.emit(Op::SetPrivate(name));
+                self.emit(Op::Pop);
+            }
+        }
+        Ok(())
     }
 
     /// Assignment-mode leaf: PutValue(name, <top of stack>), consuming it.

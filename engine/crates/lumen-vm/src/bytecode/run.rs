@@ -72,7 +72,8 @@ pub(super) unsafe fn enter<L: Lang>(
     let extent = base + p.max_stack as usize;
     th.ensure(extent);
     if !p.vararg && nargs < np {
-        th.clear(base + nargs, base + np);
+        // A function's locals can be among its parameters, so this is often more than a few.
+        step::clear_frame::<L>(std::slice::from_raw_parts_mut(th.regs_from(base + nargs), np - nargs));
     }
     th.frames.push(Frame {
         closure: c,

@@ -124,7 +124,24 @@ pub(super) fn cmp_fast<L: Lang>(op: CmpOp, x: &L::Value, y: &L::Value) -> Option
             return Some(op.int(p, q));
         }
     }
+    let quick = match op {
+        CmpOp::Eq => L::eq_quick(x, y),
+        CmpOp::Ne => L::eq_quick(x, y).map(|t| !t),
+        _ => None,
+    };
+    quick.or_else(|| compare_fast::<L>(op, x, y))
+}
+
+/// [`Lang::compare_fast`], out of the loop: every comparison there would inline it.
+#[inline(never)]
+fn compare_fast<L: Lang>(op: CmpOp, x: &L::Value, y: &L::Value) -> Option<bool> {
     L::compare_fast(op, x, y)
+}
+
+/// [`Lang::truthy`], out of the loop likewise.
+#[inline(never)]
+fn truthy_fast<L: Lang>(v: &L::Value) -> Option<bool> {
+    L::truthy(v)
 }
 
 #[cold]
@@ -350,7 +367,7 @@ pub(super) unsafe fn truthy<L: Lang>(
     at: impl FnOnce() -> usize,
 ) -> Result<bool, L::Value> {
     let v = &*(*regs).add(r);
-    if let Some(t) = L::truthy(v) {
+    if let Some(t) = L::truthy_quick(v).or_else(|| truthy_fast::<L>(v)) {
         return Ok(t);
     }
     let t = truthy_slow(lang, th, at(), copy_val::<L>(v));

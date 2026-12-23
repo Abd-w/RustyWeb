@@ -390,6 +390,31 @@ impl Lang for JsLang {
     }
 
     #[inline(always)]
+    fn eq_quick(x: &Value, y: &Value) -> Option<bool> {
+        if x.tag() != y.tag() {
+            return Some(false);
+        }
+        match (x, y) {
+            (Value::Undefined, _) | (Value::Null, _) => Some(true),
+            (Value::Bool(x), Value::Bool(y)) => Some(x == y),
+            (Value::Obj(x), Value::Obj(y)) => Some(crate::value::Gc::ptr_eq(x, y)),
+            _ => None,
+        }
+    }
+
+    #[inline(always)]
+    fn truthy_quick(v: &Value) -> Option<bool> {
+        match v {
+            Value::Bool(b) => Some(*b),
+            Value::Undefined | Value::Null => Some(false),
+            Value::Num(n) => Some(*n != 0.0 && !n.is_nan()),
+            // SAFETY: the borrow ends here.
+            Value::Obj(o) => unsafe { o.try_borrow_unguarded() }.is_ok_and(|b| b.ic_plain.get()).then_some(true),
+            _ => None,
+        }
+    }
+
+    #[inline(always)]
     fn truthy(v: &Value) -> Option<bool> {
         Some(match v {
             Value::Undefined | Value::Empty | Value::Null => false,
@@ -793,6 +818,14 @@ impl Lang for JsLang {
             };
             let v = BIT_KINDS[kind as usize].num(*x, *y);
             Self::put_num(regs.add(a), v);
+            return true;
+        }
+        if op == ext::LOAD_LOCAL {
+            let src = regs.add(b);
+            if matches!(*src, Value::Empty) {
+                return false;
+            }
+            Value::copy(regs.add(a), src);
             return true;
         }
         if op != ext::LOAD_NAME && op != ext::LOAD_NAME_CALL {

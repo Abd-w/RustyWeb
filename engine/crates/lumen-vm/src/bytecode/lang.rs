@@ -773,6 +773,21 @@ pub trait Lang: Sized + 'static {
         Self::ext_fast(insn, regs, consts)
     }
 
+    /// `x == y` when a few machine instructions tell; `None` asks [`Lang::compare_fast`]. Never
+    /// called with two numbers.
+    #[inline(always)]
+    fn eq_quick(x: &Self::Value, y: &Self::Value) -> Option<bool> {
+        let _ = (x, y);
+        None
+    }
+
+    /// The truthiness of `v` when a few machine instructions tell; `None` asks [`Lang::truthy`].
+    #[inline(always)]
+    fn truthy_quick(v: &Self::Value) -> Option<bool> {
+        let _ = v;
+        None
+    }
+
     /// The interpreter offers extension instructions to [`Lang::ext_quick`] first.
     const EXT_QUICK: bool = false;
     /// Run extension instruction `op` of the running closure `cl` when it is two words long and

@@ -582,6 +582,14 @@ pub trait Lang: Sized + 'static {
         Err(self.vm_error(VmError::NotCallable(&f)))
     }
 
+    /// Make the call of the function of the language's own at `call.func` when that runs no
+    /// bytecode and cannot fail: its result replaces the function. `false` having changed nothing
+    /// otherwise.
+    #[inline(always)]
+    fn call_quick(&mut self, _: &mut Thread<Self>, _: NativeCall) -> bool {
+        false
+    }
+
     /// The language keeps state per frame ([`Lang::frame_enter`] / [`Lang::frame_leave`]: a
     /// receiver, an activation environment, the engine's own call bookkeeping). Such a
     /// language does not emit `TailCall`.
@@ -786,6 +794,70 @@ pub trait Lang: Sized + 'static {
     fn truthy_quick(v: &Self::Value) -> Option<bool> {
         let _ = v;
         None
+    }
+
+    /// The frequent ops run in the handlers of [`chain`](super::chain), which the hooks below
+    /// serve. They do their op in a few instructions without calling anything, or decline having
+    /// changed nothing.
+    const CHAIN: bool = false;
+    /// The extension opcodes [`Lang::ext_quick`] and [`Lang::ext_leaf`] may take, by their
+    /// distance from `EXT_BASE`.
+    const CHAIN_QUICK: u32 = 0;
+    const CHAIN_LEAF: u32 = 0;
+
+    /// Give up the value in `*slot`, which is overwritten next when this answers `true`.
+    ///
+    /// # Safety
+    /// `slot` points to an initialized register.
+    #[inline(always)]
+    unsafe fn release_quick(slot: *mut Self::Value) -> bool {
+        Self::trivial(&*slot)
+    }
+    /// [`Lang::copy`].
+    ///
+    /// # Safety
+    /// As for `copy`.
+    #[inline(always)]
+    unsafe fn copy_quick(dst: *mut Self::Value, src: *const Self::Value) -> bool {
+        let _ = (dst, src);
+        false
+    }
+    /// Overwrite `*slot` with a number or a boolean, without dropping what it held.
+    ///
+    /// # Safety
+    /// `slot` points to a register.
+    #[inline(always)]
+    unsafe fn write_num(slot: *mut Self::Value, n: f64) {
+        std::ptr::write(slot, Self::from_num(n));
+    }
+    /// # Safety
+    /// As for [`Lang::write_num`].
+    #[inline(always)]
+    unsafe fn write_bool(slot: *mut Self::Value, b: bool) {
+        std::ptr::write(slot, Self::from_bool(b));
+    }
+    /// `*dst = obj.name` by the first way of the site's cache.
+    ///
+    /// # Safety
+    /// Both point to initialized registers, perhaps the same one.
+    #[inline(always)]
+    unsafe fn field_quick(obj: *const Self::Value, ic: &Cell<Self::Ic>, dst: *mut Self::Value) -> bool {
+        let _ = (obj, ic, dst);
+        false
+    }
+    /// `obj.name = *val` by the first way of the site's cache.
+    ///
+    /// # Safety
+    /// `val` points to an initialized register.
+    #[inline(always)]
+    unsafe fn set_field_quick(obj: &Self::Value, val: *const Self::Value, ic: &Cell<Self::Ic>) -> bool {
+        let _ = (obj, val, ic);
+        false
+    }
+    /// Whether code compiles at its first run.
+    #[inline(always)]
+    fn jit_eager(&self) -> bool {
+        self.jit_mode() == JitMode::Eager
     }
 
     /// The interpreter offers extension instructions to [`Lang::ext_quick`] first.

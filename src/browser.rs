@@ -291,12 +291,15 @@ impl Browser {
         let servo = ServoBuilder::default()
             .opts(Opts {
                 config_dir: Some(engine_dir),
+                // A page whose thread fails is only that page's problem.
+                hard_fail: false,
                 ..Opts::default()
             })
             .preferences(preferences)
             .event_loop_waker(waker.clone())
             .build();
         servo.setup_logging();
+        report_panics();
         let own_waker = waker.clone();
         live::on_use_change(move || own_waker.wake());
         let cookies = CookieKeeper::start(&profile, servo.site_data_manager());
@@ -2640,6 +2643,16 @@ fn window_icon() -> Option<Icon> {
 fn web_address(page: &WebView) -> Option<Url> {
     page.url()
         .filter(|url| matches!(url.scheme(), "http" | "https"))
+}
+
+/// Tells Servo about panics. It learns of them only from the log, and then closes the pages of the
+/// thread that failed and calls `notify_crashed` for their tabs.
+fn report_panics() {
+    let print = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |panic| {
+        print(panic);
+        log::error!("{panic}");
+    }));
 }
 
 fn preferences() -> Preferences {

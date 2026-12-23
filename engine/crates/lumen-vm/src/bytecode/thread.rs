@@ -112,6 +112,12 @@ pub struct Thread<L: Lang> {
     /// The first frame the innermost running dispatch loop owns (frames below belong to outer
     /// loops, which hold their instruction pointers).
     pub(super) loop_stop: u32,
+    /// The innermost frame's code, for the innermost running loop's handlers.
+    pub(super) cur: super::chain::Cur<L>,
+    /// That frame's register 0, just after a handler entered or left a frame.
+    pub(super) regs: *mut L::Value,
+    /// What a handler left to that loop.
+    pub(super) left: Option<super::chain::Left<L::Value>>,
     pub(super) debug: super::debug::ThreadDebug,
 }
 
@@ -151,6 +157,9 @@ impl<L: Lang> Thread<L> {
             attention: 0,
             entry_budget: crate::exec::tier::ENTRY_BUDGET,
             loop_stop: 0,
+            cur: Default::default(),
+            regs: ptr::null_mut(),
+            left: None,
             debug: Default::default(),
         }
     }

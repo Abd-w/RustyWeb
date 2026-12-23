@@ -503,11 +503,11 @@ pub(crate) fn enter_direct(i: &mut Interp, th: &mut JsThread, at: FrameEntry) ->
     let traced = i.call_trace.is_some();
     #[cfg(not(feature = "profiler"))]
     let traced = false;
-    let flags = data.fn_flags.get();
+    let entry = data.entry.get();
     // SAFETY: the callee slot holds the function for the whole call; nothing writes it.
     unsafe {
-        if flags & translate::FN_PLAIN != 0 && !i.vm_shared.construct_next && !traced {
-            enter_plain(i, th, at, data.chunk(), flags, &*fo, caller_site, nested)
+        if entry.flags & translate::FN_PLAIN != 0 && !i.vm_shared.construct_next && !traced {
+            enter_plain(i, th, at, data.chunk, entry, &*fo, caller_site, nested)
         } else {
             enter_general(i, th, at, data, &*fo, caller_site, nested)
         }
@@ -533,12 +533,12 @@ fn enter_general(
         let crate::value::Callable::User(u) = &b.call else {
             unreachable!("a direct callee is a compiled function")
         };
-        if data.fn_flags.get() == 0 {
-            data.fn_flags.set(fn_flags_of(u, data.chunk(), i.class_info.contains_key(&fn_ptr)));
+        if data.entry.get().flags == 0 {
+            data.entry.set(entry_of(u, data.chunk(), i.class_info.contains_key(&fn_ptr)));
         }
         u.env.clone()
     };
-    let flags = data.fn_flags.get();
+    let flags = data.entry.get().flags;
     let (strict, arrow) = (flags & FN_STRICT != 0, flags & FN_ARROW != 0);
     let construct = std::mem::take(&mut i.vm_shared.construct_next);
     if !construct && !i.class_info.is_empty() && i.class_info.contains_key(&fn_ptr) {
@@ -616,40 +616,43 @@ fn enter_general(
     Ok(())
 }
 
-/// [`translate::Data::fn_flags`] of a function's chunk. `class`: the function is a class
-/// constructor, as every function of that chunk then is.
-fn fn_flags_of(u: &crate::value::UserCallable, chunk: &Chunk, class: bool) -> u8 {
+/// [`translate::Data::entry`] of a function's chunk. `class`: the function is a class constructor,
+/// as every function of that chunk then is.
+fn entry_of(u: &crate::value::UserCallable, chunk: &Chunk, class: bool) -> translate::Entry {
     use translate::{FN_ARROW, FN_KNOWN, FN_PLAIN, FN_STRICT};
     let plain = !class
         && chunk.activation_layout.is_none()
         && chunk.arguments_slot.is_none()
         && chunk.rest_slot.is_none()
-        && chunk.virt_base.is_none();
-    FN_KNOWN
+        && chunk.virt_base.is_none()
+        && chunk.n_slots.max(chunk.n_params) <= u16::MAX as usize;
+    let flags = FN_KNOWN
         | if u.func.is_strict { FN_STRICT } else { 0 }
         | if u.func.is_arrow { FN_ARROW } else { 0 }
-        | if plain { FN_PLAIN } else { 0 }
+        | if plain { FN_PLAIN } else { 0 };
+    let (n_params, n_slots) = (chunk.n_params as u16, chunk.n_slots as u16);
+    translate::Entry { flags, uses_this: chunk.uses_this(), n_params, n_slots }
 }
 
 /// [`enter_direct`] of a call (not a construct) of a function that builds no environment,
 /// `arguments` or rest parameter and is no class constructor.
 ///
 /// # Safety
-/// `fo` is the function in the callee slot of the frame just pushed at `at`, `flags` its
-/// [`translate::Data::fn_flags`].
+/// `fo` is the function in the callee slot of the frame just pushed at `at`, `chunk` its chunk and
+/// `entry` its [`translate::Data::entry`].
 #[allow(clippy::too_many_arguments)]
 #[inline(always)]
 unsafe fn enter_plain(
     i: &mut Interp,
     th: &mut JsThread,
     at: FrameEntry,
-    chunk: &Chunk,
-    flags: u8,
+    chunk: *const Chunk,
+    entry: translate::Entry,
     fo: &crate::value::Gc,
     caller_site: u32,
     nested: u16,
 ) -> Result<(), Abrupt> {
-    let (strict, arrow) = (flags & translate::FN_STRICT != 0, flags & translate::FN_ARROW != 0);
+    let (strict, arrow) = (entry.flags & translate::FN_STRICT != 0, entry.flags & translate::FN_ARROW != 0);
     let tick = i.gc_tick.wrapping_add(1);
     i.gc_tick = tick;
     i.depth += 1;
@@ -664,7 +667,7 @@ unsafe fn enter_plain(
     let env = std::mem::ManuallyDrop::new(std::ptr::read(&u.env));
     let regs = th.regs_from(at.base);
     let this_in = std::ptr::replace(th.regs_from(at.func - 1), Value::Undefined);
-    let (nargs, np, ns) = (at.nargs, chunk.n_params, chunk.n_slots);
+    let (nargs, np, ns) = (at.nargs, entry.n_params as usize, entry.n_slots as usize);
     for k in np.min(nargs)..nargs {
         Value::store(regs.add(k), Value::Undefined);
     }
@@ -675,13 +678,13 @@ unsafe fn enter_plain(
     };
     crate::interpreter::FnFrame::push(&mut i.fn_frames, fn_ptr as usize, i.cur_coro, caller_site, strict, false);
     i.cur_site = crate::interpreter::frames::NO_SITE;
-    if !chunk.uses_this() {
+    if !entry.uses_this {
         discard(this_in);
         Value::store(regs.add(ns), Value::Undefined);
     } else if strict || matches!(this_in, Value::Obj(_)) {
         Value::store(regs.add(ns), this_in);
     } else {
-        Value::store(regs.add(ns), i.bind_compiled_this_flags(false, chunk, this_in, false));
+        Value::store(regs.add(ns), i.bind_compiled_this_flags(false, &*chunk, this_in, false));
     }
     let saved = i.flags;
     i.flags = saved.of_call(strict, arrow);

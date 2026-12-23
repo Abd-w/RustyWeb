@@ -664,6 +664,9 @@ pub enum JitMode {
 /// [`JitMode::set_process_default`]'s choice: 0 none, else 1 + the mode's index.
 static PROCESS_MODE: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
 
+/// [`JitMode::process_eager`]'s answer: 0 unknown, 1 no, 2 yes.
+static EAGER: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
+
 /// See [`set_patience`].
 static PATIENCE: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(1);
 
@@ -671,6 +674,16 @@ static PATIENCE: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::ne
 /// short time, which rarely returns what its compilation took.
 pub fn set_patience(times: u32) {
     PATIENCE.store(times.max(1), Ordering::Relaxed);
+    // The first look at compiling a function comes far later than this.
+    FEEDBACK_FROM.store(if times > 1 { crate::exec::tier::CALL_MASK + 1 } else { 0 }, Ordering::Relaxed);
+}
+
+/// The calls or loop turns after which the interpreter records what the compiler wants to know.
+static FEEDBACK_FROM: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
+#[inline(always)]
+pub(super) fn feedback_from() -> u32 {
+    FEEDBACK_FROM.load(Ordering::Relaxed)
 }
 
 fn patience() -> u32 {
@@ -692,6 +705,24 @@ impl JitMode {
             Some(JitMode::Traces) => 6,
         };
         PROCESS_MODE.store(v, Ordering::Relaxed);
+        EAGER.store(0, Ordering::Relaxed);
+    }
+
+    /// Whether [`from_env`](Self::from_env) is `Eager`, without a call once that is known.
+    #[inline(always)]
+    pub fn process_eager() -> bool {
+        match EAGER.load(Ordering::Relaxed) {
+            0 => Self::find_eager(),
+            known => known == 2,
+        }
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn find_eager() -> bool {
+        let eager = Self::from_env() == JitMode::Eager;
+        EAGER.store(1 + eager as u8, Ordering::Relaxed);
+        eager
     }
 
     /// The mode `LUMEN_VM_JIT` asks for (read once), unless an embedder chose one with
@@ -1332,6 +1363,12 @@ impl ProtoJit {
             words: words as u32,
             ..ProtoJit::default()
         }
+    }
+
+    /// The kind feedback of every code word (empty without [`Lang::KIND_FEEDBACK`]).
+    #[inline(always)]
+    pub(super) fn kinds(&self) -> &[Cell<u8>] {
+        &self.fb
     }
 
     /// The kind feedback of the instruction whose last word is at `last`.

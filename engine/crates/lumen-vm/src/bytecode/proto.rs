@@ -32,29 +32,33 @@ pub const MAX_REGS: usize = u16::MAX as usize;
 /// A compiled function: immutable once built (the IC cells and tier counters are interior
 /// state). Built only by [`Builder::finish`], which verifies every operand the dispatch loop
 /// reads unchecked.
+///
+/// A call reads what a frame of the callee needs of it: that comes first, together, as code that
+/// runs many functions finds little of them in the processor's cache.
+#[repr(C, align(64))]
 pub struct Proto<L: Lang> {
     /// The instruction words. A breakpoint patches an instruction to `debug::BREAK` (the
     /// original stays in `debug`); [`Proto::insn`] and [`Proto::insns`] decode the originals.
     pub code: Code,
     pub consts: Box<[L::Value]>,
-    pub protos: Box<[Rc<Proto<L>>]>,
-    /// `(pc, line)` at each line change, by pc.
-    pub lines: Box<[(u32, u32)]>,
     pub ics: IcPages<L::Ic, IC_WAYS>,
-    pub ic_count: u32,
     pub tier: TierCounters,
-    /// Native code and its tier bookkeeping (see [`jit`](super::jit)).
-    pub jit: ProtoJit,
+    /// Registers the frame needs (above 256 only through [`Op::MoveFrom`] / [`Op::MoveTo`]).
+    pub max_stack: u16,
     pub nparams: u8,
     pub vararg: bool,
     /// Every call runs `Lang::bind_args` first (`Builder::bind`), not only one whose argument
     /// count differs from `nparams`.
     pub bind: bool,
-    /// Registers the frame needs (above 256 only through [`Op::MoveFrom`] / [`Op::MoveTo`]).
-    pub max_stack: u16,
     pub nupvals: u8,
-    pub name: Rc<str>,
     pub data: L::ProtoData,
+    pub protos: Box<[Rc<Proto<L>>]>,
+    /// `(pc, line)` at each line change, by pc.
+    pub lines: Box<[(u32, u32)]>,
+    pub ic_count: u32,
+    /// Native code and its tier bookkeeping (see [`jit`](super::jit)).
+    pub jit: ProtoJit,
+    pub name: Rc<str>,
     /// Local variable and upvalue names, breakpoints and the debugging twin.
     pub debug: DebugInfo<L>,
     /// The context key this prototype was specialised for (0 for the base code); see

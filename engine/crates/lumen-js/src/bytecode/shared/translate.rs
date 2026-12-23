@@ -98,10 +98,27 @@ pub(crate) enum Mark {
     ToNumeric,
 }
 
+/// What a call needs of the function's chunk, where it is with what it needs of the prototype.
+#[derive(Clone, Copy, Default)]
+pub(crate) struct Entry {
+    /// The function's strictness and arrow-ness, learned at its first direct entry ([`FN_KNOWN`] |
+    /// [`FN_STRICT`] | [`FN_ARROW`] | [`FN_PLAIN`]; 0: not yet).
+    pub(crate) flags: u8,
+    /// `Chunk::uses_this`.
+    pub(crate) uses_this: bool,
+    /// `Chunk::n_params` and `Chunk::n_slots`.
+    pub(crate) n_params: u16,
+    pub(crate) n_slots: u16,
+}
+
 /// The JS side of a translated prototype.
+#[repr(C)]
 pub struct Data {
     /// The chunk this was translated from; it owns the prototype, so it outlives it.
     pub(crate) chunk: *const Chunk,
+    /// The JS pc of the `Call` at each pc (`u32::MAX`: not a call).
+    calls: Box<[u32]>,
+    pub(crate) entry: std::cell::Cell<Entry>,
     /// Shared pc of each JS pc (and of the end).
     pub(crate) pc_map: Box<[u32]>,
     /// Register of operand-stack depth 0.
@@ -110,11 +127,6 @@ pub struct Data {
     pub(crate) epilogue: u32,
     /// Arithmetic ops with JS update semantics, by the pc after them.
     marks: Box<[(u32, Mark)]>,
-    /// The JS pc of the `Call` at each pc (`u32::MAX`: not a call).
-    calls: Box<[u32]>,
-    /// The function's strictness and arrow-ness, learned at its first direct entry ([`FN_KNOWN`] |
-    /// [`FN_STRICT`] | [`FN_ARROW`] | [`FN_PLAIN`]; 0: not yet).
-    pub(crate) fn_flags: std::cell::Cell<u8>,
 }
 
 impl Data {
@@ -232,7 +244,7 @@ impl Data {
             epilogue,
             marks: marks.into_boxed_slice(),
             calls: calls.into_boxed_slice(),
-            fn_flags: std::cell::Cell::new(0),
+            entry: Default::default(),
         })
     }
 }
@@ -598,7 +610,7 @@ pub(crate) fn translate(chunk: &Chunk) -> Result<Proto<JsLang>, Bail> {
         s0: s0 as u8,
         epilogue: end,
         marks: marks.into_boxed_slice(),
-        fn_flags: std::cell::Cell::new(0),
+        entry: Default::default(),
         calls: {
             let mut calls = vec![u32::MAX; end as usize + 1];
             for &(p, j) in &t.calls {

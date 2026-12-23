@@ -133,6 +133,7 @@ use crate::dom::bindings::conversions::{
 use crate::dom::bindings::inheritance::Castable;
 use crate::dom::bindings::refcounted::{LivePromiseReferences, Trusted};
 use crate::dom::bindings::root::{Dom, DomRoot};
+use crate::dom::bindings::settings_stack::is_any_global_running;
 use crate::dom::bindings::str::DOMString;
 use crate::dom::csp::{CspReporting, GlobalCspReporting, Violation};
 use crate::dom::customelementregistry::{
@@ -153,6 +154,7 @@ use crate::dom::types::SharedWorker;
 use crate::dom::webgpu::identityhub::IdentityHub;
 use crate::dom::window::Window;
 use crate::dom::windowproxy::{CreatorBrowsingContextInfo, WindowProxy};
+use crate::event_loop::departures::{Departure, Departures};
 #[cfg(feature = "devtools")]
 use crate::event_loop::devtools::{self, DevtoolsState};
 use crate::event_loop::document_collection::DocumentCollection;
@@ -436,6 +438,10 @@ pub struct ScriptThread {
 
     /// Whether the network is considered to be online as reported by the embedder.
     online: Cell<bool>,
+
+    /// The pages whose scripts have to end soon, as the user has left them.
+    #[no_trace]
+    departures: Departures,
 }
 
 struct BHMExitSignal {
@@ -456,7 +462,7 @@ unsafe extern "C" fn interrupt_callback(_cx: *mut UnsafeJSContext) -> bool {
     if !res {
         ScriptThread::prepare_for_shutdown();
     }
-    res
+    res && !ScriptThread::must_end_running_script()
 }
 
 /// In the event of thread panic, all data on the stack runs its destructor. However, there
@@ -571,6 +577,13 @@ impl ScriptThread {
 
     pub(crate) fn can_continue_running() -> bool {
         with_script_thread(|script_thread| script_thread.can_continue_running_inner())
+    }
+
+    /// Whether the script that is running never seems to finish, and the user has left its page.
+    fn must_end_running_script() -> bool {
+        with_script_thread(|script_thread| {
+            is_any_global_running(|global| script_thread.departures.must_end_scripts_of(global))
+        })
     }
 
     pub(crate) fn prepare_for_shutdown() {
@@ -885,6 +898,9 @@ impl ScriptThread {
         let constellation_receiver = state
             .constellation_to_script_receiver
             .route_preserving_errors();
+        let departures = Departures::default();
+        let constellation_receiver =
+            departures.watch(constellation_receiver, runtime.thread_safe_js_context());
 
         // Ask the router to proxy IPC messages from the devtools to us.
         #[cfg(feature = "devtools")]
@@ -999,6 +1015,7 @@ impl ScriptThread {
                     task_queue,
                     background_hang_monitor,
                     closing,
+                    departures,
                     timer_scheduler: Default::default(),
                     js_runtime: Rc::new(runtime),
                     mutation_observers: Default::default(),
@@ -1435,7 +1452,9 @@ impl ScriptThread {
                 MixedMessage::FromConstellation(ScriptThreadMessage::SpawnPipeline(
                     new_pipeline_info,
                 )) => {
+                    let departure = Departure::from_new_pipeline(&new_pipeline_info);
                     self.spawn_pipeline(cx, new_pipeline_info);
+                    self.departures.handled(departure);
                 },
                 MixedMessage::FromScript(MainThreadScriptMsg::Inactive) => {
                     // An event came-in from a document that is not fully-active, it has been stored by the task-queue.
@@ -1457,6 +1476,10 @@ impl ScriptThread {
 
         debug!("Processing {} messages", sequential.len());
         for message in sequential.drain(..) {
+            let departure = match &message {
+                MixedMessage::FromConstellation(message) => Departure::from_message(message),
+                _ => None,
+            };
             let result = match message
                 .pipeline_id()
                 .and_then(|id| self.documents.borrow().find_global(id))
@@ -1469,6 +1492,9 @@ impl ScriptThread {
                 None => self.handle_message(cx, message),
             };
 
+            if let Some(departure) = departure {
+                self.departures.handled(departure);
+            }
             if result.is_break() {
                 return result;
             }

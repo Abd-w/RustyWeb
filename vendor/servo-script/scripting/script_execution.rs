@@ -370,7 +370,11 @@ impl GlobalScope {
             // Step 7.2. Set evaluationPromise to record.Evaluate().
             rooted!(&in(cx) let mut rval = UndefinedValue());
             let ok = unsafe { ModuleEvaluate(cx, record.handle(), rval.handle_mut()) };
-            assert!(ok, "module evaluation failed");
+            // This fails when the script was interrupted.
+            if !ok {
+                report_pending_exception(cx);
+                return;
+            }
 
             rooted!(&in(cx) let mut evaluation_promise = std::ptr::null_mut::<JSObject>());
             if rval.is_object() {

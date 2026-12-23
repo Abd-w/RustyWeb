@@ -75,9 +75,8 @@ impl DetectingState {
 
     /// How long the decoder still holds back the bytes that it has, or `None` if there are none.
     fn remaining_time_to_buffer(&self) -> Option<Duration> {
-        (!self.buffered_bytes.is_empty()).then(|| {
-            Self::MAX_TIME_TO_BUFFER.saturating_sub(self.start_timestamp.elapsed())
-        })
+        (!self.buffered_bytes.is_empty())
+            .then(|| Self::MAX_TIME_TO_BUFFER.saturating_sub(self.start_timestamp.elapsed()))
     }
 
     /// <https://html.spec.whatwg.org/multipage/#determining-the-character-encoding>

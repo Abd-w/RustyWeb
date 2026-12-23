@@ -28,6 +28,12 @@ pub(crate) fn is_execution_stack_empty() -> bool {
     STACK.with(|stack| stack.borrow().is_empty())
 }
 
+/// Whether the running script, or one that called it, belongs to a global object for which
+/// `condition` holds.
+pub(crate) fn is_any_global_running(condition: impl Fn(&GlobalScope) -> bool) -> bool {
+    STACK.with(|stack| stack.borrow().iter().any(|entry| condition(&entry.global)))
+}
+
 /// Returns the ["entry"] global object.
 /// Panics if there is no valid entry object on the stack.
 ///

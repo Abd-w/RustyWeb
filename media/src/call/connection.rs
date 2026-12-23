@@ -16,7 +16,10 @@ use str0m::net::{Protocol, Receive, Transmit};
 use str0m::stats::{MediaEgressStats, MediaIngressStats, PeerStats};
 use str0m::{Candidate, IceConnectionState, Input as Step, Output, Rtc, RtcConfig};
 
+use super::address::{Place, Way};
+use super::link::Link;
 use super::names::{self, Name};
+use super::relay::{Heard, Relay};
 use super::send::{Sending, wanted_rate};
 use super::text::{Section, Text};
 use super::*;
@@ -25,6 +28,8 @@ use crate::live::{Feed, Piece};
 
 /// How long servers have to tell the address of this network, and how often they are asked.
 const SERVER_TIME: Duration = Duration::from_secs(4);
+/// Relays have to be asked several times, some of them through a new stream.
+const RELAY_TIME: Duration = Duration::from_secs(10);
 const ASK_AGAIN: Duration = Duration::from_millis(500);
 /// A call that did not start or come back within this time has failed.
 const FIRST_TIME: Duration = Duration::from_secs(30);
@@ -67,6 +72,10 @@ pub enum Input {
         data: Vec<u8>,
     },
     Servers(Vec<SocketAddr>),
+    /// The way to the relay with this number is there, or not.
+    RelayFound(u64, std::io::Result<Link>),
+    /// A message from this relay, or the end of the way to it.
+    RelayMessage(u64, Option<Vec<u8>>),
     Coded(LineId, send::Coded),
     /// The pictures of this line cannot go on without a new keyframe.
     NeedsKeyframe(LineId),
@@ -135,6 +144,31 @@ struct Question {
     id: [u8; 12],
 }
 
+struct Relayed {
+    id: u64,
+    url: String,
+    relay: Relay,
+    link: Option<Link>,
+    /// An address is only of use until then.
+    until: Instant,
+    candidate: Option<Candidate>,
+}
+
+impl Relayed {
+    fn next_time(&self) -> Option<Instant> {
+        let until = self.relay.address().is_none().then_some(self.until);
+        self.relay.next_time().into_iter().chain(until).min()
+    }
+
+    fn send(&mut self) {
+        for message in self.relay.out.drain(..) {
+            if let Some(link) = &self.link {
+                link.send(message);
+            }
+        }
+    }
+}
+
 pub struct Connection {
     rtc: Rtc,
     settings: Settings,
@@ -158,6 +192,9 @@ pub struct Connection {
     candidates: Vec<String>,
     known: Vec<SocketAddr>,
     gathering: Gathering,
+    /// Whether servers are being looked up.
+    is_finding: bool,
+    relays: Vec<Relayed>,
     questions: Vec<Question>,
     ask_at: Option<Instant>,
     gathering_until: Option<Instant>,
@@ -299,6 +336,8 @@ impl Connection {
             candidates: Vec::new(),
             known: Vec::new(),
             gathering: Gathering::New,
+            is_finding: false,
+            relays: Vec::new(),
             questions: Vec::new(),
             ask_at: None,
             gathering_until: None,
@@ -318,7 +357,10 @@ impl Connection {
         loop {
             let next = self.send_all();
             let timers = [self.ask_at, self.gathering_until, self.fails_at];
-            let next = timers.into_iter().flatten().fold(next, Instant::min);
+            let timers = timers
+                .into_iter()
+                .chain(self.relays.iter().map(Relayed::next_time));
+            let next = timers.flatten().fold(next, Instant::min);
             let wait = next.saturating_duration_since(Instant::now());
             match receiver.recv_timeout(wait.min(Duration::from_secs(1))) {
                 Ok(Input::Command(Command::Close)) | Err(RecvTimeoutError::Disconnected) => break,
@@ -334,6 +376,10 @@ impl Connection {
         // Tells the other side, so that it does not have to wait.
         if self.rtc.close().is_ok() {
             self.send_all();
+        }
+        for relayed in &mut self.relays {
+            relayed.relay.close();
+            relayed.send();
         }
         for line in &self.lines {
             line.feed.end();
@@ -373,7 +419,13 @@ impl Connection {
         }
     }
 
-    fn transmit(&self, packet: &Transmit) {
+    fn transmit(&mut self, packet: &Transmit) {
+        let is_from = |relayed: &&mut Relayed| relayed.relay.address() == Some(packet.source);
+        if let Some(relayed) = self.relays.iter_mut().find(is_from) {
+            let (to, now) = (packet.destination, Instant::now());
+            relayed.relay.send(to, &packet.contents, now);
+            return relayed.send();
+        }
         let socket = self.sockets.iter().find(|(own, _)| *own == packet.source);
         if let Some((_, socket)) = socket
             && let Err(error) = socket.send_to(&packet.contents, packet.destination)
@@ -387,6 +439,8 @@ impl Connection {
             Input::Command(command) => self.command(command),
             Input::Packet { own, from, data } => self.packet(own, from, &data),
             Input::Servers(servers) => self.ask_servers(&servers),
+            Input::RelayFound(id, link) => self.relay_found(id, link),
+            Input::RelayMessage(id, message) => self.relay_message(id, message.as_deref()),
             Input::Coded(line, coded) => self.write(line, coded),
             Input::NeedsKeyframe(line) => self.request_keyframe(line),
         }
@@ -907,28 +961,121 @@ impl Connection {
         }
         self.gathering = Gathering::Gathering;
         self.tell(Event::Gathering(Gathering::Gathering, None));
-        if self.settings.only_relays {
-            return self.finish_gathering();
-        }
-        for address in address::local_addresses(self.settings.shows_addresses) {
-            if let Err(error) = self.open_socket(address) {
-                log::warn!("The address {address} cannot be used for calls: {error}");
+        let only_relays = self.settings.only_relays;
+        if !only_relays {
+            for address in address::local_addresses(self.settings.shows_addresses) {
+                if let Err(error) = self.open_socket(address) {
+                    log::warn!("The address {address} cannot be used for calls: {error}");
+                }
             }
         }
         let mut servers = std::mem::take(&mut self.settings.servers);
         servers.truncate(MOST_SERVERS);
-        servers.retain(|server| server.starts_with("stun:"));
-        if servers.is_empty() {
-            return self.finish_gathering();
+        let mut places = Vec::new();
+        for server in servers {
+            let Some(place) = Place::read(&server.url) else {
+                log::warn!("The server {} cannot be used for calls.", server.url);
+                continue;
+            };
+            // Relays know as well under which address this network is seen.
+            if place.way == Way::Packets && !only_relays && place.is_allowed() {
+                places.push(place.clone());
+            }
+            if place.is_relay {
+                self.find_relay(server, place);
+            }
         }
-        self.gathering_until = Some(Instant::now() + SERVER_TIME);
-        let sender = self.sender.clone();
-        std::thread::spawn(move || {
-            let found = servers
-                .iter()
-                .flat_map(|server| address::find_server(server));
-            let _ = sender.send(Input::Servers(found.collect()));
+        if !places.is_empty() {
+            self.is_finding = true;
+            self.gathering_until = Some(Instant::now() + SERVER_TIME);
+            let sender = self.sender.clone();
+            std::thread::spawn(move || {
+                let found = places.iter().flat_map(Place::find);
+                let _ = sender.send(Input::Servers(found.collect()));
+            });
+        }
+        self.check_gathering();
+    }
+
+    fn find_relay(&mut self, server: Server, place: Place) {
+        let id = next_id();
+        let is_stream = place.way != Way::Packets;
+        self.relays.push(Relayed {
+            id,
+            url: server.url,
+            relay: Relay::new(server.user, server.password, is_stream),
+            link: None,
+            until: Instant::now() + RELAY_TIME,
+            candidate: None,
         });
+        let (sender, hears) = (self.sender.clone(), self.sender.clone());
+        std::thread::spawn(move || {
+            let hear = move |message| hears.send(Input::RelayMessage(id, message)).is_ok();
+            let link = Link::open(&place, Box::new(hear));
+            let _ = sender.send(Input::RelayFound(id, link));
+        });
+    }
+
+    fn relay_found(&mut self, id: u64, link: std::io::Result<Link>) {
+        let Some(relayed) = self.relays.iter_mut().find(|relayed| relayed.id == id) else {
+            return;
+        };
+        match link {
+            Ok(link) => {
+                relayed.link = Some(link);
+                relayed.relay.start(Instant::now());
+                relayed.send();
+            }
+            Err(error) => self.lose_relay(id, &error.to_string()),
+        }
+    }
+
+    fn relay_message(&mut self, id: u64, message: Option<&[u8]>) {
+        let Some(relayed) = self.relays.iter_mut().find(|relayed| relayed.id == id) else {
+            return;
+        };
+        let Some(message) = message else {
+            return self.lose_relay(id, "it closed the connection");
+        };
+        let heard = relayed.relay.receive(message, Instant::now());
+        relayed.send();
+        match heard {
+            Heard::Nothing => {}
+            Heard::Ready(address) => {
+                let own = relayed.link.as_ref().map_or(address, |link| link.own);
+                if let Ok(candidate) = Candidate::relayed(address, own, "udp") {
+                    relayed.candidate = Some(candidate.clone());
+                    self.add_own_candidate(candidate);
+                }
+                self.check_gathering();
+            }
+            Heard::Packet(from, place) => {
+                if let Some(own) = relayed.relay.address() {
+                    self.receive(own, from, &message[place]);
+                }
+            }
+            Heard::Over(reason) => self.lose_relay(id, &reason),
+        }
+    }
+
+    fn lose_relay(&mut self, id: u64, reason: &str) {
+        let Some(index) = self.relays.iter().position(|relayed| relayed.id == id) else {
+            return;
+        };
+        let relayed = self.relays.swap_remove(index);
+        log::warn!("The relay {} cannot be used: {reason}", relayed.url);
+        if let Some(candidate) = relayed.candidate {
+            self.rtc.direct_api().invalidate_candidate(&candidate);
+        }
+        self.check_gathering();
+    }
+
+    /// Nothing more comes once every server has answered or had its time.
+    fn check_gathering(&mut self) {
+        let is_ready = |relayed: &Relayed| relayed.relay.address().is_some();
+        if !self.is_finding && self.questions.is_empty() && self.relays.iter().all(is_ready) {
+            self.finish_gathering();
+        }
     }
 
     fn open_socket(&mut self, address: std::net::IpAddr) -> Result<(), Box<dyn std::error::Error>> {
@@ -981,25 +1128,25 @@ impl Connection {
     }
 
     fn ask_servers(&mut self, servers: &[SocketAddr]) {
+        // Too late, so nobody waits for the answers.
+        if !std::mem::take(&mut self.is_finding) {
+            return;
+        }
         for (socket, (own, _)) in self.sockets.iter().enumerate() {
-            for server in servers {
-                if own.is_ipv4() == server.is_ipv4() {
-                    let mut id = [0; 12];
-                    id[..8].copy_from_slice(&names::random().to_ne_bytes());
-                    id[8..].copy_from_slice(&names::random().to_ne_bytes()[..4]);
+            for (index, server) in servers.iter().enumerate() {
+                if own.is_ipv4() == server.is_ipv4() && !servers[..index].contains(server) {
                     self.questions.push(Question {
                         socket,
                         server: *server,
-                        id,
+                        id: names::random_id(),
                     });
                 }
             }
         }
-        if self.questions.is_empty() {
-            self.finish_gathering();
-        } else {
+        if !self.questions.is_empty() {
             self.ask_at = Some(Instant::now());
         }
+        self.check_gathering();
     }
 
     fn finish_gathering(&mut self) {
@@ -1023,11 +1170,13 @@ impl Connection {
             {
                 self.add_own_candidate(candidate);
             }
-            if self.questions.is_empty() {
-                self.finish_gathering();
-            }
+            self.check_gathering();
             return;
         }
+        self.receive(own, from, data);
+    }
+
+    fn receive(&mut self, own: SocketAddr, from: SocketAddr, data: &[u8]) {
         // Anybody can send anything here.
         let Ok(received) = Receive::new(Protocol::Udp, from, own, data) else {
             return;
@@ -1050,7 +1199,23 @@ impl Connection {
             }
         }
         if self.gathering_until.is_some_and(|time| time <= now) {
-            self.finish_gathering();
+            self.gathering_until = None;
+            self.ask_at = None;
+            self.is_finding = false;
+            self.questions.clear();
+            self.check_gathering();
+        }
+        let mut lost = Vec::new();
+        for relayed in &mut self.relays {
+            if relayed.relay.address().is_none() && relayed.until <= now {
+                lost.push((relayed.id, "it took too long".to_owned()));
+            } else if let Heard::Over(reason) = relayed.relay.check_time(now) {
+                lost.push((relayed.id, reason));
+            }
+            relayed.send();
+        }
+        for (id, reason) in lost {
+            self.lose_relay(id, &reason);
         }
         if self.fails_at.is_some_and(|time| time <= now) {
             self.fail("the other side was not reached");

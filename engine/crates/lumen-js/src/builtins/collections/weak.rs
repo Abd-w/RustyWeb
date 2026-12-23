@@ -1,6 +1,6 @@
 //! Weak collection brand checks and prototype methods.
-//! Weakness is not modeled yet: entries remain strongly stored. Brand and key checks here
-//! enforce the distinct WeakMap/WeakSet APIs without changing that storage limitation.
+//! The table holds its entries, and a collection drops those whose key nothing else reaches (see
+//! `interpreter/collect.rs`).
 
 use crate::builtins::collection_data::CollectionKind;
 use crate::builtins::{ab, arg, can_be_held_weakly, map_ptr, set_to_string_tag};

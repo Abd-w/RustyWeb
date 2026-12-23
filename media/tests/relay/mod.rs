@@ -5,8 +5,8 @@
 use std::collections::HashMap;
 use std::io::{ErrorKind, Read, Write};
 use std::net::{Ipv4Addr, SocketAddr, SocketAddrV4, TcpListener, UdpSocket};
-use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use hmac::{Hmac, KeyInit, Mac};
@@ -31,7 +31,12 @@ pub struct TestRelay {
     pub url: String,
     /// Packets that were passed on, in both directions.
     pub passed: Arc<AtomicUsize>,
+    /// The addresses that clients named.
+    pub peers: Peers,
 }
+
+type Counters = (Arc<AtomicUsize>, Peers);
+type Peers = Arc<Mutex<Vec<SocketAddrV4>>>;
 
 /// One client.
 struct Allocation {
@@ -41,6 +46,7 @@ struct Allocation {
     /// It changes after the first use, as if it was too old.
     nonce: usize,
     passed: Arc<AtomicUsize>,
+    peers: Peers,
 }
 
 fn attribute(kind: u16, value: &[u8]) -> Vec<u8> {
@@ -84,13 +90,14 @@ fn answer(kind: u16, id: &[u8], body: &[u8], is_proven: bool) -> Vec<u8> {
 }
 
 impl Allocation {
-    fn new(is_stream: bool, passed: Arc<AtomicUsize>) -> Self {
+    fn new(is_stream: bool, (passed, peers): Counters) -> Self {
         Self {
             is_stream,
             socket: None,
             channels: HashMap::new(),
             nonce: 0,
             passed,
+            peers,
         }
     }
 
@@ -104,7 +111,8 @@ impl Allocation {
         if kind >= 0x4000 {
             let to = self.channels.get(&kind).expect("the channel was asked for");
             let data = &message[4..4 + length];
-            self.socket.as_ref().unwrap().send_to(data, to).unwrap();
+            // Some addresses of the tests lead nowhere.
+            let _ = self.socket.as_ref().unwrap().send_to(data, to);
             self.passed.fetch_add(1, Ordering::Relaxed);
             return None;
         }
@@ -162,7 +170,9 @@ impl Allocation {
                 let number = parts[&0x0c].1;
                 let number = u16::from_be_bytes([number[0], number[1]]);
                 assert!((0x4000..0x5000).contains(&number));
-                self.channels.insert(number, shown(parts[&0x12].1));
+                let peer = shown(parts[&0x12].1);
+                self.peers.lock().unwrap().push(peer);
+                self.channels.insert(number, peer);
             }
             _ => panic!("{kind:x} is not known"),
         }
@@ -204,14 +214,14 @@ impl Allocation {
 
 const PAUSE: Duration = Duration::from_millis(1);
 
-fn serve_packets(socket: &UdpSocket, passed: &Arc<AtomicUsize>) {
+fn serve_packets(socket: &UdpSocket, counters: &Counters) {
     let mut clients = HashMap::new();
     let mut buffer = [0; 2000];
     loop {
         while let Ok((length, from)) = socket.recv_from(&mut buffer) {
             let client = clients
                 .entry(from)
-                .or_insert_with(|| Allocation::new(false, passed.clone()));
+                .or_insert_with(|| Allocation::new(false, counters.clone()));
             if let Some(answer) = client.take(&buffer[..length]) {
                 let _ = socket.send_to(&answer, from);
             }
@@ -225,8 +235,8 @@ fn serve_packets(socket: &UdpSocket, passed: &Arc<AtomicUsize>) {
     }
 }
 
-fn serve_stream(mut stream: impl Read + Write, passed: Arc<AtomicUsize>) {
-    let mut client = Allocation::new(true, passed);
+fn serve_stream(mut stream: impl Read + Write, counters: Counters) {
+    let mut client = Allocation::new(true, counters);
     let mut waiting = Vec::new();
     let mut buffer = [0; 5000];
     loop {
@@ -264,14 +274,14 @@ fn serve_stream(mut stream: impl Read + Write, passed: Arc<AtomicUsize>) {
 
 impl TestRelay {
     pub fn start(way: Way) -> Self {
-        let passed = Arc::new(AtomicUsize::new(0));
-        let counter = passed.clone();
+        let (passed, peers) = Counters::default();
+        let counter = (passed.clone(), peers.clone());
         if way == Way::Udp {
             let socket = UdpSocket::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
             socket.set_nonblocking(true).unwrap();
             let url = format!("turn:{}", socket.local_addr().unwrap());
             std::thread::spawn(move || serve_packets(&socket, &counter));
-            return Self { url, passed };
+            return Self { url, passed, peers };
         }
         let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
         let port = listener.local_addr().unwrap().port();
@@ -299,7 +309,7 @@ impl TestRelay {
                 });
             }
         });
-        Self { url, passed }
+        Self { url, passed, peers }
     }
 }
 

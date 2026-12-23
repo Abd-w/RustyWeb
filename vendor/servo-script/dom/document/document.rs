@@ -196,6 +196,7 @@ use crate::dom::iterators::ShadowIncluding;
 use crate::dom::keyboardevent::KeyboardEvent;
 use crate::dom::largestcontentfulpaint::LargestContentfulPaint;
 use crate::dom::location::Location;
+use crate::dom::media::mediastreamtrack::stop_streams_of_page;
 use crate::dom::messageevent::MessageEvent;
 use crate::dom::mouseevent::MouseEvent;
 use crate::dom::node::focus::FocusTrigger;
@@ -1180,6 +1181,7 @@ impl Document {
                 self.window().suspend(cx);
             }
             media.suspend(&client_context_id);
+            stop_streams_of_page(pipeline_id, false);
             return;
         }
 

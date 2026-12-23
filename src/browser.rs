@@ -16,6 +16,7 @@ use dpi::{LogicalSize, PhysicalPosition, PhysicalSize};
 use egui::{ColorImage, Order, PaintCallback, Popup as EguiPopup, Pos2, Ui};
 use egui_glow::{CallbackFn, EguiGlow};
 use euclid::{Point2D, Rect, Scale, Size2D};
+use rustyweb_media::live::{self, InUse};
 use servo::user_contents::{UserScript, UserStyleSheet};
 use servo::{
     CompositionEvent, CompositionState, CookieSource, DeviceIntRect, DevicePoint, EmbedderControl,
@@ -217,6 +218,8 @@ pub struct Browser {
     old_home_urls: Vec<Url>,
     profile: PathBuf,
     waker: Box<dyn EventLoopWaker>,
+    /// The cameras and microphones that the toolbar shows.
+    in_use: InUse,
     user_content: Rc<UserContentManager>,
     servo: Servo,
     /// Goes after Servo, which writes the file when it exits.
@@ -294,6 +297,8 @@ impl Browser {
             .event_loop_waker(waker.clone())
             .build();
         servo.setup_logging();
+        let own_waker = waker.clone();
+        live::on_use_change(move || own_waker.wake());
         let cookies = CookieKeeper::start(&profile, servo.site_data_manager());
         let user_content = Rc::new(UserContentManager::new(&servo));
         let style_url = Url::parse("about:blank").expect("the URL is valid");
@@ -368,6 +373,7 @@ impl Browser {
             blinking: true,
             repaint_at,
             profile,
+            in_use: InUse::default(),
             waker,
             user_content,
             servo,
@@ -1304,6 +1310,11 @@ impl Browser {
                 self.page_event(page, event, event_loop);
             }
         }
+        let in_use = live::in_use();
+        if in_use != self.in_use {
+            self.in_use = in_use;
+            self.window.request_redraw();
+        }
         while let Some(report) = self.reports.next() {
             match report {
                 Report::Files(id, files) => self.files.choose(id, files),
@@ -1404,6 +1415,7 @@ impl Browser {
 
     /// Asks the page of a background tab if it can go. The answer is [`PageEvent::CanSleep`].
     fn ask_to_sleep(&mut self, id: TabId) {
+        let is_capturing = self.capturing_tabs().any(|tab| tab == id);
         let Some(tab) = self.tabs.get_mut(id) else {
             return;
         };
@@ -1411,7 +1423,7 @@ impl Browser {
         let Some(page) = tab.page.clone() else {
             return;
         };
-        if tab.playing || self.popups.iter().any(|popup| popup.page == page.id()) {
+        if tab.playing || is_capturing || self.popups.iter().any(|popup| popup.page == page.id()) {
             return;
         }
         if tab.crashed {
@@ -2318,6 +2330,8 @@ impl Browser {
             bookmarks_bar: self.bookmarks_bar,
             downloads: self.downloads.summary(),
             key: self.passwords.key_button(page.id(), tab.url.as_ref()),
+            in_use: self.in_use,
+            capturing_tab: self.capturing_tabs().next(),
             can_lock: self.passwords.is_unlocked(),
             search: self.settings.search(),
         };

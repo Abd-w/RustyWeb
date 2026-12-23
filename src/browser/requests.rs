@@ -2,6 +2,7 @@
 
 use std::time::{Duration, Instant};
 
+use rustyweb_media::live::InUse;
 use servo::{AllowOrDenyRequest, AuthenticationRequest, PermissionRequest, WebView, WebViewId};
 use url::Url;
 use winit::window::UserAttentionType;
@@ -11,8 +12,9 @@ use super::leave::site_name;
 use crate::address::without_password;
 use crate::command::Command;
 use crate::panels::Notice;
-use crate::popup::Popup;
+use crate::popup::{self, Popup};
 use crate::tab_strip::one_line;
+use crate::tabs::{Tab, TabId};
 
 /// A page with frames makes Servo ask several times in a row whether to leave it.
 const SAME_QUESTION: Duration = Duration::from_secs(1);
@@ -30,6 +32,8 @@ pub struct Answers {
     blocked: Vec<String>,
     /// Whether the user has just chosen to paste in the menu of a page.
     pub pastes: bool,
+    /// The pages that may use the camera or the microphone.
+    captures: Vec<WebViewId>,
     /// Whether the user wanted to leave this page, and when they said so.
     left: Option<(WebViewId, bool, Instant)>,
 }
@@ -77,6 +81,11 @@ impl Answers {
         self.blocked.push(site);
     }
 
+    pub fn allowed_device(&mut self, page: WebViewId) {
+        self.captures.retain(|allowed| *allowed != page);
+        self.captures.push(page);
+    }
+
     pub fn left(&mut self, page: WebViewId, leave: bool) {
         self.left = Some((page, leave, Instant::now()));
     }
@@ -87,6 +96,21 @@ impl Answers {
 }
 
 impl Browser {
+    /// The tabs that may use the camera or the microphone, while something uses one. The one that was
+    /// allowed last comes first. Servo does not say which one it is.
+    pub(super) fn capturing_tabs(&self) -> impl Iterator<Item = TabId> {
+        let pages = if self.in_use == InUse::default() {
+            &[]
+        } else {
+            &*self.answers.captures
+        };
+        let tab_of = |page: &WebViewId| {
+            let is_page = |tab: &&Tab| tab.page.as_ref().is_some_and(|open| open.id() == *page);
+            Some(self.tabs.iter().find(is_page)?.id)
+        };
+        pages.iter().rev().filter_map(tab_of)
+    }
+
     /// Servo cannot sign in to a proxy: it would send the password to the website instead. A website
     /// can also claim to be one.
     pub(super) fn ask_to_sign_in(&mut self, page: &WebView, request: AuthenticationRequest) {
@@ -108,12 +132,17 @@ impl Browser {
         }
     }
 
-    /// Asks only right after the user did something on the page. Many pages would otherwise ask as
-    /// soon as they open.
+    /// Asks for notifications only right after the user did something on the page. Many pages would
+    /// otherwise ask as soon as they open. Pages for calls may ask at once for the camera, as in
+    /// other browsers.
     pub(super) fn ask_for_permission(&mut self, page: &WebView, request: PermissionRequest) {
         let site = site_name(page.url().as_ref());
-        if self.answers.blocked.contains(&site) || !self.tab_gate.is_open(page.id(), Instant::now())
-        {
+        let is_device = popup::is_device(&request);
+        let is_unwanted = || {
+            self.answers.blocked.contains(&site)
+                || !self.tab_gate.is_open(page.id(), Instant::now())
+        };
+        if !is_device && is_unwanted() {
             request.deny();
             return;
         }

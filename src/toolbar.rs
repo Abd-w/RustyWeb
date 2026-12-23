@@ -5,6 +5,7 @@ use egui::{
     Area, Button, Frame, Id, Key, Margin, Modifiers, Order, Panel, Popup, PopupCloseBehavior, Pos2,
     Rect, Response, RichText, Sense, Stroke, StrokeKind, TextEdit, Ui, Vec2,
 };
+use rustyweb_media::live::InUse;
 use url::Url;
 
 use crate::address;
@@ -14,6 +15,7 @@ use crate::icons::{self, Icon};
 use crate::screenshot::Shot;
 use crate::store::{Store, Suggestion};
 use crate::tab_strip::one_line;
+use crate::tabs::TabId;
 use crate::theme;
 use crate::vault_panel::{KeyButton, VaultCommand, show_key_button};
 
@@ -35,6 +37,9 @@ pub struct PageState<'a> {
     pub downloads: Option<Summary>,
     /// `None` if there is nothing to fill in.
     pub key: Option<KeyButton>,
+    /// The devices that pages use now, and the tab of the page.
+    pub in_use: InUse,
+    pub capturing_tab: Option<TabId>,
     pub can_lock: bool,
     /// The address of the web search, see [`address::to_url`].
     pub search: &'a str,
@@ -124,7 +129,12 @@ impl Toolbar {
                     button(Icon::Reload, true, "Reload (F5)", Command::Reload);
                     ui.add_space(4.0);
 
-                    let extra = [page.downloads.is_some(), page.key.is_some()];
+                    let extra = [
+                        page.downloads.is_some(),
+                        page.key.is_some(),
+                        page.in_use.camera,
+                        page.in_use.microphone,
+                    ];
                     let buttons = 2.0 + extra.into_iter().filter(|shown| *shown).count() as f32;
                     let width = ui.available_width() - buttons * (BUTTON + 2.0) - 4.0;
                     let (field, _) =
@@ -132,6 +142,23 @@ impl Toolbar {
                     self.show_address(ui, field, page, store, commands);
                     ui.add_space(4.0);
 
+                    let devices = [
+                        (page.in_use.camera, Icon::Webcam, "A page uses your camera"),
+                        (
+                            page.in_use.microphone,
+                            Icon::Microphone,
+                            "A page uses your microphone",
+                        ),
+                    ];
+                    for (is_used, icon, tooltip) in devices {
+                        if !is_used {
+                            ui.skip_ahead_auto_ids(1);
+                        } else if icons::button(ui, icon, BUTTON, true, tooltip).clicked()
+                            && let Some(tab) = page.capturing_tab
+                        {
+                            commands.push(Command::SelectTab(tab));
+                        }
+                    }
                     if let Some(key) = &page.key {
                         show_key_button(ui, BUTTON, key, commands);
                     } else {

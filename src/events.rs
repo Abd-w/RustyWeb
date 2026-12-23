@@ -338,10 +338,15 @@ impl WebViewDelegate for PageEvents {
         self.push(page, PageEvent::SignIn(request));
     }
 
-    /// Servo has a switch for each of these features. Only the one for notifications is on: this
-    /// build has nothing that could tell where the user is, film them, or keep the screen on.
+    /// Servo has a switch for the others, and they are off: this build has nothing that could tell
+    /// where the user is, or keep the screen on.
     fn request_permission(&self, page: WebView, request: PermissionRequest) {
-        if matches!(request.feature(), PermissionFeature::Notifications) {
+        if matches!(
+            request.feature(),
+            PermissionFeature::Notifications
+                | PermissionFeature::Camera
+                | PermissionFeature::Microphone
+        ) {
             self.push(page, PageEvent::AskPermission(request));
         } else {
             request.deny();

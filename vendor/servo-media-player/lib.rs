@@ -131,6 +131,8 @@ pub trait Player: Send + MediaInstance + MallocSizeOf {
     /// Subsequent calls to `set_stream` after the `only_stream` flag has been
     /// set to true will fail.
     fn set_stream(&self, stream: &MediaStreamId, only_stream: bool) -> Result<(), PlayerError>;
+    /// Stop playing a stream that `set_stream` started. RustyWeb's addition.
+    fn remove_stream(&self, _stream: &MediaStreamId) {}
     /// If player's rendering draws using GL textures
     fn render_use_gl(&self) -> bool;
     fn set_audio_track(&self, stream_index: i32, enabled: bool) -> Result<(), PlayerError>;

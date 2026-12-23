@@ -6196,6 +6196,7 @@ name = "rustyweb-media"
 version = "0.1.0"
 dependencies = [
  "av1oxide",
+ "libc",
  "log",
  "opuscule",
  "rust_h264",
@@ -6205,6 +6206,7 @@ dependencies = [
  "symphonia-bundle-mp3",
  "symphonia-core",
  "vp8-decoder",
+ "zune-jpeg",
 ]
 
 [[package]]
@@ -7213,8 +7215,6 @@ dependencies = [
 [[package]]
 name = "servo-media-audio"
 version = "0.9.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a9db36526fa827efbde739c583d482d50608a7d98545ffb317d82266752778a3"
 dependencies = [
  "byte-slice-cast",
  "euclid",
@@ -7307,8 +7307,6 @@ dependencies = [
 [[package]]
 name = "servo-media-streams"
 version = "0.9.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "85259b88f8e384491cfb7f29aba55ab122d8959b947492abb1517e8d55c37443"
 dependencies = [
  "malloc_size_of_derive",
  "servo-malloc-size-of",

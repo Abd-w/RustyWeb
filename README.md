@@ -61,7 +61,10 @@ Videos and sound play inside pages, and also when you open the address of a file
 | Sound | AAC, HE-AAC, Opus, Vorbis, MP3, FLAC, PCM |
 | Streaming sites | Media Source Extensions with MP4 and WebM |
 
-Not there yet: H.265, protected (DRM) video, camera and microphone. HDR video is shown in the colours of a normal
+Websites can use the camera and the microphone after you allowed it, and the toolbar shows a red sign meanwhile. There is
+no echo cancelling yet, and video calls do not work.
+
+Not there yet: H.265 and protected (DRM) video. HDR video is shown in the colours of a normal
 screen. Decoding uses the processor only: 4K needs four fast cores and a graphics card, and in H.264 it is too slow. Sound
 needs PulseAudio, or PipeWire with its PulseAudio service, which every common desktop has.
 
@@ -128,8 +131,8 @@ workflow does the same on GitHub.
 | `src/downloads.rs`, `src/fetch.rs` | Downloads |
 | `src/instance.rs` | Passes an address to the browser that is already running |
 | `src/media/` | Connects Servo to the media player |
-| `media/` | The media player: files, decoders, sound output, streaming. It does not need Servo, so it builds in a minute |
-| `vendor/` | Crates with our changes. Four are from Servo: they add Media Source Extensions and CSS masks, show slow pages sooner, end pages that hang, and keep logins from sandboxed pages. The fifth is a VP9 decoder that uses several processor cores for 4K |
+| `media/` | The media player: files, decoders, sound output, streaming, camera and microphone. It does not need Servo, so it builds in a minute |
+| `vendor/` | Crates with our changes. Six are from Servo: they add Media Source Extensions, camera and microphone, and CSS masks, show slow pages sooner, end pages that hang, and keep logins from sandboxed pages. The last is a VP9 decoder that uses several processor cores for 4K |
 
 The profile is in `~/.local/share/rustyweb` on Linux and `%LOCALAPPDATA%\RustyWeb` on Windows. Set `RUSTYWEB_PROFILE`
 to use another folder, for example for a test.

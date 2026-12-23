@@ -9,6 +9,9 @@ publish = false
 [dependencies]
 log = "0.4"
 
+# For cameras that send JPEG pictures, in Rust only.
+zune-jpeg = "0.5"
+
 # Sound. All of these are Rust without any unsafe code. AAC and Vorbis are our own.
 opuscule = "0.2.2"
 symphonia-bundle-flac = "0.6.1"
@@ -24,3 +27,7 @@ rusty_vp9 = "0.4.0"
 vp8-decoder = "0.1.3"
 # AV1 with vector instructions, written in Rust. It checks the processor when it starts.
 av1oxide = "0.6.2"
+
+# Only the numbers and functions of the system, for cameras.
+[target.'cfg(target_os = "linux")'.dependencies]
+libc = "0.2"

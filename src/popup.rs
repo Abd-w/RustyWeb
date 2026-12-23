@@ -11,8 +11,8 @@ use egui::{
 use servo::{
     AllowOrDenyRequest, AuthenticationRequest, ColorPicker, ContextMenu, ContextMenuAction,
     ContextMenuElementInformation, ContextMenuItem, DeviceIntRect, EmbedderControl,
-    EmbedderControlId, PermissionRequest, RgbColor, SelectElement, SelectElementOption,
-    SelectElementOptionOrOptgroup, SimpleDialog, WebViewId,
+    EmbedderControlId, PermissionFeature, PermissionRequest, RgbColor, SelectElement,
+    SelectElementOption, SelectElementOptionOrOptgroup, SimpleDialog, WebViewId,
 };
 
 use url::Url;
@@ -223,7 +223,9 @@ impl Popup {
             Kind::Menu(menu) => show_menu(ctx, page_origin, menu),
             Kind::Leave(_) => show_leave(ctx, page, has_keys),
             Kind::SignIn(_, typed) => show_sign_in(ctx, page, &self.site, typed, has_keys),
-            Kind::Permission(_) => show_permission(ctx, page, &self.site, has_keys),
+            Kind::Permission(request) => {
+                show_permission(ctx, page, &self.site, request.feature(), has_keys)
+            }
         };
         self.shown = true;
         let Some(answer) = answer else {
@@ -286,9 +288,18 @@ impl Popup {
             }
             // Without an answer, the website shows what it has for strangers.
             (Kind::SignIn(..), _) => {}
-            (Kind::Permission(request), Answer::Accept) => request.allow(),
+            (Kind::Permission(request), Answer::Accept) => {
+                if is_device(&request) {
+                    answers.allowed_device(self.page);
+                }
+                request.allow();
+            }
             (Kind::Permission(request), _) => {
-                answers.blocked(self.site);
+                // For a device the answer counts until the page loads again, and Servo knows it.
+                // Someone who blocked the camera by mistake could not take part in a call otherwise.
+                if !is_device(&request) {
+                    answers.blocked(self.site);
+                }
                 request.deny();
             }
         }
@@ -464,12 +475,40 @@ fn show_sign_in(
     answer
 }
 
-fn show_permission(ctx: &Context, page: Rect, site: &str, has_keys: bool) -> Option<Answer> {
+/// Whether this is about the camera or the microphone.
+pub fn is_device(request: &PermissionRequest) -> bool {
+    matches!(
+        request.feature(),
+        PermissionFeature::Camera | PermissionFeature::Microphone
+    )
+}
+
+fn show_permission(
+    ctx: &Context,
+    page: Rect,
+    site: &str,
+    feature: PermissionFeature,
+    has_keys: bool,
+) -> Option<Answer> {
+    let (wish, explanation) = match feature {
+        PermissionFeature::Camera => (
+            "use your camera",
+            "It can see you until you leave the page. The toolbar shows a red camera meanwhile.",
+        ),
+        PermissionFeature::Microphone => (
+            "use your microphone",
+            "It can hear you until you leave the page. The toolbar shows a red microphone meanwhile.",
+        ),
+        _ => (
+            "show notifications",
+            "They appear in this window, as long as the page is open.",
+        ),
+    };
     let mut answer = None;
     dialog(ctx, page, |ui| {
-        ui.strong(format!("{site} wants to show notifications"));
+        ui.strong(format!("{site} wants to {wish}"));
         ui.add_space(4.0);
-        ui.label("They appear in this window, as long as the page is open.");
+        ui.label(explanation);
         ui.add_space(8.0);
         let ((), (allow, block)) = answers(ui, "Allow once", "Block", true, |_| {});
         if allow {

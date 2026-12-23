@@ -6,6 +6,9 @@ use egui::{Color32, Painter, Pos2, Rect, Response, Sense, Shape, Stroke, StrokeK
 
 use crate::theme;
 
+/// While a page can see or hear the user.
+const RECORDING: Color32 = Color32::from_rgb(0xd9, 0x2d, 0x20);
+
 #[derive(Clone, Copy, PartialEq)]
 pub enum Icon {
     Back,
@@ -14,6 +17,9 @@ pub enum Icon {
     Star,
     StarFilled,
     Camera,
+    /// The camera of the computer, while it is on. The other one is for screenshots.
+    Webcam,
+    Microphone,
     Menu,
     Plus,
     Close,
@@ -56,6 +62,7 @@ pub fn paint_button(ui: &Ui, icon: Icon, rect: Rect, response: &Response, enable
     let color = match icon {
         _ if !enabled => palette.weak_text.gamma_multiply(0.5),
         Icon::StarFilled => palette.accent,
+        Icon::Webcam | Icon::Microphone => RECORDING,
         _ => palette.text,
     };
     let side = (rect.height() * 0.5).min(16.0);
@@ -122,6 +129,26 @@ pub fn paint(painter: &Painter, icon: Icon, rect: Rect, color: Color32) {
             painter.rect_stroke(body, 2.5, stroke, StrokeKind::Middle);
             line(&[at(0.3, 0.24), at(0.38, 0.08), at(0.62, 0.08), at(0.7, 0.24)]);
             painter.circle_stroke(at(0.5, 0.57), rect.width() * 0.17, stroke);
+        }
+        Icon::Webcam => {
+            let body = Rect::from_min_max(at(0.0, 0.2), at(0.66, 0.8));
+            painter.rect_filled(body, 2.5, color);
+            let lens = vec![at(0.74, 0.44), at(1.0, 0.22), at(1.0, 0.78), at(0.74, 0.56)];
+            painter.add(Shape::convex_polygon(lens, color, Stroke::NONE));
+        }
+        Icon::Microphone => {
+            let body = Rect::from_min_max(at(0.33, 0.0), at(0.67, 0.6));
+            painter.rect_filled(body, body.width() / 2.0, color);
+            line(&[
+                at(0.15, 0.42),
+                at(0.2, 0.62),
+                at(0.35, 0.76),
+                at(0.5, 0.8),
+                at(0.65, 0.76),
+                at(0.8, 0.62),
+                at(0.85, 0.42),
+            ]);
+            line(&[at(0.5, 0.8), at(0.5, 1.0)]);
         }
         Icon::Menu => {
             for y in [0.2, 0.5, 0.8] {

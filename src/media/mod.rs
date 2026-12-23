@@ -3,6 +3,7 @@
 pub mod formats;
 mod player;
 mod source_buffers;
+mod streams;
 mod web_audio;
 
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -41,8 +42,8 @@ pub fn install() {
 }
 
 struct RustBackend {
-    /// Cameras, microphones and calls do not work yet.
-    streams: DummyBackend,
+    /// Calls do not work yet.
+    calls: DummyBackend,
     /// Everything that a page plays, so that it stops with its page.
     playing: Mutex<Vec<(ClientContextId, Playing)>>,
     /// Web Audio reports here when it ends. Nobody has to know, because `playing` holds weak references.
@@ -70,7 +71,7 @@ fn lock<T: ?Sized>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 impl RustBackend {
     fn new() -> Self {
         Self {
-            streams: DummyBackend,
+            calls: DummyBackend,
             playing: Mutex::default(),
             ended: Arc::new(Mutex::new(channel().0)),
         }
@@ -154,38 +155,47 @@ impl Backend for RustBackend {
     }
 
     fn create_audiostream(&self) -> MediaStreamId {
-        self.streams.create_audiostream()
+        self.calls.create_audiostream()
     }
 
     fn create_videostream(&self) -> MediaStreamId {
-        self.streams.create_videostream()
+        self.calls.create_videostream()
     }
 
     fn create_stream_output(&self) -> Box<dyn MediaOutput> {
-        self.streams.create_stream_output()
+        self.calls.create_stream_output()
     }
 
     fn create_stream_and_socket(
         &self,
         kind: MediaStreamType,
     ) -> (Box<dyn MediaSocket>, MediaStreamId) {
-        self.streams.create_stream_and_socket(kind)
+        if kind == MediaStreamType::Video {
+            return self.calls.create_stream_and_socket(kind);
+        }
+        let (socket, id) = streams::Socket::new();
+        (Box::new(socket), id)
     }
 
     fn create_audioinput_stream(&self, set: MediaTrackConstraintSet) -> Option<MediaStreamId> {
-        self.streams.create_audioinput_stream(set)
+        streams::open_microphone(&set)
     }
 
     fn create_videoinput_stream(&self, set: MediaTrackConstraintSet) -> Option<MediaStreamId> {
-        self.streams.create_videoinput_stream(set)
+        streams::open_camera(&set)
     }
 
     fn create_webrtc(&self, signaller: Box<dyn WebRtcSignaller>) -> WebRtcController {
-        self.streams.create_webrtc(signaller)
+        self.calls.create_webrtc(signaller)
     }
 
     fn get_device_monitor(&self) -> Box<dyn MediaDeviceMonitor> {
-        self.streams.get_device_monitor()
+        Box::new(streams::Devices)
+    }
+
+    /// For tests.
+    fn set_capture_mocking(&self, yes: bool) {
+        rustyweb_media::live::use_fake_devices(yes);
     }
 }
 
@@ -204,6 +214,10 @@ impl AudioBackend for RustBackend {
         id: MediaStreamId,
         sample_rate: f32,
     ) -> Result<Box<dyn AudioStreamReader + Send>, AudioSinkError> {
-        DummyBackend::make_streamreader(id, sample_rate)
+        // A track without sound here, such as one that a call would have made, is silent.
+        match streams::Reader::new(&id, sample_rate) {
+            Some(reader) => Ok(Box::new(reader)),
+            None => DummyBackend::make_streamreader(id, sample_rate),
+        }
     }
 }

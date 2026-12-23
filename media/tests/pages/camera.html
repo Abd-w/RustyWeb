@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Camera and microphone</title>
+<script src="checks.js"></script>
+<!-- The devices are pretended: green pictures with a bright square that goes round, and a tone of 440 Hz. -->
+<body>
+<script>
+const media = navigator.mediaDevices;
+
+async function refused(name, constraints, error, constraint) {
+  const reason = await media.getUserMedia(constraints).then(() => "nothing", (reason) => reason);
+  check(name, reason.name === error && reason.constraint === constraint,
+    `${JSON.stringify(constraints)}: ${reason.name} ${reason.constraint ?? ""}`);
+}
+
+function show(stream) {
+  const video = document.createElement("video");
+  video.srcObject = stream;
+  video.muted = true;
+  document.body.append(video);
+  return video;
+}
+
+/// The colour of a corner, where the square never comes.
+function corner(video) {
+  const canvas = document.createElement("canvas");
+  canvas.width = video.videoWidth;
+  canvas.height = video.videoHeight;
+  const context = canvas.getContext("2d");
+  context.drawImage(video, 0, 0);
+  return [...context.getImageData(2, 2, 1, 1).data];
+}
+
+const isGreen = ([red, green, blue]) => green > red + 30 && green > blue + 30;
+const isBlack = ([red, green, blue]) => red + green + blue < 30;
+
+/// The loudest frequency of a stream.
+async function hear(stream) {
+  const context = new AudioContext();
+  const analyser = new AnalyserNode(context, { fftSize: 4096, smoothingTimeConstant: 0 });
+  context.createMediaStreamSource(stream).connect(analyser);
+  await context.resume();
+  await wait(700);
+  const bins = new Float32Array(analyser.frequencyBinCount);
+  analyser.getFloatFrequencyData(bins);
+  const loudest = bins.indexOf(Math.max(...bins));
+  const result = { hertz: loudest * context.sampleRate / analyser.fftSize, level: bins[loudest] };
+  await context.close();
+  return result;
+}
+
+const allowed = {
+  async before(name) {
+    const devices = await media.enumerateDevices();
+    const kinds = devices.map((device) => device.kind).join();
+    check(name, kinds === "audioinput,videoinput", kinds);
+    check(name, devices.every((device) => !device.label && !device.deviceId), "without names");
+    const supported = media.getSupportedConstraints();
+    check(name, supported.deviceId && !supported.echoCancellation, "supported constraints");
+    await refused(name, {}, "TypeError");
+    await refused(name, { video: { deviceId: { exact: "another" } } }, "OverconstrainedError", "deviceId");
+    await refused(name, { video: { facingMode: { exact: "environment" } } }, "OverconstrainedError", "facingMode");
+  },
+
+  async camera(name) {
+    const stream = await media.getUserMedia({ video: { width: 320, height: { ideal: 240 }, facingMode: "user" } });
+    const [track] = stream.getTracks();
+    check(name, stream.active && stream.id.length === 36 && stream.getTracks().length === 1, "stream");
+    check(name, track.kind === "video" && track.label === "Test camera" && track.readyState === "live"
+      && track.enabled && !track.muted, "track");
+    const { width, height, frameRate, deviceId } = track.getSettings();
+    check(name, width === 320 && height === 240 && frameRate === 30 && deviceId.length === 32,
+      `${width} x ${height}, ${frameRate} per second`);
+    check(name, track.getConstraints().width === 320, "constraints");
+
+    const video = show(stream);
+    await event(video, "loadedmetadata");
+    check(name, video.videoWidth === 320 && video.videoHeight === 240 && video.duration === Infinity, "metadata");
+    await video.play();
+    await wait(500);
+    check(name, isGreen(corner(video)), `green: ${corner(video)}`);
+    check(name, video.currentTime > 0.1, `at ${video.currentTime} s`);
+
+    track.enabled = false;
+    await wait(300);
+    check(name, isBlack(corner(video)), `turned off: ${corner(video)}`);
+    track.enabled = true;
+    await wait(300);
+    check(name, isGreen(corner(video)), "turned on");
+
+    video.pause();
+    await wait(200);
+    const paused = video.currentTime;
+    await wait(300);
+    check(name, video.paused && Math.abs(video.currentTime - paused) < 0.05, "paused");
+    await video.play();
+
+    const [copy] = stream.clone().getTracks();
+    check(name, copy.id !== track.id && copy.label === track.label, "copy");
+    let ended = false;
+    track.onended = () => { ended = true; };
+    track.stop();
+    check(name, track.readyState === "ended" && !stream.active && copy.readyState === "live", "only one stopped");
+    copy.stop();
+    await wait(200);
+    check(name, !ended, "no event after stop()");
+    video.srcObject = null;
+  },
+
+  async known(name) {
+    const devices = await media.enumerateDevices();
+    const camera = devices.find((device) => device.kind === "videoinput");
+    check(name, camera.label === "Test camera", camera.label);
+    const stream = await media.getUserMedia({ video: { deviceId: { exact: camera.deviceId } } });
+    const [track] = stream.getVideoTracks();
+    check(name, track.getSettings().deviceId === camera.deviceId, "the same device");
+    await track.applyConstraints({ width: { max: 4000 } });
+    const reason = await track.applyConstraints({ width: { min: 9000 } }).then(() => null, (reason) => reason);
+    check(name, reason?.constraint === "width", `${reason?.name}: ${reason?.message}`);
+    track.stop();
+    await refused(name, { video: { width: { exact: 9000 } } }, "OverconstrainedError", "width");
+  },
+
+  async microphone(name) {
+    const stream = await media.getUserMedia({ audio: { echoCancellation: true, deviceId: "default" } });
+    const [track] = stream.getAudioTracks();
+    const { sampleRate, channelCount, echoCancellation, deviceId } = track.getSettings();
+    check(name, track.label === "Test microphone" && sampleRate === 48000 && channelCount === 1
+      && echoCancellation === false && deviceId.length === 32, "track");
+    const heard = await hear(stream);
+    check(name, Math.abs(heard.hertz - 440) < 15 && heard.level > -40, `${heard.hertz} Hz, ${heard.level} dB`);
+    track.enabled = false;
+    const silence = await hear(stream);
+    check(name, silence.level < -90, `turned off: ${silence.level} dB`);
+    track.stop();
+  },
+
+  async together(name) {
+    const stream = await media.getUserMedia({ audio: true, video: true });
+    check(name, stream.getTracks().map((track) => track.kind).join() === "audio,video", "both");
+    const video = show(new MediaStream());
+    const playing = event(video, "playing");
+    video.play();
+    // As pages do with the tracks of a call.
+    for (const track of stream.getTracks()) video.srcObject.addTrack(track);
+    await playing;
+    await wait(300);
+    check(name, isGreen(corner(video)), "added later");
+    check(name, video.srcObject.getTracks().length === 2, "tracks");
+    video.srcObject.removeTrack(stream.getVideoTracks()[0]);
+    stream.getTracks().forEach((track) => track.stop());
+  },
+
+  async made(name) {
+    const context = new AudioContext();
+    const tone = new OscillatorNode(context, { frequency: 1000 });
+    const { stream } = tone.connect(context.createMediaStreamDestination());
+    tone.start();
+    await context.resume();
+    const heard = await hear(stream);
+    check(name, Math.abs(heard.hertz - 1000) < 15 && heard.level > -40, `${heard.hertz} Hz, ${heard.level} dB`);
+    await context.close();
+  },
+};
+
+const denied = {
+  async denied(name) {
+    await refused(name, { audio: true, video: true }, "NotAllowedError");
+    const [device] = await media.enumerateDevices();
+    check(name, device.label === "" && device.deviceId === "", "no names");
+  },
+};
+
+/// The test looks if the devices stop although the page did not stop them.
+const kept = {
+  async kept(name) {
+    const stream = await media.getUserMedia({ audio: true, video: true });
+    await show(stream).play();
+    check(name, stream.active, "both work");
+    if (location.search.includes("leave")) location.search = "?left";
+  },
+};
+
+const left = {
+  async left(name) {
+    check(name, true, "another page");
+  },
+};
+
+const tests = { "?deny": denied, "?keep": kept, "?leave": kept, "?left": left };
+if (location.search !== "?leave") run(tests[location.search] ?? allowed);
+else kept.kept("leave").catch((error) => check("leave", false, error));
+</script>

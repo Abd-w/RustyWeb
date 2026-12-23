@@ -20,7 +20,7 @@ use servo::{
 #[path = "../src/media/mod.rs"]
 mod media;
 
-const ALL: &str = "files.html web-audio.html mse-dom.html mse.html?muted camera.html camera.html?deny camera.html?leave camera.html?keep";
+const ALL: &str = "files.html web-audio.html mse-dom.html mse.html?muted camera.html camera.html?deny camera.html?leave camera.html?keep call.html";
 
 const TIME: Duration = Duration::from_secs(60);
 
@@ -35,6 +35,7 @@ fn pages_play_files() {
     context.make_current().unwrap();
     let preferences = Preferences {
         network_http_proxy_uri: String::new(),
+        dom_webrtc_enabled: true,
         ..Preferences::default()
     };
     let servo = ServoBuilder::default().preferences(preferences).build();

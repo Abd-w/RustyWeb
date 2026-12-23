@@ -9,7 +9,8 @@ use script_bindings::domstring::TracedDOMString;
 use script_bindings::reflector::{Reflector, reflect_dom_object_with_proto};
 
 use crate::dom::bindings::codegen::Bindings::RTCIceCandidateBinding::{
-    RTCIceCandidateInit, RTCIceCandidateMethods,
+    RTCIceCandidateInit, RTCIceCandidateMethods, RTCIceCandidateType, RTCIceComponent,
+    RTCIceProtocol, RTCIceTcpCandidateType,
 };
 use crate::dom::bindings::error::{Error, Fallible};
 use crate::dom::bindings::root::DomRoot;
@@ -81,6 +82,20 @@ impl RTCIceCandidate {
             proto,
         )
     }
+
+    /// A part of the text, which looks like `candidate:1 1 udp 2130706431 192.0.2.1 50000 typ host`.
+    fn word(&self, place: usize) -> Option<String> {
+        let text = self.candidate.clone().root().to_string();
+        let text = text.strip_prefix("candidate:")?;
+        text.split_ascii_whitespace().nth(place).map(str::to_owned)
+    }
+
+    fn word_after(&self, name: &str) -> Option<String> {
+        let text = self.candidate.clone().root().to_string();
+        let mut words = text.split_ascii_whitespace().skip(6);
+        words.find(|word| *word == name)?;
+        words.next().map(str::to_owned)
+    }
 }
 
 impl RTCIceCandidateMethods<crate::DomTypeHolder> for RTCIceCandidate {
@@ -120,6 +135,75 @@ impl RTCIceCandidateMethods<crate::DomTypeHolder> for RTCIceCandidate {
     /// <https://w3c.github.io/webrtc-pc/#dom-rtcicecandidate-sdpmlineindex>
     fn GetSdpMLineIndex(&self) -> Option<u16> {
         self.sdp_m_line_index
+    }
+
+    /// <https://w3c.github.io/webrtc-pc/#dom-rtcicecandidate-foundation>
+    fn GetFoundation(&self) -> Option<DOMString> {
+        self.word(0).map(DOMString::from)
+    }
+
+    /// <https://w3c.github.io/webrtc-pc/#dom-rtcicecandidate-component>
+    fn GetComponent(&self) -> Option<RTCIceComponent> {
+        match self.word(1)?.as_str() {
+            "1" => Some(RTCIceComponent::Rtp),
+            "2" => Some(RTCIceComponent::Rtcp),
+            _ => None,
+        }
+    }
+
+    /// <https://w3c.github.io/webrtc-pc/#dom-rtcicecandidate-priority>
+    fn GetPriority(&self) -> Option<u32> {
+        self.word(3)?.parse().ok()
+    }
+
+    /// <https://w3c.github.io/webrtc-pc/#dom-rtcicecandidate-address>
+    fn GetAddress(&self) -> Option<DOMString> {
+        self.word(4).map(DOMString::from)
+    }
+
+    /// <https://w3c.github.io/webrtc-pc/#dom-rtcicecandidate-protocol>
+    fn GetProtocol(&self) -> Option<RTCIceProtocol> {
+        match self.word(2)?.to_ascii_lowercase().as_str() {
+            "udp" => Some(RTCIceProtocol::Udp),
+            "tcp" => Some(RTCIceProtocol::Tcp),
+            _ => None,
+        }
+    }
+
+    /// <https://w3c.github.io/webrtc-pc/#dom-rtcicecandidate-port>
+    fn GetPort(&self) -> Option<u16> {
+        self.word(5)?.parse().ok()
+    }
+
+    /// <https://w3c.github.io/webrtc-pc/#dom-rtcicecandidate-type>
+    fn GetType(&self) -> Option<RTCIceCandidateType> {
+        match self.word_after("typ")?.as_str() {
+            "host" => Some(RTCIceCandidateType::Host),
+            "srflx" => Some(RTCIceCandidateType::Srflx),
+            "prflx" => Some(RTCIceCandidateType::Prflx),
+            "relay" => Some(RTCIceCandidateType::Relay),
+            _ => None,
+        }
+    }
+
+    /// <https://w3c.github.io/webrtc-pc/#dom-rtcicecandidate-tcptype>
+    fn GetTcpType(&self) -> Option<RTCIceTcpCandidateType> {
+        match self.word_after("tcptype")?.as_str() {
+            "active" => Some(RTCIceTcpCandidateType::Active),
+            "passive" => Some(RTCIceTcpCandidateType::Passive),
+            "so" => Some(RTCIceTcpCandidateType::So),
+            _ => None,
+        }
+    }
+
+    /// <https://w3c.github.io/webrtc-pc/#dom-rtcicecandidate-relatedaddress>
+    fn GetRelatedAddress(&self) -> Option<DOMString> {
+        self.word_after("raddr").map(DOMString::from)
+    }
+
+    /// <https://w3c.github.io/webrtc-pc/#dom-rtcicecandidate-relatedport>
+    fn GetRelatedPort(&self) -> Option<u16> {
+        self.word_after("rport")?.parse().ok()
     }
 
     /// <https://w3c.github.io/webrtc-pc/#dom-rtcicecandidate-usernamefragment>

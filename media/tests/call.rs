@@ -10,7 +10,7 @@ use rustyweb_media::Look;
 use rustyweb_media::audio::Sound;
 use rustyweb_media::call::{
     Call, CallError, Change, ChannelSettings, Connected, Description, DescriptionKind, Direction,
-    Event, LineId, OfferWish, Settings, Signaling, Value, Wish,
+    Event, LineId, Settings, Signaling, Value, Wish,
 };
 use rustyweb_media::live::{self, Kind, Piece, Track};
 use rustyweb_media::video::{Matrix, Picture, Plane, Subsampling};
@@ -39,6 +39,7 @@ impl End {
         let settings = Settings {
             servers: Vec::new(),
             shows_addresses,
+            ..Settings::default()
         };
         // A listener is called from one thread only, but the sender does not know it.
         let sender = Mutex::new(sender);
@@ -53,8 +54,7 @@ impl End {
     }
 
     fn offer(&self) -> Description {
-        let wish = OfferWish::default();
-        let text = wait(|done| self.call.create_offer(wish, done)).unwrap();
+        let text = wait(|done| self.call.create_offer(false, done)).unwrap();
         Description {
             kind: DescriptionKind::Offer,
             text,
@@ -342,7 +342,11 @@ fn both_sides_see_and_hear_each_other() {
     second.wait_for(|event| {
         matches!(event, Event::Connection(Connected::Disconnected)).then_some(())
     });
-    assert!(seen_here.has_ended() && heard_here.has_ended());
+    let start = Instant::now();
+    while !(seen_here.has_ended() && heard_here.has_ended()) {
+        assert!(start.elapsed() < Duration::from_secs(5), "the tracks go on");
+        std::thread::sleep(Duration::from_millis(5));
+    }
 }
 
 #[test]
@@ -416,7 +420,7 @@ fn messages_go_both_ways() {
     assert!(text.is_some_and(|text| text.contains(".local ")));
     connect(&first, &second);
     let there = second.wait_for(|event| match event {
-        Event::NewChannel(id, found) => {
+        Event::NewChannel(id, found, _) => {
             assert_eq!(found, settings);
             Some(id)
         }

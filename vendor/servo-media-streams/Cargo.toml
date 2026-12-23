@@ -39,6 +39,9 @@ package = "servo-malloc-size-of"
 [dependencies.malloc_size_of_derive]
 version = "0.1"
 
+[dependencies.rustyweb-media]
+path = "../../media"
+
 [dependencies.uuid]
 version = "1.23.3"
 features = [

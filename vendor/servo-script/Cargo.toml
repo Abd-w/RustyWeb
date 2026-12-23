@@ -363,6 +363,9 @@ version = "=0.9.0"
 [dependencies.servo-geometry]
 version = "=0.9.0"
 
+[dependencies.rustyweb-media]
+path = "../../media"
+
 [dependencies.servo-media]
 version = "=0.9.0"
 

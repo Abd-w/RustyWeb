@@ -7436,6 +7436,7 @@ name = "servo-media-streams"
 version = "0.9.0"
 dependencies = [
  "malloc_size_of_derive",
+ "rustyweb-media",
  "servo-malloc-size-of",
  "uuid",
 ]
@@ -7804,6 +7805,7 @@ dependencies = [
  "regex",
  "resvg",
  "rustc-hash",
+ "rustyweb-media",
  "selectors",
  "serde",
  "serde_json",

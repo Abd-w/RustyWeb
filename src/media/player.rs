@@ -17,11 +17,12 @@ use servo_media::player::media_source::MediaSourceBackend;
 use servo_media::player::metadata::Metadata;
 use servo_media::player::video::{Buffer, VideoFrame, VideoFrameData, VideoFrameRenderer};
 use servo_media::player::{PlaybackState, Player, PlayerError, PlayerEvent, SeekLock};
+use servo_media::streams::live::track;
 use servo_media::streams::registry::MediaStreamId;
 use servo_media::{MediaInstance, MediaInstanceError};
 
 use super::source_buffers::SourceBuffers;
-use super::{lock, streams};
+use super::lock;
 
 pub struct PagePlayer {
     id: usize,
@@ -274,7 +275,7 @@ impl Player for PagePlayer {
 
     /// Can be called again for more tracks at any time.
     fn set_stream(&self, id: &MediaStreamId, _: bool) -> Result<(), PlayerError> {
-        let track = streams::track(id).ok_or(PlayerError::SetStreamFailed)?;
+        let track = track(id).ok_or(PlayerError::SetStreamFailed)?;
         let mut live = lock(&self.live);
         let live = live.get_or_insert_with(|| Live {
             player: self.start_live(),

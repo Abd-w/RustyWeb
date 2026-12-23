@@ -117,6 +117,8 @@ pub struct Settings {
     pub servers: Vec<String>,
     /// Whether the page may learn the addresses of this computer in its own network. If not, it gets names instead.
     pub shows_addresses: bool,
+    /// Whether the other side must not learn any address of this side. Without relays, that means no connection.
+    pub only_relays: bool,
 }
 
 /// What a page wants to send or receive.
@@ -186,8 +188,10 @@ pub enum Event {
     Ice(Connected),
     /// With the keys, so that something can be sent.
     Connection(Connected),
+    /// The first sound or picture came through this line, or the first one after a pause.
+    Receiving(LineId),
     /// The other side made a channel.
-    NewChannel(ChannelId, ChannelSettings),
+    NewChannel(ChannelId, ChannelSettings, Option<u16>),
     /// With the number that the channel got.
     ChannelOpen(ChannelId, Option<u16>),
     ChannelClosed(ChannelId),
@@ -204,14 +208,6 @@ pub enum Event {
 pub type Listener = Box<dyn Fn(Event) + Send>;
 
 type Answer<T> = Box<dyn FnOnce(Result<T, CallError>) + Send>;
-
-#[derive(Clone, Copy, Debug, Default)]
-pub struct OfferWish {
-    /// Looks for a new way through the network.
-    pub restarts: bool,
-    pub receives_sound: bool,
-    pub receives_pictures: bool,
-}
 
 /// A number, a text or yes and no, in the names of the W3C.
 #[derive(Clone, Debug, PartialEq)]
@@ -276,16 +272,32 @@ impl Call {
         self.send(Command::SetStreams(line, streams));
     }
 
+    /// Sends at most so many bits per second. With 0, nothing is sent.
+    pub fn set_limit(&self, line: LineId, most: Option<u32>) {
+        self.send(Command::SetLimit(line, most));
+    }
+
     pub fn stop_line(&self, line: LineId) {
         self.send(Command::StopLine(line));
     }
 
+    /// They count until the first description is set.
+    pub fn set_settings(&self, settings: Settings) {
+        self.send(Command::SetSettings(settings));
+    }
+
+    /// The next offer looks for a new way through the network.
+    pub fn restart(&self) {
+        self.send(Command::Restart);
+    }
+
+    /// If it restarts, the offer looks for a new way through the network.
     pub fn create_offer(
         &self,
-        wish: OfferWish,
+        restarts: bool,
         done: impl FnOnce(Result<String, CallError>) + Send + 'static,
     ) {
-        self.send(Command::CreateOffer(wish, Box::new(done)));
+        self.send(Command::CreateOffer(restarts, Box::new(done)));
     }
 
     pub fn create_answer(&self, done: impl FnOnce(Result<String, CallError>) + Send + 'static) {
@@ -339,6 +351,12 @@ impl Call {
     /// Ends it now. Nothing is told after this.
     pub fn close(&self) {
         self.send(Command::Close);
+    }
+
+    /// Ends it as if the other side had gone, because the user left the page.
+    pub fn abandon(&self) {
+        self.send(Command::Abandon);
+        self.close();
     }
 }
 

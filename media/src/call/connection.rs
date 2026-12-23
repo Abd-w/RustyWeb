@@ -42,8 +42,11 @@ pub enum Command {
     SetDirection(LineId, Direction),
     SetTrack(LineId, Option<Arc<Track>>),
     SetStreams(LineId, Vec<String>),
+    SetLimit(LineId, Option<u32>),
     StopLine(LineId),
-    CreateOffer(OfferWish, Answer<String>),
+    SetSettings(Settings),
+    Restart,
+    CreateOffer(bool, Answer<String>),
     CreateAnswer(Answer<String>),
     SetLocal(Option<DescriptionKind>, Answer<Change>),
     SetRemote(Description, Answer<Change>),
@@ -52,6 +55,7 @@ pub enum Command {
     Message(ChannelId, bool, Vec<u8>),
     CloseChannel(ChannelId),
     Measure(Box<dyn FnOnce(Vec<Stat>) + Send>),
+    Abandon,
     Close,
 }
 
@@ -80,11 +84,15 @@ struct Line {
     /// What this side wants, and what the other side allows.
     wanted: Direction,
     allowed: Direction,
+    /// The most bits per second that the page allows.
+    limit: Option<u32>,
     /// What our last description says.
     described: Option<Direction>,
     current: Option<Direction>,
     /// Whether the page knows that something comes.
     has_started: bool,
+    /// Whether something came since then.
+    is_receiving: bool,
     feed: Feed,
     sending: Option<Sending>,
     sent: Arc<send::Counts>,
@@ -142,6 +150,7 @@ pub struct Connection {
     local: Option<(DescriptionKind, Text)>,
     remote: Option<(DescriptionKind, Text)>,
     was_told_to_negotiate: bool,
+    wants_restart: bool,
     sockets: Vec<(SocketAddr, Arc<UdpSocket>)>,
     /// Stops the threads that read the sockets.
     is_over: Arc<AtomicBool>,
@@ -211,9 +220,11 @@ impl Line {
             streams: wish.streams,
             wanted: wish.direction,
             allowed: Direction::BOTH,
+            limit: None,
             described: None,
             current: None,
             has_started: false,
+            is_receiving: false,
             feed,
             sending: None,
             sent: Arc::default(),
@@ -230,6 +241,16 @@ impl Line {
             Direction::NONE
         } else {
             self.wanted.and(self.allowed)
+        }
+    }
+
+    /// Whether the last description of this side still says what it wants. An offer says all of it, and what the other
+    /// side does not want changes nothing. An answer only says what both want.
+    fn is_as_described(&self, was_offered: bool) -> bool {
+        if was_offered && !self.is_stopped {
+            self.described == Some(self.wanted) || self.allowed == self.wanted
+        } else {
+            self.described == Some(self.possible())
         }
     }
 
@@ -271,6 +292,7 @@ impl Connection {
             local: None,
             remote: None,
             was_told_to_negotiate: false,
+            wants_restart: false,
             sockets: Vec::new(),
             is_over: Arc::default(),
             names: Vec::new(),
@@ -379,13 +401,36 @@ impl Connection {
                 line.sending = None;
             }),
             Command::SetStreams(id, streams) => self.change(id, |line| line.streams = streams),
+            Command::SetLimit(id, most) => {
+                self.change(id, |line| line.limit = most);
+                self.share_rate();
+            }
+            Command::SetSettings(settings) => {
+                if self.gathering == Gathering::New {
+                    self.settings = settings;
+                }
+            }
             Command::StopLine(id) => self.change(id, |line| {
                 line.is_stopped = true;
                 line.feed.end();
             }),
-            Command::CreateOffer(wish, done) => done(self.create_offer(wish)),
+            Command::Restart => {
+                self.wants_restart = true;
+                if !self.is_offered {
+                    self.made = None;
+                }
+            }
+            Command::CreateOffer(restarts, done) => done(self.create_offer(restarts)),
             Command::CreateAnswer(done) => done(self.create_answer()),
-            Command::SetLocal(kind, done) => done(self.set_local(kind)),
+            Command::SetLocal(kind, done) => {
+                let result = self.set_local(kind);
+                let gathers = result.is_ok() && self.local_text().is_some();
+                // The page has to know the description before the addresses.
+                done(result);
+                if gathers {
+                    self.start_gathering();
+                }
+            }
             Command::SetRemote(description, done) => done(self.set_remote(description)),
             Command::AddCandidate(candidate, done) => done(self.add_candidate(&candidate)),
             Command::OpenChannel(id, settings) => {
@@ -411,6 +456,10 @@ impl Connection {
                 }
             }
             Command::Measure(done) => done(self.measure()),
+            Command::Abandon => {
+                self.set_ice(Connected::Failed);
+                self.set_state(Connected::Failed);
+            }
             Command::Close => {}
         }
         self.settle();
@@ -434,7 +483,7 @@ impl Connection {
         }
     }
 
-    fn create_offer(&mut self, wish: OfferWish) -> Result<String, CallError> {
+    fn create_offer(&mut self, restarts: bool) -> Result<String, CallError> {
         match self.signaling() {
             Signaling::HaveRemoteOffer => {
                 return state_error("the offer of the other side has no answer yet");
@@ -444,16 +493,6 @@ impl Connection {
                 return Ok(offer.text.write());
             }
             Signaling::Stable => {}
-        }
-        // An old way to ask for something without saying what is sent.
-        for (kind, is_wanted) in [
-            (Kind::Sound, wish.receives_sound),
-            (Kind::Picture, wish.receives_pictures),
-        ] {
-            let has_line = |line: &Line| line.kind == kind && line.wanted.receives;
-            if is_wanted && !self.lines.iter().any(has_line) {
-                self.add_receiver(kind);
-            }
         }
         let mut mids = Vec::new();
         let mut channels = Vec::new();
@@ -480,7 +519,7 @@ impl Connection {
                 channels.push((id, api.add_channel_with_config(channel.config())));
             }
         }
-        if wish.restarts || !api.has_changes() {
+        if restarts || self.wants_restart || !api.has_changes() {
             // Without any change, this is the only way to get a description again.
             api.ice_restart(true);
         }
@@ -570,7 +609,7 @@ impl Connection {
                     return state_error("the offer of the other side has no answer yet");
                 }
                 if self.made.is_none() {
-                    self.create_offer(OfferWish::default())?;
+                    self.create_offer(false)?;
                 }
                 let made = self.made.as_ref().expect("it was just made");
                 for line in &mut self.lines {
@@ -581,6 +620,7 @@ impl Connection {
                     line.described = section.map(Section::direction).or(line.described);
                 }
                 self.is_offered = true;
+                self.wants_restart = false;
             }
             DescriptionKind::Answer => {
                 self.create_answer()?;
@@ -611,7 +651,6 @@ impl Connection {
                 return Ok(self.changed());
             }
         }
-        self.start_gathering();
         Ok(self.changed())
     }
 
@@ -847,12 +886,13 @@ impl Connection {
         if self.signaling() != Signaling::Stable {
             return;
         }
+        let was_offered = matches!(self.local, Some((DescriptionKind::Offer, _)));
         let needs_text = self.lines.iter().any(|line| match line.mid {
             None => !line.is_stopped,
-            Some(_) => line.described != Some(line.possible()),
+            Some(_) => !line.is_as_described(was_offered),
         });
         let needs_channels = !self.has_channels && !self.channels.is_empty();
-        let is_needed = needs_text || needs_channels;
+        let is_needed = needs_text || needs_channels || self.wants_restart;
         if is_needed && !self.was_told_to_negotiate {
             self.tell(Event::NegotiationNeeded);
         }
@@ -867,6 +907,9 @@ impl Connection {
         }
         self.gathering = Gathering::Gathering;
         self.tell(Event::Gathering(Gathering::Gathering, None));
+        if self.settings.only_relays {
+            return self.finish_gathering();
+        }
         for address in address::local_addresses(self.settings.shows_addresses) {
             if let Err(error) = self.open_socket(address) {
                 log::warn!("The address {address} cannot be used for calls: {error}");
@@ -1160,7 +1203,10 @@ impl Connection {
         let mut has_changed = false;
         for line in &mut self.lines {
             let track = line.track.as_ref().filter(|_| {
-                self.has_keys && !line.is_stopped && line.current.is_some_and(|now| now.sends)
+                self.has_keys
+                    && !line.is_stopped
+                    && line.limit != Some(0)
+                    && line.current.is_some_and(|now| now.sends)
             });
             let Some(track) = track else {
                 has_changed |= line.sending.take().is_some();
@@ -1191,7 +1237,7 @@ impl Connection {
                 Some(Piece::Picture(picture)) => picture.height,
                 _ => 720,
             };
-            (line, wanted_rate(height))
+            (line, wanted_rate(height).min(line.limit.unwrap_or(u32::MAX)))
         })
     }
 
@@ -1250,6 +1296,10 @@ impl Connection {
         else {
             return;
         };
+        if line.has_started && !line.is_receiving {
+            line.is_receiving = true;
+            (self.listener)(Event::Receiving(line.id));
+        }
         let (codec, name) = match data.params.spec().codec {
             Format::Opus => {
                 line.codecs[1] = Some("audio/opus");
@@ -1328,7 +1378,7 @@ impl Connection {
                         waiting: VecDeque::new(),
                     },
                 );
-                self.tell(Event::NewChannel(id, settings));
+                self.tell(Event::NewChannel(id, settings, number));
                 id
             }
         };
@@ -1508,6 +1558,7 @@ impl Line {
             change.ended.push(self.id);
         }
         self.has_started = sends;
+        self.is_receiving &= sends;
     }
 }
 

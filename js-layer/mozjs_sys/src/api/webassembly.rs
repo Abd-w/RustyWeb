@@ -6,7 +6,7 @@ use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 
 use lumen_js::embed::{Ctx, RealmHandle, Value};
-use lumen_wasm::{Compiled, Done, Host};
+use lumen_wasm::{Compiled, Done, Host, Options};
 
 use super::settings::may_compile_wasm;
 use crate::cells::from_js;
@@ -99,7 +99,7 @@ impl Host for Servo {
         }
     }
 
-    fn compile(&self, ctx: &mut Ctx, bytes: Vec<u8>, done: Done<Result<Compiled, String>>) {
+    fn compile(&self, ctx: &mut Ctx, bytes: Vec<u8>, options: Options, done: Done<Result<Compiled, String>>) {
         let waiting = Waiting::new(ctx, done);
         // SAFETY: as above.
         let (number, event_loop) = unsafe {
@@ -109,7 +109,7 @@ impl Host for Servo {
             (wasm.last, wasm.event_loop.clone())
         };
         let compile = move || {
-            let result = Compiled::new(&bytes);
+            let result = Compiled::new(&bytes, &options);
             let event_loop = event_loop.lock().unwrap();
             let Some((Some(dispatch), closure)) = event_loop.0 else { return };
             let finished = Box::into_raw(Box::new(Finished { number, result }));

@@ -56,6 +56,11 @@ fn identity(value: &Value) -> usize {
     crate::embed_clone::object_identity(value)
 }
 
+fn string(value: &Value) -> &crate::lstr::LStr {
+    let Value::Str(text) = value else { panic!("not a string") };
+    text
+}
+
 impl Interp {
     /// Give the realm an error class of the host's, such as `WebAssembly.LinkError`, and return its
     /// constructor: it works as the built-in ones do, called without `new` too. `construct` calls
@@ -72,6 +77,42 @@ impl Interp {
     /// ToBigInt: numbers throw.
     pub fn coerce_bigint(&mut self, value: &Value) -> Result<Value, Value> {
         self.to_bigint(value).map(Value::BigInt).map_err(abrupt_value)
+    }
+
+    /// The number of UTF-16 units of the string `text`; no other value may be given to this and to
+    /// the functions below.
+    pub fn string_length(&mut self, text: &Value) -> usize {
+        self.str_len(string(text))
+    }
+
+    /// Unit `at` of `text`.
+    pub fn string_unit(&mut self, text: &Value, at: usize) -> Option<u16> {
+        self.unit_at(string(text), at)
+    }
+
+    /// All units of `text`.
+    pub fn string_units(&self, text: &Value) -> Vec<u16> {
+        crate::jstr::units(string(text))
+    }
+
+    /// Units `from` to `to` of `text`, which it has.
+    pub fn string_slice(&mut self, text: &Value, from: usize, to: usize) -> Value {
+        self.unit_slice(string(text), from, to)
+    }
+
+    /// The strings one after the other, unless that is too long.
+    pub fn string_concat(&mut self, parts: &[Value]) -> Option<Value> {
+        crate::bytecode::concat_strs(self, parts).ok()
+    }
+
+    /// The order of `<` on strings.
+    pub fn string_compare(&self, a: &Value, b: &Value) -> std::cmp::Ordering {
+        crate::jstr::cmp_units(string(a), string(b))
+    }
+
+    /// The string of one unit.
+    pub fn string_from_unit(&mut self, unit: u16) -> Value {
+        Value::Str(self.unit_lstr(unit))
     }
 
     /// `JSON.stringify`: a string, or undefined.

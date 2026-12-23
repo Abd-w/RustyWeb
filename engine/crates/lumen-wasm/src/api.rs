@@ -6,7 +6,7 @@ use std::rc::Rc;
 use lumen_js::embed::{Ctx, JsHost, OpError, OpResult, This, Value};
 use wasmtime::{AnyRef, ExnRef, FuncType, GlobalType, MemoryTypeBuilder, Mutability, OwnedRooted, Ref, RefType, TagType, ValType};
 
-use crate::binary::Compiled;
+use crate::binary::{Compiled, Options, Source};
 use crate::host::{self, Host};
 use crate::link::{self, default_value, element_type, own};
 use crate::machine::{engine, Kind, Machine};
@@ -184,9 +184,32 @@ fn check_policy(ctx: &mut Ctx) -> OpResult<()> {
     Err(OpError::thrown(ctx.make_error("CompileError", "the page's Content Security Policy does not allow WebAssembly")))
 }
 
-fn compile(ctx: &mut Ctx, source: &Value) -> OpResult<Compiled> {
+/// The options that a script gives with a module.
+fn options(ctx: &mut Ctx, value: &Value) -> OpResult<Options> {
+    match value {
+        Value::Undefined | Value::Null => return Ok(Options::default()),
+        Value::Obj(_) => {}
+        _ => return Err(type_error("the options are not an object")),
+    }
+    let mut options = Options::default();
+    if let Some(sets) = member(ctx, value, "builtins")? {
+        if !matches!(sets, Value::Obj(_)) {
+            return Err(type_error("the option builtins is not a list"));
+        }
+        for set in ctx.iterable_to_list(&sets, 1000)? {
+            options.builtins.push(string(ctx, &set)?.to_string());
+        }
+    }
+    options.string_constants = match member(ctx, value, "importedStringConstants")? {
+        None | Some(Value::Null) => None,
+        Some(name) => Some(string(ctx, &name)?.to_string()),
+    };
+    Ok(options)
+}
+
+fn compile(ctx: &mut Ctx, source: &Value, options: &Options) -> OpResult<Compiled> {
     check_policy(ctx)?;
-    let compiled = ctx.with_buffer_source_bytes(source, Compiled::new).ok_or_else(|| type_error("the module is not a buffer of bytes"))?;
+    let compiled = ctx.with_buffer_source_bytes(source, |bytes| Compiled::new(bytes, options)).ok_or_else(|| type_error("the module is not a buffer of bytes"))?;
     compiled.map_err(|message| OpError::thrown(ctx.make_error("CompileError", message)))
 }
 
@@ -224,7 +247,7 @@ fn promise_of(ctx: &mut Ctx, start: impl FnOnce(&mut Ctx, &Value) -> OpResult<()
 }
 
 /// Compile `bytes` while the script goes on, and settle `promise` with what `finish` makes of it.
-fn compile_later(ctx: &mut Ctx, bytes: Vec<u8>, promise: &Value, finish: Finish) {
+fn compile_later(ctx: &mut Ctx, bytes: Vec<u8>, options: Options, promise: &Value, finish: Finish) {
     let promise = promise.clone();
     let done = move |ctx: &mut Ctx, compiled: Result<Compiled, String>| {
         let result = match compiled {
@@ -233,28 +256,28 @@ fn compile_later(ctx: &mut Ctx, bytes: Vec<u8>, promise: &Value, finish: Finish)
         };
         settle(ctx, &promise, result);
     };
-    host::get(ctx).compile(ctx, bytes, Box::new(done));
+    host::get(ctx).compile(ctx, bytes, options, Box::new(done));
 }
 
 /// [`compile_later`] with a script's buffer.
-fn compile_buffer(ctx: &mut Ctx, source: &Value, promise: &Value, finish: Finish) -> OpResult<()> {
+fn compile_buffer(ctx: &mut Ctx, source: &Value, options: Options, promise: &Value, finish: Finish) -> OpResult<()> {
     check_policy(ctx)?;
     let bytes = ctx.with_buffer_source_bytes(source, <[u8]>::to_vec).ok_or_else(|| type_error("the module is not a buffer of bytes"))?;
-    compile_later(ctx, bytes, promise, finish);
+    compile_later(ctx, bytes, options, promise, finish);
     Ok(())
 }
 
 /// [`compile_later`] with the body of a `Response`, or of what a promise gives.
-fn compile_response(ctx: &mut Ctx, source: Value, promise: &Value, finish: Finish) -> OpResult<()> {
+fn compile_response(ctx: &mut Ctx, source: Value, options: Options, promise: &Value, finish: Finish) -> OpResult<()> {
     check_policy(ctx)?;
     let source = ctx.promise_resolved_with(source).map_err(OpError::thrown)?;
-    let finish = Cell::new(Some(finish));
+    let finish = Cell::new(Some((finish, options)));
     let of_response = promise.clone();
     let arrived = move |ctx: &mut Ctx, _: Value, arguments: &[Value]| {
-        let (Some(response), Some(finish)) = (arguments.first(), finish.take()) else { return Ok(Value::Undefined) };
+        let (Some(response), Some((finish, options))) = (arguments.first(), finish.take()) else { return Ok(Value::Undefined) };
         let promise = of_response.clone();
         let read = Box::new(move |ctx: &mut Ctx, bytes: Result<Vec<u8>, Value>| match bytes {
-            Ok(bytes) => compile_later(ctx, bytes, &promise, finish),
+            Ok(bytes) => compile_later(ctx, bytes, options, &promise, finish),
             Err(error) => ctx.reject_promise_value(&promise, error),
         });
         if let Err(error) = host::get(ctx).read(ctx, response, read) {
@@ -413,8 +436,9 @@ pub(crate) mod api {
     #[methods]
     impl ModuleObject {
         #[constructor]
-        fn constructor(ctx: &mut Ctx, bytes: Value) -> OpResult<ModuleObject> {
-            Ok(ModuleObject { compiled: compile(ctx, &bytes)? })
+        fn constructor(ctx: &mut Ctx, bytes: Value, #[default(Value::Undefined)] given: Value) -> OpResult<ModuleObject> {
+            let options = options(ctx, &given)?;
+            Ok(ModuleObject { compiled: compile(ctx, &bytes, &options)? })
         }
 
         fn exports(ctx: &mut Ctx, module: &ModuleObject) -> Value {
@@ -427,13 +451,9 @@ pub(crate) mod api {
         }
 
         fn imports(ctx: &mut Ctx, module: &ModuleObject) -> Value {
-            let imports = module.compiled.module.imports();
-            let list = imports.map(|import| {
-                ctx.plain_object(&[
-                    ("module", Value::from_string(values::name(import.module()))),
-                    ("name", Value::from_string(values::name(import.name()))),
-                    ("kind", kind_of(&import.ty())),
-                ])
+            let imports = module.compiled.imports().filter(|(_, source)| matches!(source, Source::Script));
+            let list = imports.map(|((module, name, ty), _)| {
+                ctx.plain_object(&[("module", Value::from_string(module)), ("name", Value::from_string(name)), ("kind", kind_of(&ty))])
             });
             let list = list.collect();
             ctx.make_array(list)
@@ -761,13 +781,17 @@ pub(crate) mod api {
     }
 
     #[op(hint(js(webidl)))]
-    fn validate(ctx: &mut Ctx, bytes: Value) -> OpResult<bool> {
-        ctx.with_buffer_source_bytes(&bytes, Compiled::is_valid).ok_or_else(|| type_error("the module is not a buffer of bytes"))
+    fn validate(ctx: &mut Ctx, bytes: Value, #[default(Value::Undefined)] given: Value) -> OpResult<bool> {
+        let options = options(ctx, &given)?;
+        ctx.with_buffer_source_bytes(&bytes, |bytes| Compiled::is_valid(bytes, &options)).ok_or_else(|| type_error("the module is not a buffer of bytes"))
     }
 
     #[op(name = "compile", hint(js(webidl, length = "1")))]
     fn compile_op(ctx: &mut Ctx, #[varargs] arguments: &[Value]) -> Value {
-        promise_of(ctx, |ctx, promise| compile_buffer(ctx, &argument(arguments, 0), promise, finish_module()))
+        promise_of(ctx, |ctx, promise| {
+            let options = options(ctx, &argument(arguments, 1))?;
+            compile_buffer(ctx, &argument(arguments, 0), options, promise, finish_module())
+        })
     }
 
     #[op(hint(js(webidl, length = "1")))]
@@ -775,8 +799,9 @@ pub(crate) mod api {
         let (source, imports) = (argument(arguments, 0), argument(arguments, 1));
         promise_of(ctx, |ctx, promise| {
             import_object(&imports)?;
+            let options = options(ctx, &argument(arguments, 2))?;
             let Some(compiled) = module_of(ctx, &source) else {
-                return compile_buffer(ctx, &source, promise, finish_instance(imports));
+                return compile_buffer(ctx, &source, options, promise, finish_instance(imports));
             };
             let machine = Machine::current(ctx);
             let imports = link::read_imports(ctx, &machine, &compiled, &imports).map_err(OpError::thrown)?;
@@ -791,7 +816,10 @@ pub(crate) mod api {
 
     #[op(name = "compileStreaming", hint(js(webidl, length = "1")))]
     fn compile_streaming(ctx: &mut Ctx, #[varargs] arguments: &[Value]) -> Value {
-        promise_of(ctx, |ctx, promise| compile_response(ctx, argument(arguments, 0), promise, finish_module()))
+        promise_of(ctx, |ctx, promise| {
+            let options = options(ctx, &argument(arguments, 1))?;
+            compile_response(ctx, argument(arguments, 0), options, promise, finish_module())
+        })
     }
 
     #[op(name = "instantiateStreaming", hint(js(webidl, length = "1")))]
@@ -799,7 +827,8 @@ pub(crate) mod api {
         let imports = argument(arguments, 1);
         promise_of(ctx, |ctx, promise| {
             import_object(&imports)?;
-            compile_response(ctx, argument(arguments, 0), promise, finish_instance(imports))
+            let options = options(ctx, &argument(arguments, 2))?;
+            compile_response(ctx, argument(arguments, 0), options, promise, finish_instance(imports))
         })
     }
 }

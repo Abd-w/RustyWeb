@@ -14,6 +14,7 @@ use wasmtime::{
 };
 
 use crate::api::{FunctionHandle, Home};
+use crate::strings;
 use crate::values::{self, Held};
 
 /// The private slot that keeps the realm's [`Home`] alive with each object made for it.
@@ -70,6 +71,15 @@ pub(crate) struct Data {
     ended: Option<Value>,
 }
 
+impl Data {
+    /// The machine that owns the store and, for functions that WebAssembly calls, the script engine.
+    pub(crate) fn around<'a>(&self) -> (&'a Machine, &'a mut Ctx) {
+        // SAFETY: the machine lives as long as its store, `run` set the engine, and a function that
+        // WebAssembly calls has it for itself until it returns.
+        unsafe { (&*self.machine, &mut *self.ctx) }
+    }
+}
+
 pub(crate) struct Machine {
     store: UnsafeCell<Store<Data>>,
     /// While WebAssembly is in a function that it imports: the way to the store.
@@ -79,15 +89,19 @@ pub(crate) struct Machine {
     objects: RefCell<HashMap<(Kind, Id), WeakValue>>,
     sweep_at: Cell<usize>,
     views: RefCell<Vec<View>>,
-    /// Places in [`Home::externs`] that WebAssembly has let go of.
-    free: Rc<RefCell<Vec<usize>>>,
+    /// Places in [`Home::externs`] that WebAssembly has let go of; their values are still there.
+    released: Rc<RefCell<Vec<usize>>>,
+    /// Places without a value.
+    free: RefCell<Vec<usize>>,
     script_error: Cell<Option<Tag>>,
+    /// The functions of [`strings`], by name.
+    strings: RefCell<HashMap<String, Func>>,
 }
 
 /// What an `externref` holds: the place of the script's value in [`Home::externs`].
 struct Extern {
     place: usize,
-    free: Rc<RefCell<Vec<usize>>>,
+    released: Rc<RefCell<Vec<usize>>>,
 }
 
 // SAFETY: Wasmtime asks for these because a store can move between threads. This one never leaves
@@ -97,9 +111,21 @@ unsafe impl Sync for Extern {}
 
 impl Drop for Extern {
     fn drop(&mut self) {
-        self.free.borrow_mut().push(self.place);
+        self.released.borrow_mut().push(self.place);
     }
 }
+
+/// What a function of ours that WebAssembly called has to say; scripts see it as a trap's message.
+#[derive(Debug)]
+pub(crate) struct ScriptError(pub(crate) &'static str);
+
+impl std::fmt::Display for ScriptError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.0)
+    }
+}
+
+impl std::error::Error for ScriptError {}
 
 /// How a call of WebAssembly failed.
 pub(crate) enum Failure {
@@ -134,8 +160,10 @@ impl Machine {
             objects: RefCell::default(),
             sweep_at: Cell::new(256),
             views: RefCell::default(),
-            free: Rc::default(),
+            released: Rc::default(),
+            free: RefCell::default(),
             script_error: Cell::new(None),
+            strings: RefCell::default(),
         });
         machines.insert(realm, Rc::downgrade(&machine));
         machine.with(|mut store| store.data_mut().machine = Rc::as_ptr(&machine));
@@ -243,13 +271,14 @@ impl Machine {
     /// A script's `value` as an `externref`.
     pub(crate) fn extern_ref(&self, mut store: impl AsContextMut, value: Value) -> wasmtime::Result<Rooted<ExternRef>> {
         let home = self.home().ok_or_else(|| wasmtime::Error::msg("the page is gone"))?;
-        let next = self.free.borrow_mut().pop();
+        let released = std::mem::take(&mut *self.released.borrow_mut());
         let unused: Vec<Value>;
         let place = {
             let externs = &mut home.borrow_mut().externs;
-            // What waits for its turn need not keep anything.
-            unused = self.free.borrow().iter().filter_map(|&place| externs[place].take()).collect();
-            let place = next.unwrap_or(externs.len());
+            unused = released.iter().filter_map(|&place| externs[place].take()).collect();
+            let mut free = self.free.borrow_mut();
+            free.extend(released);
+            let place = free.pop().unwrap_or(externs.len());
             if place == externs.len() {
                 externs.push(None);
             }
@@ -257,7 +286,7 @@ impl Machine {
             place
         };
         drop(unused);
-        ExternRef::new(&mut store, Extern { place, free: self.free.clone() })
+        ExternRef::new(&mut store, Extern { place, released: self.released.clone() })
     }
 
     /// The script's value in `reference`; `None` if it is a WebAssembly object.
@@ -278,6 +307,16 @@ impl Machine {
         let tag = Tag::new(&mut store, &ty).expect("a tag of one reference");
         self.script_error.set(Some(tag));
         tag
+    }
+
+    /// The function of [`strings`] called `name`.
+    pub(crate) fn string_function(&self, name: &str) -> Func {
+        if let Some(function) = self.strings.borrow().get(name) {
+            return *function;
+        }
+        let function = strings::function(self, name);
+        self.strings.borrow_mut().insert(name.to_owned(), function);
+        function
     }
 
     /// The script object of thing `id`, if it still has one.
@@ -487,6 +526,9 @@ fn failure(mut store: StoreContextMut<'_, Data>, error: wasmtime::Error) -> Fail
         if let Ok(exception) = exception.to_owned_rooted(&mut store) {
             return Failure::Exception(exception);
         }
+    }
+    if let Some(error) = error.downcast_ref::<ScriptError>() {
+        return Failure::Trap(error.0.into());
     }
     match error.downcast_ref::<Trap>() {
         Some(Trap::StackOverflow) => Failure::StackOverflow,

@@ -1,5 +1,6 @@
 //! Modules. Servo fetches them; this side asks for what each one needs, and links and runs them.
 
+use std::borrow::Cow;
 use std::cell::{Cell, RefCell};
 use std::collections::HashSet;
 use std::ffi::c_uint;
@@ -58,6 +59,11 @@ unsafe fn made(cx: Cx, data: Rc<ScriptData>, module: Result<HostModule, Value>) 
     module_object(cx, data)
 }
 
+unsafe fn file_name<'a>(options: *const JS::ReadOnlyCompileOptions) -> Cow<'a, str> {
+    let name = (*options)._base.filename_.data_;
+    if name.is_null() { "".into() } else { std::ffi::CStr::from_ptr(name).to_string_lossy() }
+}
+
 pub unsafe fn CompileModule1(
     cx: *mut JSContext,
     options: *const JS::ReadOnlyCompileOptions,
@@ -66,8 +72,7 @@ pub unsafe fn CompileModule1(
     let cx = Cx::of(cx);
     let data = ScriptData::new(cx, cx.realm());
     let text = utf8_text(source);
-    let file = (*options)._base.filename_.data_;
-    let name = if file.is_null() { "".into() } else { std::ffi::CStr::from_ptr(file).to_string_lossy() };
+    let name = file_name(options);
     let (line, column) = ((*options).lineno, (*options).column._base.max(1));
     let source = HostSource { text: &text, name: &name, line, column, data: Some(data.clone()) };
     let module = cx.with(|ctx| ctx.compile_host_module(&source));
@@ -76,13 +81,15 @@ pub unsafe fn CompileModule1(
 
 pub unsafe fn CompileJsonModule1(
     cx: *mut JSContext,
-    _options: *const JS::ReadOnlyCompileOptions,
+    options: *const JS::ReadOnlyCompileOptions,
     source: *mut JS::SourceText<Utf8Unit>,
 ) -> *mut JSObject {
     let cx = Cx::of(cx);
     let text = utf8_text(source);
+    let name = file_name(options);
+    let source = HostSource { text: &text, name: &name, line: (*options).lineno, column: 1, data: None };
     let module = cx.with(|ctx| {
-        let value = ctx.parse_json_module(&text)?;
+        let value = ctx.parse_json_module(&source)?;
         Ok(ctx.new_default_export_module(value))
     });
     made(cx, ScriptData::new(cx, cx.realm()), module)

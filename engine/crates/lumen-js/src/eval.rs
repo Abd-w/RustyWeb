@@ -3932,6 +3932,7 @@ impl Interp {
             Ok(then) if then.is_callable() => {
                 // NewPromiseResolveThenableJob (its resolving functions are made when it runs:
                 // creating them is unobservable).
+                let context = self.job_context(&then, &Value::Undefined);
                 self.microtasks.push_back(crate::interpreter::Job {
                     handler: then,
                     result: Value::Obj(target),
@@ -3939,7 +3940,7 @@ impl Interp {
                     fulfilled: true,
                     kind: crate::eval::promise_fast::JOB_THENABLE,
                     idx: 0,
-                    context: crate::value::PackedValue::pack(self.async_context.clone()),
+                    context: crate::value::PackedValue::pack(context),
                 });
             }
             Ok(_) => self.settle(&target, value, true),
@@ -4009,6 +4010,16 @@ impl Interp {
         result
     }
 
+    /// What a job that calls one of these functions gets to know about the place it comes from.
+    fn job_context(&mut self, function: &Value, other: &Value) -> Value {
+        #[cfg(feature = "embed")]
+        if let Some(origin) = self.job_origin(function, other) {
+            return origin;
+        }
+        let _ = (function, other);
+        self.async_context.clone()
+    }
+
     /// PerformPromiseThen with a caller-supplied result promise (so `Promise.prototype.then` can
     /// route through SpeciesConstructor + NewPromiseCapability).
     pub(crate) fn promise_then_into(
@@ -4019,7 +4030,7 @@ impl Interp {
         result: Value,
     ) {
         let Value::Obj(o) = promise else { return };
-        let context = self.async_context.clone();
+        let context = self.job_context(&on_f, &on_r);
         self.perform_then(
             o,
             crate::eval::promise_fast::Reaction::then(on_f, on_r, result, context),

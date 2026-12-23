@@ -50,10 +50,20 @@ impl SyntaxFailure {
     /// not in the file.
     pub(crate) fn new(source: &HostSource, error: ParseError, extra: u32) -> SyntaxFailure {
         let (at, _) = last_error_span();
-        let (line, column) = LineTable::build(source.text).line_col(at).unwrap_or((error.line.max(1), 0));
-        // From here on it counts from 1.
+        let place = LineTable::build(source.text).line_col(at).unwrap_or((error.line.max(1), 0));
+        Self::in_line(source, error.message, place, extra)
+    }
+
+    /// For a mistake at the byte `at` of the text.
+    pub(crate) fn at(source: &HostSource, message: String, at: usize) -> SyntaxFailure {
+        let place = LineTable::build(source.text).line_col(at as u32).unwrap_or((1, 0));
+        Self::in_line(source, message, place, 0)
+    }
+
+    /// `place` is a line, counted from 1, and a column, counted from 0.
+    fn in_line(source: &HostSource, message: String, (line, column): (u32, u32), extra: u32) -> SyntaxFailure {
         let column = if line == extra + 1 { column + source.column } else { column + 1 };
-        SyntaxFailure { message: error.message, line: (line + source.line).saturating_sub(extra + 1), column }
+        SyntaxFailure { message, line: (line + source.line).saturating_sub(extra + 1), column }
     }
 }
 

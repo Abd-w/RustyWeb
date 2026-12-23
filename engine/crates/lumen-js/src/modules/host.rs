@@ -84,8 +84,8 @@ impl Interp {
     }
 
     /// The default export of the JSON module with this text.
-    pub fn parse_json_module(&mut self, text: &str) -> Result<Value, Value> {
-        crate::builtins::parse_json_module_default(self, text)
+    pub fn parse_json_module(&mut self, source: &HostSource) -> Result<Value, Value> {
+        crate::builtins::json::parse_file(self, source)
     }
 
     /// Modules can have the same URL, so each gets a number behind it.

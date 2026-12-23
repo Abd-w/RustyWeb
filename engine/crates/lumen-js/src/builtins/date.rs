@@ -1,5 +1,7 @@
 //! Split out of builtins/mod.rs (behavior-preserving move).
 
+mod text;
+
 use super::*;
 
 pub(crate) fn now_ms() -> f64 {
@@ -250,266 +252,6 @@ fn date_set_multi(
     Ok(Value::Num(ms))
 }
 
-/// Minimal ISO-8601 parser: `YYYY[-MM[-DD]][THH:mm[:ss[.sss]]][Z]`. Returns NaN on anything else.
-/// Best-effort parse of the RFC-2822-ish / `toString`/`toUTCString`/`toDateString` formats (e.g.
-/// "Thu, 01 Jan 1970 00:00:00 GMT", "Wed Jul 28 1993 14:39:07 GMT-0600 (…)").
-fn parse_rfc(s: &str) -> f64 {
-    const MONTHS: [&str; 12] = [
-        "jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec",
-    ];
-    let (mut year, mut month, mut day): (Option<i64>, Option<i64>, Option<i64>) =
-        (None, None, None);
-    let (mut hh, mut mm, mut ss) = (0i64, 0i64, 0i64);
-    // Minutes east of UTC; without an explicit zone the string is local time.
-    let mut offset: Option<i64> = None;
-    let mut got_time = false;
-    // Parenthesized text (a zone comment such as "(Central European Summer Time)") is ignored.
-    let mut depth = 0u32;
-    let text: String = s
-        .chars()
-        .map(|c| {
-            match c {
-                '(' => depth += 1,
-                ')' => {
-                    depth = depth.saturating_sub(1);
-                    return ' ';
-                }
-                _ => {}
-            }
-            if depth > 0 {
-                ' '
-            } else {
-                c
-            }
-        })
-        .collect();
-    for tok in text.split(|c: char| c.is_whitespace() || c == ',') {
-        let tok = tok.trim();
-        if tok.is_empty() {
-            continue;
-        }
-        let low = tok.to_lowercase();
-        let named = match low.as_str() {
-            "z" | "ut" | "utc" | "gmt" => Some(0),
-            "edt" => Some(-240),
-            "est" | "cdt" => Some(-300),
-            "cst" | "mdt" => Some(-360),
-            "mst" | "pdt" => Some(-420),
-            "pst" => Some(-480),
-            _ => None,
-        };
-        if named.is_some() {
-            offset = named;
-        } else if let Some(idx) = MONTHS.iter().position(|m| low.starts_with(m)) {
-            month = Some(idx as i64);
-        } else if tok.contains(':') && !got_time {
-            let mut p = tok.split(':');
-            hh = p.next().and_then(|x| x.parse().ok()).unwrap_or(0);
-            mm = p.next().and_then(|x| x.parse().ok()).unwrap_or(0);
-            ss = p.next().and_then(|x| x.parse().ok()).unwrap_or(0);
-            got_time = true;
-        } else if let Ok(n) = tok.parse::<i64>() {
-            if tok.len() >= 4 || n > 31 {
-                year = Some(n);
-            } else if day.is_none() {
-                day = Some(n);
-            } else if year.is_none() {
-                year = Some(n);
-            }
-        } else if low.starts_with("gmt") || low.starts_with('+') || low.starts_with('-') {
-            let rest = low.trim_start_matches("gmt");
-            let sign = rest.chars().next();
-            let digits: String = rest.chars().filter(|c| c.is_ascii_digit()).collect();
-            if digits.len() >= 4 {
-                let oh: i64 = digits[..2].parse().unwrap_or(0);
-                let om: i64 = digits[2..4].parse().unwrap_or(0);
-                let mag = oh * 60 + om;
-                offset = Some(if sign == Some('-') { -mag } else { mag });
-            } else if rest.is_empty() {
-                offset = Some(0);
-            }
-        }
-    }
-    match (year, month, day) {
-        (Some(y), Some(mo), Some(d)) => {
-            let t = parts_to_ms(y, mo, d, hh, mm, ss, 0);
-            match offset {
-                Some(off) => t - (off as f64) * 60000.0,
-                None => crate::local_tz::local_to_utc(t),
-            }
-        }
-        _ => f64::NAN,
-    }
-}
-
-fn parse_iso(s: &str) -> f64 {
-    let s = s.trim();
-    // The 'T' separator demands strict ISO component widths; the web-reality space separator
-    // (SpiderMonkey's NOTE-datetime extension) is lenient (1-2 digit fields, `±hh` offsets).
-    let (date_part, time_part, strict) = match s.split_once('T') {
-        Some((d, t)) => (d, Some(t), true),
-        None => match s.split_once(' ') {
-            Some((d, t)) => (d, Some(t), false),
-            None => (s, None, true),
-        },
-    };
-    // Extended years carry an explicit sign and six digits (`+275760-…`); "-000000" is rejected.
-    let (neg_year, signed_year, date_part) = match date_part.strip_prefix('-') {
-        Some(r) => (true, true, r),
-        None => match date_part.strip_prefix('+') {
-            Some(r) => (false, true, r),
-            None => (false, false, date_part),
-        },
-    };
-    let mut dp = date_part.splitn(3, '-');
-    let ystr = dp.next().unwrap_or("");
-    if !ystr.bytes().all(|b| b.is_ascii_digit()) || ystr.is_empty() {
-        return f64::NAN;
-    }
-    if strict {
-        let want = if signed_year { 6 } else { 4 };
-        if ystr.len() != want {
-            return f64::NAN;
-        }
-    }
-    if neg_year && ystr.bytes().all(|b| b == b'0') {
-        return f64::NAN;
-    }
-    let y: i64 = match ystr.parse::<i64>() {
-        Ok(v) => {
-            if neg_year {
-                -v
-            } else {
-                v
-            }
-        }
-        Err(_) => return f64::NAN,
-    };
-    let field = |txt: Option<&str>, strict: bool| -> Option<i64> {
-        let t = txt?;
-        if t.is_empty() || !t.bytes().all(|b| b.is_ascii_digit()) {
-            return None;
-        }
-        if strict && t.len() != 2 {
-            return None;
-        }
-        if !strict && t.len() > 2 {
-            return None;
-        }
-        t.parse().ok()
-    };
-    let (mo_txt, d_txt) = (dp.next(), dp.next());
-    let mo = match mo_txt {
-        None => 1,
-        some => match field(some, strict) {
-            Some(v) => v,
-            None => return f64::NAN,
-        },
-    };
-    let d = match d_txt {
-        None => 1,
-        some => match field(some, strict) {
-            Some(v) => v,
-            None => return f64::NAN,
-        },
-    };
-    let (mut h, mut mi, mut sec, mut ml) = (0i64, 0i64, 0i64, 0i64);
-    let mut offset_min: Option<i64> = None;
-    if let Some(tp) = time_part {
-        if tp.is_empty() {
-            return f64::NAN;
-        }
-        // Split a trailing zone: 'Z', or ±hh[:mm] / ±hhmm (strict requires ±hh:mm).
-        let (hms_frac, zone) = if let Some(rest) = tp.strip_suffix('Z') {
-            (rest, Some(0i64))
-        } else if let Some(pos) = tp.rfind(['+', '-']) {
-            let (a, z) = tp.split_at(pos);
-            let sign = if z.starts_with('-') { -1 } else { 1 };
-            let z = &z[1..];
-            let (zh, zm) = if let Some((zh, zm)) = z.split_once(':') {
-                (zh, zm)
-            } else if z.len() == 4 {
-                if strict {
-                    return f64::NAN;
-                }
-                z.split_at(2)
-            } else if z.len() == 2 {
-                if strict {
-                    return f64::NAN;
-                }
-                (z, "")
-            } else {
-                return f64::NAN;
-            };
-            if zh.len() != 2
-                || !(zm.is_empty() || zm.len() == 2)
-                || !zh.bytes().all(|b| b.is_ascii_digit())
-                || !zm.bytes().all(|b| b.is_ascii_digit())
-            {
-                return f64::NAN;
-            }
-            let mins = zh.parse::<i64>().unwrap_or(0) * 60 + zm.parse::<i64>().unwrap_or(0);
-            (a, Some(sign * mins))
-        } else {
-            (tp, None)
-        };
-        let (hms, frac) = match hms_frac.split_once('.') {
-            Some((a, b)) => (a, Some(b)),
-            None => (hms_frac, None),
-        };
-        let mut parts = hms.splitn(3, ':');
-        h = match field(parts.next(), strict) {
-            Some(v) => v,
-            None => return f64::NAN,
-        };
-        mi = match parts.next() {
-            // A lone hour ("T11" / "1997-03-08 11") parses as HH:00 in both forms.
-            None => 0,
-            some => match field(some, strict) {
-                Some(v) => v,
-                None => return f64::NAN,
-            },
-        };
-        sec = match parts.next() {
-            None => 0,
-            some => match field(some, strict) {
-                Some(v) => v,
-                None => return f64::NAN,
-            },
-        };
-        if let Some(f) = frac {
-            if f.is_empty() || !f.bytes().all(|b| b.is_ascii_digit()) {
-                return f64::NAN;
-            }
-            let f3: String = f
-                .chars()
-                .take(3)
-                .chain(std::iter::repeat('0'))
-                .take(3)
-                .collect();
-            ml = f3.parse().unwrap_or(0);
-        }
-        offset_min = zone;
-    }
-    if !(1..=12).contains(&mo)
-        || !(1..=31).contains(&d)
-        || h > 24
-        || mi > 59
-        || sec > 59
-        || (h == 24 && (mi, sec, ml) != (0, 0, 0))
-    {
-        return f64::NAN;
-    }
-    let base = parts_to_ms(y, mo - 1, d, h, mi, sec, ml);
-    // A date-only form is UTC; a date-time without an offset is local time.
-    let adjusted = match offset_min {
-        Some(mins) => base - (mins as f64) * 60_000.0,
-        None if time_part.is_some() => crate::local_tz::local_to_utc(base),
-        None => base,
-    };
-    time_clip(adjusted)
-}
-
 pub(super) fn date_to_string(t: f64) -> String {
     match (date_str_part(t), time_str_part(t)) {
         (Some(d), Some(tm)) => format!("{d} {tm}"),
@@ -533,7 +275,7 @@ fn date_ctor(i: &mut Interp, _t: Value, args: &[Value]) -> Result<Value, Value> 
             v => {
                 let prim = ab(i.to_primitive(v, crate::eval::Hint::Default))?;
                 match prim {
-                    Value::Str(s) => parse_iso(&s),
+                    Value::Str(s) => text::parse(&s),
                     p => time_clip(ab(i.to_number(&p))?),
                 }
             }
@@ -842,8 +584,7 @@ pub(super) fn install_date(it: &mut Interp) {
     it.def_method(&ctor, "now", 0, |_i, _t, _a| Ok(Value::Num(now_ms())));
     it.def_method(&ctor, "parse", 1, |i, _t, a| {
         let s = ab(i.to_string(&arg(a, 0)))?;
-        let v = parse_iso(&s);
-        Ok(Value::Num(if v.is_nan() { parse_rfc(&s) } else { v }))
+        Ok(Value::Num(text::parse(&s)))
     });
     it.def_method(&ctor, "UTC", 7, |i, _t, a| {
         // The year is always read; later components only if supplied. Coerce all reads first; any

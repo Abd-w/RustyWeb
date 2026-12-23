@@ -1232,7 +1232,7 @@ pub mod embed {
     pub use crate::embed_clone::{object_identity, CloneBrand, DomStringSet};
     pub use crate::embed_dynamic_code::{CodeKind, CodePolicy, DynamicCode};
     pub use crate::embed_heap::HostHeap;
-    pub use crate::embed_jobs::{HostJob, RejectionTracker};
+    pub use crate::embed_jobs::{HostJob, JobOrigin, RejectionTracker};
     pub use crate::embed_objects::Descriptor;
     pub use crate::embed_realms::{
         HostGlobalThisError, HostProxy, HostRealmDisposeError, HostRealmEvalError, HostRealmScopeError,

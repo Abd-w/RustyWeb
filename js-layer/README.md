@@ -5,7 +5,7 @@ functions. This workspace has a `mozjs_sys` of our own that links no C++. It pro
 [`../engine`](../engine), so Servo and `mozjs` can stay as they are.
 
 It is not finished, and the browser is still built with SpiderMonkey. With this layer it opens pages, plays media and runs
-all of the web apps in Speedometer 3, which then take about 2.5 times as long as with SpiderMonkey.
+all of the web apps in Speedometer 3, which then take about twice as long as with SpiderMonkey.
 
 ## How it works
 

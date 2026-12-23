@@ -9,17 +9,18 @@ use mozjs::context::{JSContext, RawJSContext};
 use mozjs::conversions::jsstr_to_string;
 use mozjs::glue::{DescribeScriptedCaller, JS_GetScriptedCallerPrivate};
 use mozjs::jsapi::{
-    CallArgs, CompilationType, Handle, HandleValueArray, JSObject, JSSecurityCallbacks, JSString, MutableHandle,
+    CallArgs, CompilationType, Handle, HandleValueArray, JSClass, JSObject, JSSecurityCallbacks, JSString, MutableHandle,
     HideScriptedCaller, OnNewGlobalHookOption, RuntimeCode, SetScriptPrivate, StackGCVector, SupportUnscopables,
     UnhideScriptedCaller, Value,
 };
-use mozjs::jsapi::js::TempAllocPolicy;
+use mozjs::jsapi::js::{DOMCallbacks, TempAllocPolicy};
 use mozjs::jsval::{Int32Value, ObjectValue, StringValue, UndefinedValue};
 use mozjs::realm::AutoRealm;
 use mozjs::rooted;
 use mozjs::rust::wrappers2::{
     Compile1, CompileFunction, JS_AddInterruptCallback, JS_CallFunctionValue, JS_DefineFunction, JS_ExecuteScript,
-    JS_GetPendingException, JS_NewGlobalObject, JS_NewStringCopyN, JS_SetSecurityCallbacks,
+    JS_GetPendingException, JS_NewGlobalObject, JS_NewObject, JS_NewStringCopyN, JS_SetPendingException,
+    JS_SetSecurityCallbacks, SetDOMCallbacks,
 };
 use mozjs::rust::{
     error_info_from_exception_stack, evaluate_script, transform_str_to_source_text, transform_u16_to_source_text,
@@ -83,6 +84,36 @@ unsafe extern "C" fn who(cx: *mut RawJSContext, argc: u32, vp: *mut Value) -> bo
     UnhideScriptedCaller(cx);
     args.rval().set(UndefinedValue());
     done
+}
+
+/// Stands for Servo's `DOMException`.
+static REFUSAL: JSClass = JSClass {
+    name: c"Refusal".as_ptr(),
+    flags: 0,
+    cOps: ptr::null(),
+    spec: ptr::null(),
+    ext: ptr::null(),
+    oOps: ptr::null(),
+};
+
+unsafe extern "C" fn is_refusal(class: *const JSClass) -> bool {
+    ptr::eq(class, &REFUSAL)
+}
+
+static CALLBACKS: DOMCallbacks =
+    DOMCallbacks { instanceClassMatchesProto: None, instanceClassIsError: Some(is_refusal), extractExceptionInfo: None };
+
+/// Throws its argument or 4, and with two arguments a `Refusal`.
+unsafe extern "C" fn refuse(cx: *mut RawJSContext, argc: u32, vp: *mut Value) -> bool {
+    let args = CallArgs::from_vp(vp, argc);
+    let cx = &mut JSContext::from_ptr(NonNull::new(cx).unwrap());
+    rooted!(&in(cx) let thrown = match argc {
+        0 => Int32Value(4),
+        1 => args.get(0).get(),
+        _ => ObjectValue(JS_NewObject(cx, &REFUSAL)),
+    });
+    JS_SetPendingException(cx, thrown.handle(), mozjs::jsapi::ExceptionStackBehavior::Capture);
+    false
 }
 
 unsafe fn run(cx: &mut JSContext, global: HandleObject, script: &str) -> Result<(), ()> {
@@ -162,6 +193,7 @@ fn scripts() {
         let global = global.handle();
         JS_DefineFunction(cx, global, c"log".as_ptr(), Some(log_native), 1, 0);
         JS_DefineFunction(cx, global, c"who".as_ptr(), Some(who), 1, 0);
+        JS_DefineFunction(cx, global, c"refuse".as_ptr(), Some(refuse), 0, 0);
 
         // Who runs
         assert_eq!(caller(cx.raw_cx()), "nobody");
@@ -185,6 +217,13 @@ fn scripts() {
         assert_eq!(failure(cx, global, "\n\nlet x = ;"), "Unexpected token ';'|page:12:9");
         assert_eq!(failure(cx, global, "throw 'plain'"), "uncaught exception: plain|page:10:1");
         assert_eq!(failure(cx, global, "throw { toString() { throw 1 } }"), "uncaught exception: unknown (can't convert to string)|page:10:1");
+        assert_eq!(failure(cx, global, "function r() {\n  refuse() }\nr()"), "uncaught exception: 4|page:11:3");
+        assert_eq!(failure(cx, global, "1;\n refuse()"), "uncaught exception: 4|page:11:2");
+        let info = failure(cx, global, "var page = { refuse };\nfunction m(x) { page.refuse(x) }\nfunction n() {\n m(1) }\nn()");
+        assert_eq!(info, "uncaught exception: 1|page:11:22");
+        SetDOMCallbacks(cx, &CALLBACKS);
+        let info = failure(cx, global, "function d() { try {\n refuse(1, 2) } catch (e) { throw e } }\nd()");
+        assert_eq!(info, "uncaught exception: [object Error]|page:11:2");
         assert_eq!(failure(cx, global, "\n nothing()"), "nothing is not defined|page:11:2");
         assert_eq!(failure(cx, global, "let empty = null;\nempty.name"), "Cannot read properties of null (reading 'name')|page:11:7");
 

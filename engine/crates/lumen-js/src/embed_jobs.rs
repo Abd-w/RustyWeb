@@ -12,6 +12,10 @@ use crate::value::{Callable, Value};
 /// with `true` when such a promise gets one, on the thread of the engine. It must not run script.
 pub type RejectionTracker = Rc<dyn Fn(&mut Interp, &Value, bool)>;
 
+/// HostMakeJobCallback: what the host wants to know again when the job runs, asked for while the
+/// script that makes the job runs.
+pub type JobOrigin = Rc<dyn Fn(&mut Interp) -> Value>;
+
 /// A job that the host took out of the queue.
 pub struct HostJob(Job);
 
@@ -19,6 +23,11 @@ impl HostJob {
     /// The promise that the job settles, or that belongs to the async function it resumes.
     pub fn promise(&self) -> &Value {
         if self.is_await() { &self.0.handler } else { &self.0.result }
+    }
+
+    /// What [`JobOrigin`] said, or undefined.
+    pub fn origin(&self) -> Value {
+        self.0.context.get().clone()
     }
 
     fn is_await(&self) -> bool {
@@ -30,6 +39,26 @@ impl Interp {
     /// Let `tracker` know of rejections, in place of the engine's own list of them.
     pub fn set_rejection_tracker(&mut self, tracker: Option<RejectionTracker>) {
         self.rejection_tracker = tracker;
+    }
+
+    /// Ask `origin` about jobs that call a function of the host or a bound one. A function of a
+    /// script tells the host by itself where it comes from.
+    pub fn set_job_origin(&mut self, origin: Option<JobOrigin>) {
+        self.job_origin = origin;
+    }
+
+    #[inline]
+    pub(crate) fn job_origin(&mut self, function: &Value, other: &Value) -> Option<Value> {
+        self.job_origin.as_ref()?;
+        let is_asked_for = |function: &Value| {
+            let is_native = |object: &crate::value::Gc| matches!(object.borrow().call, Callable::NativeData(_) | Callable::Bound(_));
+            function.as_obj().is_some_and(is_native)
+        };
+        if self.is_off_driver() || !(is_asked_for(function) || is_asked_for(other)) {
+            return None;
+        }
+        let origin = self.job_origin.clone()?;
+        Some(origin(self))
     }
 
     /// Call the tracker, if there is one.

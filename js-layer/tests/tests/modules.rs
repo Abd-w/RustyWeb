@@ -22,7 +22,7 @@ use mozjs::realm::AutoRealm;
 use mozjs::rooted;
 use mozjs::rust::wrappers2::{
     AddPromiseReactions, CompileJsonModule1, CompileModule1, CreateDefaultExportSyntheticModule,
-    FinishLoadingDynamicImportedModule, FinishLoadingImportedModule, FinishLoadingImportedModuleFailed,
+    FinishLoadingDynamicImportedModule, FinishLoadingImportedModule,
     FinishLoadingImportedModuleFailedWithPendingException, GetModuleNamespace, GetModuleRequestSpecifier,
     GetModuleRequestType, HasAnyMicroTasks, JS_DefineFunction, JS_DefineProperty, JS_DequeueNextMicroTask,
     JS_ExecuteScript, JS_NewGlobalObject, JS_NewStringCopyN, LoadRequestedModules1, ModuleEvaluate, ModuleLink,
@@ -45,6 +45,8 @@ thread_local! {
 }
 
 /// Each has an id, its place in this list, as its private value.
+const DATA: &[(&str, &str)] = &[("data", "{ \"list\": [1, 2, 3] }"), ("broken", "{\n  \"list\": [1,, 3] }")];
+
 const FILES: &[(&str, &str)] = &[
     ("none", ""),
     ("main", "import { a, count } from 'a'; import * as b from 'b'; import data from 'data' with { type: 'json' };
@@ -128,11 +130,10 @@ unsafe fn module(cx: &mut JSContext, name: &str) -> *mut JSObject {
         return found as *mut JSObject;
     }
     let Some(id) = FILES.iter().position(|(file, _)| *file == name) else {
-        if name == "data" {
-            let options = CompileOptionsWrapper::new(cx, c"data".to_owned(), 1);
-            let mut text = transform_str_to_source_text("{ \"list\": [1, 2, 3] }");
-            let made = CompileJsonModule1(cx, options.ptr, &mut text);
-            return keep(cx, "data", made);
+        if let Some((file, text)) = DATA.iter().find(|(file, _)| *file == name) {
+            let options = CompileOptionsWrapper::new(cx, CString::new(name).unwrap(), 1);
+            let made = CompileJsonModule1(cx, options.ptr, &mut transform_str_to_source_text(text));
+            return if made.is_null() { made } else { keep(cx, file, made) };
         }
         if name == "style" {
             rooted!(&in(cx) let value = mozjs::jsval::Int32Value(5));
@@ -178,7 +179,7 @@ unsafe extern "C" fn load(
     let name = GetModuleRequestSpecifier(cx, request);
     let name = jsstr_to_string(cx, NonNull::new(name).unwrap());
     let kind = GetModuleRequestType(cx, request);
-    assert_eq!(kind == ModuleType::JSON, name == "data");
+    assert_eq!(kind == ModuleType::JSON, DATA.iter().any(|(file, _)| *file == name));
     let mut private = UndefinedValue();
     JS_GetScriptPrivate(referrer.get(), MutableHandle::from_marked_location(&mut private));
     assert!(!private.is_undefined(), "{name} is imported by something without an id");
@@ -404,6 +405,9 @@ fn modules() {
         assert_eq!(run(cx, "no-file"), "not loaded: TypeError: no such module");
         assert!(run(cx, "unresolved").starts_with("not linked: SyntaxError"));
         assert_eq!(run(cx, "dynamic"), "dynamic 7 url:dynamic RangeError SyntaxError TypeError");
+
+        let broken = "import('broken', { with: { type: 'json' } }).catch(e => log(e.name, e.stack.includes('broken:2:14')))";
+        assert_eq!(run_script(cx, broken, 39), "SyntaxError true");
 
         // Code that a module or script made still knows where it comes from.
         assert_eq!(run_script(cx, "fromModule('style').then(m => log(m.default))", 40), "5");

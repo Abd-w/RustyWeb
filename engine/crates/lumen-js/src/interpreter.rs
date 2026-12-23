@@ -1307,6 +1307,8 @@ pub struct Interp {
     pub(crate) host_heap: Option<Box<dyn crate::embed_heap::HostHeap>>,
     #[cfg(feature = "embed")]
     pub(crate) rejection_tracker: Option<crate::embed_jobs::RejectionTracker>,
+    #[cfg(feature = "embed")]
+    pub(crate) job_origin: Option<crate::embed_jobs::JobOrigin>,
     /// Whether scripts may make code from text (see `embed_dynamic_code`).
     #[cfg(feature = "embed")]
     pub(crate) code_policy: Option<Rc<dyn crate::embed_dynamic_code::CodePolicy>>,
@@ -2347,6 +2349,8 @@ impl Interp {
             host_heap: None,
             #[cfg(feature = "embed")]
             rejection_tracker: None,
+            #[cfg(feature = "embed")]
+            job_origin: None,
             #[cfg(feature = "embed")]
             code_policy: None,
             #[cfg(feature = "embed")]

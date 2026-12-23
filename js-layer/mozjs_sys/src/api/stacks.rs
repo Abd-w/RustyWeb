@@ -309,8 +309,9 @@ pub unsafe fn PendingExceptionStackInfo(
         *line = base.lineno;
         *column = base.column._base as c_uint;
     } else {
-        // `throw 1` and such.
-        let place = cx.engine().throw_place(&_root);
+        // `throw 1` and such, or a `DOMException`, which knows where it was made.
+        let made_at = || cx.engine().error_stack(&_root).into_iter().find(|frame| frame.line != 0);
+        let place = cx.engine().throw_place(&_root).or_else(made_at);
         // The conversion can run script, and fail.
         let text = cx.with(|ctx| ctx.coerce_string(&_root));
         let text = text.unwrap_or_else(|_| "unknown (can't convert to string)".into());

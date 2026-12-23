@@ -221,9 +221,13 @@ impl Cx {
     /// which Servo first sees it.
     unsafe fn realm_of_new(self, value: &Value) -> *mut JS::Realm {
         if (*self.0).realms.len() > 1 {
-            let of_function = JsFunction::from_value(value.clone())
-                .and_then(|function| self.with(|ctx| ctx.function_host_realm(&function)).ok());
-            if let Some(handle) = of_function.or_else(|| self.with(|ctx| ctx.object_host_realm(value))) {
+            let of_function = || {
+                let function = JsFunction::from_value(value.clone())?;
+                self.with(|ctx| ctx.function_host_realm(&function)).ok()
+            };
+            let of_proxy = self.with(|ctx| ctx.proxy_host_realm(value));
+            let known = of_proxy.or_else(of_function);
+            if let Some(handle) = known.or_else(|| self.with(|ctx| ctx.object_host_realm(value))) {
                 if let Some(realm) = self.realm_cell(&handle) {
                     return realm as *mut JS::Realm;
                 }

@@ -23,6 +23,7 @@ mod date;
 pub(crate) use date::time_clip;
 mod disposable;
 mod errors;
+#[cfg(feature = "embed")]
 pub(crate) use errors::{construct_error, host_error_class};
 pub(crate) mod function_proto;
 pub(crate) use function_proto::nf_function_call;

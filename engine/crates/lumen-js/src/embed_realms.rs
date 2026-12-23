@@ -62,6 +62,8 @@ impl RealmHandle {
 /// `Reflect.get` / `Reflect.set` calls. A policy runs before the engine reads any target property.
 #[derive(Clone)]
 pub enum WindowProxyOperation {
+    /// A host proxy that is read by [`Interp::read_prototype_first`] gets an array index as a
+    /// number.
     Get {
         key: Value,
         receiver: Value,
@@ -644,6 +646,13 @@ impl Interp {
         None
     }
 
+    /// The realm that made `value`, when that is a proxy made by a script while there were several
+    /// realms. The prototype and the realm of a function would be those of its target.
+    pub fn proxy_host_realm(&mut self, value: &Value) -> Option<RealmHandle> {
+        let global = *self.proxy_realms.get(&(Gc::as_ptr(value.as_obj()?) as usize))?;
+        self.host_realm_for_key(global)
+    }
+
     /// Create and register a fresh native-host realm in this interpreter.
     ///
     /// This uses the same realm initialization and intrinsic installation path as Lumen's
@@ -1000,6 +1009,16 @@ impl Interp {
             }
         }
         proxy.borrow().proto.clone()
+    }
+
+    /// `proxy[index]`, without making a string of the index.
+    pub(crate) fn get_host_index(&mut self, proxy: &Gc, index: f64) -> Result<Value, Abrupt> {
+        let handler = self.host_proxy_handler(proxy).expect("a host proxy has a handler");
+        let operation = WindowProxyOperation::Get { key: Value::Num(index), receiver: Value::Obj(proxy.clone()) };
+        match self.host_proxy_operation(handler, Value::Obj(proxy.clone()), operation).map_err(Abrupt::Throw)? {
+            WindowProxyResult::Get(value) => Ok(value),
+            _ => unreachable!("the result is that of the operation"),
+        }
     }
 
     /// Change the prototype that a host proxy was created with.

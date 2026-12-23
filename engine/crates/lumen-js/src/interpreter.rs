@@ -1248,6 +1248,8 @@ pub struct Interp {
         crate::fasthash::FastMap<String, crate::fasthash::FastMap<String, Rc<crate::regex::Regex>>>,
     /// Proxy `(target, handler)` pairs, keyed by the proxy object's pointer.
     pub(crate) proxies: crate::fasthash::FastMap<usize, (Value, Value)>,
+    /// The global object of the realm that made each proxy, once there are several realms.
+    pub(crate) proxy_realms: crate::fasthash::FastMap<usize, usize>,
     /// The active `new.target` for the function currently executing (Undefined outside a `new`).
     pub(crate) new_target: Value,
     /// The `new.target` to install for the next constructor invocation (set by `construct`).
@@ -2283,6 +2285,7 @@ impl Interp {
             regexps: Default::default(),
             regexp_programs: Default::default(),
             proxies: Default::default(),
+            proxy_realms: Default::default(),
             new_target: Value::Undefined,
             pending_new_target: Value::Undefined,
             native_super_return_overrides: Vec::new(),
@@ -4451,6 +4454,10 @@ impl Interp {
                     Some(idx) => self.ta_read(&info, idx),
                     None => Value::Undefined,
                 });
+            }
+            #[cfg(feature = "embed")]
+            if o.borrow().exotic == Exotic::HostNamed && crate::eval::array_index(*n).is_some() {
+                return self.get_host_index(o, *n);
             }
         }
         let k = self.to_property_key(key)?;

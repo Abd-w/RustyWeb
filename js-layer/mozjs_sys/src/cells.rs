@@ -283,11 +283,13 @@ impl Cells {
         }
     }
 
-    /// The property key for `key`, a string or a symbol that the engine uses as one.
+    /// The property key for `key`: a string, a symbol or an array index.
     pub fn id(&mut self, key: &Value) -> jsid {
         match key {
             Value::Str(text) => self.string_id(text.as_str()),
             Value::Sym(_) => ids::SymbolId(self.symbol(key)),
+            Value::Num(index) if *index <= i32::MAX as f64 => ids::IntId(*index as i32),
+            Value::Num(index) => self.string_id(&index.to_string()),
             _ => unreachable!("a property key"),
         }
     }

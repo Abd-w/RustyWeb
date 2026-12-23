@@ -2,7 +2,7 @@
 # everyday build does not use it yet.
 [workspace]
 resolver = "2"
-members = ["mozjs_sys", "tests"]
+members = ["mozjs_sys", "servo-allocator", "tests"]
 
 [patch.crates-io]
 mozjs_sys = { path = "mozjs_sys" }

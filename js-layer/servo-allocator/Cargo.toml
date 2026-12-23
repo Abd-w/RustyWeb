@@ -1,0 +1,21 @@
+[package]
+name = "servo-allocator"
+# The version that Servo 0.9.0 asks for: this crate takes the place of that one.
+version = "0.9.0"
+description = "Servo's memory allocator, replaced by the one of RustyWeb's JavaScript engine"
+edition = "2021"
+license = "MPL-2.0"
+publish = false
+
+[lib]
+name = "servo_allocator"
+doctest = false
+
+# Servo names these features. There is nothing to switch.
+[features]
+allocation-tracking = []
+use-jemalloc = []
+
+[dependencies]
+libc = "0.2"
+lumen-common = { path = "../../engine/crates/lumen-common" }

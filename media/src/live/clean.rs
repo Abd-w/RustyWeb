@@ -110,7 +110,7 @@ impl Cleaner {
         let ready = self.waiting.len() / FRAME * FRAME;
         let mut cleaned = Vec::with_capacity(ready);
         let mut input = std::mem::take(&mut self.waiting);
-        for frame in input[..ready].chunks_exact(FRAME) {
+        for frame in input.as_chunks::<FRAME>().0 {
             self.hear_played();
             let mut out = [0.0; FRAME];
             if let Err(error) = self.library.process_capture_f32(&[frame], &mut [&mut out]) {
@@ -158,7 +158,9 @@ mod tests {
                 low[0] += 0.15 * (noise - low[0]);
                 low[1] += 0.02 * (low[0] - low[1]);
                 let time = index as f32 / RATE as f32;
-                let syllable = (time * (3.0 + seed as f32 * 0.37) * 6.28).sin().max(0.0);
+                let syllable = (time * (3.0 + seed as f32 * 0.37) * std::f32::consts::TAU)
+                    .sin()
+                    .max(0.0);
                 (low[0] - low[1]) * syllable
             })
             .collect()

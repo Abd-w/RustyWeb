@@ -93,9 +93,29 @@ pub struct ExecMemory {
     ptr: *mut u8,
     len: usize,
     budget: Option<Arc<Budget>>,
+    /// How to unwind through the code, in the form of `.eh_frame`.
+    unwind: Option<Vec<u8>>,
+}
+
+#[cfg(all(target_os = "linux", not(target_arch = "arm")))]
+unsafe extern "C" {
+    fn __register_frame(frames: *const u8);
+    fn __deregister_frame(frames: *const u8);
 }
 
 impl ExecMemory {
+    /// Let panics pass through the code. `frames` is an `.eh_frame` section about it.
+    pub fn register_unwind(&mut self, frames: Vec<u8>) {
+        #[cfg(all(target_os = "linux", not(target_arch = "arm")))]
+        if self.unwind.is_none() {
+            // SAFETY: the section stays where it is until `drop` takes it back.
+            unsafe { __register_frame(frames.as_ptr()) };
+            self.unwind = Some(frames);
+        }
+        #[cfg(not(all(target_os = "linux", not(target_arch = "arm"))))]
+        let _ = frames;
+    }
+
     /// Copy `code` into fresh executable memory.
     pub fn new(code: &[u8]) -> Result<ExecMemory, String> {
         ExecMemory::with_len(code.len(), |buf, _| buf[..code.len()].copy_from_slice(code))
@@ -131,7 +151,7 @@ impl ExecMemory {
             release(&budget);
             return Err("jit: cannot make memory executable".into());
         }
-        Ok(ExecMemory { ptr, len, budget })
+        Ok(ExecMemory { ptr, len, budget, unwind: None })
     }
 
     pub fn as_ptr(&self) -> *const u8 {
@@ -262,6 +282,11 @@ impl Drop for DataMemory {
 
 impl Drop for ExecMemory {
     fn drop(&mut self) {
+        #[cfg(all(target_os = "linux", not(target_arch = "arm")))]
+        if let Some(frames) = &self.unwind {
+            // SAFETY: `register_unwind` registered it.
+            unsafe { __deregister_frame(frames.as_ptr()) };
+        }
         unsafe { sys::free_exec(self.ptr, self.len) }
         if let Some(b) = &self.budget {
             b.used.fetch_sub(self.len, Ordering::Relaxed);

@@ -6,7 +6,7 @@
 //!
 //! # Contract
 //!
-//! **Native signature.** `extern "C" fn(frame: *mut Frame<L>) -> u64`, where [`Frame`] is
+//! **Native signature.** `extern "C-unwind" fn(frame: *mut Frame<L>) -> u64`, where [`Frame`] is
 //! `exec::JitFrame` with a [`Ctx`] (the language and thread) as the interpreter state, the
 //! prototype as the code unit and a [`Tail`]. `frame.resume` selects the entry: 0 is pc 0,
 //! `k` the `k`-th loop header of `Native::osr`.
@@ -339,14 +339,14 @@ pub struct ArraySpec {
 pub struct PackFns {
     pub layout: PackLayoutInfo,
     /// The word of a clone of the value at the pointer.
-    pub pack: unsafe extern "C" fn(*const u8) -> u64,
+    pub pack: unsafe extern "C-unwind" fn(*const u8) -> u64,
     /// Write a clone of the value a word holds to the (uninitialized) value at the pointer.
-    pub unpack: unsafe extern "C" fn(u64, *mut u8),
+    pub unpack: unsafe extern "C-unwind" fn(u64, *mut u8),
     /// Release whatever a word owns.
-    pub release: unsafe extern "C" fn(u64),
+    pub release: unsafe extern "C-unwind" fn(u64),
 }
 
-unsafe extern "C" fn pack_word<P: PackSpec>(v: *const u8) -> u64
+unsafe extern "C-unwind" fn pack_word<P: PackSpec>(v: *const u8) -> u64
 where
     P::Value: Clone,
 {
@@ -354,12 +354,12 @@ where
     p.bits()
 }
 
-unsafe extern "C" fn unpack_word<P: PackSpec>(bits: u64, out: *mut u8) {
+unsafe extern "C-unwind" fn unpack_word<P: PackSpec>(bits: u64, out: *mut u8) {
     let p = std::mem::ManuallyDrop::new(Packed::<P>::from_bits(bits));
     std::ptr::write(out as *mut P::Value, p.unpack());
 }
 
-unsafe extern "C" fn release_word<P: PackSpec>(bits: u64) {
+unsafe extern "C-unwind" fn release_word<P: PackSpec>(bits: u64) {
     drop(Packed::<P>::from_bits(bits));
 }
 
@@ -586,13 +586,13 @@ pub struct FrameLeaves {
     /// 0: it did all of `Lang::frame_enter`, and gave the parameters the call did not pass
     /// the empty value. Nonzero: it changed nothing and the generic entry runs. It must not
     /// run code, throw or move the register stack.
-    pub enter: unsafe extern "C" fn(*mut u8, *const u64, *mut u8, u32) -> u32,
+    pub enter: unsafe extern "C-unwind" fn(*mut u8, *const u64, *mut u8, u32) -> u32,
     /// `leave(lang, regs, ret) -> u32` for the innermost frame about to return in native code
     /// (`regs`: its register 0; `ret`: the register holding its first result, which the leaf
     /// may rewrite, or null when there is none or it is an unboxed number or boolean). 0: it
     /// did all of `Lang::frame_leave`. Nonzero: it changed nothing and the interpreter
     /// finishes the return.
-    pub leave: unsafe extern "C" fn(*mut u8, *mut u8, *mut u8) -> u32,
+    pub leave: unsafe extern "C-unwind" fn(*mut u8, *mut u8, *mut u8) -> u32,
     /// `(word, mask)`: a callee may run in place of its call (`Lang::CALL_FEEDBACK`) only at a
     /// site whose bound word `word` has a bit of `mask` set. `None`: never.
     pub inline: Option<(usize, u64)>,
@@ -618,7 +618,7 @@ pub enum EntryReg {
 #[derive(Clone, Copy, Debug)]
 pub struct LenSpec {
     pub ok: &'static [Zero],
-    pub len: unsafe extern "C" fn(*const u8) -> i64,
+    pub len: unsafe extern "C-unwind" fn(*const u8) -> i64,
 }
 
 impl JitSpec {
@@ -881,7 +881,7 @@ pub enum ExtJit {
     /// left; otherwise the op runs like `Call { writes: Some((reg, 1)), branch: None }`. It reads
     /// no register. After the inline clear `poll` (when given) says whether work the language
     /// deferred to its next safe point is waiting (nonzero): the op then runs as well.
-    Clear { reg: u8, poll: Option<unsafe extern "C" fn() -> u32> },
+    Clear { reg: u8, poll: Option<unsafe extern "C-unwind" fn() -> u32> },
     /// Try `leaf` first, a cheap fast path without the helper's set-up; when it returns
     /// nonzero the op runs like `Call { writes, branch: None }`. See [`ExtLeaf`].
     Leaf { writes: Option<(u8, u8)>, leaf: ExtLeaf },
@@ -1044,7 +1044,7 @@ impl std::fmt::Debug for ExtRead {
 /// slots): native code writes back every register the instruction uses before the call, the
 /// visible ones included (`Lang::JIT_FRAME_VISIBLE`), and treats the call as writing any
 /// memory.
-pub type ExtLeaf = unsafe extern "C" fn(*mut u8, *const u8, u32, *mut u8) -> u32;
+pub type ExtLeaf = unsafe extern "C-unwind" fn(*mut u8, *const u8, u32, *mut u8) -> u32;
 
 /// The operation of an [`ExtJit::Int32`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -535,7 +535,7 @@ impl CaptureScan {
             return None;
         }
         match s {
-            Stmt::Expr(e) | Stmt::Throw(e) => self.expr(e),
+            Stmt::Expr(e) | Stmt::Throw(e, _) => self.expr(e),
             Stmt::VarDecl { decls, .. } => {
                 for (p, init) in decls {
                     self.pat_decl_exprs(p)?;
@@ -2672,9 +2672,11 @@ impl Compiler {
                 }
                 self.emit_return_tail()
             }
-            Stmt::Throw(e) => {
+            Stmt::Throw(e, pos) => {
                 self.expr(e)?;
+                let outer = std::mem::replace(&mut self.site, pos.wrapping_add(1));
                 self.emit(Op::Throw);
+                self.site = outer;
                 Ok(())
             }
             Stmt::If { test, cons, alt } => {

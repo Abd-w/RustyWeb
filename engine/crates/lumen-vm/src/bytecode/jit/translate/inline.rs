@@ -691,7 +691,7 @@ impl<L: Lang> Expression<L> {
 // Check every target against the live call chain. A generation change includes
 // debugger patching. Keep weak references so the addresses cannot be reused.
 // SAFETY: native code passes a live JIT frame and a Check owned by its payload.
-unsafe extern "C" fn commit<L: Lang>(frame: *mut crate::bytecode::jit::Frame<L>, check: *const Check<L>) -> u32 {
+unsafe extern "C-unwind" fn commit<L: Lang>(frame: *mut crate::bytecode::jit::Frame<L>, check: *const Check<L>) -> u32 {
     let check = &*check;
     let th = &mut *(*(*frame).interp).th;
     let count = check.targets.len();
@@ -939,7 +939,7 @@ impl<L: Lang> Tr<'_, '_, L> {
 
 // SAFETY: the live frame's original call at pc has the fixed shape checked
 // above. The weak target only identifies the wrapper, it is never dereferenced.
-unsafe extern "C" fn forward<L: Lang>(
+unsafe extern "C-unwind" fn forward<L: Lang>(
     frame: *mut crate::bytecode::jit::Frame<L>, pc: u32, target: *const Proto<L>, generation: u32,
 ) -> u32 {
     let th = &mut *(*(*frame).interp).th;

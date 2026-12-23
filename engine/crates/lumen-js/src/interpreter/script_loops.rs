@@ -78,7 +78,7 @@ impl Function {
 fn may_loop(statement: &Stmt) -> bool {
     !matches!(
         statement,
-        Stmt::Expr(_) | Stmt::VarDecl { .. } | Stmt::FuncDecl(_) | Stmt::ClassDecl(_) | Stmt::Empty | Stmt::Throw(_)
+        Stmt::Expr(_) | Stmt::VarDecl { .. } | Stmt::FuncDecl(_) | Stmt::ClassDecl(_) | Stmt::Empty | Stmt::Throw(..)
     )
 }
 
@@ -147,7 +147,7 @@ fn without_vars(statement: &Stmt, loops: &mut bool) -> Option<Stmt> {
         | Stmt::Expr(_)
         | Stmt::Break(_)
         | Stmt::Continue(_)
-        | Stmt::Throw(_)
+        | Stmt::Throw(..)
         | Stmt::ClassDecl(_)
         | Stmt::Empty
         | Stmt::Debugger => statement.clone(),

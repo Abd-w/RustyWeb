@@ -633,6 +633,14 @@ impl Lang for JsLang {
         }
     }
 
+    #[inline(never)]
+    fn throw_at(&mut self, exc: &mut Value, at: lumen_vm::bytecode::Site<'_, Self>) {
+        if at.raised {
+            let (chunk, pc) = (at.proto.data.chunk(), at.proto.data.js_pc(at.pc));
+            self.0.thrown_at(exc, chunk, pc);
+        }
+    }
+
     const FRAME_HOOKS: bool = true;
 
     #[inline]
@@ -646,7 +654,7 @@ impl Lang for JsLang {
         super::leave_direct(&mut self.0, th, ret);
     }
 
-    const JIT_RESOLVE: Option<unsafe extern "C" fn(*const u8) -> *const u8> = Some(resolve_direct);
+    const JIT_RESOLVE: Option<unsafe extern "C-unwind" fn(*const u8) -> *const u8> = Some(resolve_direct);
 
     const JIT_FRAME: Option<lumen_vm::bytecode::jit::FrameLeaves> = Some(lumen_vm::bytecode::jit::FrameLeaves {
         enter: super::enter_fast,
@@ -1170,7 +1178,7 @@ fn leaf_call(i: &mut Interp, th: &mut JsThread, func: usize, nargs: usize) -> bo
 }
 
 /// `Lang::JIT_RESOLVE`: the closure native code calls directly for the value at `v`.
-unsafe extern "C" fn resolve_direct(v: *const u8) -> *const u8 {
+unsafe extern "C-unwind" fn resolve_direct(v: *const u8) -> *const u8 {
     match &*(v as *const Value) {
         Value::Obj(o) if !super::any_multi_realm() => super::direct_closure(o).map_or(std::ptr::null(), |c| c as *const _ as *const u8),
         _ => std::ptr::null(),

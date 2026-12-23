@@ -846,7 +846,7 @@ pub(super) fn rebind_site(callee: &Value, words: &mut [u64; 4]) {
 /// # Safety
 /// `lang` is the running interpreter, `words` a bound site's words, `regs` the callee
 /// frame's register 0 with the function value one register below and the receiver two.
-pub(super) unsafe extern "C" fn enter_fast(lang: *mut u8, words: *const u64, regs: *mut u8, nargs: u32) -> u32 {
+pub(super) unsafe extern "C-unwind" fn enter_fast(lang: *mut u8, words: *const u64, regs: *mut u8, nargs: u32) -> u32 {
     use crate::interpreter::frames::NO_SITE;
     let i = &mut *(lang as *mut Interp);
     let [envp, fn_ptr, w, chunkp] = *(words as *const [u64; 4]);
@@ -926,7 +926,7 @@ pub(super) unsafe extern "C" fn enter_fast(lang: *mut u8, words: *const u64, reg
 /// # Safety
 /// `lang` is the running interpreter, whose innermost shared-loop frame returns; `regs` is
 /// that frame's register 0 and `ret` its result register or null.
-pub(super) unsafe extern "C" fn leave_fast(lang: *mut u8, regs: *mut u8, ret: *mut u8) -> u32 {
+pub(super) unsafe extern "C-unwind" fn leave_fast(lang: *mut u8, regs: *mut u8, ret: *mut u8) -> u32 {
     let i = &mut *(lang as *mut Interp);
     #[cfg(feature = "profiler")]
     if i.call_trace.is_some() {

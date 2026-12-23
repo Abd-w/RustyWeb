@@ -1,0 +1,5 @@
+# Puts RustyWeb's JavaScript engine in place of SpiderMonkey when it is given to Cargo with `--config` (see README.md).
+[patch.crates-io]
+mozjs_sys = { path = "js-layer/mozjs_sys" }
+servo-allocator = { path = "js-layer/servo-allocator" }
+wasmtime = { path = "vendor/wasmtime" }

@@ -183,10 +183,10 @@ fn scripts() {
         assert_eq!(info, "text|page:12:24");
         logged();
         assert_eq!(failure(cx, global, "\n\nlet x = ;"), "Unexpected token ';'|page:12:9");
-        assert_eq!(failure(cx, global, "throw 'plain'"), "uncaught exception: plain|:0:1");
-        assert_eq!(failure(cx, global, "throw { toString() { throw 1 } }"), "uncaught exception: unknown (can't convert to string)|:0:1");
-        // TODO: the engine only knows the places of calls, so the line is missing here.
-        assert!(failure(cx, global, "nothing()").starts_with("nothing is not defined|page:"));
+        assert_eq!(failure(cx, global, "throw 'plain'"), "uncaught exception: plain|page:10:1");
+        assert_eq!(failure(cx, global, "throw { toString() { throw 1 } }"), "uncaught exception: unknown (can't convert to string)|page:10:1");
+        assert_eq!(failure(cx, global, "\n nothing()"), "nothing is not defined|page:11:2");
+        assert_eq!(failure(cx, global, "let empty = null;\nempty.name"), "Cannot read properties of null (reading 'name')|page:11:7");
 
         // Event handlers: the last object is asked first.
         let text: Vec<u16> = "log(a); log(b); log(typeof event); log(this.a); return b".encode_utf16().collect();

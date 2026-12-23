@@ -12,7 +12,7 @@
 use super::Op;
 use crate::ast::NO_POS;
 
-/// Ops that call into another function on behalf of a call or `new` expression.
+/// Ops that call into another function on behalf of a call or `new` expression, and `throw`.
 #[inline]
 pub(crate) fn is_site(op: &Op) -> bool {
     matches!(
@@ -28,6 +28,7 @@ pub(crate) fn is_site(op: &Op) -> bool {
             | Op::SuperCallSpread(_)
             | Op::TailCall(..)
             | Op::TailCallSpread(..)
+            | Op::Throw
     )
 }
 

@@ -36,7 +36,7 @@ const FORMAT: u64 = 1;
 const CHECK_BYTES: usize = 16;
 
 #[inline(never)]
-extern "C" fn anchor() {}
+extern "C-unwind" fn anchor() {}
 
 fn fnv(b: &[u8]) -> u64 {
     lumen_common::fasthash::fnv1a64(lumen_common::fasthash::FNV1A64_OFFSET, b)

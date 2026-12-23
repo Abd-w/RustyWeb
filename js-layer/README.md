@@ -71,9 +71,10 @@ Build or test the browser with the layer from the folder above. This changes `Ca
 the repository.
 
 ```sh
-cargo run --release --config 'patch.crates-io.mozjs_sys.path="js-layer/mozjs_sys"' \
-  --config 'patch.crates-io.wasmtime.path="vendor/wasmtime"'
+cargo --config js-layer/browser.toml run --release
 ```
+
+`servo-allocator` takes the place of Servo's crate of that name, so that the whole browser uses the engine's allocator.
 
 `tests/pages/dom.html` checks what Servo asks of the engine: windows, events, frames, workers, messages, modules, custom
 elements and memory. `tests/pages/webassembly.html` does the same for WebAssembly, and `tests/pages/objects.html` for the

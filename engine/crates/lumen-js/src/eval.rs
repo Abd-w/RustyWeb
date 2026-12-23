@@ -7,6 +7,7 @@ pub(crate) mod promise_fast;
 
 use crate::ast::*;
 use crate::interpreter::name_cache::NameRes;
+use crate::interpreter::stack_trace::place::Named;
 use crate::interpreter::*;
 use crate::value::*;
 use lumen_common::limits::size;
@@ -193,6 +194,9 @@ impl Interp {
             }
             Pattern::Object(objpat) => {
                 if matches!(value, Value::Undefined | Value::Null) {
+                    if let Some(PropKey::Ident(name)) = objpat.props.first().map(|prop| &prop.key) {
+                        self.site_of(Named::Property(name));
+                    }
                     return Err(self.throw("TypeError", "cannot destructure null or undefined"));
                 }
                 let mut used: Vec<String> = Vec::new();
@@ -704,8 +708,10 @@ impl Interp {
                 };
                 Err(Abrupt::Return(v))
             }
-            Stmt::Throw(e) => {
+            Stmt::Throw(e, pos) => {
                 let v = self.eval(e, env)?;
+                self.cur_site = *pos;
+                self.note_throw(&v);
                 Err(Abrupt::Throw(v))
             }
             Stmt::If { test, cons, alt } => {
@@ -2019,6 +2025,7 @@ impl Interp {
             let b = unsafe { (*cur).borrow() };
             if let Some(binding) = b.vars.get(name) {
                 if !binding.initialized {
+                    self.site_of(Named::Variable(name));
                     return Err(self.throw(
                         "ReferenceError",
                         format!("Cannot access '{name}' before initialization"),
@@ -2091,6 +2098,7 @@ impl Interp {
             let this = if self.global_proxy.is_some() { g.clone() } else { self.global_this.clone() };
             return self.get_member_recv(&g, name, this);
         }
+        self.site_of(Named::Variable(name));
         Err(self.throw("ReferenceError", format!("{name} is not defined")))
     }
 
@@ -7988,7 +7996,7 @@ fn stmts_contain(stmts: &[Stmt], pred: fn(&Expr) -> bool) -> bool {
 fn stmt_contains(s: &Stmt, pred: fn(&Expr) -> bool) -> bool {
     let e = |x: &Expr| expr_contains(x, pred);
     match s {
-        Stmt::Expr(x) | Stmt::Throw(x) => e(x),
+        Stmt::Expr(x) | Stmt::Throw(x, _) => e(x),
         Stmt::Return(x) => x.as_ref().is_some_and(&e),
         Stmt::VarDecl { decls, .. } => decls.iter().any(|(_, init)| init.as_ref().is_some_and(&e)),
         Stmt::If { test, cons, alt } => {
@@ -8231,7 +8239,7 @@ fn fi_stmts(stmts: &[Stmt], args: bool) -> Option<&'static str> {
 
 fn fi_stmt(s: &Stmt, args: bool) -> Option<&'static str> {
     match s {
-        Stmt::Expr(e) | Stmt::Throw(e) => fi_expr(e, args),
+        Stmt::Expr(e) | Stmt::Throw(e, _) => fi_expr(e, args),
         Stmt::Return(e) => e.as_ref().and_then(|e| fi_expr(e, args)),
         Stmt::VarDecl { decls, .. } => decls
             .iter()
@@ -8710,6 +8718,7 @@ impl Interp {
                         }
                     };
                     if !initialized {
+                        self.site_of(Named::Variable(name));
                         return Err(self.throw(
                             "ReferenceError",
                             format!("Cannot access '{name}' before initialization"),
@@ -8790,6 +8799,7 @@ impl Interp {
                                 // is a ReferenceError (this path is assignment, never the
                                 // declaration's own initialization).
                                 if !bd.initialized {
+                                    self.site_of(Named::Variable(name));
                                     return Err(self.throw(
                                         "ReferenceError",
                                         format!("Cannot access '{name}' before initialization"),

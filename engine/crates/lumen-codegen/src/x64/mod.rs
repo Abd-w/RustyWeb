@@ -149,7 +149,7 @@ pub fn load_aligned(
         len += c.code.len();
     }
     let mut result = Ok(Vec::new());
-    let mem = crate::jitmem::ExecMemory::with_len(len, |buf, base| {
+    let mut mem = crate::jitmem::ExecMemory::with_len(len, |buf, base| {
         buf.fill(0xcc);
         let addrs: Vec<u64> = offs.iter().map(|&o| base + o as u64).collect();
         for (c, &o) in compiled.iter().zip(&offs) {
@@ -164,7 +164,29 @@ pub fn load_aligned(
         }
         result = Ok(addrs);
     })?;
-    Ok((mem, result?))
+    let addrs = result?;
+    mem.register_unwind(eh_frame(compiled, &offs, &addrs)?);
+    Ok((mem, addrs))
+}
+
+/// The unwind tables of `compiled`, whose functions were placed at `addrs`.
+fn eh_frame(compiled: &[Compiled], offs: &[usize], addrs: &[u64]) -> Result<Vec<u8>, String> {
+    use lumen_common::aot::{native_data::FunctionEntry, native_unwind};
+    let functions: Vec<_> = compiled
+        .iter()
+        .zip(offs)
+        .map(|(c, &offset)| FunctionEntry { offset: offset as u32, len: c.code.len() as u32 })
+        .collect();
+    let records: Vec<_> = compiled
+        .iter()
+        .zip(0..)
+        .map(|(c, function)| native_unwind::Record { function, cfi: c.unwind.clone(), windows: Vec::new() })
+        .collect();
+    let (mut frames, places) = native_unwind::eh_frame(lumen_common::target::Arch::X86_64, &functions, &records)?;
+    for (at, function) in places {
+        frames[at..at + 8].copy_from_slice(&addrs[function as usize].to_le_bytes());
+    }
+    Ok(frames)
 }
 
 /// Compile `func` (which must verify) to position-independent code.

@@ -1401,6 +1401,8 @@ pub struct Interp {
     /// a stack trace reads every frame's position without any per-call bookkeeping beyond
     /// that one store.
     pub(crate) cur_site: u32,
+    /// Where the last value was thrown that is no error.
+    pub(crate) thrown: Option<stack_trace::place::Thrown>,
     /// Source names and line tables for stack traces (see `stack_trace::Sources`).
     pub(crate) sources: RefCell<stack_trace::Sources>,
     /// Monotonic [[AsyncEvaluationOrder]] source for module evaluation.
@@ -2383,6 +2385,7 @@ impl Interp {
             windows: Vec::new(),
             in_host_script: false,
             cur_site: frames::NO_SITE,
+            thrown: None,
             sources: Default::default(),
             module_async_seq: 0,
             yield_raw_result: false,
@@ -5948,14 +5951,17 @@ impl Interp {
             self.defer_trigger(o, Some(key))?;
         }
         match base {
-            Value::Undefined | Value::Empty | Value::Null => Err(self.throw(
-                "TypeError",
-                format!(
-                    "Cannot read properties of {} (reading '{}')",
-                    type_name(base),
-                    self.key_text(key)
-                ),
-            )),
+            Value::Undefined | Value::Empty | Value::Null => {
+                self.site_of(stack_trace::place::Named::Property(key));
+                Err(self.throw(
+                    "TypeError",
+                    format!(
+                        "Cannot read properties of {} (reading '{}')",
+                        type_name(base),
+                        self.key_text(key)
+                    ),
+                ))
+            }
             Value::Str(s) => {
                 // `length` and indices are in UTF-16 code units (cached — a scanner loop reads
                 // them per character of a megabytes-long source).
@@ -6452,6 +6458,7 @@ impl Interp {
         let obj = match base {
             Value::Obj(o) => o.clone(),
             Value::Undefined | Value::Null => {
+                self.site_of(stack_trace::place::Named::Property(key));
                 return Err(self.throw(
                     "TypeError",
                     format!(

@@ -3338,7 +3338,7 @@ impl<L: Lang> Tr<'_, '_, L> {
 
     /// An [`ExtJit::Clear`]: nil stored over a trivial value or a counted handle with a
     /// reference left (released inline), else the helper.
-    fn clear(&mut self, pc: usize, insn: &Insn, reg: usize, poll: Option<unsafe extern "C" fn() -> u32>) -> Result<(), String> {
+    fn clear(&mut self, pc: usize, insn: &Insn, reg: usize, poll: Option<unsafe extern "C-unwind" fn() -> u32>) -> Result<(), String> {
         self.boxed(reg)?;
         let join = self.fb.create_block();
         let slow = self.fb.create_block();
@@ -3387,7 +3387,7 @@ impl<L: Lang> Tr<'_, '_, L> {
         pc: usize,
         insn: &Insn,
         reg: usize,
-        poll: Option<unsafe extern "C" fn() -> u32>,
+        poll: Option<unsafe extern "C-unwind" fn() -> u32>,
         join: Block,
         slow: Block,
         done: Block,

@@ -29,8 +29,9 @@
 //!   none; until the first such trace an object receiver is not held, so that one trace names it
 //!   by the method's home: `Array.map` for a subclass instance), but a JS function's receiver is not tracked (V8's `Object.m` is plain `m`), and
 //!   awaiting callers get no `at async f` frames.
-//! - A frame's position is the last call it made, so an error the engine throws outside a call
-//!   (`null.x`) reports the frame's most recent call position, not the throwing expression.
+//! - Only calls and `throw` statements record their position. For an error the engine throws
+//!   elsewhere (`null.x`) it is searched in the text (see [`place`]), and is that of the last call
+//!   when the instruction names nothing to search for (`x[null.y]` does, `null[0]` does not).
 //! - A callee the JIT inlined has no frame of its own.
 
 use super::frames::{
@@ -43,6 +44,7 @@ use crate::srctext::Src;
 use crate::value::{Callable, Exotic, Gc, Object, Property, Value, WeakGc};
 #[cfg(feature = "embed")]
 pub(crate) mod host;
+pub(crate) mod place;
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
@@ -1261,7 +1263,13 @@ impl Interp {
             NO_POS
         } else if site & SITE_PC != 0 {
             match func.code.get() {
-                Some(Some(chunk)) => chunk.call_site_pos((site & !SITE_PC) as usize),
+                Some(Some(chunk)) => {
+                    let range = match &func.source {
+                        FnSource::Range { start, end, .. } => *start as usize..*end as usize,
+                        _ => 0..src.len(),
+                    };
+                    chunk.position((site & !SITE_PC) as usize, &src.text(), range)
+                }
                 _ => NO_POS,
             }
         } else {

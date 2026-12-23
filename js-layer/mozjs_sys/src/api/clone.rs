@@ -60,6 +60,8 @@ const MAP: u32 = 0xFFFF_0013;
 const SET: u32 = 0xFFFF_0014;
 /// The name follows, and then the message and the stack, each a string or undefined.
 const ERROR: u32 = 0xFFFF_0015;
+/// The stack of an error of Servo's, which is the object that follows: Servo doesn't write it.
+const STACK: u32 = 0xFFFF_001A;
 /// The byte length, the limit plus one if there is one, and the bytes follow.
 const BUFFER: u32 = 0xFFFF_0016;
 /// Its data is the kind of array. The offset, the length and the buffer follow.
@@ -344,6 +346,14 @@ impl Writer {
         let Some(write) = callbacks.as_ref().and_then(|callbacks| callbacks.write) else {
             return Err(Stop::Error(JS_SCERR_UNSUPPORTED_TYPE));
         };
+        let stack = match (*cx.0).cells.known(object) {
+            Some(cell) if super::is_error_class(cx, class_of(cell)) => Writer::stack(cx, object)?,
+            _ => Value::Undefined,
+        };
+        if !matches!(stack, Value::Undefined) {
+            (*this).pair(STACK, 0);
+            Writer::value(this, &stack)?;
+        }
         let (object, mut same_process) = (cx.object(object), false);
         if write(cx.raw(), this as *mut JSStructuredCloneWriter, handle(&object), &mut same_process, closure) {
             Ok(())
@@ -381,17 +391,26 @@ impl Writer {
             Value::Undefined => "Error".into(),
             name => cx.with(|ctx| ctx.coerce_string(&name))?,
         };
-        let mut parts = Vec::new();
-        for part in ["message", "stack"] {
-            let own = cx.with(|ctx| ctx.get_own(error, &Value::str(part)))?;
-            parts.push(match own.and_then(|own| own.value) {
-                Some(value) => Value::str(cx.with(|ctx| ctx.coerce_string(&value))?),
-                None => Value::Undefined,
-            });
-        }
+        let message = cx.with(|ctx| ctx.get_own(error, &Value::str("message")))?;
+        let message = match message.and_then(|own| own.value) {
+            Some(value) => Value::str(cx.with(|ctx| ctx.coerce_string(&value))?),
+            None => Value::Undefined,
+        };
+        let stack = Writer::stack(cx, error)?;
         (*this).pair(ERROR, 0);
         (*this).string(&name);
-        parts.iter().try_for_each(|part| Writer::value(this, part))
+        Writer::value(this, &message)?;
+        Writer::value(this, &stack)
+    }
+
+    /// The stack of an error: a string, or undefined if it has none that is one.
+    unsafe fn stack(cx: Cx, error: &Value) -> Result<Value, Stop> {
+        let own = cx.with(|ctx| ctx.get_own(error, &Value::str("stack")))?;
+        let stack = match own.and_then(|own| own.value) {
+            Some(changed) => changed,
+            None => cx.with(|ctx| ctx.error_stack_text(error))?,
+        };
+        Ok(if matches!(stack, Value::Str(_)) { stack } else { Value::Undefined })
     }
 
     /// The objects that `list` says to transfer, checked and numbered.
@@ -663,6 +682,12 @@ impl Reader {
                 collection
             }
             ERROR => Reader::error(this)?,
+            STACK => {
+                let stack = Reader::value(this)?;
+                let error = Reader::value(this)?;
+                cx.with(|ctx| ctx.set_error_stack(&error, stack));
+                error
+            }
             BUFFER => {
                 let (bytes, limit) = reader.buffer()?;
                 reader.begin(cx.with(|ctx| ctx.new_array_buffer(bytes, limit)))
@@ -737,22 +762,21 @@ impl Reader {
             _ => "Error",
         };
         let error = (*this).begin(cx.with(|ctx| ctx.make_error(kind, "")));
-        for part in ["message", "stack"] {
-            let value = Reader::value(this)?;
-            let key = Value::str(part);
-            if matches!(value, Value::Undefined) {
-                cx.with(|ctx| ctx.reflect_delete(&error, &key))?;
-            } else {
-                let own = Descriptor {
-                    value: Some(value),
-                    writable: Some(true),
-                    enumerable: Some(false),
-                    configurable: Some(true),
-                    ..Descriptor::default()
-                };
-                cx.with(|ctx| ctx.define_own(&error, &key, &own))?;
-            }
+        let (message, key) = (Reader::value(this)?, Value::str("message"));
+        if matches!(message, Value::Undefined) {
+            cx.with(|ctx| ctx.reflect_delete(&error, &key))?;
+        } else {
+            let own = Descriptor {
+                value: Some(message),
+                writable: Some(true),
+                enumerable: Some(false),
+                configurable: Some(true),
+                ..Descriptor::default()
+            };
+            cx.with(|ctx| ctx.define_own(&error, &key, &own))?;
         }
+        let stack = Reader::value(this)?;
+        cx.with(|ctx| ctx.set_error_stack(&error, stack));
         Ok(error)
     }
 

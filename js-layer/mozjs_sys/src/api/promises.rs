@@ -247,7 +247,7 @@ pub unsafe fn AddPromiseReactions(
 ) -> bool {
     let (promise, on_fulfilled, on_rejected) =
         (object_value(*promise), object_value(*on_fulfilled), object_value(*on_rejected));
-    Cx::of(cx).with(|ctx| ctx.promise_then_value(&promise, on_fulfilled, on_rejected));
+    Cx::of(cx).with(|ctx| ctx.promise_react(&promise, on_fulfilled, on_rejected));
     true
 }
 

@@ -241,6 +241,22 @@ impl Interp {
         }
     }
 
+    /// What the `stack` of `error` reads as when no script changed it.
+    pub fn error_stack_text(&mut self, error: &Value) -> Result<Value, Value> {
+        match error {
+            Value::Obj(o) => self.read_stack(o, error),
+            _ => Ok(Value::Undefined),
+        }
+    }
+
+    /// Give `error`, a clone, the stack that the original had: a string, or `undefined`.
+    pub fn set_error_stack(&mut self, error: &Value, stack: Value) {
+        let Value::Obj(o) = error else { return };
+        let mut o = o.borrow_mut();
+        o.props.remove(RAW_KEY);
+        o.props.insert(STACK_KEY, crate::value::Property::data(stack, false, false, false));
+    }
+
     fn stack_frames(&self, raw: &Value) -> Vec<StackFrame> {
         let frames = self.resolve_raw(raw);
         let frames = frames.iter().filter(|frame| frame.flags & F_NATIVE == 0).map(|frame| {

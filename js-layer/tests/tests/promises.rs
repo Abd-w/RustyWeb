@@ -62,6 +62,15 @@ unsafe extern "C" fn note(cx: *mut RawJSContext, argc: u32, vp: *mut Value) -> b
     true
 }
 
+/// [`note`] that returns itself.
+unsafe extern "C" fn note_itself(cx: *mut RawJSContext, argc: u32, vp: *mut Value) -> bool {
+    let args = CallArgs::from_vp(vp, argc);
+    let callee = args.callee();
+    let done = note(cx, argc, vp);
+    args.rval().set(mozjs::jsval::ObjectValue(callee));
+    done
+}
+
 /// `task(n)`: queue one of our own microtasks.
 unsafe extern "C" fn task(cx: *mut RawJSContext, argc: u32, vp: *mut Value) -> bool {
     let args = CallArgs::from_vp(vp, argc);
@@ -168,7 +177,7 @@ fn promises() {
         assert!(mozjs::jsapi::IsPromiseObject(promise.handle().into()));
         assert!(!mozjs::jsapi::IsPromiseObject(global.into()));
         assert_eq!(mozjs::jsapi::GetPromiseState(promise.handle().into()), PromiseState::Pending);
-        rooted!(&in(cx) let yes = JS_NewFunction(cx, Some(note), 1, 0, c"yes".as_ptr()) as *mut JSObject);
+        rooted!(&in(cx) let yes = JS_NewFunction(cx, Some(note_itself), 1, 0, c"yes".as_ptr()) as *mut JSObject);
         rooted!(&in(cx) let no = JS_NewFunction(cx, Some(note), 1, 0, c"no".as_ptr()) as *mut JSObject);
         assert!(AddPromiseReactions(cx, promise.handle(), yes.handle(), no.handle()));
         assert!(ResolvePromise(cx, promise.handle(), one.handle()));
@@ -176,8 +185,10 @@ fn promises() {
         rooted!(&in(cx) let mut result = UndefinedValue());
         mozjs::glue::JS_GetPromiseResult(promise.handle().into(), result.handle_mut().into());
         assert_eq!(result.get().to_int32(), 1);
-        checkpoint(cx);
-        assert_eq!(logged(), "1");
+        // What the handler returns is dropped: scripts cannot see it.
+        let watch = "Object.defineProperty(Object.prototype, 'then', { get() { note('then'); }, configurable: true })";
+        assert_eq!(run(cx, global, watch), "1");
+        run(cx, global, "delete Object.prototype.then");
 
         rooted!(&in(cx) let promise = NewPromiseObject(cx, none.handle()));
         assert!(SetAnyPromiseIsHandled(cx, promise.handle()));

@@ -292,7 +292,7 @@ fn compile_response(ctx: &mut Ctx, source: Value, options: Options, promise: &Va
     };
     let arrived = ctx.new_native_fn("", 1, Rc::new(arrived));
     let failed = ctx.new_native_fn("", 1, Rc::new(failed));
-    ctx.promise_then_value(&source, arrived, failed);
+    ctx.promise_react(&source, arrived, failed);
     Ok(())
 }
 

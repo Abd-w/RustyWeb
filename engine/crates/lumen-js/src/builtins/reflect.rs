@@ -268,30 +268,41 @@ pub(crate) fn reflect_delete(i: &mut Interp, _t: Value, a: &[Value]) -> Result<V
 }
 
 pub(crate) fn reflect_own_keys(i: &mut Interp, _t: Value, a: &[Value]) -> Result<Value, Value> {
-    let o = match arg(a, 0) {
-        Value::Obj(o) => o,
+    let (indices, others) = own_keys(i, &arg(a, 0))?;
+    if indices == 0 {
+        return Ok(i.make_array(others));
+    }
+    let mut keys = Vec::with_capacity(indices + others.len());
+    keys.extend((0..indices).map(|k| Value::from_string(k.to_string())));
+    keys.extend(others);
+    Ok(i.make_array(keys))
+}
+
+/// The own keys of an object: `(n, others)` where the first ones are the indices `0..n`, all of
+/// enumerable properties with a value, and `others` are the ones after them.
+pub(crate) fn own_keys(i: &mut Interp, object: &Value) -> Result<(usize, Vec<Value>), Value> {
+    let o = match object {
+        Value::Obj(o) => o.clone(),
         _ => return Err(i.make_error("TypeError", "Reflect.ownKeys called on non-object")),
     };
     ab(i.defer_trigger(&o, None))?;
     if let Some(keys) = window_proxy_own_property_keys(i, &Value::Obj(o.clone()))? {
-        return Ok(i.make_array(keys));
+        return Ok((0, keys));
     }
     if let Some((target, handler)) = proxy_pair(i, &Value::Obj(o.clone())) {
         let keys = proxy_own_keys(i, &target, &handler)?;
-        return Ok(i.make_array(keys));
+        return Ok((0, keys));
     }
     i.materialize(&o);
     // A TypedArray's integer indices come first (ascending), then string keys, then symbols.
-    let mut out: Vec<Value> = if let Some(info) = ta_info(i, &o) {
-        (0..i.ta_len(&info).unwrap_or(0))
-            .map(|k| Value::from_string(k.to_string()))
-            .collect()
+    let (indices, ordered) = if let Some(info) = ta_info(i, &o) {
+        (i.ta_len(&info).unwrap_or(0), o.borrow().props.ordered_keys())
     } else {
-        Vec::new()
+        o.borrow().props.ordered_keys_after_packed()
     };
+    let mut out: Vec<Value> = Vec::with_capacity(ordered.len());
     // Spec [[OwnPropertyKeys]] order: array-index keys ascending, then string keys (insertion
     // order), then symbol keys (insertion order) — exactly what `ordered_keys` produces.
-    let ordered = o.borrow().props.ordered_keys();
     for k in ordered {
         if Interp::is_sym_key(&k) {
             if let Some(s) = i.sym_from_key(&k) {
@@ -301,7 +312,7 @@ pub(crate) fn reflect_own_keys(i: &mut Interp, _t: Value, a: &[Value]) -> Result
             out.push(Value::Str(crate::value::key_value(&k)));
         }
     }
-    Ok(i.make_array(out))
+    Ok((indices, out))
 }
 
 pub(crate) fn reflect_define(i: &mut Interp, _t: Value, a: &[Value]) -> Result<Value, Value> {

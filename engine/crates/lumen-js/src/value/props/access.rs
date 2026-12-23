@@ -179,10 +179,23 @@ impl Props {
     /// Keys in spec [[OwnPropertyKeys]] order: array-index keys ascending, then other string keys
     /// in insertion order, then symbol keys in insertion order.
     pub(crate) fn ordered_keys(&self) -> Vec<Rc<str>> {
+        self.ordered_keys_of(true)
+    }
+
+    /// `(n, keys)`: the packed elements are the properties `0..n`, and `keys` are the
+    /// [`Self::ordered_keys`] after them. With holes in the packed elements, `n` is 0.
+    pub(crate) fn ordered_keys_after_packed(&self) -> (usize, Vec<Rc<str>>) {
+        match self.elems.packed_ref() {
+            Some(packed) if !packed.iter().any(|p| p.is_hole()) => (packed.len(), self.ordered_keys_of(false)),
+            _ => (0, self.ordered_keys()),
+        }
+    }
+
+    fn ordered_keys_of(&self, packed: bool) -> Vec<Rc<str>> {
         let mut ints: Vec<(u32, Rc<str>)> = Vec::new();
         let mut strs: Vec<Rc<str>> = Vec::new();
         let mut syms: Vec<Rc<str>> = Vec::new();
-        if let Some(packed) = self.elems.packed_ref() {
+        if let Some(packed) = self.elems.packed_ref().filter(|_| packed) {
             ints.extend(
                 packed
                     .iter()

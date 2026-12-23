@@ -44,7 +44,7 @@ fn enumerate() {
         .is_ok());
         assert!(rval.is_object());
 
-        rooted!(&in(context) let object = rval.to_object());
+        rooted!(&in(context) let mut object = rval.to_object());
         let mut ids = IdVector::new(context);
         assert!(GetPropertyKeys(
             context,
@@ -67,5 +67,25 @@ fn enumerate() {
             &mut matches
         ));
         assert!(matches);
+
+        // Long arrays give numbers, and names after them.
+        for (script, numbers, names, inherited) in [
+            ("Object.assign([1, 2, 3], { x: 1 })", 3, 1, 4),
+            ("Object.assign([1, , 3], { x: 1 })", 2, 1, 3),
+            ("Object.assign(new Uint8Array(4), { x: 1 })", 4, 1, 5),
+            ("Object.setPrototypeOf(['own'], ['above', 'above', 'above'])", 1, 0, 3),
+            ("Object.defineProperty([1, 2, 3], '1', { enumerable: false })", 2, 0, 2),
+        ] {
+            let options = CompileOptionsWrapper::new(&context, c"test".to_owned(), 1);
+            assert!(evaluate_script(context, global.handle(), script, rval.handle_mut(), options).is_ok());
+            object.set(rval.to_object());
+            let mut ids = IdVector::new(context);
+            assert!(GetPropertyKeys(context, object.handle().into(), JSITER_OWNONLY, ids.handle_mut()));
+            assert_eq!(ids.iter().filter(|id| id.is_int()).count(), numbers, "{script}");
+            assert_eq!(ids.len(), numbers + names, "{script}");
+            let mut ids = IdVector::new(context);
+            assert!(GetPropertyKeys(context, object.handle().into(), 0, ids.handle_mut()));
+            assert_eq!(ids.len(), inherited, "{script}");
+        }
     }
 }

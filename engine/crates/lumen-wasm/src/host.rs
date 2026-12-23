@@ -64,5 +64,5 @@ pub(crate) fn soon(ctx: &mut Ctx, f: impl Fn(&mut Ctx) + 'static) {
         Ok(Value::Undefined)
     };
     let then = ctx.new_native_fn("", 0, Rc::new(then));
-    ctx.promise_then_value(&ready, then, Value::Undefined);
+    ctx.promise_react(&ready, then, Value::Undefined);
 }

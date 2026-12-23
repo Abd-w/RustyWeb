@@ -1195,21 +1195,19 @@ impl Interp {
         self.convert_iterable(value, max_items, |_, value| Ok(value))
     }
 
+    /// `[[OwnPropertyKeys]]` without a string for each element of a long array: `(n, others)` where
+    /// the first keys are the indices `0..n`, all of enumerable properties with a value, and
+    /// `others` are the keys after them.
+    pub fn own_keys_after_indices(&mut self, target: &Value) -> Result<(usize, Vec<Value>), Value> {
+        crate::builtins::reflect::own_keys(self, target)
+    }
+
     /// The intrinsic `Reflect.ownKeys(target)`: string and symbol keys, in spec order, without
     /// consulting the author-visible `Reflect`.
     pub fn reflect_own_keys(&mut self, target: &Value) -> Result<Vec<Value>, Value> {
-        let keys = crate::builtins::reflect::reflect_own_keys(
-            self,
-            Value::Undefined,
-            std::slice::from_ref(target),
-        )?;
-        let length = match self.member_get(&keys, "length")? {
-            Value::Num(length) if length >= 0.0 => length as usize,
-            _ => 0,
-        };
-        (0..length)
-            .map(|index| self.member_get(&keys, &index.to_string()))
-            .collect()
+        let (indices, others) = self.own_keys_after_indices(target)?;
+        let indices = (0..indices).map(|index| Value::from_string(index.to_string()));
+        Ok(indices.chain(others).collect())
     }
 
     /// The well-known symbol `Symbol.<name>` (`"iterator"`, `"toStringTag"`, ...).

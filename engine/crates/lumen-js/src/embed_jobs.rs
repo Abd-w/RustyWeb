@@ -112,9 +112,10 @@ impl Interp {
         self.reject_promise(promise, reason);
     }
 
-    /// PerformPromiseThen with the original `then`: the dependent promise.
-    pub fn promise_then_value(&mut self, promise: &Value, on_fulfilled: Value, on_rejected: Value) -> Value {
-        self.promise_then(promise, on_fulfilled, on_rejected)
+    /// PerformPromiseThen without a dependent promise: what the handlers return or throw is
+    /// dropped, and no script can see that they ran.
+    pub fn promise_react(&mut self, promise: &Value, on_fulfilled: Value, on_rejected: Value) {
+        self.promise_then_into(promise, on_fulfilled, on_rejected, Value::Undefined);
     }
 
     /// The two functions that settle a pending promise.

@@ -2141,7 +2141,7 @@ impl Interp {
     }
 
     /// Validate a dynamic import's already-evaluated options value, returning the `with.type`
-    /// attribute. Non-object options/attributes and non-string attribute values are TypeErrors
+    /// attribute. Non-object options/attributes, non-string values and other attributes are TypeErrors
     /// (which the caller turns into a rejected promise).
     fn import_attributes(&mut self, o: &Value) -> Result<Option<String>, Abrupt> {
         if matches!(o, Value::Undefined) {
@@ -2161,6 +2161,7 @@ impl Interp {
         // ownKeys/getOwnPropertyDescriptor traps), re-checking each descriptor before its Get;
         // every attribute value must be a string.
         let mut ty = None;
+        let mut other = None;
         if let Some(keys) =
             crate::builtins::window_proxy_enum_string_keys(self, &with).map_err(Abrupt::Throw)?
         {
@@ -2171,9 +2172,11 @@ impl Interp {
                 };
                 if name == "type" {
                     ty = Some(value.to_string());
+                } else {
+                    other = other.or(Some(name));
                 }
             }
-            return Ok(ty);
+            return self.only_type_attribute(ty, other.as_deref());
         }
         if let Some((t, h)) = crate::builtins::proxy_pair(self, &with) {
             let keys = crate::builtins::proxy_own_keys(self, &t, &h).map_err(Abrupt::Throw)?;
@@ -2197,9 +2200,11 @@ impl Interp {
                 };
                 if pk == "type" {
                     ty = Some(sv.to_string());
+                } else {
+                    other = other.or(Some(pk));
                 }
             }
-            return Ok(ty);
+            return self.only_type_attribute(ty, other.as_deref());
         }
         let keys: Vec<std::rc::Rc<str>> = with
             .as_obj()
@@ -2225,9 +2230,19 @@ impl Interp {
             };
             if &*k == "type" {
                 ty = Some(sv.to_string());
+            } else {
+                other = other.or(Some(k.to_string()));
             }
         }
-        Ok(ty)
+        self.only_type_attribute(ty, other.as_deref())
+    }
+
+    /// AllImportAttributesSupported: `type` is the only one.
+    fn only_type_attribute(&self, ty: Option<String>, other: Option<&str>) -> Result<Option<String>, Abrupt> {
+        match other {
+            Some(name) => Err(self.throw("TypeError", format!("import attribute '{name}' is not supported"))),
+            None => Ok(ty),
+        }
     }
 
     /// Annex B.3.3 sync step: copy the block-scope binding of `name` (or a freshly-made function

@@ -58,18 +58,21 @@ const DATE: u32 = 0xFFFF_0011;
 const REGEXP: u32 = 0xFFFF_0012;
 const MAP: u32 = 0xFFFF_0013;
 const SET: u32 = 0xFFFF_0014;
-/// The name follows, and then the message and the stack, each a string or undefined.
+/// The name follows, and then the message and the stack, each a string or undefined. Its data is 1
+/// if the cause comes behind them, else 0.
 const ERROR: u32 = 0xFFFF_0015;
 /// The stack of an error of Servo's, which is the object that follows: Servo doesn't write it.
 const STACK: u32 = 0xFFFF_001A;
 /// The byte length, the limit plus one if there is one, and the bytes follow.
 const BUFFER: u32 = 0xFFFF_0016;
-/// Its data is the kind of array. The offset, the length and the buffer follow.
+/// Its data is the kind of array. The offset, the length and the buffer follow. The length is
+/// `FOLLOWS` if it changes with the buffer.
 const TYPED_ARRAY: u32 = 0xFFFF_0017;
 const DATA_VIEW: u32 = 0xFFFF_0018;
 /// Its data is the process. The module's number there, the length and its bytes follow, then how many
 /// sets of built-in functions it has and their names, and whether its strings have a name and that.
 const MODULE: u32 = 0xFFFF_0019;
+const FOLLOWS: u64 = u64::MAX;
 /// The first of Servo's tags.
 const USER: u32 = 0xFFFF_8000;
 
@@ -301,13 +304,13 @@ impl Writer {
             CloneBrand::TypedArray { kind, buffer, byte_offset, length: Some(length) } => {
                 writer.pair(TYPED_ARRAY, kind.clone_code() as u32);
                 writer.word(byte_offset as u64);
-                writer.word(length as u64);
+                writer.word(if cx.engine().view_follows_buffer(object) { FOLLOWS } else { length as u64 });
                 return Writer::value(this, &buffer);
             }
             CloneBrand::DataView { buffer, byte_offset, byte_length: Some(length) } => {
                 writer.pair(DATA_VIEW, 0);
                 writer.word(byte_offset as u64);
-                writer.word(length as u64);
+                writer.word(if cx.engine().view_follows_buffer(object) { FOLLOWS } else { length as u64 });
                 return Writer::value(this, &buffer);
             }
             CloneBrand::Array => {
@@ -397,10 +400,12 @@ impl Writer {
             None => Value::Undefined,
         };
         let stack = Writer::stack(cx, error)?;
-        (*this).pair(ERROR, 0);
+        let cause = cx.with(|ctx| ctx.get_own(error, &Value::str("cause")))?.and_then(|own| own.value);
+        (*this).pair(ERROR, cause.is_some() as u32);
         (*this).string(&name);
         Writer::value(this, &message)?;
-        Writer::value(this, &stack)
+        Writer::value(this, &stack)?;
+        cause.map_or(Ok(()), |cause| Writer::value(this, &cause))
     }
 
     /// The stack of an error: a string, or undefined if it has none that is one.
@@ -681,7 +686,7 @@ impl Reader {
                 }
                 collection
             }
-            ERROR => Reader::error(this)?,
+            ERROR => Reader::error(this, data != 0)?,
             STACK => {
                 let stack = Reader::value(this)?;
                 let error = Reader::value(this)?;
@@ -695,14 +700,26 @@ impl Reader {
             TYPED_ARRAY | DATA_VIEW => {
                 let number = reader.objects.len();
                 reader.begin(Value::Undefined);
-                let (offset, length) = (reader.length()?, reader.length()?);
+                let (offset, length) = (reader.length()?, reader.word()?);
                 let buffer = Reader::value(this)?;
-                let view = if tag == DATA_VIEW {
-                    cx.with(|ctx| ctx.new_data_view_value(&buffer, offset, length))?
-                } else {
-                    let kind = u8::try_from(data).ok().and_then(TaKind::from_clone_code).ok_or(Stop::Damaged)?;
-                    cx.with(|ctx| ctx.new_typed_array_view(kind, &buffer, offset, length))?
+                let kind = match tag {
+                    DATA_VIEW => None,
+                    _ => Some(u8::try_from(data).ok().and_then(TaKind::from_clone_code).ok_or(Stop::Damaged)?),
                 };
+                let follows = length == FOLLOWS;
+                let length = if follows {
+                    let all = cx.engine().buffer_memory(&buffer).map_or(0, |memory| memory.length);
+                    all.checked_sub(offset).ok_or(Stop::Damaged)? / kind.map_or(1, TaKind::elsize)
+                } else {
+                    usize::try_from(length).map_err(|_| Stop::Damaged)?
+                };
+                let view = match kind {
+                    None => cx.with(|ctx| ctx.new_data_view_value(&buffer, offset, length))?,
+                    Some(kind) => cx.with(|ctx| ctx.new_typed_array_view(kind, &buffer, offset, length))?,
+                };
+                if follows {
+                    cx.engine().let_view_follow_buffer(&view);
+                }
                 (*this).replace(number, &view);
                 view
             }
@@ -753,7 +770,7 @@ impl Reader {
         }
     }
 
-    unsafe fn error(this: *mut Reader) -> Result<Value, Stop> {
+    unsafe fn error(this: *mut Reader, has_cause: bool) -> Result<Value, Stop> {
         let cx = (*this).host.cx;
         // The strings below are no objects, so this order gives the same numbers.
         let name = (*this).text()?;
@@ -762,21 +779,25 @@ impl Reader {
             _ => "Error",
         };
         let error = (*this).begin(cx.with(|ctx| ctx.make_error(kind, "")));
-        let (message, key) = (Reader::value(this)?, Value::str("message"));
-        if matches!(message, Value::Undefined) {
-            cx.with(|ctx| ctx.reflect_delete(&error, &key))?;
-        } else {
+        let define = |name: &str, value: Value| {
             let own = Descriptor {
-                value: Some(message),
+                value: Some(value),
                 writable: Some(true),
                 enumerable: Some(false),
                 configurable: Some(true),
                 ..Descriptor::default()
             };
-            cx.with(|ctx| ctx.define_own(&error, &key, &own))?;
-        }
+            cx.with(|ctx| ctx.define_own(&error, &Value::str(name), &own))
+        };
+        match Reader::value(this)? {
+            Value::Undefined => cx.with(|ctx| ctx.reflect_delete(&error, &Value::str("message")))?,
+            message => define("message", message)?,
+        };
         let stack = Reader::value(this)?;
         cx.with(|ctx| ctx.set_error_stack(&error, stack));
+        if has_cause {
+            define("cause", Reader::value(this)?)?;
+        }
         Ok(error)
     }
 

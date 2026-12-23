@@ -30,6 +30,29 @@ pub struct FnFrame {
     pub extra: Option<Box<FrameExtra>>,
 }
 
+impl FnFrame {
+    /// Push the frame of an ordinary call, written field by field: read back whole, a frame put
+    /// together on the stack would wait for its parts to be stored.
+    #[inline(always)]
+    pub fn push(frames: &mut Vec<FnFrame>, fn_ptr: usize, coro: u32, caller_site: u32, strict: bool, construct: bool) {
+        let n = frames.len();
+        if n == frames.capacity() {
+            frames.reserve(1);
+        }
+        // SAFETY: there is room for one more frame, whose every field is written.
+        unsafe {
+            let f = frames.as_mut_ptr().add(n);
+            (&raw mut (*f).fn_ptr).write(fn_ptr);
+            (&raw mut (*f).coro).write(coro);
+            (&raw mut (*f).caller_site).write(caller_site);
+            (&raw mut (*f).strict).write(strict);
+            (&raw mut (*f).construct).write(construct);
+            (&raw mut (*f).extra).write(None);
+            frames.set_len(n + 1);
+        }
+    }
+}
+
 /// No call site: a frame that has not called anything yet (or a caller outside any code).
 pub const NO_SITE: u32 = u32::MAX;
 /// Tag of a site that is a bytecode pc (the low bits) of the frame's own chunk, set by the VM

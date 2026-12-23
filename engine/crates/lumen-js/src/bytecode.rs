@@ -1684,14 +1684,8 @@ unsafe fn enter_frame(
         }
     };
     std::ptr::write(&mut f.callee, callee);
-    i.fn_frames.push(crate::interpreter::FnFrame {
-        fn_ptr,
-        coro: i.cur_coro,
-        caller_site: std::mem::replace(&mut i.cur_site, crate::interpreter::frames::NO_SITE),
-        strict: c.strict,
-        construct,
-        extra: None,
-    });
+    let caller_site = std::mem::replace(&mut i.cur_site, crate::interpreter::frames::NO_SITE);
+    crate::interpreter::FnFrame::push(&mut i.fn_frames, fn_ptr, i.cur_coro, caller_site, c.strict, construct);
     #[cfg(feature = "profiler")]
     if i.call_trace.is_some() {
         i.trace_enter();

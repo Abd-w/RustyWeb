@@ -1695,7 +1695,7 @@ impl TaKind {
         }
     }
     #[inline(always)]
-    pub(crate) fn elsize(self) -> usize {
+    pub fn elsize(self) -> usize {
         self.elem().size()
     }
     /// Whether elements are BigInt (BigInt64Array / BigUint64Array) rather than Number.

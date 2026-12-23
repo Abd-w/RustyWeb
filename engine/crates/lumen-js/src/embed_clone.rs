@@ -285,6 +285,25 @@ impl Interp {
         }
     }
 
+    /// Whether the length of a TypedArray or DataView follows that of its buffer.
+    pub fn view_follows_buffer(&self, view: &Value) -> bool {
+        let Value::Obj(object) = view else { return false };
+        let pointer = Gc::as_ptr(object) as usize;
+        self.typed_arrays.get(&pointer).is_some_and(|info| info.track)
+            || self.data_views.get(&pointer).is_some_and(|view| view.3)
+    }
+
+    /// From now on the length of `view`, which reaches to the end of its buffer, follows it.
+    pub fn let_view_follow_buffer(&mut self, view: &Value) {
+        let Value::Obj(object) = view else { return };
+        let pointer = Gc::as_ptr(object) as usize;
+        if let Some(info) = self.typed_arrays.get_mut(&pointer) {
+            info.track = true;
+        } else if let Some(view) = self.data_views.get_mut(&pointer) {
+            view.3 = true;
+        }
+    }
+
     /// A TypedArray of `kind` over `buffer` (an ArrayBuffer or SharedArrayBuffer value). A
     /// misaligned or out-of-range window is a `RangeError`.
     pub fn new_typed_array_view(

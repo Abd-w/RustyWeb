@@ -2526,7 +2526,7 @@ impl Parser {
     }
     /// Parse (and validate) an optional import-attributes clause: `with { key: "value", … }` (or the
     /// legacy `assert { … }`). The attribute values must be string literals and the keys must be
-    /// unique — a duplicate key is an early SyntaxError.
+    /// unique — a duplicate key is an early SyntaxError, and so is any key but `type`.
     fn parse_import_attributes(&mut self) -> Result<Option<String>, ParseError> {
         if !self.is_kw("with") && !self.is_ident_word("assert") {
             return Ok(None);
@@ -2554,12 +2554,14 @@ impl Parser {
                 return self.err(format!("duplicate import attribute key '{key}'"));
             }
             keys.push(key.clone());
+            // AllImportAttributesSupported.
+            if key != "type" {
+                return self.err(format!("import attribute '{key}' is not supported"));
+            }
             self.expect_punct(":")?;
             match self.cur().clone() {
                 Tok::Str(v) => {
-                    if key == "type" {
-                        attr_type = Some(v.to_string());
-                    }
+                    attr_type = Some(v.to_string());
                     self.advance();
                 }
                 _ => return self.err("import attribute value must be a string literal"),

@@ -1,6 +1,6 @@
 //! Arrays and iteration.
 
-use lumen_js::embed::Value;
+use lumen_js::embed::{CloneBrand, Value};
 
 use crate::cells::{from_js, object_value};
 use crate::context::Cx;
@@ -48,11 +48,11 @@ pub unsafe fn GetArrayLength(cx: *mut JSContext, object: JS::Handle<*mut JSObjec
     store(cx, found, length)
 }
 
-/// Whether `value` is an array, or a proxy of one.
+/// Whether `value` is an array, but not a proxy of one.
 pub unsafe fn IsArrayObject(cx: *mut JSContext, value: JS::Handle<JS::Value>, is_array: *mut bool) -> bool {
     let (cx, value) = (Cx::of(cx), from_js(*value));
-    let result = cx.with(|ctx| ctx.is_array_value(&value));
-    store(cx, result, is_array)
+    *is_array = matches!(cx.engine().clone_brand(&value), CloneBrand::Array);
+    true
 }
 
 /// Begin to iterate over `iterable`. Its `iterator` stays null if that is no iterable, unless

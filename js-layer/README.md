@@ -12,10 +12,11 @@ nearly all of the web apps in Speedometer 3, which then take about twice as long
 - `mozjs_sys/src/generated/` holds the declarations that bindgen made from SpiderMonkey's headers, from
   [version 153.8.0-0](https://github.com/servo/mozjs/releases/tag/mozjs-sys-v153.8.0-0) of the original crate. The public
   modules (`glue`, `jsgc`, `jsid`, `jsval`, `trace`) and `jsimpls` are copies from it too, under the MPL 2.0 in
-  [LICENSE](mozjs_sys/LICENSE).
+  [LICENSE](mozjs_sys/LICENSE). One thing differs: the functions are declared `extern "C-unwind"`, so that a panic in the
+  engine reaches Servo, which then closes the page. With `extern "C"` it would end the whole browser.
 - `mozjs_sys/src/api/` holds our functions, as `pub unsafe fn` with the name they are declared by.
 - `mozjs_sys/build.rs` connects the two, using the declared types, so a function whose types differ does not compile. A
-  function without an implementation stops the program and says which one it is.
+  function without an implementation panics and says which one it is.
 
 Of about 1,350 declared names, Servo 0.9.0 and `mozjs` use at most 476.
 

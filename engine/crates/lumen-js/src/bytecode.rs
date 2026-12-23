@@ -1264,6 +1264,12 @@ fn drive_vm(
             }
             // Unwind to the innermost `try` handler, leaving inline frames that have none.
             Err(Abrupt::Throw(e)) => {
+                if i.terminating {
+                    while frames.live > 0 {
+                        leave_inline(i, &mut frames);
+                    }
+                    break Err(Abrupt::Throw(e));
+                }
                 let mut unwinding = Unwinding {
                     i,
                     frames: &mut frames,

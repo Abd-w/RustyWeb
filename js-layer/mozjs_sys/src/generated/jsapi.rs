@@ -1525,7 +1525,7 @@ pub mod root {
             pub _address: u8,
         }
         pub type VariantType_Type<T> = T;
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}index"]
             pub static VariantIndex_index: usize;
         }
@@ -2070,67 +2070,67 @@ pub mod root {
             MultiLineStyle = 0,
             SingleLineStyle = 1,
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN7mozilla10JSONWriter18scArrayBeginStringE"]
             pub static JSONWriter_scArrayBeginString: root::__BindgenOpaqueArray<u64, 2usize>;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN7mozilla10JSONWriter16scArrayEndStringE"]
             pub static JSONWriter_scArrayEndString: root::__BindgenOpaqueArray<u64, 2usize>;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN7mozilla10JSONWriter13scCommaStringE"]
             pub static JSONWriter_scCommaString: root::__BindgenOpaqueArray<u64, 2usize>;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN7mozilla10JSONWriter13scEmptyStringE"]
             pub static JSONWriter_scEmptyString: root::__BindgenOpaqueArray<u64, 2usize>;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN7mozilla10JSONWriter13scFalseStringE"]
             pub static JSONWriter_scFalseString: root::__BindgenOpaqueArray<u64, 2usize>;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN7mozilla10JSONWriter15scNewLineStringE"]
             pub static JSONWriter_scNewLineString: root::__BindgenOpaqueArray<u64, 2usize>;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN7mozilla10JSONWriter12scNullStringE"]
             pub static JSONWriter_scNullString: root::__BindgenOpaqueArray<u64, 2usize>;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN7mozilla10JSONWriter19scObjectBeginStringE"]
             pub static JSONWriter_scObjectBeginString: root::__BindgenOpaqueArray<u64, 2usize>;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN7mozilla10JSONWriter17scObjectEndStringE"]
             pub static JSONWriter_scObjectEndString: root::__BindgenOpaqueArray<u64, 2usize>;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN7mozilla10JSONWriter21scPropertyBeginStringE"]
             pub static JSONWriter_scPropertyBeginString: root::__BindgenOpaqueArray<u64, 2usize>;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN7mozilla10JSONWriter19scPropertyEndStringE"]
             pub static JSONWriter_scPropertyEndString: root::__BindgenOpaqueArray<u64, 2usize>;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN7mozilla10JSONWriter13scQuoteStringE"]
             pub static JSONWriter_scQuoteString: root::__BindgenOpaqueArray<u64, 2usize>;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN7mozilla10JSONWriter13scSpaceStringE"]
             pub static JSONWriter_scSpaceString: root::__BindgenOpaqueArray<u64, 2usize>;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN7mozilla10JSONWriter22scTopObjectBeginStringE"]
             pub static JSONWriter_scTopObjectBeginString: root::__BindgenOpaqueArray<u64, 2usize>;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN7mozilla10JSONWriter20scTopObjectEndStringE"]
             pub static JSONWriter_scTopObjectEndString: root::__BindgenOpaqueArray<u64, 2usize>;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN7mozilla10JSONWriter12scTrueStringE"]
             pub static JSONWriter_scTrueString: root::__BindgenOpaqueArray<u64, 2usize>;
         }
@@ -2219,7 +2219,7 @@ pub mod root {
             pub mProgress: u32,
             pub mLastLocation: u64,
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN7mozilla14ProgressLogger14SharedProgress18NO_LOCATION_UPDATEE"]
             pub static ProgressLogger_SharedProgress_NO_LOCATION_UPDATE:
                 *const ::std::os::raw::c_char;
@@ -2235,7 +2235,7 @@ pub mod root {
             ["Offset of field: ProgressLogger_SharedProgress::mLastLocation"]
                 [::std::mem::offset_of!(ProgressLogger_SharedProgress, mLastLocation) - 16usize];
         };
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN7mozilla14ProgressLogger18NO_LOCATION_UPDATEE"]
             pub static ProgressLogger_NO_LOCATION_UPDATE: *const ::std::os::raw::c_char;
         }
@@ -2888,7 +2888,7 @@ pub mod root {
                 ["Alignment of BaseProfilerProcessId"]
                     [::std::mem::align_of::<BaseProfilerProcessId>() - 4usize];
             };
-            extern "C" {
+            extern "C-unwind" {
                 #[link_name = "\u{1}_ZN7mozilla12baseprofiler21BaseProfilerProcessId13scUnspecifiedE"]
                 pub static BaseProfilerProcessId_scUnspecified:
                     root::mozilla::baseprofiler::BaseProfilerProcessId_NumberType;
@@ -2909,7 +2909,7 @@ pub mod root {
                 ["Alignment of BaseProfilerThreadId"]
                     [::std::mem::align_of::<BaseProfilerThreadId>() - 8usize];
             };
-            extern "C" {
+            extern "C-unwind" {
                 #[link_name = "\u{1}_ZN7mozilla12baseprofiler20BaseProfilerThreadId13scUnspecifiedE"]
                 pub static BaseProfilerThreadId_scUnspecified:
                     root::mozilla::baseprofiler::BaseProfilerThreadId_NumberType;
@@ -3816,7 +3816,7 @@ pub mod root {
                 __bindgen_cannot_repr_c_on_empty_enum = 0,
             }
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js29CurrentThreadCanAccessRuntimeEPK9JSRuntime"]
             pub fn CurrentThreadCanAccessRuntime(rt: *const root::JSRuntime) -> bool;
         }
@@ -3851,7 +3851,7 @@ pub mod root {
         }
         pub type AutoEnterOOMUnsafeRegion_AnnotateOOMAllocationSizeCallback =
             ::std::option::Option<unsafe extern "C" fn(arg1: usize)>;
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js24AutoEnterOOMUnsafeRegion23annotateOOMSizeCallbackE"]
             pub static mut AutoEnterOOMUnsafeRegion_annotateOOMSizeCallback: u64;
         }
@@ -3862,15 +3862,15 @@ pub mod root {
             ["Alignment of AutoEnterOOMUnsafeRegion"]
                 [::std::mem::align_of::<AutoEnterOOMUnsafeRegion>() - 1usize];
         };
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js19InitMallocAllocatorEv"]
             pub fn InitMallocAllocator();
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js23ShutDownMallocAllocatorEv"]
             pub fn ShutDownMallocAllocator();
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js34AssertJSStringBufferInCorrectArenaEPKv"]
             pub fn AssertJSStringBufferInCorrectArena(ptr: *const ::std::os::raw::c_void);
         }
@@ -3973,14 +3973,14 @@ pub mod root {
             };
             #[doc = " Atomic<T> implementation for integral types.\n\n In addition to atomic store and load operations, compound assignment and\n increment/decrement operators are implemented which perform the\n corresponding read-modify-write operation atomically.  Finally, an atomic\n swap method is provided."]
             pub type AtomicBitmapWord = u64;
-            extern "C" {
+            extern "C-unwind" {
                 #[link_name = "\u{1}BitCount"]
                 pub static AtomicBitmap_BitCount: usize;
             }
             #[doc = " Atomic<T> implementation for integral types.\n\n In addition to atomic store and load operations, compound assignment and\n increment/decrement operators are implemented which perform the\n corresponding read-modify-write operation atomically.  Finally, an atomic\n swap method is provided."]
             pub type AtomicBitmap_Word = root::js::gc::AtomicBitmapWord;
             pub const AtomicBitmap_BitsPerWord: usize = 64;
-            extern "C" {
+            extern "C-unwind" {
                 #[link_name = "\u{1}WordCount"]
                 pub static AtomicBitmap_WordCount: usize;
             }
@@ -4044,16 +4044,16 @@ pub mod root {
             pub mod detail {
                 #[allow(unused_imports)]
                 use self::super::super::super::super::root;
-                extern "C" {
+                extern "C-unwind" {
                     #[link_name = "\u{1}_ZN2js2gc6detail16CanCheckGrayBitsEPKNS0_11TenuredCellE"]
                     pub fn CanCheckGrayBits(cell: *const root::js::gc::TenuredCell) -> bool;
                 }
-                extern "C" {
+                extern "C-unwind" {
                     #[link_name = "\u{1}_ZN2js2gc6detail23CellIsMarkedGrayIfKnownEPKNS0_11TenuredCellE"]
                     pub fn CellIsMarkedGrayIfKnown(cell: *const root::js::gc::TenuredCell) -> bool;
                 }
             }
-            extern "C" {
+            extern "C-unwind" {
                 #[link_name = "\u{1}_ZN2js2gc29PerformIncrementalReadBarrierEN2JS9GCCellPtrE"]
                 pub fn PerformIncrementalReadBarrier(thing: root::JS::GCCellPtr);
             }
@@ -4074,11 +4074,11 @@ pub mod root {
                 ["Offset of field: ProfilerMemoryCounts::operations"]
                     [::std::mem::offset_of!(ProfilerMemoryCounts, operations) - 8usize];
             };
-            extern "C" {
+            extern "C-unwind" {
                 #[link_name = "\u{1}_ZN2js2gc23GetProfilerMemoryCountsEv"]
                 pub fn GetProfilerMemoryCounts() -> root::js::gc::ProfilerMemoryCounts;
             }
-            extern "C" {
+            extern "C-unwind" {
                 #[link_name = "\u{1}_ZN2js2gc17TraceExternalEdgeEP8JSTracerPPN2JS6BigIntEPKc"]
                 pub fn TraceExternalEdge(
                     trc: *mut root::JSTracer,
@@ -4086,7 +4086,7 @@ pub mod root {
                     name: *const ::std::os::raw::c_char,
                 );
             }
-            extern "C" {
+            extern "C-unwind" {
                 #[link_name = "\u{1}_ZN2js2gc17TraceExternalEdgeEP8JSTracerPPN2JS6SymbolEPKc"]
                 pub fn TraceExternalEdge1(
                     trc: *mut root::JSTracer,
@@ -4094,7 +4094,7 @@ pub mod root {
                     name: *const ::std::os::raw::c_char,
                 );
             }
-            extern "C" {
+            extern "C-unwind" {
                 #[link_name = "\u{1}_ZN2js2gc17TraceExternalEdgeEP8JSTracerPP6JSAtomPKc"]
                 pub fn TraceExternalEdge2(
                     trc: *mut root::JSTracer,
@@ -4102,7 +4102,7 @@ pub mod root {
                     name: *const ::std::os::raw::c_char,
                 );
             }
-            extern "C" {
+            extern "C-unwind" {
                 #[link_name = "\u{1}_ZN2js2gc17TraceExternalEdgeEP8JSTracerPP10JSFunctionPKc"]
                 pub fn TraceExternalEdge3(
                     trc: *mut root::JSTracer,
@@ -4110,7 +4110,7 @@ pub mod root {
                     name: *const ::std::os::raw::c_char,
                 );
             }
-            extern "C" {
+            extern "C-unwind" {
                 #[link_name = "\u{1}_ZN2js2gc17TraceExternalEdgeEP8JSTracerPP14JSLinearStringPKc"]
                 pub fn TraceExternalEdge4(
                     trc: *mut root::JSTracer,
@@ -4118,7 +4118,7 @@ pub mod root {
                     name: *const ::std::os::raw::c_char,
                 );
             }
-            extern "C" {
+            extern "C-unwind" {
                 #[link_name = "\u{1}_ZN2js2gc17TraceExternalEdgeEP8JSTracerPP8JSObjectPKc"]
                 pub fn TraceExternalEdge5(
                     trc: *mut root::JSTracer,
@@ -4126,7 +4126,7 @@ pub mod root {
                     name: *const ::std::os::raw::c_char,
                 );
             }
-            extern "C" {
+            extern "C-unwind" {
                 #[link_name = "\u{1}_ZN2js2gc17TraceExternalEdgeEP8JSTracerPP8JSScriptPKc"]
                 pub fn TraceExternalEdge6(
                     trc: *mut root::JSTracer,
@@ -4134,7 +4134,7 @@ pub mod root {
                     name: *const ::std::os::raw::c_char,
                 );
             }
-            extern "C" {
+            extern "C-unwind" {
                 #[link_name = "\u{1}_ZN2js2gc17TraceExternalEdgeEP8JSTracerPP8JSStringPKc"]
                 pub fn TraceExternalEdge7(
                     trc: *mut root::JSTracer,
@@ -4142,7 +4142,7 @@ pub mod root {
                     name: *const ::std::os::raw::c_char,
                 );
             }
-            extern "C" {
+            extern "C-unwind" {
                 #[link_name = "\u{1}_ZN2js2gc17TraceExternalEdgeEP8JSTracerPN2JS5ValueEPKc"]
                 pub fn TraceExternalEdge8(
                     trc: *mut root::JSTracer,
@@ -4150,7 +4150,7 @@ pub mod root {
                     name: *const ::std::os::raw::c_char,
                 );
             }
-            extern "C" {
+            extern "C-unwind" {
                 #[link_name = "\u{1}_ZN2js2gc17TraceExternalEdgeEP8JSTracerPN2JS11PropertyKeyEPKc"]
                 pub fn TraceExternalEdge9(
                     trc: *mut root::JSTracer,
@@ -4158,7 +4158,7 @@ pub mod root {
                     name: *const ::std::os::raw::c_char,
                 );
             }
-            extern "C" {
+            extern "C-unwind" {
                 #[link_name = "\u{1}_ZN2js2gc14TraceRealmRootEP8JSTracerPN2JS5RealmEPKc"]
                 pub fn TraceRealmRoot(
                     trc: *mut root::JSTracer,
@@ -4171,12 +4171,12 @@ pub mod root {
             pub struct GCRuntime {
                 _unused: [u8; 0],
             }
-            extern "C" {
+            extern "C-unwind" {
                 #[doc = " Create an object providing access to the garbage collector's internal notion\n of the current state of memory (both GC heap memory and GCthing-controlled\n malloc memory."]
                 #[link_name = "\u{1}_ZN2js2gc19NewMemoryInfoObjectEP9JSContext"]
                 pub fn NewMemoryInfoObject(cx: *mut root::JSContext) -> *mut root::JSObject;
             }
-            extern "C" {
+            extern "C-unwind" {
                 #[link_name = "\u{1}_ZN2js2gc12GetGCContextEP9JSContext"]
                 pub fn GetGCContext(cx: *mut root::JSContext) -> *mut root::JS::GCContext;
             }
@@ -4267,15 +4267,15 @@ pub mod root {
             ["Alignment of BackgroundSystemAllocPolicy"]
                 [::std::mem::align_of::<BackgroundSystemAllocPolicy>() - 1usize];
         };
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js17ReportOutOfMemoryEP9JSContext"]
             pub fn ReportOutOfMemory(cx: *mut root::JSContext);
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js17ReportOutOfMemoryEPNS_15FrontendContextE"]
             pub fn ReportOutOfMemory1(fc: *mut root::js::FrontendContext);
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js22ReportLargeOutOfMemoryEP9JSContext"]
             pub fn ReportLargeOutOfMemory(cx: *mut root::JSContext);
         }
@@ -4308,7 +4308,7 @@ pub mod root {
         pub type PointerHasher = root::mozilla::PointerHasher;
         pub type HashSet = u8;
         pub type HashMap = u8;
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js26CurrentThreadCanAccessZoneEPN2JS4ZoneE"]
             pub fn CurrentThreadCanAccessZone(zone: *mut root::JS::Zone) -> bool;
         }
@@ -4336,7 +4336,7 @@ pub mod root {
                 _unused: [u8; 0],
             }
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js32UnsafeTraceManuallyBarrieredEdgeEP8JSTracerPP8JSObjectPKc"]
             pub fn UnsafeTraceManuallyBarrieredEdge(
                 trc: *mut root::JSTracer,
@@ -4345,18 +4345,18 @@ pub mod root {
             );
         }
         pub const ProfilingStackFrame_NullPCOffset: i32 = -1;
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js24SetContextProfilingStackEP9JSContextP14ProfilingStack"]
             pub fn SetContextProfilingStack(
                 cx: *mut root::JSContext,
                 profilingStack: *mut root::ProfilingStack,
             );
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js27EnableContextProfilingStackEP9JSContextb"]
             pub fn EnableContextProfilingStack(cx: *mut root::JSContext, enabled: bool);
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js30RegisterContextProfilerMarkersEP9JSContextPFvN7mozilla14MarkerCategoryEPKcS5_EPFvS3_S5_NS2_9TimeStampES5_EPFvS3_S5_mESC_"]
             pub fn RegisterContextProfilerMarkers(
                 cx: *mut root::JSContext,
@@ -4481,15 +4481,15 @@ pub mod root {
                 ["Offset of field: ProxyDataLayout::expando"]
                     [::std::mem::offset_of!(ProxyDataLayout, expando) - 8usize];
             };
-            extern "C" {
+            extern "C-unwind" {
                 #[link_name = "\u{1}_ZN2js6detail15SetValueInProxyEPN2JS5ValueERKS2_"]
                 pub fn SetValueInProxy(slot: *mut root::JS::Value, value: *const root::JS::Value);
             }
-            extern "C" {
+            extern "C-unwind" {
                 #[link_name = "\u{1}_ZN2js6detail12IsWindowSlowEP8JSObject"]
                 pub fn IsWindowSlow(obj: *mut root::JSObject) -> bool;
             }
-            extern "C" {
+            extern "C-unwind" {
                 #[link_name = "\u{1}_ZN2js6detail25ToWindowProxyIfWindowSlowEP8JSObject"]
                 pub fn ToWindowProxyIfWindowSlow(obj: *mut root::JSObject) -> *mut root::JSObject;
             }
@@ -4750,11 +4750,11 @@ pub mod root {
         pub struct MutableValueOperations {
             pub _address: u8,
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js26ReportBadValueTypeAndCrashERKN2JS5ValueE"]
             pub fn ReportBadValueTypeAndCrash(val: *const root::JS::Value);
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js15TraceValueArrayEP8JSTracermPN2JS5ValueE"]
             pub fn TraceValueArray(
                 trc: *mut root::JSTracer,
@@ -4995,7 +4995,7 @@ pub mod root {
             #[doc = " None of the above."]
             Other = 18,
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js5UnboxEP9JSContextN2JS6HandleIP8JSObjectEENS2_13MutableHandleINS2_5ValueEEE"]
             pub fn Unbox(
                 cx: *mut root::JSContext,
@@ -5003,7 +5003,7 @@ pub mod root {
                 vp: root::JS::MutableHandleValue,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js16AssertHeapIsIdleEv"]
             pub fn AssertHeapIsIdle();
         }
@@ -5052,11 +5052,11 @@ pub mod root {
             V8 = 1,
             Default = 2,
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js14SetStackFormatEP9JSContextNS_11StackFormatE"]
             pub fn SetStackFormat(cx: *mut root::JSContext, format: root::js::StackFormat);
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js14GetStackFormatEP9JSContext"]
             pub fn GetStackFormat(cx: *mut root::JSContext) -> root::js::StackFormat;
         }
@@ -5094,16 +5094,16 @@ pub mod root {
         pub struct ScriptSource {
             _unused: [u8; 0],
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Hint that we expect a crash. Currently, the only thing that cares is the\n breakpad injector, which (if loaded) will suppress minidump generation."]
             #[link_name = "\u{1}_ZN2js20NoteIntentionalCrashEv"]
             pub fn NoteIntentionalCrash();
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js13ToBooleanSlowEN2JS6HandleINS0_5ValueEEE"]
             pub fn ToBooleanSlow(v: root::JS::HandleValue) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js12ToNumberSlowEP9JSContextN2JS6HandleINS2_5ValueEEEPd"]
             pub fn ToNumberSlow(
                 cx: *mut root::JSContext,
@@ -5111,7 +5111,7 @@ pub mod root {
                 dp: *mut f64,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js10ToInt8SlowEP9JSContextN2JS6HandleINS2_5ValueEEEPa"]
             pub fn ToInt8Slow(
                 cx: *mut root::JSContext,
@@ -5119,7 +5119,7 @@ pub mod root {
                 out: *mut i8,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js11ToUint8SlowEP9JSContextN2JS6HandleINS2_5ValueEEEPh"]
             pub fn ToUint8Slow(
                 cx: *mut root::JSContext,
@@ -5127,7 +5127,7 @@ pub mod root {
                 out: *mut u8,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js11ToInt16SlowEP9JSContextN2JS6HandleINS2_5ValueEEEPs"]
             pub fn ToInt16Slow(
                 cx: *mut root::JSContext,
@@ -5135,7 +5135,7 @@ pub mod root {
                 out: *mut i16,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js11ToInt32SlowEP9JSContextN2JS6HandleINS2_5ValueEEEPi"]
             pub fn ToInt32Slow(
                 cx: *mut root::JSContext,
@@ -5143,7 +5143,7 @@ pub mod root {
                 out: *mut i32,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js12ToUint32SlowEP9JSContextN2JS6HandleINS2_5ValueEEEPj"]
             pub fn ToUint32Slow(
                 cx: *mut root::JSContext,
@@ -5151,7 +5151,7 @@ pub mod root {
                 out: *mut u32,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js12ToUint16SlowEP9JSContextN2JS6HandleINS2_5ValueEEEPt"]
             pub fn ToUint16Slow(
                 cx: *mut root::JSContext,
@@ -5159,7 +5159,7 @@ pub mod root {
                 out: *mut u16,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js11ToInt64SlowEP9JSContextN2JS6HandleINS2_5ValueEEEPl"]
             pub fn ToInt64Slow(
                 cx: *mut root::JSContext,
@@ -5167,7 +5167,7 @@ pub mod root {
                 out: *mut i64,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js12ToUint64SlowEP9JSContextN2JS6HandleINS2_5ValueEEEPm"]
             pub fn ToUint64Slow(
                 cx: *mut root::JSContext,
@@ -5175,14 +5175,14 @@ pub mod root {
                 out: *mut u64,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js12ToStringSlowEP9JSContextN2JS6HandleINS2_5ValueEEE"]
             pub fn ToStringSlow(
                 cx: *mut root::JSContext,
                 v: root::JS::HandleValue,
             ) -> *mut root::JSString;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js12ToObjectSlowEP9JSContextN2JS6HandleINS2_5ValueEEEb"]
             pub fn ToObjectSlow(
                 cx: *mut root::JSContext,
@@ -5190,7 +5190,7 @@ pub mod root {
                 reportScanStack: bool,
             ) -> *mut root::JSObject;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " In memory reporting, we have concept of \"sundries\", line items which are too\n small to be worth reporting individually.  Under some circumstances, a memory\n reporter gets tossed into the sundries bucket if it's smaller than\n MemoryReportingSundriesThreshold() bytes.\n\n We need to define this value here, rather than in the code which actually\n generates the memory reports, because NotableStringInfo uses this value."]
             #[link_name = "\u{1}_ZN2js32MemoryReportingSundriesThresholdEv"]
             pub fn MemoryReportingSundriesThreshold() -> usize;
@@ -5266,7 +5266,7 @@ pub mod root {
             ["Alignment of NurseryAllocableProxyHandler"]
                 [::std::mem::align_of::<NurseryAllocableProxyHandler>() - 1usize];
         };
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js10ProxyClassE"]
             pub static ProxyClass: root::JSClass;
         }
@@ -5285,7 +5285,7 @@ pub mod root {
             ["Offset of field: ProxyOptions::clasp_"]
                 [::std::mem::offset_of!(ProxyOptions, clasp_) - 8usize];
         };
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js14NewProxyObjectEP9JSContextPKNS_16BaseProxyHandlerEN2JS6HandleINS5_5ValueEEEP8JSObjectRKNS_12ProxyOptionsE"]
             pub fn NewProxyObject(
                 cx: *mut root::JSContext,
@@ -5295,7 +5295,7 @@ pub mod root {
                 options: *const root::js::ProxyOptions,
             ) -> *mut root::JSObject;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js16RenewProxyObjectEP9JSContextP8JSObjectPNS_16BaseProxyHandlerERKN2JS5ValueE"]
             pub fn RenewProxyObject(
                 cx: *mut root::JSContext,
@@ -5333,23 +5333,23 @@ pub mod root {
             ["Size of AutoWaivePolicy"][::std::mem::size_of::<AutoWaivePolicy>() - 1usize];
             ["Alignment of AutoWaivePolicy"][::std::mem::align_of::<AutoWaivePolicy>() - 1usize];
         };
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js13ProxyClassOpsE"]
             pub static ProxyClassOps: root::JSClassOps;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js19ProxyClassExtensionE"]
             pub static ProxyClassExtension: root::js::ClassExtension;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js14ProxyObjectOpsE"]
             pub static ProxyObjectOps: root::js::ObjectOps;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js15NukeNonCCWProxyEP9JSContextN2JS6HandleIP8JSObjectEE"]
             pub fn NukeNonCCWProxy(cx: *mut root::JSContext, proxy: root::JS::HandleObject);
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Get the first SavedFrame object in this SavedFrame stack whose principals are\n subsumed by the given |principals|. If there is no such frame, return\n nullptr.\n\n Do NOT pass a non-SavedFrame object here."]
             #[link_name = "\u{1}_ZN2js26GetFirstSubsumedSavedFrameEP9JSContextP12JSPrincipalsN2JS6HandleIP8JSObjectEENS4_20SavedFrameSelfHostedE"]
             pub fn GetFirstSubsumedSavedFrame(
@@ -5427,19 +5427,19 @@ pub mod root {
         pub enum Wrapper_Flags {
             CROSS_COMPARTMENT = 1,
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js7Wrapper6familyE"]
             pub static Wrapper_family: ::std::os::raw::c_char;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js7Wrapper9singletonE"]
             pub static Wrapper_singleton: root::js::Wrapper;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js7Wrapper22singletonWithPrototypeE"]
             pub static Wrapper_singletonWithPrototype: root::js::Wrapper;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js7Wrapper12defaultProtoE"]
             pub static Wrapper_defaultProto: *mut root::JSObject;
         }
@@ -5454,11 +5454,11 @@ pub mod root {
         pub struct CrossCompartmentWrapper {
             pub _base: root::js::Wrapper,
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js23CrossCompartmentWrapper9singletonE"]
             pub static CrossCompartmentWrapper_singleton: root::js::CrossCompartmentWrapper;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js23CrossCompartmentWrapper22singletonWithPrototypeE"]
             pub static CrossCompartmentWrapper_singletonWithPrototype:
                 root::js::CrossCompartmentWrapper;
@@ -5475,7 +5475,7 @@ pub mod root {
         pub struct OpaqueCrossCompartmentWrapper {
             pub _base: root::js::CrossCompartmentWrapper,
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js29OpaqueCrossCompartmentWrapper9singletonE"]
             pub static OpaqueCrossCompartmentWrapper_singleton:
                 root::js::OpaqueCrossCompartmentWrapper;
@@ -5500,7 +5500,7 @@ pub mod root {
         pub type SecurityWrapper_Restrictive<Base> = root::js::SecurityWrapper<Base>;
         pub type CrossCompartmentSecurityWrapper =
             root::js::SecurityWrapper<root::js::CrossCompartmentWrapper>;
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js24TransparentObjectWrapperEP9JSContextN2JS6HandleIP8JSObjectEES6_"]
             pub fn TransparentObjectWrapper(
                 cx: *mut root::JSContext,
@@ -5508,7 +5508,7 @@ pub mod root {
                 obj: root::JS::HandleObject,
             ) -> *mut root::JSObject;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js15UncheckedUnwrapEP8JSObjectbPj"]
             pub fn UncheckedUnwrap(
                 obj: *mut root::JSObject,
@@ -5516,15 +5516,15 @@ pub mod root {
                 flagsp: *mut ::std::os::raw::c_uint,
             ) -> *mut root::JSObject;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js19CheckedUnwrapStaticEP8JSObject"]
             pub fn CheckedUnwrapStatic(obj: *mut root::JSObject) -> *mut root::JSObject;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js22UnwrapOneCheckedStaticEP8JSObject"]
             pub fn UnwrapOneCheckedStatic(obj: *mut root::JSObject) -> *mut root::JSObject;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js20CheckedUnwrapDynamicEP8JSObjectP9JSContextb"]
             pub fn CheckedUnwrapDynamic(
                 obj: *mut root::JSObject,
@@ -5532,7 +5532,7 @@ pub mod root {
                 stopAtWindowProxy: bool,
             ) -> *mut root::JSObject;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js23UnwrapOneCheckedDynamicEN2JS6HandleIP8JSObjectEEP9JSContextb"]
             pub fn UnwrapOneCheckedDynamic(
                 obj: root::JS::HandleObject,
@@ -5540,15 +5540,15 @@ pub mod root {
                 stopAtWindowProxy: bool,
             ) -> *mut root::JSObject;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js28UncheckedUnwrapWithoutExposeEP8JSObject"]
             pub fn UncheckedUnwrapWithoutExpose(obj: *mut root::JSObject) -> *mut root::JSObject;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js18ReportAccessDeniedEP9JSContext"]
             pub fn ReportAccessDenied(cx: *mut root::JSContext);
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js25RemapAllWrappersForObjectEP9JSContextN2JS6HandleIP8JSObjectEES6_"]
             pub fn RemapAllWrappersForObject(
                 cx: *mut root::JSContext,
@@ -5556,7 +5556,7 @@ pub mod root {
                 newTarget: root::JS::HandleObject,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js17RecomputeWrappersEP9JSContextRKNS_17CompartmentFilterES4_"]
             pub fn RecomputeWrappers(
                 cx: *mut root::JSContext,
@@ -5564,11 +5564,11 @@ pub mod root {
                 targetFilter: *const root::js::CompartmentFilter,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js21UnwrapArrayBufferViewEP8JSObject"]
             pub fn UnwrapArrayBufferView(obj: *mut root::JSObject) -> *mut root::JSObject;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js31GetArrayBufferViewLengthAndDataEP8JSObjectPmPbPPh"]
             pub fn GetArrayBufferViewLengthAndData(
                 obj: *mut root::JSObject,
@@ -5577,58 +5577,58 @@ pub mod root {
                 data: *mut *mut u8,
             );
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js15UnwrapInt8ArrayEP8JSObject"]
             pub fn UnwrapInt8Array(maybeWrapped: *mut root::JSObject) -> *mut root::JSObject;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js16UnwrapUint8ArrayEP8JSObject"]
             pub fn UnwrapUint8Array(maybeWrapped: *mut root::JSObject) -> *mut root::JSObject;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js16UnwrapInt16ArrayEP8JSObject"]
             pub fn UnwrapInt16Array(maybeWrapped: *mut root::JSObject) -> *mut root::JSObject;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js17UnwrapUint16ArrayEP8JSObject"]
             pub fn UnwrapUint16Array(maybeWrapped: *mut root::JSObject) -> *mut root::JSObject;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js16UnwrapInt32ArrayEP8JSObject"]
             pub fn UnwrapInt32Array(maybeWrapped: *mut root::JSObject) -> *mut root::JSObject;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js17UnwrapUint32ArrayEP8JSObject"]
             pub fn UnwrapUint32Array(maybeWrapped: *mut root::JSObject) -> *mut root::JSObject;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js18UnwrapFloat32ArrayEP8JSObject"]
             pub fn UnwrapFloat32Array(maybeWrapped: *mut root::JSObject) -> *mut root::JSObject;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js18UnwrapFloat64ArrayEP8JSObject"]
             pub fn UnwrapFloat64Array(maybeWrapped: *mut root::JSObject) -> *mut root::JSObject;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js23UnwrapUint8ClampedArrayEP8JSObject"]
             pub fn UnwrapUint8ClampedArray(
                 maybeWrapped: *mut root::JSObject,
             ) -> *mut root::JSObject;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js19UnwrapBigInt64ArrayEP8JSObject"]
             pub fn UnwrapBigInt64Array(maybeWrapped: *mut root::JSObject) -> *mut root::JSObject;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js20UnwrapBigUint64ArrayEP8JSObject"]
             pub fn UnwrapBigUint64Array(maybeWrapped: *mut root::JSObject) -> *mut root::JSObject;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js18UnwrapFloat16ArrayEP8JSObject"]
             pub fn UnwrapFloat16Array(maybeWrapped: *mut root::JSObject) -> *mut root::JSObject;
         }
         pub type EnableIfABOVType = root::std::enable_if_t;
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " A JSErrorCallback suitable for passing to |JS_ReportErrorNumberASCII| and\n similar functions in concert with one of the |JSErrNum| error numbers.\n\n This function is a function only of |errorNumber|: |userRef| and ambient\n state have no effect on its behavior."]
             #[link_name = "\u{1}_ZN2js15GetErrorMessageEPvj"]
             pub fn GetErrorMessage(
@@ -5636,12 +5636,12 @@ pub mod root {
                 errorNumber: ::std::os::raw::c_uint,
             ) -> *const root::JSErrorFormatString;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Tell the JS engine which Class is used for WindowProxy objects. Used by the\n functions below."]
             #[link_name = "\u{1}_ZN2js19SetWindowProxyClassEP9JSContextPK7JSClass"]
             pub fn SetWindowProxyClass(cx: *mut root::JSContext, clasp: *const root::JSClass);
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Associates a WindowProxy with a Window (global object). `windowProxy` must\n have the Class set by SetWindowProxyClass."]
             #[link_name = "\u{1}_ZN2js14SetWindowProxyEP9JSContextN2JS6HandleIP8JSObjectEES6_"]
             pub fn SetWindowProxy(
@@ -5650,21 +5650,21 @@ pub mod root {
                 windowProxy: root::JS::Handle<*mut root::JSObject>,
             );
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Returns true iff `obj` has the WindowProxy Class (see SetWindowProxyClass)."]
             #[link_name = "\u{1}_ZN2js13IsWindowProxyEP8JSObject"]
             pub fn IsWindowProxy(obj: *mut root::JSObject) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " If `obj` is a WindowProxy, get its associated Window (the compartment's\n global), else return `obj`. This function is infallible and never returns\n nullptr."]
             #[link_name = "\u{1}_ZN2js21ToWindowIfWindowProxyEP8JSObject"]
             pub fn ToWindowIfWindowProxy(obj: *mut root::JSObject) -> *mut root::JSObject;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js17IsArgumentsObjectEN2JS6HandleIP8JSObjectEE"]
             pub fn IsArgumentsObject(obj: root::JS::HandleObject) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js15AddRawValueRootEP9JSContextPN2JS5ValueEPKc"]
             pub fn AddRawValueRoot(
                 cx: *mut root::JSContext,
@@ -5672,30 +5672,30 @@ pub mod root {
                 name: *const ::std::os::raw::c_char,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js18RemoveRawValueRootEP9JSContextPN2JS5ValueE"]
             pub fn RemoveRawValueRoot(cx: *mut root::JSContext, vp: *mut root::JS::Value);
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Use the runtime's internal handling of job queues for Promise jobs.\n\n Most embeddings, notably web browsers, will have their own task scheduling\n systems and need to integrate handling of Promise jobs into that, so they\n will want to manage job queues themselves. For basic embeddings such as the\n JS shell that don't have an event loop of their own, it's easier to have\n SpiderMonkey handle job queues internally.\n\n Note that the embedding still has to trigger processing of job queues at\n right time(s), such as after evaluation of a script has run to completion."]
             #[link_name = "\u{1}_ZN2js20UseInternalJobQueuesEP9JSContext"]
             pub fn UseInternalJobQueues(cx: *mut root::JSContext) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Instruct the runtime to stop draining the internal job queue.\n\n Useful if the embedding is in the process of quitting in reaction to a\n builtin being called, or if it wants to resume executing jobs later on."]
             #[link_name = "\u{1}_ZN2js20StopDrainingJobQueueEP9JSContext"]
             pub fn StopDrainingJobQueue(cx: *mut root::JSContext);
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Instruct the runtime to restart draining the internal job queue after\n stopping it with StopDrainingJobQueue."]
             #[link_name = "\u{1}_ZN2js23RestartDrainingJobQueueEP9JSContext"]
             pub fn RestartDrainingJobQueue(cx: *mut root::JSContext);
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js7RunJobsEP9JSContext"]
             pub fn RunJobs(cx: *mut root::JSContext);
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js12GetRealmZoneEPN2JS5RealmE"]
             pub fn GetRealmZone(realm: *mut root::JS::Realm) -> *mut root::JS::Zone;
         }
@@ -5704,45 +5704,45 @@ pub mod root {
         >;
         pub type HasReleasedWrapperCallback =
             ::std::option::Option<unsafe extern "C" fn(arg1: root::JS::HandleObject) -> bool>;
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js13IsSystemRealmEPN2JS5RealmE"]
             pub fn IsSystemRealm(realm: *mut root::JS::Realm) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js19IsSystemCompartmentEPN2JS11CompartmentE"]
             pub fn IsSystemCompartment(comp: *mut root::JS::Compartment) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js12IsSystemZoneEPN2JS4ZoneE"]
             pub fn IsSystemZone(zone: *mut root::JS::Zone) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js37IsCompartmentZoneSweepingOrCompactingEPN2JS11CompartmentE"]
             pub fn IsCompartmentZoneSweepingOrCompacting(comp: *mut root::JS::Compartment) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js17GetAnyRealmInZoneEPN2JS4ZoneE"]
             pub fn GetAnyRealmInZone(zone: *mut root::JS::Zone) -> *mut root::JS::Realm;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js27GetFirstGlobalInCompartmentEPN2JS11CompartmentE"]
             pub fn GetFirstGlobalInCompartment(
                 comp: *mut root::JS::Compartment,
             ) -> *mut root::JSObject;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js24CompartmentHasLiveGlobalEPN2JS11CompartmentE"]
             pub fn CompartmentHasLiveGlobal(comp: *mut root::JS::Compartment) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js21IsSharableCompartmentEPN2JS11CompartmentE"]
             pub fn IsSharableCompartment(comp: *mut root::JS::Compartment) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js15ProtoKeyToClassE10JSProtoKey"]
             pub fn ProtoKeyToClass(key: root::JSProtoKey) -> *const root::JSClass;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js30ShouldIgnorePropertyDefinitionEP9JSContext10JSProtoKeyN2JS11PropertyKeyE"]
             pub fn ShouldIgnorePropertyDefinition(
                 cx: *mut root::JSContext,
@@ -5750,33 +5750,33 @@ pub mod root {
                 id: root::jsid,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js16IsFunctionObjectEP8JSObject"]
             pub fn IsFunctionObject(obj: *mut root::JSObject) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js22MaybeGetModuleFilenameEP8JSObject"]
             pub fn MaybeGetModuleFilename(
                 obj: *mut root::JSObject,
             ) -> *const ::std::os::raw::c_char;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js34UninlinedIsCrossCompartmentWrapperEPK8JSObject"]
             pub fn UninlinedIsCrossCompartmentWrapper(obj: *const root::JSObject) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js21AssertSameCompartmentEP9JSContextP8JSObject"]
             pub fn AssertSameCompartment(cx: *mut root::JSContext, obj: *mut root::JSObject);
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js21AssertSameCompartmentEP9JSContextN2JS6HandleINS2_5ValueEEE"]
             pub fn AssertSameCompartment1(cx: *mut root::JSContext, v: root::JS::HandleValue);
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js23NotifyAnimationActivityEP8JSObject"]
             pub fn NotifyAnimationActivity(obj: *mut root::JSObject);
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js26DefineFunctionWithReservedEP9JSContextP8JSObjectPKcPFbS1_jPN2JS5ValueEEjj"]
             pub fn DefineFunctionWithReserved(
                 cx: *mut root::JSContext,
@@ -5787,7 +5787,7 @@ pub mod root {
                 attrs: ::std::os::raw::c_uint,
             ) -> *mut root::JSFunction;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js23NewFunctionWithReservedEP9JSContextPFbS1_jPN2JS5ValueEEjjPKc"]
             pub fn NewFunctionWithReserved(
                 cx: *mut root::JSContext,
@@ -5797,7 +5797,7 @@ pub mod root {
                 name: *const ::std::os::raw::c_char,
             ) -> *mut root::JSFunction;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js27NewFunctionByIdWithReservedEP9JSContextPFbS1_jPN2JS5ValueEEjjNS2_11PropertyKeyE"]
             pub fn NewFunctionByIdWithReserved(
                 cx: *mut root::JSContext,
@@ -5807,7 +5807,7 @@ pub mod root {
                 id: root::jsid,
             ) -> *mut root::JSFunction;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js35NewFunctionByIdWithReservedAndProtoEP9JSContextPFbS1_jPN2JS5ValueEENS2_6HandleIP8JSObjectEEjjNS2_11PropertyKeyE"]
             pub fn NewFunctionByIdWithReservedAndProto(
                 cx: *mut root::JSContext,
@@ -5818,7 +5818,7 @@ pub mod root {
                 id: root::jsid,
             ) -> *mut root::JSFunction;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Get or set function's reserved slot value.\n `fun` should be a function created with `*WithReserved` API above.\n Such functions have 2 reserved slots, and `which` can be either 0 or 1."]
             #[link_name = "\u{1}_ZN2js25GetFunctionNativeReservedEP8JSObjectm"]
             pub fn GetFunctionNativeReserved(
@@ -5826,7 +5826,7 @@ pub mod root {
                 which: usize,
             ) -> *const root::JS::Value;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js25SetFunctionNativeReservedEP8JSObjectmRKN2JS5ValueE"]
             pub fn SetFunctionNativeReserved(
                 fun: *mut root::JSObject,
@@ -5834,11 +5834,11 @@ pub mod root {
                 val: *const root::JS::Value,
             );
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js25FunctionHasNativeReservedEP8JSObject"]
             pub fn FunctionHasNativeReserved(fun: *mut root::JSObject) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js14GetObjectProtoEP9JSContextN2JS6HandleIP8JSObjectEENS2_13MutableHandleIS5_EE"]
             pub fn GetObjectProto(
                 cx: *mut root::JSContext,
@@ -5846,18 +5846,18 @@ pub mod root {
                 proto: root::JS::MutableHandleObject,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js18GetStaticPrototypeEP8JSObject"]
             pub fn GetStaticPrototype(obj: *mut root::JSObject) -> *mut root::JSObject;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js20GetRealmOriginalEvalEP9JSContextN2JS13MutableHandleIP8JSObjectEE"]
             pub fn GetRealmOriginalEval(
                 cx: *mut root::JSContext,
                 eval: root::JS::MutableHandleObject,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Add some or all property keys of obj to the id vector *props.\n\n The flags parameter controls which property keys are added. Pass a\n combination of the following bits:\n\n     JSITER_OWNONLY - Don't also search the prototype chain; only consider\n       obj's own properties.\n\n     JSITER_HIDDEN - Include nonenumerable properties.\n\n     JSITER_SYMBOLS - Include property keys that are symbols. The default\n       behavior is to filter out symbols.\n\n     JSITER_SYMBOLSONLY - Exclude non-symbol property keys.\n\n This is the closest C++ API we have to `Reflect.ownKeys(obj)`, or\n equivalently, the ES6 [[OwnPropertyKeys]] internal method. Pass\n `JSITER_OWNONLY | JSITER_HIDDEN | JSITER_SYMBOLS` as flags to get\n results that match the output of Reflect.ownKeys."]
             #[link_name = "\u{1}_ZN2js15GetPropertyKeysEP9JSContextN2JS6HandleIP8JSObjectEEjNS2_13MutableHandleINS2_13StackGCVectorINS2_11PropertyKeyENS_15TempAllocPolicyEEEEE"]
             pub fn GetPropertyKeys(
@@ -5867,7 +5867,7 @@ pub mod root {
                 props: root::JS::MutableHandleIdVector,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Direct embedder access for retrieving a copy of all entries in a Set or Map\n object."]
             #[link_name = "\u{1}_ZN2js16GetSetObjectKeysEP9JSContextN2JS6HandleIP8JSObjectEENS2_13MutableHandleINS2_8GCVectorINS2_5ValueELm0ENS_15TempAllocPolicyEEEEE"]
             pub fn GetSetObjectKeys(
@@ -5876,7 +5876,7 @@ pub mod root {
                 keys: u8,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js36GetMapObjectKeysAndValuesInterleavedEP9JSContextN2JS6HandleIP8JSObjectEENS2_13MutableHandleINS2_8GCVectorINS2_5ValueELm0ENS_15TempAllocPolicyEEEEE"]
             pub fn GetMapObjectKeysAndValuesInterleaved(
                 cx: *mut root::JSContext,
@@ -5884,17 +5884,17 @@ pub mod root {
                 entries: u8,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Determine whether the given string is an array index in the sense of\n <https://tc39.github.io/ecma262/#array-index>.\n\n If it isn't, returns false.\n\n If it is, returns true and outputs the index in *indexp."]
             #[link_name = "\u{1}_ZN2js18StringIsArrayIndexEPK14JSLinearStringPj"]
             pub fn StringIsArrayIndex(str_: *const root::JSLinearString, indexp: *mut u32) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Overload of StringIsArrayIndex taking a (char16_t*,length) pair. Behaves\n the same as the JSLinearString version."]
             #[link_name = "\u{1}_ZN2js18StringIsArrayIndexEPKDsjPj"]
             pub fn StringIsArrayIndex1(str_: *const u16, length: u32, indexp: *mut u32) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js27SetPreserveWrapperCallbacksEP9JSContextPFbS1_N2JS6HandleIP8JSObjectEEEPFbS6_E"]
             pub fn SetPreserveWrapperCallbacks(
                 cx: *mut root::JSContext,
@@ -5902,11 +5902,11 @@ pub mod root {
                 hasReleasedWrapper: root::js::HasReleasedWrapperCallback,
             );
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js33CommitPendingWrapperPreservationsEP9JSContext"]
             pub fn CommitPendingWrapperPreservations(cx: *mut root::JSContext);
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js28IsObjectInContextCompartmentEP8JSObjectPK9JSContext"]
             pub fn IsObjectInContextCompartment(
                 obj: *mut root::JSObject,
@@ -5948,22 +5948,22 @@ pub mod root {
                 [::std::mem::offset_of!(JSDOMCallbacks, extractExceptionInfo) - 16usize];
         };
         pub type DOMCallbacks = root::js::JSDOMCallbacks;
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js15SetDOMCallbacksEP9JSContextPKNS_14JSDOMCallbacksE"]
             pub fn SetDOMCallbacks(
                 cx: *mut root::JSContext,
                 callbacks: *const root::js::DOMCallbacks,
             );
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js15GetDOMCallbacksEP9JSContext"]
             pub fn GetDOMCallbacks(cx: *mut root::JSContext) -> *const root::js::DOMCallbacks;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js19GetTestingFunctionsEP9JSContext"]
             pub fn GetTestingFunctions(cx: *mut root::JSContext) -> *mut root::JSObject;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Get an error type name from a JSExnType constant.\n Returns nullptr for invalid arguments and JSEXN_INTERNALERR"]
             #[link_name = "\u{1}_ZN2js16GetErrorTypeNameEP9JSContexts"]
             pub fn GetErrorTypeName(
@@ -5971,7 +5971,7 @@ pub mod root {
                 exnType: i16,
             ) -> *mut root::JSLinearString;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Detect whether the internal date value is NaN."]
             #[link_name = "\u{1}_ZN2js11DateIsValidEP9JSContextN2JS6HandleIP8JSObjectEEPb"]
             pub fn DateIsValid(
@@ -5980,7 +5980,7 @@ pub mod root {
                 isValid: *mut bool,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js21DateGetMsecSinceEpochEP9JSContextN2JS6HandleIP8JSObjectEEPd"]
             pub fn DateGetMsecSinceEpoch(
                 cx: *mut root::JSContext,
@@ -5988,7 +5988,7 @@ pub mod root {
                 msecSinceEpoch: *mut f64,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js11GetSCOffsetEP23JSStructuredCloneWriter"]
             pub fn GetSCOffset(writer: *mut root::JSStructuredCloneWriter) -> u64;
         }
@@ -6021,7 +6021,7 @@ pub mod root {
             ["Alignment of ScriptEnvironmentPreparer"]
                 [::std::mem::align_of::<ScriptEnvironmentPreparer>() - 8usize];
         };
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js33PrepareScriptEnvironmentAndInvokeEP9JSContextN2JS6HandleIP8JSObjectEERNS_25ScriptEnvironmentPreparer7ClosureE"]
             pub fn PrepareScriptEnvironmentAndInvoke(
                 cx: *mut root::JSContext,
@@ -6029,7 +6029,7 @@ pub mod root {
                 closure: *mut root::js::ScriptEnvironmentPreparer_Closure,
             );
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js28SetScriptEnvironmentPreparerEP9JSContextPNS_25ScriptEnvironmentPreparerE"]
             pub fn SetScriptEnvironmentPreparer(
                 cx: *mut root::JSContext,
@@ -6050,7 +6050,7 @@ pub mod root {
             ["Alignment of AllocationMetadataBuilder"]
                 [::std::mem::align_of::<AllocationMetadataBuilder>() - 8usize];
         };
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Specify a callback to invoke when creating each JS object in the current\n compartment, which may return a metadata object to associate with the\n object."]
             #[link_name = "\u{1}_ZN2js28SetAllocationMetadataBuilderEP9JSContextPKNS_25AllocationMetadataBuilderE"]
             pub fn SetAllocationMetadataBuilder(
@@ -6058,12 +6058,12 @@ pub mod root {
                 callback: *const root::js::AllocationMetadataBuilder,
             );
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Get the metadata associated with an object."]
             #[link_name = "\u{1}_ZN2js21GetAllocationMetadataEP8JSObject"]
             pub fn GetAllocationMetadata(obj: *mut root::JSObject) -> *mut root::JSObject;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js20GetElementsWithAdderEP9JSContextN2JS6HandleIP8JSObjectEES6_jjPNS_12ElementAdderE"]
             pub fn GetElementsWithAdder(
                 cx: *mut root::JSContext,
@@ -6074,7 +6074,7 @@ pub mod root {
                 adder: *mut root::js::ElementAdder,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js15ForwardToNativeEP9JSContextPFbS1_jPN2JS5ValueEERKNS2_8CallArgsE"]
             pub fn ForwardToNative(
                 cx: *mut root::JSContext,
@@ -6082,7 +6082,7 @@ pub mod root {
                 args: *const root::JS::CallArgs,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js31ExecuteInFrameScriptEnvironmentEP9JSContextN2JS6HandleIP8JSObjectEENS3_IP8JSScriptEENS2_13MutableHandleIS5_EE"]
             pub fn ExecuteInFrameScriptEnvironment(
                 cx: *mut root::JSContext,
@@ -6091,11 +6091,11 @@ pub mod root {
                 scope: root::JS::MutableHandleObject,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js12IsSavedFrameEP8JSObject"]
             pub fn IsSavedFrame(obj: *mut root::JSObject) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js19ReportIsNotFunctionEP9JSContextN2JS6HandleINS2_5ValueEEE"]
             pub fn ReportIsNotFunction(cx: *mut root::JSContext, v: root::JS::HandleValue) -> bool;
         }
@@ -6116,22 +6116,22 @@ pub mod root {
             ["Offset of field: AutoAssertNoContentJS::prevAllowContentJS_"]
                 [::std::mem::offset_of!(AutoAssertNoContentJS, prevAllowContentJS_) - 8usize];
         };
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " This function reports memory used by a zone in bytes, this includes:\n  * The size of this JS GC zone.\n  * Malloc memory referred to from this zone.\n  * JIT memory for this zone.\n\n Note that malloc memory referred to from this zone can include\n SharedArrayBuffers which may also be referred to from other zones. Adding the\n memory usage of multiple zones may lead to an over-estimate."]
             #[link_name = "\u{1}_ZN2js21GetMemoryUsageForZoneEPN2JS4ZoneE"]
             pub fn GetMemoryUsageForZone(zone: *mut root::JS::Zone) -> usize;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " This function reports the amount of GC heap memory referred to from this\n zone.\n"]
             #[link_name = "\u{1}_ZN2js20GetGCHeapSizeForZoneEPN2JS4ZoneE"]
             pub fn GetGCHeapSizeForZone(zone: *mut root::JS::Zone) -> usize;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " This function reports the size of all malloc memory referred to from this\n zone.\n\n Note that malloc memory referred to from this zone can include\n SharedArrayBuffers which may also be referred to from other zones. Adding the\n memory usage of multiple zones may lead to an over-estimate."]
             #[link_name = "\u{1}_ZN2js24GetMallocHeapSizeForZoneEPN2JS4ZoneE"]
             pub fn GetMallocHeapSizeForZone(zone: *mut root::JS::Zone) -> usize;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " This function reports the amount of JIT memory used by this zone.\n"]
             #[link_name = "\u{1}_ZN2js21GetJITHeapSizeForZoneEPN2JS4ZoneE"]
             pub fn GetJITHeapSizeForZone(zone: *mut root::JS::Zone) -> usize;
@@ -6141,13 +6141,13 @@ pub mod root {
         pub enum MemoryUse {
             __bindgen_cannot_repr_c_on_empty_enum = 0,
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js27GetSharedMemoryUsageForZoneEPN2JS4ZoneE"]
             pub fn GetSharedMemoryUsageForZone(
                 zone: *mut root::JS::Zone,
             ) -> *const root::js::gc::SharedMemoryMap;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js14GetGCHeapUsageEP9JSContext"]
             pub fn GetGCHeapUsage(cx: *mut root::JSContext) -> u64;
         }
@@ -6165,7 +6165,7 @@ pub mod root {
             ["Alignment of CompartmentTransplantCallback"]
                 [::std::mem::align_of::<CompartmentTransplantCallback>() - 8usize];
         };
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js24RemapRemoteWindowProxiesEP9JSContextPNS_29CompartmentTransplantCallbackEN2JS13MutableHandleIP8JSObjectEE"]
             pub fn RemapRemoteWindowProxies(
                 cx: *mut root::JSContext,
@@ -6173,7 +6173,7 @@ pub mod root {
                 newTarget: root::JS::MutableHandleObject,
             );
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2js26GetObjectZoneFromAnyThreadEPK8JSObject"]
             pub fn GetObjectZoneFromAnyThread(obj: *const root::JSObject) -> *mut root::JS::Zone;
         }
@@ -6618,7 +6618,7 @@ pub mod root {
             pub struct IndexOfType {
                 pub _address: u8,
             }
-            extern "C" {
+            extern "C-unwind" {
                 #[link_name = "\u{1}_ZN2JS6detail11ComputeThisEP9JSContextPNS_5ValueENS_13MutableHandleIP8JSObjectEE"]
                 pub fn ComputeThis(
                     cx: *mut root::JSContext,
@@ -6655,7 +6655,7 @@ pub mod root {
                 pub _address: u8,
             }
             pub const MaybeLimitedColumnNumber_OriginValue: u32 = 1;
-            extern "C" {
+            extern "C-unwind" {
                 #[link_name = "\u{1}_ZN2JS6detail24StringToLinearStringSlowEP9JSContextP8JSString"]
                 pub fn StringToLinearStringSlow(
                     cx: *mut root::JSContext,
@@ -6664,19 +6664,19 @@ pub mod root {
             }
             pub type Int64Limits = u8;
             pub type Uint64Limits = u8;
-            extern "C" {
+            extern "C-unwind" {
                 #[link_name = "\u{1}_ZN2JS6detail15BigIntFromInt64EP9JSContextl"]
                 pub fn BigIntFromInt64(cx: *mut root::JSContext, num: i64)
                     -> *mut root::JS::BigInt;
             }
-            extern "C" {
+            extern "C-unwind" {
                 #[link_name = "\u{1}_ZN2JS6detail16BigIntFromUint64EP9JSContextm"]
                 pub fn BigIntFromUint64(
                     cx: *mut root::JSContext,
                     num: u64,
                 ) -> *mut root::JS::BigInt;
             }
-            extern "C" {
+            extern "C-unwind" {
                 #[link_name = "\u{1}_ZN2JS6detail14BigIntFromBoolEP9JSContextb"]
                 pub fn BigIntFromBool(cx: *mut root::JSContext, b: bool) -> *mut root::JS::BigInt;
             }
@@ -6690,11 +6690,11 @@ pub mod root {
                 ["Size of template specialization: NumberToBigIntConverter_open0_bool__void_close0"] [:: std :: mem :: size_of :: < root :: JS :: detail :: NumberToBigIntConverter > () - 1usize] ;
                 ["Align of template specialization: NumberToBigIntConverter_open0_bool__void_close0"] [:: std :: mem :: align_of :: < root :: JS :: detail :: NumberToBigIntConverter > () - 1usize] ;
             };
-            extern "C" {
+            extern "C-unwind" {
                 #[link_name = "\u{1}_ZN2JS6detail13BigIntIsInt64EPKNS_6BigIntEPl"]
                 pub fn BigIntIsInt64(bi: *const root::JS::BigInt, result: *mut i64) -> bool;
             }
-            extern "C" {
+            extern "C-unwind" {
                 #[link_name = "\u{1}_ZN2JS6detail14BigIntIsUint64EPKNS_6BigIntEPm"]
                 pub fn BigIntIsUint64(bi: *const root::JS::BigInt, result: *mut u64) -> bool;
             }
@@ -6717,14 +6717,14 @@ pub mod root {
                 No = 0,
                 Yes = 1,
             }
-            extern "C" {
+            extern "C-unwind" {
                 #[link_name = "\u{1}_ZN2JS6detail25InitWithFailureDiagnosticEbNS0_12FrontendOnlyE"]
                 pub fn InitWithFailureDiagnostic(
                     isDebugBuild: bool,
                     frontendOnly: root::JS::detail::FrontendOnly,
                 ) -> *const ::std::os::raw::c_char;
             }
-            extern "C" {
+            extern "C-unwind" {
                 #[link_name = "\u{1}_ZN2JS6detail19CallMethodIfWrappedEP9JSContextPFbNS_6HandleINS_5ValueEEEEPFbS2_RKNS_8CallArgsEESA_"]
                 pub fn CallMethodIfWrapped(
                     cx: *mut root::JSContext,
@@ -6733,7 +6733,7 @@ pub mod root {
                     args: *const root::JS::CallArgs,
                 ) -> bool;
             }
-            extern "C" {
+            extern "C-unwind" {
                 #[link_name = "\u{1}_ZN2JS6detail38SetNativeObjectReservedSlotWithBarrierEP8JSObjectmRKNS_5ValueE"]
                 pub fn SetNativeObjectReservedSlotWithBarrier(
                     obj: *mut root::JSObject,
@@ -6741,11 +6741,11 @@ pub mod root {
                     value: *const root::JS::Value,
                 );
             }
-            extern "C" {
+            extern "C-unwind" {
                 #[link_name = "\u{1}_ZN2JS6detail19ReportSourceTooLongEP9JSContext"]
                 pub fn ReportSourceTooLong(cx: *mut root::JSContext);
             }
-            extern "C" {
+            extern "C-unwind" {
                 #[link_name = "\u{1}_ZN2JS6detail19ReportSourceTooLongEPN2js15FrontendContextE"]
                 pub fn ReportSourceTooLong1(fc: *mut root::JS::FrontendContext);
             }
@@ -6987,7 +6987,7 @@ pub mod root {
             MinorCollecting = 3,
             CycleCollecting = 4,
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS16RuntimeHeapStateEv"]
             pub fn RuntimeHeapState() -> root::JS::HeapState;
         }
@@ -7011,45 +7011,45 @@ pub mod root {
             ["Alignment of GCCellPtr"][::std::mem::align_of::<GCCellPtr>() - 8usize];
             ["Offset of field: GCCellPtr::ptr"][::std::mem::offset_of!(GCCellPtr, ptr) - 0usize];
         };
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS21GetTenuredGCThingZoneENS_9GCCellPtrE"]
             pub fn GetTenuredGCThingZone(thing: root::JS::GCCellPtr) -> *mut root::JS::Zone;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS18GetNurseryCellZoneEPN2js2gc4CellE"]
             pub fn GetNurseryCellZone(cell: *mut root::js::gc::Cell) -> *mut root::JS::Zone;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS13GetObjectZoneEP8JSObject"]
             pub fn GetObjectZone(obj: *mut root::JSObject) -> *mut root::JS::Zone;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS16GCThingTraceKindEPv"]
             pub fn GCThingTraceKind(thing: *mut ::std::os::raw::c_void) -> root::JS::TraceKind;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS26IsIncrementalBarrierNeededEP9JSContext"]
             pub fn IsIncrementalBarrierNeeded(cx: *mut root::JSContext) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS26IncrementalPreWriteBarrierEP8JSObject"]
             pub fn IncrementalPreWriteBarrier(obj: *mut root::JSObject);
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS26IncrementalPreWriteBarrierENS_9GCCellPtrE"]
             pub fn IncrementalPreWriteBarrier1(thing: root::JS::GCCellPtr);
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Unsets the gray bit for anything reachable from |thing|. |kind| should not be\n JS::TraceKind::Shape. |thing| should be non-null. The return value indicates\n if anything was unmarked."]
             #[link_name = "\u{1}_ZN2JS28UnmarkGrayGCThingRecursivelyENS_9GCCellPtrE"]
             pub fn UnmarkGrayGCThingRecursively(thing: root::JS::GCCellPtr) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Returns a static string equivalent of |kind|."]
             #[link_name = "\u{1}_ZN2JS18GCTraceKindToAsciiENS_9TraceKindE"]
             pub fn GCTraceKindToAscii(kind: root::JS::TraceKind) -> *const ::std::os::raw::c_char;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Returns the base size in bytes of the GC thing of kind |kind|."]
             #[link_name = "\u{1}_ZN2JS15GCTraceKindSizeENS_9TraceKindE"]
             pub fn GCTraceKindSize(kind: root::JS::TraceKind) -> usize;
@@ -7123,7 +7123,7 @@ pub mod root {
             ["Alignment of TracingContext_Functor"]
                 [::std::mem::align_of::<TracingContext_Functor>() - 8usize];
         };
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS14TracingContext12InvalidIndexE"]
             pub static TracingContext_InvalidIndex: usize;
         }
@@ -7188,7 +7188,7 @@ pub mod root {
             ["Offset of field: AutoClearTracingContext::prev_"]
                 [::std::mem::offset_of!(AutoClearTracingContext, prev_) - 8usize];
         };
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS9TraceRootEP8JSTracerPPNS_6BigIntEPKc"]
             pub fn TraceRoot(
                 trc: *mut root::JSTracer,
@@ -7196,7 +7196,7 @@ pub mod root {
                 name: *const ::std::os::raw::c_char,
             );
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS9TraceRootEP8JSTracerPPNS_6SymbolEPKc"]
             pub fn TraceRoot1(
                 trc: *mut root::JSTracer,
@@ -7204,7 +7204,7 @@ pub mod root {
                 name: *const ::std::os::raw::c_char,
             );
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS9TraceRootEP8JSTracerPP6JSAtomPKc"]
             pub fn TraceRoot2(
                 trc: *mut root::JSTracer,
@@ -7212,7 +7212,7 @@ pub mod root {
                 name: *const ::std::os::raw::c_char,
             );
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS9TraceRootEP8JSTracerPP10JSFunctionPKc"]
             pub fn TraceRoot3(
                 trc: *mut root::JSTracer,
@@ -7220,7 +7220,7 @@ pub mod root {
                 name: *const ::std::os::raw::c_char,
             );
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS9TraceRootEP8JSTracerPP14JSLinearStringPKc"]
             pub fn TraceRoot4(
                 trc: *mut root::JSTracer,
@@ -7228,7 +7228,7 @@ pub mod root {
                 name: *const ::std::os::raw::c_char,
             );
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS9TraceRootEP8JSTracerPP8JSObjectPKc"]
             pub fn TraceRoot5(
                 trc: *mut root::JSTracer,
@@ -7236,7 +7236,7 @@ pub mod root {
                 name: *const ::std::os::raw::c_char,
             );
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS9TraceRootEP8JSTracerPP8JSScriptPKc"]
             pub fn TraceRoot6(
                 trc: *mut root::JSTracer,
@@ -7244,7 +7244,7 @@ pub mod root {
                 name: *const ::std::os::raw::c_char,
             );
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS9TraceRootEP8JSTracerPP8JSStringPKc"]
             pub fn TraceRoot7(
                 trc: *mut root::JSTracer,
@@ -7252,7 +7252,7 @@ pub mod root {
                 name: *const ::std::os::raw::c_char,
             );
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS9TraceRootEP8JSTracerPNS_5ValueEPKc"]
             pub fn TraceRoot8(
                 trc: *mut root::JSTracer,
@@ -7260,7 +7260,7 @@ pub mod root {
                 name: *const ::std::os::raw::c_char,
             );
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS9TraceRootEP8JSTracerPNS_11PropertyKeyEPKc"]
             pub fn TraceRoot9(
                 trc: *mut root::JSTracer,
@@ -7268,7 +7268,7 @@ pub mod root {
                 name: *const ::std::os::raw::c_char,
             );
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS9TraceRootEP8JSTracerPPN2js23AbstractGeneratorObjectEPKc"]
             pub fn TraceRoot10(
                 trc: *mut root::JSTracer,
@@ -7276,7 +7276,7 @@ pub mod root {
                 name: *const ::std::os::raw::c_char,
             );
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS9TraceRootEP8JSTracerPPN2js10SavedFrameEPKc"]
             pub fn TraceRoot11(
                 trc: *mut root::JSTracer,
@@ -7284,7 +7284,7 @@ pub mod root {
                 name: *const ::std::os::raw::c_char,
             );
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS9TraceRootEP8JSTracerPN2js4wasm6AnyRefEPKc"]
             pub fn TraceRoot12(
                 trc: *mut root::JSTracer,
@@ -7292,7 +7292,7 @@ pub mod root {
                 name: *const ::std::os::raw::c_char,
             );
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS13TraceChildrenEP8JSTracerNS_9GCCellPtrE"]
             pub fn TraceChildren(trc: *mut root::JSTracer, thing: root::JS::GCCellPtr);
         }
@@ -7623,7 +7623,7 @@ pub mod root {
             ["Offset of field: ProfilingCategoryPairInfo::mLabel"]
                 [::std::mem::offset_of!(ProfilingCategoryPairInfo, mLabel) - 8usize];
         };
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS28GetProfilingCategoryPairInfoENS_21ProfilingCategoryPairE"]
             pub fn GetProfilingCategoryPairInfo(
                 aCategoryPair: root::JS::ProfilingCategoryPair,
@@ -7636,7 +7636,7 @@ pub mod root {
             ) -> *mut root::ProfilingStack,
         >;
         pub type UnregisterThreadCallback = ::std::option::Option<unsafe extern "C" fn()>;
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS27SetProfilingThreadCallbacksEPFP14ProfilingStackPKcPvEPFvvE"]
             pub fn SetProfilingThreadCallbacks(
                 registerThread: root::JS::RegisterThreadCallback,
@@ -7650,30 +7650,30 @@ pub mod root {
             ["Align of template specialization: GCPolicy_open0_ptr_Realm_close0"]
                 [::std::mem::align_of::<root::JS::GCPolicy>() - 1usize];
         };
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS21GetCurrentRealmOrNullEP9JSContext"]
             pub fn GetCurrentRealmOrNull(cx: *mut root::JSContext) -> *mut root::JS::Realm;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS20GetObjectRealmOrNullEP8JSObject"]
             pub fn GetObjectRealmOrNull(obj: *mut root::JSObject) -> *mut root::JS::Realm;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS25HasRealmInitializedGlobalEPNS_5RealmE"]
             pub fn HasRealmInitializedGlobal(realm: *mut root::JS::Realm) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS15GetRealmPrivateEPNS_5RealmE"]
             pub fn GetRealmPrivate(realm: *mut root::JS::Realm) -> *mut ::std::os::raw::c_void;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS15SetRealmPrivateEPNS_5RealmEPv"]
             pub fn SetRealmPrivate(realm: *mut root::JS::Realm, data: *mut ::std::os::raw::c_void);
         }
         pub type DestroyRealmCallback = ::std::option::Option<
             unsafe extern "C" fn(gcx: *mut root::JS::GCContext, realm: *mut root::JS::Realm),
         >;
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS23SetDestroyRealmCallbackEP9JSContextPFvPNS_9GCContextEPNS_5RealmEE"]
             pub fn SetDestroyRealmCallback(
                 cx: *mut root::JSContext,
@@ -7689,22 +7689,22 @@ pub mod root {
                 nogc: *const root::JS::AutoRequireNoGC,
             ),
         >;
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS20SetRealmNameCallbackEP9JSContextPFvS1_PNS_5RealmEPcmRKNS_15AutoRequireNoGCEE"]
             pub fn SetRealmNameCallback(
                 cx: *mut root::JSContext,
                 callback: root::JS::RealmNameCallback,
             );
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS20GetRealmGlobalOrNullEPNS_5RealmE"]
             pub fn GetRealmGlobalOrNull(realm: *mut root::JS::Realm) -> *mut root::JSObject;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS24InitRealmStandardClassesEP9JSContext"]
             pub fn InitRealmStandardClasses(cx: *mut root::JSContext) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS27MaybeFreezeCtorAndPrototypeEP9JSContextNS_6HandleIP8JSObjectEES5_"]
             pub fn MaybeFreezeCtorAndPrototype(
                 cx: *mut root::JSContext,
@@ -7712,54 +7712,54 @@ pub mod root {
                 maybeProto: root::JS::HandleObject,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS23GetRealmObjectPrototypeEP9JSContext"]
             pub fn GetRealmObjectPrototype(cx: *mut root::JSContext) -> *mut root::JSObject;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS29GetRealmObjectPrototypeHandleEP9JSContext"]
             pub fn GetRealmObjectPrototypeHandle(
                 cx: *mut root::JSContext,
             ) -> root::JS::Handle<*mut root::JSObject>;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS25GetRealmFunctionPrototypeEP9JSContext"]
             pub fn GetRealmFunctionPrototype(cx: *mut root::JSContext) -> *mut root::JSObject;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS31GetRealmFunctionPrototypeHandleEP9JSContext"]
             pub fn GetRealmFunctionPrototypeHandle(
                 cx: *mut root::JSContext,
             ) -> root::JS::Handle<*mut root::JSObject>;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS22GetRealmArrayPrototypeEP9JSContext"]
             pub fn GetRealmArrayPrototype(cx: *mut root::JSContext) -> *mut root::JSObject;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS22GetRealmErrorPrototypeEP9JSContext"]
             pub fn GetRealmErrorPrototype(cx: *mut root::JSContext) -> *mut root::JSObject;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS25GetRealmIteratorPrototypeEP9JSContext"]
             pub fn GetRealmIteratorPrototype(cx: *mut root::JSContext) -> *mut root::JSObject;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS30GetRealmAsyncIteratorPrototypeEP9JSContext"]
             pub fn GetRealmAsyncIteratorPrototype(cx: *mut root::JSContext) -> *mut root::JSObject;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS17GetRealmKeyObjectEP9JSContext"]
             pub fn GetRealmKeyObject(cx: *mut root::JSContext) -> *mut root::JSObject;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS16GetFunctionRealmEP9JSContextNS_6HandleIP8JSObjectEE"]
             pub fn GetFunctionRealm(
                 cx: *mut root::JSContext,
                 objArg: root::JS::HandleObject,
             ) -> *mut root::JS::Realm;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " NB: This API is infallible; a nullptr return value does not indicate error.\n\n |target| must not be a cross-compartment wrapper because CCWs are not\n associated with a single realm.\n\n Entering a realm roots the realm and its global object until the matching\n JS::LeaveRealm() call."]
             #[link_name = "\u{1}_ZN2JS10EnterRealmEP9JSContextP8JSObject"]
             pub fn EnterRealm(
@@ -7767,16 +7767,16 @@ pub mod root {
                 target: *mut root::JSObject,
             ) -> *mut root::JS::Realm;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS10LeaveRealmEP9JSContextPNS_5RealmE"]
             pub fn LeaveRealm(cx: *mut root::JSContext, oldRealm: *mut root::JS::Realm);
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Reset the seed for Math.random() within the current realm.\n\n Enables embedders to reset the seed at controlled points, e.g. after\n resuming execution from an instance snapshot of SpiderMonkey's VM."]
             #[link_name = "\u{1}_ZN2JS24ResetRealmMathRandomSeedEP9JSContext"]
             pub fn ResetRealmMathRandomSeed(cx: *mut root::JSContext);
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS26HeapObjectPostWriteBarrierEPP8JSObjectS1_S1_"]
             pub fn HeapObjectPostWriteBarrier(
                 objp: *mut *mut root::JSObject,
@@ -7784,7 +7784,7 @@ pub mod root {
                 next: *mut root::JSObject,
             );
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS23HeapObjectWriteBarriersEPP8JSObjectS1_S1_"]
             pub fn HeapObjectWriteBarriers(
                 objp: *mut *mut root::JSObject,
@@ -7792,7 +7792,7 @@ pub mod root {
                 next: *mut root::JSObject,
             );
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS23HeapStringWriteBarriersEPP8JSStringS1_S1_"]
             pub fn HeapStringWriteBarriers(
                 objp: *mut *mut root::JSString,
@@ -7800,7 +7800,7 @@ pub mod root {
                 next: *mut root::JSString,
             );
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS23HeapBigIntWriteBarriersEPPNS_6BigIntES1_S1_"]
             pub fn HeapBigIntWriteBarriers(
                 bip: *mut *mut root::JS::BigInt,
@@ -7808,7 +7808,7 @@ pub mod root {
                 next: *mut root::JS::BigInt,
             );
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS23HeapScriptWriteBarriersEPP8JSScriptS1_S1_"]
             pub fn HeapScriptWriteBarriers(
                 objp: *mut *mut root::JSScript,
@@ -7944,7 +7944,7 @@ pub mod root {
         pub type RootedTuple_Tuple = u8;
         pub type RootedField_ElementType<T> = T;
         pub type RootedField_WrapperT = u8;
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS17AddPersistentRootEPNS_14RootingContextENS_8RootKindEPN2js20PersistentRootedBaseE"]
             pub fn AddPersistentRoot(
                 cx: *mut root::JS::RootingContext,
@@ -7952,7 +7952,7 @@ pub mod root {
                 root: *mut root::js::PersistentRootedBase,
             );
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS17AddPersistentRootEP9JSRuntimeNS_8RootKindEPN2js20PersistentRootedBaseE"]
             pub fn AddPersistentRoot1(
                 rt: *mut root::JSRuntime,
@@ -7995,7 +7995,7 @@ pub mod root {
             ["Alignment of Value"][::std::mem::align_of::<Value>() - 8usize];
             ["Offset of field: Value::asBits_"][::std::mem::offset_of!(Value, asBits_) - 0usize];
         };
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS25HeapValuePostWriteBarrierEPNS_5ValueERKS0_S3_"]
             pub fn HeapValuePostWriteBarrier(
                 valuep: *mut root::JS::Value,
@@ -8003,7 +8003,7 @@ pub mod root {
                 next: *const root::JS::Value,
             );
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS22HeapValueWriteBarriersEPNS_5ValueERKS0_S3_"]
             pub fn HeapValueWriteBarriers(
                 valuep: *mut root::JS::Value,
@@ -8018,19 +8018,19 @@ pub mod root {
             ["Align of template specialization: GCPolicy_open0_Value_close0"]
                 [::std::mem::align_of::<root::JS::GCPolicy>() - 1usize];
         };
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS15NullHandleValueE"]
             pub static NullHandleValue: root::JS::HandleValue;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS20UndefinedHandleValueE"]
             pub static UndefinedHandleValue: root::JS::HandleValue;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS15TrueHandleValueE"]
             pub static TrueHandleValue: root::JS::HandleValue;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS16FalseHandleValueE"]
             pub static FalseHandleValue: root::JS::HandleValue;
         }
@@ -8066,17 +8066,17 @@ pub mod root {
             ["Offset of field: HandleValueArray::elements_"]
                 [::std::mem::offset_of!(HandleValueArray, elements_) - 8usize];
         };
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Return true if the given object is callable. In ES6 terms, an object is\n callable if it has a [[Call]] internal method.\n\n Implements: ES6 7.2.3 IsCallable(argument).\n\n Functions are callable. A scripted proxy or wrapper is callable if its\n target is callable. Most other objects aren't callable."]
             #[link_name = "\u{1}_ZN2JS10IsCallableEP8JSObject"]
             pub fn IsCallable(obj: *mut root::JSObject) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Return true if the given object is a constructor. In ES6 terms, an object is\n a constructor if it has a [[Construct]] internal method. The expression\n `new obj()` throws a TypeError if obj is not a constructor.\n\n Implements: ES6 7.2.4 IsConstructor(argument).\n\n JS functions and classes are constructors. Arrow functions and most builtin\n functions are not. A scripted proxy or wrapper is a constructor if its\n target is a constructor."]
             #[link_name = "\u{1}_ZN2JS13IsConstructorEP8JSObject"]
             pub fn IsConstructor(obj: *mut root::JSObject) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS4CallEP9JSContextNS_6HandleINS_5ValueEEES4_RKNS_16HandleValueArrayENS_13MutableHandleIS3_EE"]
             pub fn Call(
                 cx: *mut root::JSContext,
@@ -8086,7 +8086,7 @@ pub mod root {
                 rval: root::JS::MutableHandle<root::JS::Value>,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Invoke a constructor. This is the C++ equivalent of\n `rval = Reflect.construct(fun, args, newTarget)`.\n\n Construct() takes a `newTarget` argument that most callers don't need.\n Consider using the four-argument Construct signature instead. (But if you're\n implementing a subclass or a proxy handler's construct() method, this is the\n right function to call.)\n\n Implements: ES6 7.3.13 Construct(F, [argumentsList], [newTarget]).\n Use this function to invoke the [[Construct]] internal method."]
             #[link_name = "\u{1}_ZN2JS9ConstructEP9JSContextNS_6HandleINS_5ValueEEENS2_IP8JSObjectEERKNS_16HandleValueArrayENS_13MutableHandleIS6_EE"]
             pub fn Construct(
@@ -8097,7 +8097,7 @@ pub mod root {
                 objp: root::JS::MutableHandle<*mut root::JSObject>,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Invoke a constructor. This is the C++ equivalent of\n `rval = new fun(...args)`.\n\n Implements: ES6 7.3.13 Construct(F, [argumentsList], [newTarget]), when\n newTarget is omitted."]
             #[link_name = "\u{1}_ZN2JS9ConstructEP9JSContextNS_6HandleINS_5ValueEEERKNS_16HandleValueArrayENS_13MutableHandleIP8JSObjectEE"]
             pub fn Construct1(
@@ -8218,21 +8218,21 @@ pub mod root {
             ["Alignment of ConstTwoByteChars"]
                 [::std::mem::align_of::<ConstTwoByteChars>() - 8usize];
         };
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS34LossyTwoByteCharsToNewLatin1CharsZEP9JSContextRKN7mozilla5RangeIKDsEE"]
             pub fn LossyTwoByteCharsToNewLatin1CharsZ(
                 cx: *mut root::JSContext,
                 tbchars: *const root::mozilla::Range<u16>,
             ) -> root::JS::Latin1CharsZ;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS17Utf8ToOneUcs4CharEPKhi"]
             pub fn Utf8ToOneUcs4Char(
                 utf8Buffer: *const u8,
                 utf8Length: ::std::os::raw::c_int,
             ) -> u32;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS27UTF8CharsToNewTwoByteCharsZEP9JSContextRKNS_9UTF8CharsEPmm"]
             pub fn UTF8CharsToNewTwoByteCharsZ(
                 cx: *mut root::JSContext,
@@ -8241,7 +8241,7 @@ pub mod root {
                 destArenaId: root::arena_id_t,
             ) -> root::JS::TwoByteCharsZ;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS32LossyUTF8CharsToNewTwoByteCharsZEP9JSContextRKNS_9UTF8CharsEPmm"]
             pub fn LossyUTF8CharsToNewTwoByteCharsZ(
                 cx: *mut root::JSContext,
@@ -8250,11 +8250,11 @@ pub mod root {
                 destArenaId: root::arena_id_t,
             ) -> root::JS::TwoByteCharsZ;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS27GetDeflatedUTF8StringLengthEP14JSLinearString"]
             pub fn GetDeflatedUTF8StringLength(s: *mut root::JSLinearString) -> usize;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS25DeflateStringToUTF8BufferEP14JSLinearStringN7mozilla4SpanIcLm18446744073709551615EEE"]
             pub fn DeflateStringToUTF8Buffer(
                 src: *mut root::JSLinearString,
@@ -8268,13 +8268,13 @@ pub mod root {
             Latin1 = 1,
             UTF16 = 2,
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS20FindSmallestEncodingERKNS_9UTF8CharsE"]
             pub fn FindSmallestEncoding(
                 utf8: *const root::JS::UTF8Chars,
             ) -> root::JS::SmallestEncoding;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS26UTF8CharsToNewLatin1CharsZEP9JSContextRKNS_9UTF8CharsEPmm"]
             pub fn UTF8CharsToNewLatin1CharsZ(
                 cx: *mut root::JSContext,
@@ -8283,15 +8283,15 @@ pub mod root {
                 destArenaId: root::arena_id_t,
             ) -> root::JS::Latin1CharsZ;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS13StringIsASCIIEPKc"]
             pub fn StringIsASCII(s: *const ::std::os::raw::c_char) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS13StringIsASCIIEN7mozilla4SpanIKcLm18446744073709551615EEE"]
             pub fn StringIsASCII1(s: root::__BindgenOpaqueArray<u64, 2usize>) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Encode a narrow multibyte character string to a UTF-8 string.\n\n NOTE: Should only be used when interacting with POSIX/OS functions and not\n       for encoding ASCII/Latin-1/etc. strings to UTF-8."]
             #[link_name = "\u{1}_ZN2JS18EncodeNarrowToUtf8EP9JSContextPKc"]
             pub fn EncodeNarrowToUtf8(
@@ -8299,7 +8299,7 @@ pub mod root {
                 chars: *const ::std::os::raw::c_char,
             ) -> root::JS::UniqueChars;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Encode a wide string to a UTF-8 string.\n\n NOTE: Should only be used when interacting with Windows API functions."]
             #[link_name = "\u{1}_ZN2JS16EncodeWideToUtf8EP9JSContextPKw"]
             pub fn EncodeWideToUtf8(
@@ -8307,7 +8307,7 @@ pub mod root {
                 chars: *const u32,
             ) -> root::JS::UniqueChars;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Encode a UTF-8 string to a narrow multibyte character string.\n\n NOTE: Should only be used when interacting with POSIX/OS functions and not\n       for encoding UTF-8 to ASCII/Latin-1/etc. strings."]
             #[link_name = "\u{1}_ZN2JS18EncodeUtf8ToNarrowEP9JSContextPKc"]
             pub fn EncodeUtf8ToNarrow(
@@ -8315,7 +8315,7 @@ pub mod root {
                 chars: *const ::std::os::raw::c_char,
             ) -> root::JS::UniqueChars;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Encode a UTF-8 string to a wide string.\n\n NOTE: Should only be used when interacting with Windows API functions."]
             #[link_name = "\u{1}_ZN2JS16EncodeUtf8ToWideEP9JSContextPKc"]
             pub fn EncodeUtf8ToWide(
@@ -8349,7 +8349,7 @@ pub mod root {
             ["Align of template specialization: GCPolicy_open0_PropertyKey_close0"]
                 [::std::mem::align_of::<root::JS::GCPolicy>() - 1usize];
         };
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Get one of the well-known symbols defined by ES6 as PropertyKey. This is\n equivalent to calling JS::GetWellKnownSymbol and then creating a PropertyKey.\n\n `which` must be in the range [0, WellKnownSymbolLimit)."]
             #[link_name = "\u{1}_ZN2JS21GetWellKnownSymbolKeyEP9JSContextNS_10SymbolCodeE"]
             pub fn GetWellKnownSymbolKey(
@@ -8357,7 +8357,7 @@ pub mod root {
                 which: root::JS::SymbolCode,
             ) -> root::JS::PropertyKey;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Generate getter/setter id for given id, by adding \"get \" or \"set \" prefix."]
             #[link_name = "\u{1}_ZN2JS10ToGetterIdEP9JSContextNS_6HandleINS_11PropertyKeyEEENS_13MutableHandleIS3_EE"]
             pub fn ToGetterId(
@@ -8366,7 +8366,7 @@ pub mod root {
                 getterId: root::JS::MutableHandle<root::JS::PropertyKey>,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS10ToSetterIdEP9JSContextNS_6HandleINS_11PropertyKeyEEENS_13MutableHandleIS3_EE"]
             pub fn ToSetterId(
                 cx: *mut root::JSContext,
@@ -8483,239 +8483,239 @@ pub mod root {
         pub struct Prefs {
             pub _address: u8,
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS5Prefs19atomics_wait_async_E"]
             pub static mut Prefs_atomics_wait_async_: bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS5Prefs15dom_alloc_site_E"]
             pub static mut Prefs_dom_alloc_site_: u32;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS5Prefs17ducktyped_errors_E"]
             pub static mut Prefs_ducktyped_errors_: u32;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS5Prefs27experimental_atomics_pause_E"]
             pub static mut Prefs_experimental_atomics_pause_: bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS5Prefs37experimental_capture_oom_stack_trace_E"]
             pub static mut Prefs_experimental_capture_oom_stack_trace_: bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS5Prefs39experimental_error_capture_stack_trace_E"]
             pub static mut Prefs_experimental_error_capture_stack_trace_: u32;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS5Prefs27experimental_error_iserror_E"]
             pub static mut Prefs_experimental_error_iserror_: u32;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS5Prefs37experimental_error_stack_trace_limit_E"]
             pub static mut Prefs_experimental_error_stack_trace_limit_: bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS5Prefs42experimental_explicit_resource_management_E"]
             pub static mut Prefs_experimental_explicit_resource_management_: u32;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS5Prefs25experimental_import_text_E"]
             pub static mut Prefs_experimental_import_text_: u32;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS5Prefs30experimental_intl_locale_info_E"]
             pub static mut Prefs_experimental_intl_locale_info_: bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS5Prefs33experimental_iterator_sequencing_E"]
             pub static mut Prefs_experimental_iterator_sequencing_: bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS5Prefs29experimental_joint_iteration_E"]
             pub static mut Prefs_experimental_joint_iteration_: bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS5Prefs27experimental_legacy_regexp_E"]
             pub static mut Prefs_experimental_legacy_regexp_: u32;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS5Prefs31experimental_self_hosted_cache_E"]
             pub static mut Prefs_experimental_self_hosted_cache_: u32;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS5Prefs34experimental_source_phase_imports_E"]
             pub static mut Prefs_experimental_source_phase_imports_: u32;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS5Prefs56experimental_source_phase_imports_test262_module_source_E"]
             pub static mut Prefs_experimental_source_phase_imports_test262_module_source_: bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS5Prefs37experimental_symbols_as_weakmap_keys_E"]
             pub static mut Prefs_experimental_symbols_as_weakmap_keys_: bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS5Prefs22experimental_temporal_E"]
             pub static mut Prefs_experimental_temporal_: bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS5Prefs41experimental_weakrefs_expose_cleanupSome_E"]
             pub static mut Prefs_experimental_weakrefs_expose_cleanupSome_: bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS5Prefs13ion_regalloc_E"]
             pub static mut Prefs_ion_regalloc_: u32;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS5Prefs26objectfuse_for_all_protos_E"]
             pub static mut Prefs_objectfuse_for_all_protos_: bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS5Prefs22objectfuse_for_global_E"]
             pub static mut Prefs_objectfuse_for_global_: bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS5Prefs39objectfuse_for_js_builtin_ctors_protos_E"]
             pub static mut Prefs_objectfuse_for_js_builtin_ctors_protos_: bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS5Prefs27property_error_message_fix_E"]
             pub static mut Prefs_property_error_message_fix_: bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS5Prefs23site_based_pretenuring_E"]
             pub static mut Prefs_site_based_pretenuring_: bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS5Prefs26tests_fuzzing_unsafe_pref_E"]
             pub static mut Prefs_tests_fuzzing_unsafe_pref_: u32;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS5Prefs18tests_uint32_pref_E"]
             pub static mut Prefs_tests_uint32_pref_: u32;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS5Prefs27use_fdlibm_for_sin_cos_tan_E"]
             pub static mut Prefs_use_fdlibm_for_sin_cos_tan_: u32;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS5Prefs23warn_asmjs_deprecation_E"]
             pub static mut Prefs_warn_asmjs_deprecation_: u32;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS5Prefs20wasm_branch_hinting_E"]
             pub static mut Prefs_wasm_branch_hinting_: u32;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS5Prefs23wasm_call_ref_inlining_E"]
             pub static mut Prefs_wasm_call_ref_inlining_: u32;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS5Prefs31wasm_call_ref_inlining_percent_E"]
             pub static mut Prefs_wasm_call_ref_inlining_percent_: u32;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS5Prefs21wasm_compact_imports_E"]
             pub static mut Prefs_wasm_compact_imports_: u32;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS5Prefs16wasm_components_E"]
             pub static mut Prefs_wasm_components_: u32;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS5Prefs31wasm_cont_stack_arena_capacity_E"]
             pub static mut Prefs_wasm_cont_stack_arena_capacity_: u32;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS5Prefs21wasm_cont_stack_size_E"]
             pub static mut Prefs_wasm_cont_stack_size_: u32;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS5Prefs23wasm_custom_page_sizes_E"]
             pub static mut Prefs_wasm_custom_page_sizes_: bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS5Prefs21wasm_direct_inlining_E"]
             pub static mut Prefs_wasm_direct_inlining_: u32;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS5Prefs25wasm_disable_huge_memory_E"]
             pub static mut Prefs_wasm_disable_huge_memory_: bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS5Prefs33wasm_exception_force_stack_trace_E"]
             pub static mut Prefs_wasm_exception_force_stack_trace_: u32;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS5Prefs20wasm_inlining_level_E"]
             pub static mut Prefs_wasm_inlining_level_: u32;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS5Prefs28wasm_js_promise_integration_E"]
             pub static mut Prefs_wasm_js_promise_integration_: u32;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS5Prefs18wasm_lazy_tiering_E"]
             pub static mut Prefs_wasm_lazy_tiering_: u32;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS5Prefs24wasm_lazy_tiering_level_E"]
             pub static mut Prefs_wasm_lazy_tiering_level_: u32;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS5Prefs30wasm_lazy_tiering_synchronous_E"]
             pub static mut Prefs_wasm_lazy_tiering_synchronous_: u32;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS5Prefs20wasm_memory_control_E"]
             pub static mut Prefs_wasm_memory_control_: u32;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS5Prefs22wasm_memory_debugging_E"]
             pub static mut Prefs_wasm_memory_debugging_: u32;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS5Prefs17wasm_moz_intgemm_E"]
             pub static mut Prefs_wasm_moz_intgemm_: bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS5Prefs18wasm_relaxed_simd_E"]
             pub static mut Prefs_wasm_relaxed_simd_: u32;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS5Prefs14wasm_simd_avx_E"]
             pub static mut Prefs_wasm_simd_avx_: bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS5Prefs21wasm_stack_switching_E"]
             pub static mut Prefs_wasm_stack_switching_: u32;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS5Prefs24wasm_test_serialization_E"]
             pub static mut Prefs_wasm_test_serialization_: u32;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS5Prefs15wasm_trace_api_E"]
             pub static mut Prefs_wasm_trace_api_: u32;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS5Prefs19wasm_unroll_factor_E"]
             pub static mut Prefs_wasm_unroll_factor_: u32;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS5Prefs18wasm_unroll_loops_E"]
             pub static mut Prefs_wasm_unroll_loops_: u32;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS5Prefs21wasm_wide_arithmetic_E"]
             pub static mut Prefs_wasm_wide_arithmetic_: u32;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS5Prefs12fuzzingSafe_E"]
             pub static mut Prefs_fuzzingSafe_: bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS5Prefs32reportIgnoredFuzzingUnsafePrefs_E"]
             pub static mut Prefs_reportIgnoredFuzzingUnsafePrefs_: bool;
         }
@@ -9166,7 +9166,7 @@ pub mod root {
             ["Alignment of OwningDecodeOptions"]
                 [::std::mem::align_of::<OwningDecodeOptions>() - 8usize];
         };
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Asserts (in debug and release builds) that `obj` belongs to the current\n thread's context."]
             #[link_name = "\u{1}_ZN2JS34AssertObjectBelongsToCurrentThreadEP8JSObject"]
             pub fn AssertObjectBelongsToCurrentThread(obj: *mut root::JSObject);
@@ -9178,7 +9178,7 @@ pub mod root {
                 filename: *const ::std::os::raw::c_char,
             ) -> bool,
         >;
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS29SetFilenameValidationCallbackEPFbP9JSContextPKcE"]
             pub fn SetFilenameValidationCallback(cb: root::JS::FilenameValidationCallback);
         }
@@ -9186,14 +9186,14 @@ pub mod root {
         pub type EnsureCanAddPrivateElementOp = ::std::option::Option<
             unsafe extern "C" fn(cx: *mut root::JSContext, val: root::JS::HandleValue) -> bool,
         >;
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS37SetHostEnsureCanAddPrivateElementHookEP9JSContextPFbS1_NS_6HandleINS_5ValueEEEE"]
             pub fn SetHostEnsureCanAddPrivateElementHook(
                 cx: *mut root::JSContext,
                 op: root::JS::EnsureCanAddPrivateElementOp,
             );
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Transition the cx to a mode where failures that would normally cause a false\n return value will instead crash with a diagnostic assertion.\n\n Return value: the former brittle mode setting."]
             #[link_name = "\u{1}_ZN2JS14SetBrittleModeEP9JSContextb"]
             pub fn SetBrittleMode(cx: *mut root::JSContext, setting: bool) -> bool;
@@ -9376,52 +9376,52 @@ pub mod root {
             NO_REASON = 99,
             NUM_REASONS = 100,
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Get a statically allocated C string explaining the given GC reason."]
             #[link_name = "\u{1}_ZN2JS15ExplainGCReasonENS_8GCReasonE"]
             pub fn ExplainGCReason(reason: root::JS::GCReason) -> *const ::std::os::raw::c_char;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Return true if the GC reason is internal to the JS engine."]
             #[link_name = "\u{1}_ZN2JS16InternalGCReasonENS_8GCReasonE"]
             pub fn InternalGCReason(reason: root::JS::GCReason) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Get a statically allocated C string explaining the given Abort reason.\n Input is the integral value of the enum."]
             #[link_name = "\u{1}_ZN2JS20ExplainGCAbortReasonEj"]
             pub fn ExplainGCAbortReason(reason: u32) -> *const ::std::os::raw::c_char;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Get a statically allocated C string describing the Phase.\n Input is the integral value of the enum."]
             #[link_name = "\u{1}_ZN2JS14GetGCPhaseNameEj"]
             pub fn GetGCPhaseName(phase: u32) -> *const ::std::os::raw::c_char;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Schedule the given zone to be collected as part of the next GC."]
             #[link_name = "\u{1}_ZN2JS16PrepareZoneForGCEP9JSContextPNS_4ZoneE"]
             pub fn PrepareZoneForGC(cx: *mut root::JSContext, zone: *mut root::JS::Zone);
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Schedule all zones to be collected in the next GC."]
             #[link_name = "\u{1}_ZN2JS16PrepareForFullGCEP9JSContext"]
             pub fn PrepareForFullGC(cx: *mut root::JSContext);
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " When performing an incremental GC, the zones that were selected for the\n previous incremental slice must be selected in subsequent slices as well.\n This function selects those slices automatically."]
             #[link_name = "\u{1}_ZN2JS23PrepareForIncrementalGCEP9JSContext"]
             pub fn PrepareForIncrementalGC(cx: *mut root::JSContext);
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Returns true if any zone in the system has been scheduled for GC with one of\n the functions above or by the JS engine."]
             #[link_name = "\u{1}_ZN2JS13IsGCScheduledEP9JSContext"]
             pub fn IsGCScheduled(cx: *mut root::JSContext) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Undoes the effect of the Prepare methods above. The given zone will not be\n collected in the next GC."]
             #[link_name = "\u{1}_ZN2JS13SkipZoneForGCEP9JSContextPNS_4ZoneE"]
             pub fn SkipZoneForGC(cx: *mut root::JSContext, zone: *mut root::JS::Zone);
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Performs a non-incremental collection of all selected zones."]
             #[link_name = "\u{1}_ZN2JS16NonIncrementalGCEP9JSContextNS_9GCOptionsENS_8GCReasonE"]
             pub fn NonIncrementalGC(
@@ -9430,7 +9430,7 @@ pub mod root {
                 reason: root::JS::GCReason,
             );
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Begin an incremental collection and perform one slice worth of work. When\n this function returns, the collection may not be complete.\n IncrementalGCSlice() must be called repeatedly until\n !IsIncrementalGCInProgress(cx).\n\n Note: SpiderMonkey's GC is not realtime. Slices in practice may be longer or\n       shorter than the requested interval."]
             #[link_name = "\u{1}_ZN2JS18StartIncrementalGCEP9JSContextNS_9GCOptionsENS_8GCReasonERKNS_11SliceBudgetE"]
             pub fn StartIncrementalGC(
@@ -9440,7 +9440,7 @@ pub mod root {
                 budget: *const root::JS::SliceBudget,
             );
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Perform a slice of an ongoing incremental collection. When this function\n returns, the collection may not be complete. It must be called repeatedly\n until !IsIncrementalGCInProgress(cx).\n\n Note: SpiderMonkey's GC is not realtime. Slices in practice may be longer or\n       shorter than the requested interval."]
             #[link_name = "\u{1}_ZN2JS18IncrementalGCSliceEP9JSContextNS_8GCReasonERKNS_11SliceBudgetE"]
             pub fn IncrementalGCSlice(
@@ -9449,17 +9449,17 @@ pub mod root {
                 budget: *const root::JS::SliceBudget,
             );
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Return whether an incremental GC has work to do on the foreground thread and\n would make progress if a slice was run now. If this returns false then the GC\n is waiting for background threads to finish their work and a slice started\n now would return immediately."]
             #[link_name = "\u{1}_ZN2JS30IncrementalGCHasForegroundWorkEP9JSContext"]
             pub fn IncrementalGCHasForegroundWork(cx: *mut root::JSContext) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " If IsIncrementalGCInProgress(cx), this call finishes the ongoing collection\n by performing an arbitrarily long slice. If !IsIncrementalGCInProgress(cx),\n this is equivalent to NonIncrementalGC. When this function returns,\n IsIncrementalGCInProgress(cx) will always be false."]
             #[link_name = "\u{1}_ZN2JS19FinishIncrementalGCEP9JSContextNS_8GCReasonE"]
             pub fn FinishIncrementalGC(cx: *mut root::JSContext, reason: root::JS::GCReason);
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " If IsIncrementalGCInProgress(cx), this call aborts the ongoing collection and\n performs whatever work needs to be done to return the collector to its idle\n state. This may take an arbitrarily long time. When this function returns,\n IsIncrementalGCInProgress(cx) will always be false."]
             #[link_name = "\u{1}_ZN2JS18AbortIncrementalGCEP9JSContext"]
             pub fn AbortIncrementalGC(cx: *mut root::JSContext);
@@ -9514,28 +9514,28 @@ pub mod root {
                 ["Offset of field: GarbageCollectionEvent::collections"]
                     [::std::mem::offset_of!(GarbageCollectionEvent, collections) - 24usize];
             };
-            extern "C" {
+            extern "C-unwind" {
                 #[link_name = "\u{1}_ZN2JS3dbg23SetDebuggerMallocSizeOfEP9JSContextPFmPKvE"]
                 pub fn SetDebuggerMallocSizeOf(
                     cx: *mut root::JSContext,
                     mallocSizeOf: root::mozilla::MallocSizeOf,
                 );
             }
-            extern "C" {
+            extern "C-unwind" {
                 #[link_name = "\u{1}_ZN2JS3dbg23GetDebuggerMallocSizeOfEP9JSContext"]
                 pub fn GetDebuggerMallocSizeOf(
                     cx: *mut root::JSContext,
                 ) -> root::mozilla::MallocSizeOf;
             }
-            extern "C" {
+            extern "C-unwind" {
                 #[link_name = "\u{1}_ZN2JS3dbg35FireOnGarbageCollectionHookRequiredEP9JSContext"]
                 pub fn FireOnGarbageCollectionHookRequired(cx: *mut root::JSContext) -> bool;
             }
-            extern "C" {
+            extern "C-unwind" {
                 #[link_name = "\u{1}_ZN2JS3dbg10IsDebuggerER8JSObject"]
                 pub fn IsDebugger(obj: *mut root::JSObject) -> bool;
             }
-            extern "C" {
+            extern "C-unwind" {
                 #[link_name = "\u{1}_ZN2JS3dbg18GetDebuggeeGlobalsEP9JSContextR8JSObjectNS_13MutableHandleINS_13StackGCVectorIPS3_N2js15TempAllocPolicyEEEEE"]
                 pub fn GetDebuggeeGlobals(
                     cx: *mut root::JSContext,
@@ -9543,7 +9543,7 @@ pub mod root {
                     vector: root::JS::MutableHandleObjectVector,
                 ) -> bool;
             }
-            extern "C" {
+            extern "C-unwind" {
                 #[link_name = "\u{1}_ZN2JS3dbg22ShouldAvoidSideEffectsEP9JSContext"]
                 pub fn ShouldAvoidSideEffects(cx: *mut root::JSContext) -> bool;
             }
@@ -9577,7 +9577,7 @@ pub mod root {
             ["Offset of field: GCDescription::reason_"]
                 [::std::mem::offset_of!(GCDescription, reason_) - 8usize];
         };
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS13MinorGcToJSONEP9JSContext"]
             pub fn MinorGcToJSON(cx: *mut root::JSContext) -> root::JS::UniqueChars;
         }
@@ -9588,7 +9588,7 @@ pub mod root {
                 desc: *const root::JS::GCDescription,
             ),
         >;
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " The GC slice callback is called at the beginning and end of each slice. This\n callback may be used for GC notifications as well as to perform additional\n marking."]
             #[link_name = "\u{1}_ZN2JS18SetGCSliceCallbackEP9JSContextPFvS1_NS_10GCProgressERKNS_13GCDescriptionEE"]
             pub fn SetGCSliceCallback(
@@ -9614,7 +9614,7 @@ pub mod root {
                 data: *mut ::std::os::raw::c_void,
             ),
         >;
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Add and remove nursery collection callbacks for the given runtime. These will\n be called at the start and end of every nursery collection."]
             #[link_name = "\u{1}_ZN2JS30AddGCNurseryCollectionCallbackEP9JSContextPFvS1_NS_17GCNurseryProgressENS_8GCReasonEPvES4_"]
             pub fn AddGCNurseryCollectionCallback(
@@ -9623,7 +9623,7 @@ pub mod root {
                 data: *mut ::std::os::raw::c_void,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS33RemoveGCNurseryCollectionCallbackEP9JSContextPFvS1_NS_17GCNurseryProgressENS_8GCReasonEPvES4_"]
             pub fn RemoveGCNurseryCollectionCallback(
                 cx: *mut root::JSContext,
@@ -9634,7 +9634,7 @@ pub mod root {
         pub type CreateSliceBudgetCallback = ::std::option::Option<
             unsafe extern "C" fn(reason: root::JS::GCReason, millis: i64) -> root::JS::SliceBudget,
         >;
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Called when generating a GC slice budget. It allows the embedding to control\n the duration of slices and potentially check an interrupt flag as well. For\n internally triggered GCs, the given millis parameter is the JS engine's\n internal scheduling decision, which the embedding can choose to ignore.\n (Otherwise, it will be the value that was passed to eg\n JS::IncrementalGCSlice())."]
             #[link_name = "\u{1}_ZN2JS30SetCreateGCSliceBudgetCallbackEP9JSContextPFNS_11SliceBudgetENS_8GCReasonElE"]
             pub fn SetCreateGCSliceBudgetCallback(
@@ -9642,22 +9642,22 @@ pub mod root {
                 cb: root::JS::CreateSliceBudgetCallback,
             );
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Returns true if incremental GC is enabled. Simply having incremental GC\n enabled is not sufficient to ensure incremental collections are happening.\n See the comment \"Incremental GC\" above for reasons why incremental GC may be\n suppressed. Inspection of the \"nonincremental reason\" field of the\n GCDescription returned by GCSliceCallback may help narrow down the cause if\n collections are not happening incrementally when expected."]
             #[link_name = "\u{1}_ZN2JS22IsIncrementalGCEnabledEP9JSContext"]
             pub fn IsIncrementalGCEnabled(cx: *mut root::JSContext) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Returns true while an incremental GC is ongoing, both when actively\n collecting and between slices."]
             #[link_name = "\u{1}_ZN2JS25IsIncrementalGCInProgressEP9JSContext"]
             pub fn IsIncrementalGCInProgress(cx: *mut root::JSContext) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Returns true while an incremental GC is ongoing, both when actively\n collecting and between slices."]
             #[link_name = "\u{1}_ZN2JS25IsIncrementalGCInProgressEP9JSRuntime"]
             pub fn IsIncrementalGCInProgress1(rt: *mut root::JSRuntime) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Returns true if the most recent GC ran incrementally."]
             #[link_name = "\u{1}_ZN2JS16WasIncrementalGCEP9JSRuntime"]
             pub fn WasIncrementalGC(rt: *mut root::JSRuntime) -> bool;
@@ -9677,7 +9677,7 @@ pub mod root {
             ["Offset of field: AutoDisableGenerationalGC::cx"]
                 [::std::mem::offset_of!(AutoDisableGenerationalGC, cx) - 0usize];
         };
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Returns true if generational allocation and collection is currently enabled\n on the given runtime."]
             #[link_name = "\u{1}_ZN2JS23IsGenerationalGCEnabledEP9JSRuntime"]
             pub fn IsGenerationalGCEnabled(rt: *mut root::JSRuntime) -> bool;
@@ -9740,29 +9740,29 @@ pub mod root {
             ["Alignment of AutoCheckCannotGC"]
                 [::std::mem::align_of::<AutoCheckCannotGC>() - 1usize];
         };
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS17SetLowMemoryStateEP9JSContextb"]
             pub fn SetLowMemoryState(cx: *mut root::JSContext, newState: bool);
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS20NotifyGCRootsRemovedEP9JSContext"]
             pub fn NotifyGCRootsRemoved(cx: *mut root::JSContext);
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Check whether the nursery should be eagerly collected, this is before it is\n full.\n\n The idea is that this can be called when the host environment has some idle\n time which it can use to for GC activity.\n\n Returns GCReason::NO_REASON to indicate no collection is desired."]
             #[link_name = "\u{1}_ZN2JS16WantEagerMinorGCEP9JSRuntime"]
             pub fn WantEagerMinorGC(rt: *mut root::JSRuntime) -> root::JS::GCReason;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS16WantEagerMajorGCEP9JSRuntime"]
             pub fn WantEagerMajorGC(rt: *mut root::JSRuntime) -> root::JS::GCReason;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Check whether the nursery should be eagerly collected as per WantEagerMajorGC\n above, and if so run a collection.\n\n The idea is that this can be called when the host environment has some idle\n time which it can use to for GC activity."]
             #[link_name = "\u{1}_ZN2JS25MaybeRunNurseryCollectionEP9JSRuntimeNS_8GCReasonE"]
             pub fn MaybeRunNurseryCollection(rt: *mut root::JSRuntime, reason: root::JS::GCReason);
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS20RunNurseryCollectionEP9JSRuntimeNS_8GCReasonEN7mozilla16BaseTimeDurationINS3_27TimeDurationValueCalculatorEEE"]
             pub fn RunNurseryCollection(
                 rt: *mut root::JSRuntime,
@@ -9770,7 +9770,7 @@ pub mod root {
                 aSinceLastMinorGC: root::mozilla::TimeDuration,
             );
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS42SetHostCleanupFinalizationRegistryCallbackEP9JSContextPFvP10JSFunctionP8JSObjectPvES6_"]
             pub fn SetHostCleanupFinalizationRegistryCallback(
                 cx: *mut root::JSContext,
@@ -9778,16 +9778,16 @@ pub mod root {
                 data: *mut ::std::os::raw::c_void,
             );
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Clear kept alive objects in JS WeakRef.\n https://tc39.es/proposal-weakrefs/#sec-clear-kept-objects"]
             #[link_name = "\u{1}_ZN2JS16ClearKeptObjectsEP9JSContext"]
             pub fn ClearKeptObjects(cx: *mut root::JSContext);
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS21AtomsZoneIsCollectingEP9JSRuntime"]
             pub fn AtomsZoneIsCollecting(runtime: *mut root::JSRuntime) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS11IsAtomsZoneEPNS_4ZoneE"]
             pub fn IsAtomsZone(zone: *mut root::JS::Zone) -> bool;
         }
@@ -9858,28 +9858,28 @@ pub mod root {
             ["Offset of field: AutoSaveExceptionState::exceptionStack"]
                 [::std::mem::offset_of!(AutoSaveExceptionState, exceptionStack) - 40usize];
         };
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS24GetPendingExceptionStackEP9JSContextPNS_14ExceptionStackE"]
             pub fn GetPendingExceptionStack(
                 cx: *mut root::JSContext,
                 exceptionStack: *mut root::JS::ExceptionStack,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS26StealPendingExceptionStackEP9JSContextPNS_14ExceptionStackE"]
             pub fn StealPendingExceptionStack(
                 cx: *mut root::JSContext,
                 exceptionStack: *mut root::JS::ExceptionStack,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS24SetPendingExceptionStackEP9JSContextRKNS_14ExceptionStackE"]
             pub fn SetPendingExceptionStack(
                 cx: *mut root::JSContext,
                 exceptionStack: *const root::JS::ExceptionStack,
             );
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " If the given object is an exception object (or an unwrappable\n cross-compartment wrapper for one), return the stack for that exception, if\n any.  Will return null if the given object is not an exception object\n (including if it's null or a security wrapper that can't be unwrapped) or if\n the exception has no stack."]
             #[link_name = "\u{1}_ZN2JS20ExceptionStackOrNullENS_6HandleIP8JSObjectEE"]
             pub fn ExceptionStackOrNull(obj: root::JS::HandleObject) -> *mut root::JSObject;
@@ -9917,7 +9917,7 @@ pub mod root {
             ["Offset of field: ErrorReportBuilder::toStringResultBytesStorage"]
                 [::std::mem::offset_of!(ErrorReportBuilder, toStringResultBytesStorage) - 144usize];
         };
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS10PrintErrorEP8_IO_FILEP13JSErrorReportb"]
             pub fn PrintError(
                 file: *mut root::FILE,
@@ -9925,7 +9925,7 @@ pub mod root {
                 reportWarnings: bool,
             );
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS10PrintErrorEP8_IO_FILERKNS_18ErrorReportBuilderEb"]
             pub fn PrintError1(
                 file: *mut root::FILE,
@@ -9933,22 +9933,22 @@ pub mod root {
                 reportWarnings: bool,
             );
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " An uncatchable exception is used to terminate execution by returning false\n or nullptr without reporting a pending exception on the context. These\n exceptions are called \"uncatchable\" because try-catch can't be used to catch\n them.\n\n This is mainly used to terminate JS execution from the interrupt handler.\n\n If the context has a pending exception, this function will clear it. Also, in\n debug builds, it sets a flag on the context to improve exception handling\n assertions in the engine."]
             #[link_name = "\u{1}_ZN2JS26ReportUncatchableExceptionEP9JSContext"]
             pub fn ReportUncatchableException(cx: *mut root::JSContext);
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Get the current realm's global. Returns nullptr if no realm has been\n entered."]
             #[link_name = "\u{1}_ZN2JS19CurrentGlobalOrNullEP9JSContext"]
             pub fn CurrentGlobalOrNull(cx: *mut root::JSContext) -> *mut root::JSObject;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Get the current realm's global. Returns nullptr if no realm has been\n entered."]
             #[link_name = "\u{1}_ZN2JS13CurrentGlobalEP9JSContext"]
             pub fn CurrentGlobal(cx: *mut root::JSContext) -> *const *mut root::JSObject;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Get the global object associated with an object's realm. The object must not\n be a cross-compartment wrapper (because CCWs are shared by all realms in the\n compartment)."]
             #[link_name = "\u{1}_ZN2JS21GetNonCCWObjectGlobalEP8JSObject"]
             pub fn GetNonCCWObjectGlobal(obj: *mut root::JSObject) -> *mut root::JSObject;
@@ -9960,15 +9960,15 @@ pub mod root {
             FireOnNewGlobalHook = 0,
             DontFireOnNewGlobalHook = 1,
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS12NewMapObjectEP9JSContext"]
             pub fn NewMapObject(cx: *mut root::JSContext) -> *mut root::JSObject;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS7MapSizeEP9JSContextNS_6HandleIP8JSObjectEE"]
             pub fn MapSize(cx: *mut root::JSContext, obj: root::JS::HandleObject) -> u32;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS6MapGetEP9JSContextNS_6HandleIP8JSObjectEENS2_INS_5ValueEEENS_13MutableHandleIS6_EE"]
             pub fn MapGet(
                 cx: *mut root::JSContext,
@@ -9977,7 +9977,7 @@ pub mod root {
                 rval: root::JS::MutableHandleValue,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS6MapHasEP9JSContextNS_6HandleIP8JSObjectEENS2_INS_5ValueEEEPb"]
             pub fn MapHas(
                 cx: *mut root::JSContext,
@@ -9986,7 +9986,7 @@ pub mod root {
                 rval: *mut bool,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS6MapSetEP9JSContextNS_6HandleIP8JSObjectEENS2_INS_5ValueEEES7_"]
             pub fn MapSet(
                 cx: *mut root::JSContext,
@@ -9995,7 +9995,7 @@ pub mod root {
                 val: root::JS::HandleValue,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS14MapGetOrInsertEP9JSContextNS_6HandleIP8JSObjectEENS2_INS_5ValueEEES7_NS_13MutableHandleIS6_EE"]
             pub fn MapGetOrInsert(
                 cx: *mut root::JSContext,
@@ -10005,7 +10005,7 @@ pub mod root {
                 rval: root::JS::MutableHandleValue,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS9MapDeleteEP9JSContextNS_6HandleIP8JSObjectEENS2_INS_5ValueEEEPb"]
             pub fn MapDelete(
                 cx: *mut root::JSContext,
@@ -10014,11 +10014,11 @@ pub mod root {
                 rval: *mut bool,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS8MapClearEP9JSContextNS_6HandleIP8JSObjectEE"]
             pub fn MapClear(cx: *mut root::JSContext, obj: root::JS::HandleObject) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS7MapKeysEP9JSContextNS_6HandleIP8JSObjectEENS_13MutableHandleINS_5ValueEEE"]
             pub fn MapKeys(
                 cx: *mut root::JSContext,
@@ -10026,7 +10026,7 @@ pub mod root {
                 rval: root::JS::MutableHandleValue,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS9MapValuesEP9JSContextNS_6HandleIP8JSObjectEENS_13MutableHandleINS_5ValueEEE"]
             pub fn MapValues(
                 cx: *mut root::JSContext,
@@ -10034,7 +10034,7 @@ pub mod root {
                 rval: root::JS::MutableHandleValue,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS10MapEntriesEP9JSContextNS_6HandleIP8JSObjectEENS_13MutableHandleINS_5ValueEEE"]
             pub fn MapEntries(
                 cx: *mut root::JSContext,
@@ -10042,7 +10042,7 @@ pub mod root {
                 rval: root::JS::MutableHandleValue,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS10MapForEachEP9JSContextNS_6HandleIP8JSObjectEENS2_INS_5ValueEEES7_"]
             pub fn MapForEach(
                 cx: *mut root::JSContext,
@@ -10051,15 +10051,15 @@ pub mod root {
                 thisVal: root::JS::HandleValue,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS12NewSetObjectEP9JSContext"]
             pub fn NewSetObject(cx: *mut root::JSContext) -> *mut root::JSObject;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS7SetSizeEP9JSContextNS_6HandleIP8JSObjectEE"]
             pub fn SetSize(cx: *mut root::JSContext, obj: root::JS::HandleObject) -> u32;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS6SetHasEP9JSContextNS_6HandleIP8JSObjectEENS2_INS_5ValueEEEPb"]
             pub fn SetHas(
                 cx: *mut root::JSContext,
@@ -10068,7 +10068,7 @@ pub mod root {
                 rval: *mut bool,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS9SetDeleteEP9JSContextNS_6HandleIP8JSObjectEENS2_INS_5ValueEEEPb"]
             pub fn SetDelete(
                 cx: *mut root::JSContext,
@@ -10077,7 +10077,7 @@ pub mod root {
                 rval: *mut bool,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS6SetAddEP9JSContextNS_6HandleIP8JSObjectEENS2_INS_5ValueEEE"]
             pub fn SetAdd(
                 cx: *mut root::JSContext,
@@ -10085,11 +10085,11 @@ pub mod root {
                 key: root::JS::HandleValue,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS8SetClearEP9JSContextNS_6HandleIP8JSObjectEE"]
             pub fn SetClear(cx: *mut root::JSContext, obj: root::JS::HandleObject) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS7SetKeysEP9JSContextNS_6HandleIP8JSObjectEENS_13MutableHandleINS_5ValueEEE"]
             pub fn SetKeys(
                 cx: *mut root::JSContext,
@@ -10097,7 +10097,7 @@ pub mod root {
                 rval: root::JS::MutableHandleValue,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS9SetValuesEP9JSContextNS_6HandleIP8JSObjectEENS_13MutableHandleINS_5ValueEEE"]
             pub fn SetValues(
                 cx: *mut root::JSContext,
@@ -10105,7 +10105,7 @@ pub mod root {
                 rval: root::JS::MutableHandleValue,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS10SetEntriesEP9JSContextNS_6HandleIP8JSObjectEENS_13MutableHandleINS_5ValueEEE"]
             pub fn SetEntries(
                 cx: *mut root::JSContext,
@@ -10113,7 +10113,7 @@ pub mod root {
                 rval: root::JS::MutableHandleValue,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS10SetForEachEP9JSContextNS_6HandleIP8JSObjectEENS2_INS_5ValueEEES7_"]
             pub fn SetForEach(
                 cx: *mut root::JSContext,
@@ -10124,7 +10124,7 @@ pub mod root {
         }
         #[doc = " If a large allocation fails when calling pod_{calloc,realloc}CanGC, the JS\n engine may call the large-allocation-failure callback, if set, to allow the\n embedding to flush caches, possibly perform shrinking GCs, etc. to make some\n room. The allocation will then be retried (and may still fail.) This callback\n can be called on any thread and must be set at most once in a process."]
         pub type LargeAllocationFailureCallback = ::std::option::Option<unsafe extern "C" fn()>;
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS40SetProcessLargeAllocationFailureCallbackEPFvvE"]
             pub fn SetProcessLargeAllocationFailureCallback(
                 afc: root::JS::LargeAllocationFailureCallback,
@@ -10134,7 +10134,7 @@ pub mod root {
         pub type OutOfMemoryCallback = ::std::option::Option<
             unsafe extern "C" fn(arg1: *mut root::JSContext, arg2: *mut ::std::os::raw::c_void),
         >;
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS22SetOutOfMemoryCallbackEP9JSContextPFvS1_PvES2_"]
             pub fn SetOutOfMemoryCallback(
                 cx: *mut root::JSContext,
@@ -10161,7 +10161,7 @@ pub mod root {
             Embedding4 = 13,
             Embedding5 = 14,
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Advise the GC of external memory owned by a JSObject. This is used to\n determine when to collect zones. Calls must be matched by calls to\n RemoveAssociatedMemory() when the memory is deallocated or no longer owned by\n the object."]
             #[link_name = "\u{1}_ZN2JS19AddAssociatedMemoryEP8JSObjectmNS_9MemoryUseE"]
             pub fn AddAssociatedMemory(
@@ -10170,7 +10170,7 @@ pub mod root {
                 use_: root::JS::MemoryUse,
             );
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Advise the GC that external memory reported by JS::AddAssociatedMemory() is\n no longer owned by a JSObject. Calls must match those to\n AddAssociatedMemory()."]
             #[link_name = "\u{1}_ZN2JS22RemoveAssociatedMemoryEP8JSObjectmNS_9MemoryUseE"]
             pub fn RemoveAssociatedMemory(
@@ -10639,7 +10639,7 @@ pub mod root {
                 __bindgen_bitfield_unit
             }
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS28ToCompletePropertyDescriptorEP9JSContextNS_6HandleINS_5ValueEEENS_13MutableHandleINS_18PropertyDescriptorEEE"]
             pub fn ToCompletePropertyDescriptor(
                 cx: *mut root::JSContext,
@@ -10647,7 +10647,7 @@ pub mod root {
                 desc: root::JS::MutableHandle<root::JS::PropertyDescriptor>,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Create a new Symbol with the given description. This function never returns\n a Symbol that is in the Runtime-wide symbol registry.\n\n If description is null, the new Symbol's [[Description]] attribute is\n undefined."]
             #[link_name = "\u{1}_ZN2JS9NewSymbolEP9JSContextNS_6HandleIP8JSStringEE"]
             pub fn NewSymbol(
@@ -10655,7 +10655,7 @@ pub mod root {
                 description: root::JS::Handle<*mut root::JSString>,
             ) -> *mut root::JS::Symbol;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Symbol.for as specified in ES6.\n\n Get a Symbol with the description 'key' from the Runtime-wide symbol\n registry. If there is not already a Symbol with that description in the\n registry, a new Symbol is created and registered. 'key' must not be null."]
             #[link_name = "\u{1}_ZN2JS12GetSymbolForEP9JSContextNS_6HandleIP8JSStringEE"]
             pub fn GetSymbolFor(
@@ -10663,7 +10663,7 @@ pub mod root {
                 key: root::JS::Handle<*mut root::JSString>,
             ) -> *mut root::JS::Symbol;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Get the [[Description]] attribute of the given symbol.\n\n This function is infallible. If it returns null, that means the symbol's\n [[Description]] is undefined."]
             #[link_name = "\u{1}_ZN2JS20GetSymbolDescriptionEP9JSContextNS_6HandleIPNS_6SymbolEEE"]
             pub fn GetSymbolDescription(
@@ -10695,14 +10695,14 @@ pub mod root {
             InSymbolRegistry = 4294967294,
             UniqueSymbol = 4294967295,
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Return the SymbolCode telling what sort of symbol `symbol` is.\n\n A symbol's SymbolCode never changes once it is created."]
             #[link_name = "\u{1}_ZN2JS13GetSymbolCodeENS_6HandleIPNS_6SymbolEEE"]
             pub fn GetSymbolCode(
                 symbol: root::JS::Handle<*mut root::JS::Symbol>,
             ) -> root::JS::SymbolCode;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Get one of the well-known symbols defined by ES6. A single set of well-known\n symbols is shared by all compartments in a JSRuntime.\n\n `which` must be in the range [0, WellKnownSymbolLimit)."]
             #[link_name = "\u{1}_ZN2JS18GetWellKnownSymbolEP9JSContextNS_10SymbolCodeE"]
             pub fn GetWellKnownSymbol(
@@ -10718,7 +10718,7 @@ pub mod root {
                 nogc: *const root::JS::AutoRequireNoGC,
             ),
         >;
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " This function calls |realmCallback| on every realm. Beware that there is no\n guarantee that the realm will survive after the callback returns. Also,\n barriers are disabled via the TraceSession."]
             #[link_name = "\u{1}_ZN2JS13IterateRealmsEP9JSContextPvPFvS1_S2_PNS_5RealmERKNS_15AutoRequireNoGCEE"]
             pub fn IterateRealms(
@@ -10727,7 +10727,7 @@ pub mod root {
                 realmCallback: root::JS::IterateRealmCallback,
             );
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Like IterateRealms, but only call the callback for realms using |principals|."]
             #[link_name = "\u{1}_ZN2JS27IterateRealmsWithPrincipalsEP9JSContextP12JSPrincipalsPvPFvS1_S4_PNS_5RealmERKNS_15AutoRequireNoGCEE"]
             pub fn IterateRealmsWithPrincipals(
@@ -10737,7 +10737,7 @@ pub mod root {
                 realmCallback: root::JS::IterateRealmCallback,
             );
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Like IterateRealms, but only iterates realms in |compartment|."]
             #[link_name = "\u{1}_ZN2JS26IterateRealmsInCompartmentEP9JSContextPNS_11CompartmentEPvPFvS1_S4_PNS_5RealmERKNS_15AutoRequireNoGCEE"]
             pub fn IterateRealmsInCompartment(
@@ -10914,54 +10914,54 @@ pub mod root {
             ["Offset of field: RealmOptions::behaviors_"]
                 [::std::mem::offset_of!(RealmOptions, behaviors_) - 48usize];
         };
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS23RealmCreationOptionsRefEPNS_5RealmE"]
             pub fn RealmCreationOptionsRef(
                 realm: *mut root::JS::Realm,
             ) -> *const root::JS::RealmCreationOptions;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS23RealmCreationOptionsRefEP9JSContext"]
             pub fn RealmCreationOptionsRef1(
                 cx: *mut root::JSContext,
             ) -> *const root::JS::RealmCreationOptions;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS17RealmBehaviorsRefEPNS_5RealmE"]
             pub fn RealmBehaviorsRef(
                 realm: *mut root::JS::Realm,
             ) -> *const root::JS::RealmBehaviors;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS17RealmBehaviorsRefEP9JSContext"]
             pub fn RealmBehaviorsRef1(cx: *mut root::JSContext) -> *const root::JS::RealmBehaviors;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS22SetRealmLocaleOverrideEPNS_5RealmEPKc"]
             pub fn SetRealmLocaleOverride(
                 realm: *mut root::JS::Realm,
                 locale: *const ::std::os::raw::c_char,
             );
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS24SetRealmTimezoneOverrideEPNS_5RealmEPKc"]
             pub fn SetRealmTimezoneOverride(
                 realm: *mut root::JS::Realm,
                 timezone: *const ::std::os::raw::c_char,
             );
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS15SetRealmNonLiveEPNS_5RealmE"]
             pub fn SetRealmNonLive(realm: *mut root::JS::Realm);
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS38SetRealmReduceTimerPrecisionCallerTypeEPNS_5RealmENS_18RTPCallerTypeTokenE"]
             pub fn SetRealmReduceTimerPrecisionCallerType(
                 realm: *mut root::JS::Realm,
                 type_: root::JS::RTPCallerTypeToken,
             );
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Set a private value associated with a script. Note that this value is shared\n by all nested scripts compiled from a single source file."]
             #[link_name = "\u{1}_ZN2JS16SetScriptPrivateEP8JSScriptRKNS_5ValueE"]
             pub fn SetScriptPrivate(script: *mut root::JSScript, value: *const root::JS::Value);
@@ -10969,7 +10969,7 @@ pub mod root {
         #[doc = " Hooks called when references to a script private value are created or\n destroyed. This allows use of a reference counted object as the\n script private."]
         pub type ScriptPrivateReferenceHook =
             ::std::option::Option<unsafe extern "C" fn(arg1: *const root::JS::Value)>;
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Set the script private finalize hook for the runtime to the given function."]
             #[link_name = "\u{1}_ZN2JS30SetScriptPrivateReferenceHooksEP9JSRuntimePFvRKNS_5ValueEES6_"]
             pub fn SetScriptPrivateReferenceHooks(
@@ -11024,7 +11024,7 @@ pub mod root {
         };
         #[doc = " # mozilla::Variant\n\n A variant / tagged union / heterogenous disjoint union / sum-type template\n class. Similar in concept to (but not derived from) `boost::variant`.\n\n Sometimes, you may wish to use a C union with non-POD types. However, this is\n forbidden in C++ because it is not clear which type in the union should have\n its constructor and destructor run on creation and deletion\n respectively. This is the problem that `mozilla::Variant` solves.\n\n Since C++17, std::variant exists. `mozilla::Variant` differs conceptually\n from it by (a.) having a richer `.match` API (compared to `std::visit`) and\n (b.) having a different assignment semantic. Assigning to an `std::variant`\n assigns to the underlying value, while assigning to a `mozilla::Variant`\n deletes the previous value then move-constructs a new value. This makes it\n possible to store *and* update const values.\n\n ## Usage\n\n A `mozilla::Variant` instance is constructed (via move or copy) from one of\n its variant types (ignoring const and references). It does *not* support\n construction from subclasses of variant types or types that coerce to one of\n the variant types.\n\n     Variant<char, uint32_t> v1('a');\n     Variant<UniquePtr<A>, B, C> v2(MakeUnique<A>());\n     Variant<bool, char> v3(VariantType<char>, 0); // disambiguation needed\n     Variant<int, int> v4(VariantIndex<1>, 0); // 2nd int\n\n Because specifying the full type of a Variant value is often verbose,\n there are two easier ways to construct values:\n\n A. AsVariant() can be used to construct a Variant value using type inference\n in contexts such as expressions or when returning values from functions.\n Because AsVariant() must copy or move the value into a temporary and this\n cannot necessarily be elided by the compiler, it's mostly appropriate only\n for use with primitive or very small types.\n\n     Variant<char, uint32_t> Foo() { return AsVariant('x'); }\n     // ...\n     Variant<char, uint32_t> v1 = Foo();  // v1 holds char('x').\n\n B. Brace-construction with VariantType or VariantIndex; this also allows\n in-place construction with any number of arguments.\n\n     struct AB { AB(int, int){...} };\n     static Variant<AB, bool> foo()\n     {\n       return {VariantIndex<0>{}, 1, 2};\n     }\n     // ...\n     Variant<AB, bool> v0 = Foo();  // v0 holds AB(1,2).\n\n All access to the contained value goes through type-safe accessors.\n Either the stored type, or the type index may be provided.\n\n     void\n     Foo(Variant<A, B, C> v)\n     {\n       if (v.is<A>()) {\n         A& ref = v.as<A>();\n         ...\n       } else (v.is<1>()) { // Instead of v.is<B>.\n         ...\n       } else {\n         ...\n       }\n     }\n\n In some situation, a Variant may be constructed from templated types, in\n which case it is possible that the same type could be given multiple times by\n an external developer. Or seemingly-different types could be aliases.\n In this case, repeated types can only be accessed through their index, to\n prevent ambiguous access by type.\n\n    // Bad!\n    template <typename T>\n    struct ResultOrError\n    {\n      Variant<T, int> m;\n      ResultOrError() : m(int(0)) {} // Error '0' by default\n      ResultOrError(const T& r) : m(r) {}\n      bool IsResult() const { return m.is<T>(); }\n      bool IsError() const { return m.is<int>(); }\n    };\n    // Now instantiante with the result being an int too:\n    ResultOrError<int> myResult(123); // Fail!\n    // In Variant<int, int>, which 'int' are we refering to, from inside\n    // ResultOrError functions?\n\n    // Good!\n    template <typename T>\n    struct ResultOrError\n    {\n      Variant<T, int> m;\n      ResultOrError() : m(VariantIndex<1>{}, 0) {} // Error '0' by default\n      ResultOrError(const T& r) : m(VariantIndex<0>{}, r) {}\n      bool IsResult() const { return m.is<0>(); } // 0 -> T\n      bool IsError() const { return m.is<1>(); } // 1 -> int\n    };\n    // Now instantiante with the result being an int too:\n    ResultOrError<int> myResult(123); // It now works!\n\n Attempting to use the contained value as type `T1` when the `Variant`\n instance contains a value of type `T2` causes an assertion failure.\n\n     A a;\n     Variant<A, B, C> v(a);\n     v.as<B>(); // <--- Assertion failure!\n\n Trying to use a `Variant<Ts...>` instance as some type `U` that is not a\n member of the set of `Ts...` is a compiler error.\n\n     A a;\n     Variant<A, B, C> v(a);\n     v.as<SomeRandomType>(); // <--- Compiler error!\n\n Additionally, you can turn a `Variant` that `is<T>` into a `T` by moving it\n out of the containing `Variant` instance with the `extract<T>` method:\n\n     Variant<UniquePtr<A>, B, C> v(MakeUnique<A>());\n     auto ptr = v.extract<UniquePtr<A>>();\n\n Finally, you can exhaustively match on the contained variant and branch into\n different code paths depending on which type is contained. This is preferred\n to manually checking every variant type T with is<T>() because it provides\n compile-time checking that you handled every type, rather than runtime\n assertion failures.\n\n     // Bad!\n     char* foo(Variant<A, B, C, D>& v) {\n       if (v.is<A>()) {\n         return ...;\n       } else if (v.is<B>()) {\n         return ...;\n       } else {\n         return doSomething(v.as<C>()); // Forgot about case D!\n       }\n     }\n\n     // Instead, a single function object (that can deal with all possible\n     // options) may be provided:\n     struct FooMatcher\n     {\n       // The return type of all matchers must be identical.\n       char* operator()(A& a) { ... }\n       char* operator()(B& b) { ... }\n       char* operator()(C& c) { ... }\n       char* operator()(D& d) { ... } // Compile-time error to forget D!\n     }\n     char* foo(Variant<A, B, C, D>& v) {\n       return v.match(FooMatcher());\n     }\n\n     // In some situations, a single generic lambda may also be appropriate:\n     char* foo(Variant<A, B, C, D>& v) {\n       return v.match([](auto&) {...});\n     }\n\n     // Alternatively, multiple function objects may be provided, each one\n     // corresponding to an option, in the same order:\n     char* foo(Variant<A, B, C, D>& v) {\n       return v.match([](A&) { ... },\n                      [](B&) { ... },\n                      [](C&) { ... },\n                      [](D&) { ... });\n     }\n\n     // In rare cases, the index of the currently-active alternative is\n     // needed, it may be obtained by adding a first parameter in the matcner\n     // callback, which will receive the index in its most compact type (just\n     // use `size_t` if the exact type is not important), e.g.:\n     char* foo(Variant<A, B, C, D>& v) {\n       return v.match([](auto aIndex, auto& aAlternative) {...});\n       // --OR--\n       return v.match([](size_t aIndex, auto& aAlternative) {...});\n     }\n\n ## Examples\n\n A tree is either an empty leaf, or a node with a value and two children:\n\n     struct Leaf { };\n\n     template<typename T>\n     struct Node\n     {\n       T value;\n       Tree<T>* left;\n       Tree<T>* right;\n     };\n\n     template<typename T>\n     using Tree = Variant<Leaf, Node<T>>;\n\n A copy-on-write string is either a non-owning reference to some existing\n string, or an owning reference to our copy:\n\n     class CopyOnWriteString\n     {\n       Variant<const char*, UniquePtr<char[]>> string;\n\n       ...\n     };\n\n Because Variant must be aligned suitable to hold any value stored within it,\n and because |alignas| requirements don't affect platform ABI with respect to\n how parameters are laid out in memory, Variant can't be used as the type of a\n function parameter.  Pass Variant to functions by pointer or reference\n instead."]
         pub type StackCapture = root::__BindgenOpaqueArray<u64, 4usize>;
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Capture the current call stack as a chain of SavedFrame JSObjects, and set\n |stackp| to the SavedFrame for the youngest stack frame, or nullptr if there\n are no JS frames on the stack.\n\n The |capture| parameter describes the portion of the JS stack to capture:\n\n   * |JS::AllFrames|: Capture all frames on the stack.\n\n   * |JS::MaxFrames|: Capture no more than |JS::MaxFrames::maxFrames| from the\n      stack.\n\n   * |JS::FirstSubsumedFrame|: Capture the first frame whose principals are\n     subsumed by |JS::FirstSubsumedFrame::principals|. By default, do not\n     consider self-hosted frames; this can be controlled via the\n     |JS::FirstSubsumedFrame::ignoreSelfHosted| flag. Do not capture any async\n     stack."]
             #[link_name = "\u{1}_ZN2JS19CaptureCurrentStackEP9JSContextNS_13MutableHandleIP8JSObjectEEON7mozilla7VariantIJNS_9AllFramesENS_9MaxFramesENS_18FirstSubsumedFrameEEEENS_6HandleIS4_EE"]
             pub fn CaptureCurrentStack(
@@ -11034,12 +11034,12 @@ pub mod root {
                 startAfter: root::JS::HandleObject,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Returns true if capturing stack trace data to associate with an asynchronous\n operation is currently enabled for the current context realm.\n\n Users should check this state before capturing a stack that will be passed\n back to AutoSetAsyncStackForNewCalls later, in order to avoid capturing a\n stack for async use when we don't actually want to capture it."]
             #[link_name = "\u{1}_ZN2JS34IsAsyncStackCaptureEnabledForRealmEP9JSContext"]
             pub fn IsAsyncStackCaptureEnabledForRealm(cx: *mut root::JSContext) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Given a SavedFrame JSObject stack, stringify it in the same format as\n Error.prototype.stack. The stringified stack out parameter is placed in the\n cx's compartment. Defaults to the empty string.\n\n The same notes above about SavedFrame accessors applies here as well: cx\n doesn't need to be in stack's compartment, and stack can be null, a\n SavedFrame object, or a wrapper (CCW or Xray) around a SavedFrame object.\n SavedFrames not subsumed by |principals| are skipped.\n\n Optional indent parameter specifies the number of white spaces to indent\n each line."]
             #[link_name = "\u{1}_ZN2JS16BuildStackStringEP9JSContextP12JSPrincipalsNS_6HandleIP8JSObjectEENS_13MutableHandleIP8JSStringEEmN2js11StackFormatE"]
             pub fn BuildStackString(
@@ -11093,7 +11093,7 @@ pub mod root {
         >;
         pub type ReportStreamErrorCallback =
             ::std::option::Option<unsafe extern "C" fn(arg1: *mut root::JSContext, arg2: usize)>;
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS25InitConsumeStreamCallbackEP9JSContextPFbS1_NS_6HandleIP8JSObjectEENS_8MimeTypeEPNS_14StreamConsumerEEPFvS1_mE"]
             pub fn InitConsumeStreamCallback(
                 cx: *mut root::JSContext,
@@ -11101,7 +11101,7 @@ pub mod root {
                 report: root::JS::ReportStreamErrorCallback,
             );
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Create a new JSString possibly backed by |buffer|. The contents of |buffer|\n will be interpreted as an array of Latin1 characters.\n\n Note that the returned string is not guaranteed to use |buffer|: as an\n optimization, this API can return an inline string or a previously allocated\n string.\n\n Increments the buffer's refcount iff the JS string holds a reference to it."]
             #[link_name = "\u{1}_ZN2JS25NewStringFromLatin1BufferEP9JSContext6RefPtrIN7mozilla12StringBufferEEm"]
             pub fn NewStringFromLatin1Buffer(
@@ -11110,7 +11110,7 @@ pub mod root {
                 length: usize,
             ) -> *mut root::JSString;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Like NewStringFromLatin1Buffer, but can be used to avoid refcounting overhead\n in cases where the returned string doesn't use the buffer. The caller must\n ensure the buffer outlives this call."]
             #[link_name = "\u{1}_ZN2JS34NewStringFromKnownLiveLatin1BufferEP9JSContextPN7mozilla12StringBufferEm"]
             pub fn NewStringFromKnownLiveLatin1Buffer(
@@ -11119,7 +11119,7 @@ pub mod root {
                 length: usize,
             ) -> *mut root::JSString;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Similar to NewStringFromLatin1Buffer but for char16_t buffers."]
             #[link_name = "\u{1}_ZN2JS26NewStringFromTwoByteBufferEP9JSContext6RefPtrIN7mozilla12StringBufferEEm"]
             pub fn NewStringFromTwoByteBuffer(
@@ -11128,7 +11128,7 @@ pub mod root {
                 length: usize,
             ) -> *mut root::JSString;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Similar to NewStringFromKnownLiveLatin1Buffer but for char16_t buffers."]
             #[link_name = "\u{1}_ZN2JS35NewStringFromKnownLiveTwoByteBufferEP9JSContextPN7mozilla12StringBufferEm"]
             pub fn NewStringFromKnownLiveTwoByteBuffer(
@@ -11137,7 +11137,7 @@ pub mod root {
                 length: usize,
             ) -> *mut root::JSString;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Similar to NewStringFromLatin1Buffer but for UTF8 buffers.\n\n This can create a Latin1 string backed by |buffer| iff the utf8 buffer\n contains only ASCII chars. If there are non-ASCII chars, |buffer| can't be\n used so this API will copy and inflate the characters for the new JS string.\n\n Note that |length| must be the (byte) length of the UTF8 buffer."]
             #[link_name = "\u{1}_ZN2JS23NewStringFromUTF8BufferEP9JSContext6RefPtrIN7mozilla12StringBufferEEm"]
             pub fn NewStringFromUTF8Buffer(
@@ -11146,7 +11146,7 @@ pub mod root {
                 length: usize,
             ) -> *mut root::JSString;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Like NewStringFromUTF8Buffer, but can be used to avoid refcounting overhead\n in cases where the returned string doesn't use the buffer. The caller must\n ensure the buffer outlives this call."]
             #[link_name = "\u{1}_ZN2JS32NewStringFromKnownLiveUTF8BufferEP9JSContextPN7mozilla12StringBufferEm"]
             pub fn NewStringFromKnownLiveUTF8Buffer(
@@ -11171,11 +11171,11 @@ pub mod root {
             ["Offset of field: JSTimers::delazificationTime"]
                 [::std::mem::offset_of!(JSTimers, delazificationTime) - 8usize];
         };
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS32SetMeasuringExecutionTimeEnabledEP9JSContextb"]
             pub fn SetMeasuringExecutionTimeEnabled(cx: *mut root::JSContext, value: bool);
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS11GetJSTimersEP9JSContext"]
             pub fn GetJSTimers(cx: *mut root::JSContext) -> root::JS::JSTimers;
         }
@@ -11210,7 +11210,7 @@ pub mod root {
             Failure_BadDecode = 19,
             Throw = 32,
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS24CheckCompileOptionsMatchERKNS_22ReadOnlyCompileOptionsEP8JSScript"]
             pub fn CheckCompileOptionsMatch(
                 options: *const root::JS::ReadOnlyCompileOptions,
@@ -11222,7 +11222,7 @@ pub mod root {
         >;
         pub type AfterWaitCallback =
             ::std::option::Option<unsafe extern "C" fn(cookie: *mut ::std::os::raw::c_void)>;
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS15SetWaitCallbackEP9JSRuntimePFPvPhEPFvS2_Em"]
             pub fn SetWaitCallback(
                 rt: *mut root::JSRuntime,
@@ -11231,15 +11231,15 @@ pub mod root {
                 requiredMemory: usize,
             );
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS16NewWeakMapObjectEP9JSContext"]
             pub fn NewWeakMapObject(cx: *mut root::JSContext) -> *mut root::JSObject;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS15IsWeakMapObjectEP8JSObject"]
             pub fn IsWeakMapObject(obj: *mut root::JSObject) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS15GetWeakMapEntryEP9JSContextNS_6HandleIP8JSObjectEENS2_INS_5ValueEEENS_13MutableHandleIS6_EE"]
             pub fn GetWeakMapEntry(
                 cx: *mut root::JSContext,
@@ -11248,7 +11248,7 @@ pub mod root {
                 val: root::JS::MutableHandleValue,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS15SetWeakMapEntryEP9JSContextNS_6HandleIP8JSObjectEENS2_INS_5ValueEEES7_"]
             pub fn SetWeakMapEntry(
                 cx: *mut root::JSContext,
@@ -11260,31 +11260,31 @@ pub mod root {
         pub type ValueVector = u8;
         pub type ScriptVector = u8;
         pub type StringVector = u8;
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS21InformalValueTypeNameERKNS_5ValueE"]
             pub fn InformalValueTypeName(
                 v: *const root::JS::Value,
             ) -> *const ::std::os::raw::c_char;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS24IdentifyStandardInstanceEP8JSObject"]
             pub fn IdentifyStandardInstance(obj: *mut root::JSObject) -> root::JSProtoKey;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS25IdentifyStandardPrototypeEP8JSObject"]
             pub fn IdentifyStandardPrototype(obj: *mut root::JSObject) -> root::JSProtoKey;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS35IdentifyStandardInstanceOrPrototypeEP8JSObject"]
             pub fn IdentifyStandardInstanceOrPrototype(
                 obj: *mut root::JSObject,
             ) -> root::JSProtoKey;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS27IdentifyStandardConstructorEP8JSObject"]
             pub fn IdentifyStandardConstructor(obj: *mut root::JSObject) -> root::JSProtoKey;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS12ProtoKeyToIdEP9JSContext10JSProtoKeyNS_13MutableHandleINS_11PropertyKeyEEE"]
             pub fn ProtoKeyToId(
                 cx: *mut root::JSContext,
@@ -11292,16 +11292,16 @@ pub mod root {
                 idp: root::JS::MutableHandleId,
             );
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Tell JS engine whether Profile Timeline Recording is enabled or not.\n If Profile Timeline Recording is enabled, data shown there like stack won't\n be optimized out.\n This is global state and not associated with specific runtime or context."]
             #[link_name = "\u{1}_ZN2JS34SetProfileTimelineRecordingEnabledEb"]
             pub fn SetProfileTimelineRecordingEnabled(enabled: bool);
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS33IsProfileTimelineRecordingEnabledEv"]
             pub fn IsProfileTimelineRecordingEnabled() -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Convert obj to a primitive value. On success, store the result in vp and\n return true.\n\n The hint argument must be JSTYPE_STRING, JSTYPE_NUMBER, or\n JSTYPE_UNDEFINED (no hint).\n\n Implements: ES6 7.1.1 ToPrimitive(input, [PreferredType])."]
             #[link_name = "\u{1}_ZN2JS11ToPrimitiveEP9JSContextNS_6HandleIP8JSObjectEE6JSTypeNS_13MutableHandleINS_5ValueEEE"]
             pub fn ToPrimitive(
@@ -11311,7 +11311,7 @@ pub mod root {
                 vp: root::JS::MutableHandleValue,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " If args.get(0) is one of the strings \"string\", \"number\", or \"default\", set\n result to JSTYPE_STRING, JSTYPE_NUMBER, or JSTYPE_UNDEFINED accordingly and\n return true. Otherwise, return false with a TypeError pending.\n\n This can be useful in implementing a @@toPrimitive method."]
             #[link_name = "\u{1}_ZN2JS26GetFirstArgumentAsTypeHintEP9JSContextRKNS_8CallArgsEP6JSType"]
             pub fn GetFirstArgumentAsTypeHint(
@@ -11320,7 +11320,7 @@ pub mod root {
                 result: *mut root::JSType,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS19OrdinaryHasInstanceEP9JSContextNS_6HandleIP8JSObjectEENS2_INS_5ValueEEEPb"]
             pub fn OrdinaryHasInstance(
                 cx: *mut root::JSContext,
@@ -11329,7 +11329,7 @@ pub mod root {
                 bp: *mut bool,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " On success, returns true, setting |*isMap| to true if |obj| is a Map object\n or a wrapper around one, or to false if not.  Returns false on failure.\n\n This method returns true with |*isMap == false| when passed an ES6 proxy\n whose target is a Map, or when passed a revoked proxy."]
             #[link_name = "\u{1}_ZN2JS11IsMapObjectEP9JSContextNS_6HandleIP8JSObjectEEPb"]
             pub fn IsMapObject(
@@ -11338,7 +11338,7 @@ pub mod root {
                 isMap: *mut bool,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " On success, returns true, setting |*isSet| to true if |obj| is a Set object\n or a wrapper around one, or to false if not.  Returns false on failure.\n\n This method returns true with |*isSet == false| when passed an ES6 proxy\n whose target is a Set, or when passed a revoked proxy."]
             #[link_name = "\u{1}_ZN2JS11IsSetObjectEP9JSContextNS_6HandleIP8JSObjectEEPb"]
             pub fn IsSetObject(
@@ -11347,7 +11347,7 @@ pub mod root {
                 isSet: *mut bool,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS21GetSelfHostedFunctionEP9JSContextPKcNS_6HandleINS_11PropertyKeyEEEj"]
             pub fn GetSelfHostedFunction(
                 cx: *mut root::JSContext,
@@ -11356,7 +11356,7 @@ pub mod root {
                 nargs: ::std::os::raw::c_uint,
             ) -> *mut root::JSFunction;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Create a new function based on the given JSFunctionSpec, *fs.\n id is the result of a successful call to\n `PropertySpecNameToId(cx, fs->name, &id)` or\n`PropertySpecNameToPermanentId(cx, fs->name, &id)`.\n\n Unlike JS_DefineFunctions, this does not treat fs as an array.\n *fs must not be JS_FS_END."]
             #[link_name = "\u{1}_ZN2JS19NewFunctionFromSpecEP9JSContextPK14JSFunctionSpecNS_6HandleINS_11PropertyKeyEEE"]
             pub fn NewFunctionFromSpec(
@@ -11365,7 +11365,7 @@ pub mod root {
                 id: root::JS::HandleId,
             ) -> *mut root::JSFunction;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Same as above, but without an id arg, for callers who don't have\n the id already."]
             #[link_name = "\u{1}_ZN2JS19NewFunctionFromSpecEP9JSContextPK14JSFunctionSpec"]
             pub fn NewFunctionFromSpec1(
@@ -11404,14 +11404,14 @@ pub mod root {
                 oldAsyncCallIsExplicit
             ) - 40usize];
         };
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS24PropertySpecNameEqualsIdEN14JSPropertySpec4NameENS_6HandleINS_11PropertyKeyEEE"]
             pub fn PropertySpecNameEqualsId(
                 name: root::JSPropertySpec_Name,
                 id: root::JS::HandleId,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Create a jsid that does not need to be marked for GC.\n\n 'name' is a JSPropertySpec::name or JSFunctionSpec::name value. The\n resulting jsid, on success, is either an interned string or a well-known\n symbol; either way it is immune to GC so there is no need to visit *idp\n during GC marking."]
             #[link_name = "\u{1}_ZN2JS29PropertySpecNameToPermanentIdEP9JSContextN14JSPropertySpec4NameEPNS_11PropertyKeyE"]
             pub fn PropertySpecNameToPermanentId(
@@ -11420,7 +11420,7 @@ pub mod root {
                 idp: *mut root::jsid,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS34DisableSpectreMitigationsAfterInitEv"]
             pub fn DisableSpectreMitigationsAfterInit();
         }
@@ -11439,16 +11439,16 @@ pub mod root {
             ["Offset of field: AutoFilename::filename_"]
                 [::std::mem::offset_of!(AutoFilename, filename_) - 8usize];
         };
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS23GetScriptedCallerGlobalEP9JSContext"]
             pub fn GetScriptedCallerGlobal(cx: *mut root::JSContext) -> *mut root::JSObject;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Informs the JS engine that the scripted caller should be hidden. This can be\n used by the embedding to maintain an override of the scripted caller in its\n calculations, by hiding the scripted caller in the JS engine and pushing data\n onto a separate stack, which it inspects when DescribeScriptedCaller returns\n null.\n\n We maintain a counter on each activation record. Add() increments the counter\n of the topmost activation, and Remove() decrements it. The count may never\n drop below zero, and must always be exactly zero when the activation is\n popped from the stack."]
             #[link_name = "\u{1}_ZN2JS18HideScriptedCallerEP9JSContext"]
             pub fn HideScriptedCaller(cx: *mut root::JSContext);
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS20UnhideScriptedCallerEP9JSContext"]
             pub fn UnhideScriptedCaller(cx: *mut root::JSContext);
         }
@@ -11466,22 +11466,22 @@ pub mod root {
             ["Offset of field: AutoHideScriptedCaller::mContext"]
                 [::std::mem::offset_of!(AutoHideScriptedCaller, mContext) - 0usize];
         };
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Attempt to disable Wasm's usage of reserving a large virtual memory\n allocation to avoid bounds checking overhead. This must be called before any\n Wasm module or memory is created in this process, or else this function will\n fail."]
             #[link_name = "\u{1}_ZN2JS21DisableWasmHugeMemoryEv"]
             pub fn DisableWasmHugeMemory() -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Return true iff the given object is either a SavedFrame object or wrapper\n around a SavedFrame object, and it is not the SavedFrame.prototype object."]
             #[link_name = "\u{1}_ZN2JS24IsMaybeWrappedSavedFrameEP8JSObject"]
             pub fn IsMaybeWrappedSavedFrame(obj: *mut root::JSObject) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Return true iff the given object is a SavedFrame object and not the\n SavedFrame.prototype object."]
             #[link_name = "\u{1}_ZN2JS21IsUnwrappedSavedFrameEP8JSObject"]
             pub fn IsUnwrappedSavedFrame(obj: *mut root::JSObject) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Create a new ArrayBuffer with the given byte length."]
             #[link_name = "\u{1}_ZN2JS14NewArrayBufferEP9JSContextm"]
             pub fn NewArrayBuffer(cx: *mut root::JSContext, nbytes: usize) -> *mut root::JSObject;
@@ -11492,7 +11492,7 @@ pub mod root {
         pub enum NewArrayBufferOutOfMemory {
             CallerMustFreeMemory = 0,
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Create a new ArrayBuffer, whose bytes are set to the values of the bytes in\n the provided ArrayBuffer.\n\n |maybeArrayBuffer| is asserted to be non-null.  An error is thrown if\n |maybeArrayBuffer| would fail the |IsArrayBufferObject| test given further\n below or if |maybeArrayBuffer| is detached.\n\n |maybeArrayBuffer| may store its contents in any fashion (i.e. it doesn't\n matter whether |maybeArrayBuffer| was allocated using |JS::NewArrayBuffer|,\n |JS::NewExternalArrayBuffer|, or any other ArrayBuffer-allocating function).\n\n The newly-created ArrayBuffer is effectively creatd as if by\n |JS::NewArrayBufferWithContents| passing in |maybeArrayBuffer|'s internal\n data pointer and length, in a manner safe against |maybeArrayBuffer|'s data\n being moved around by the GC.  In particular, the new ArrayBuffer will not\n behave like one created for WASM or asm.js, so it *can* be detached."]
             #[link_name = "\u{1}_ZN2JS15CopyArrayBufferEP9JSContextNS_6HandleIP8JSObjectEE"]
             pub fn CopyArrayBuffer(
@@ -11524,7 +11524,7 @@ pub mod root {
             ["Offset of field: BufferContentsDeleter::userData_"]
                 [::std::mem::offset_of!(BufferContentsDeleter, userData_) - 8usize];
         };
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Create a new ArrayBuffer with the given non-null |contents|.\n\n Ownership of |contents| remains with the caller: it isn't transferred to the\n returned ArrayBuffer.  Callers of this function *must* ensure that they\n perform these two steps, in this order, to properly relinquish ownership of\n |contents|:\n\n   1. Call |JS::DetachArrayBuffer| on the buffer returned by this function.\n      (|JS::DetachArrayBuffer| is generally fallible, but a call under these\n      circumstances is guaranteed to succeed.)\n   2. |contents| may be deallocated or discarded consistent with the manner\n      in which it was allocated.\n\n Do not simply allow the returned buffer to be garbage-collected before\n deallocating |contents|, because in general there is no way to know *when*\n an object is fully garbage-collected to the point where this would be safe."]
             #[link_name = "\u{1}_ZN2JS35NewArrayBufferWithUserOwnedContentsEP9JSContextmPv"]
             pub fn NewArrayBufferWithUserOwnedContents(
@@ -11533,7 +11533,7 @@ pub mod root {
                 contents: *mut ::std::os::raw::c_void,
             ) -> *mut root::JSObject;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Create a new mapped ArrayBuffer with the given memory mapped contents. It\n must be legal to free the contents pointer by unmapping it. On success,\n ownership is transferred to the new mapped ArrayBuffer."]
             #[link_name = "\u{1}_ZN2JS32NewMappedArrayBufferWithContentsEP9JSContextmPv"]
             pub fn NewMappedArrayBufferWithContents(
@@ -11542,7 +11542,7 @@ pub mod root {
                 contents: *mut ::std::os::raw::c_void,
             ) -> *mut root::JSObject;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Create memory mapped ArrayBuffer contents.\n Caller must take care of closing fd after calling this function."]
             #[link_name = "\u{1}_ZN2JS31CreateMappedArrayBufferContentsEimm"]
             pub fn CreateMappedArrayBufferContents(
@@ -11551,7 +11551,7 @@ pub mod root {
                 length: usize,
             ) -> *mut ::std::os::raw::c_void;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Release the allocated resource of mapped ArrayBuffer contents before the\n object is created.\n If a new object has been created by JS::NewMappedArrayBufferWithContents()\n with this content, then JS::DetachArrayBuffer() should be used instead to\n release the resource used by the object."]
             #[link_name = "\u{1}_ZN2JS32ReleaseMappedArrayBufferContentsEPvm"]
             pub fn ReleaseMappedArrayBufferContents(
@@ -11559,30 +11559,30 @@ pub mod root {
                 length: usize,
             );
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS19IsArrayBufferObjectEP8JSObject"]
             pub fn IsArrayBufferObject(obj: *mut root::JSObject) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Check whether the obj is a detached ArrayBufferObject. Note that this may\n return false if a security wrapper is encountered that denies the\n unwrapping."]
             #[link_name = "\u{1}_ZN2JS27IsDetachedArrayBufferObjectEP8JSObject"]
             pub fn IsDetachedArrayBufferObject(obj: *mut root::JSObject) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Check whether the obj is ArrayBufferObject and memory mapped. Note that this\n may return false if a security wrapper is encountered that denies the\n unwrapping."]
             #[link_name = "\u{1}_ZN2JS25IsMappedArrayBufferObjectEP8JSObject"]
             pub fn IsMappedArrayBufferObject(obj: *mut root::JSObject) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Return true if the ArrayBuffer |obj| contains any data, i.e. it is not a\n detached ArrayBuffer.  (ArrayBuffer.prototype is not an ArrayBuffer.)\n\n |obj| must have passed a JS::IsArrayBufferObject test, or somehow be known\n that it would pass such a test: it is an ArrayBuffer or a wrapper of an\n ArrayBuffer, and the unwrapping will succeed."]
             #[link_name = "\u{1}_ZN2JS18ArrayBufferHasDataEP8JSObject"]
             pub fn ArrayBufferHasData(obj: *mut root::JSObject) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS17UnwrapArrayBufferEP8JSObject"]
             pub fn UnwrapArrayBuffer(obj: *mut root::JSObject) -> *mut root::JSObject;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Attempt to unwrap |obj| as an ArrayBuffer.\n\n If |obj| *is* an ArrayBuffer, return it unwrapped and set |*length| and\n |*data| to weakly refer to the ArrayBuffer's contents.\n\n If |obj| isn't an ArrayBuffer, return nullptr and do not modify |*length| or\n |*data|."]
             #[link_name = "\u{1}_ZN2JS22GetObjectAsArrayBufferEP8JSObjectPmPPh"]
             pub fn GetObjectAsArrayBuffer(
@@ -11591,12 +11591,12 @@ pub mod root {
                 data: *mut *mut u8,
             ) -> *mut root::JSObject;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Return the available byte length of an ArrayBuffer.\n\n |obj| must have passed a JS::IsArrayBufferObject test, or somehow be known\n that it would pass such a test: it is an ArrayBuffer or a wrapper of an\n ArrayBuffer, and the unwrapping will succeed."]
             #[link_name = "\u{1}_ZN2JS24GetArrayBufferByteLengthEP8JSObject"]
             pub fn GetArrayBufferByteLength(obj: *mut root::JSObject) -> usize;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS27GetArrayBufferLengthAndDataEP8JSObjectPmPbPPh"]
             pub fn GetArrayBufferLengthAndData(
                 obj: *mut root::JSObject,
@@ -11605,7 +11605,7 @@ pub mod root {
                 data: *mut *mut u8,
             );
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Return a pointer to the start of the data referenced by a typed array. The\n data is still owned by the typed array, and should not be modified on\n another thread. Furthermore, the pointer can become invalid on GC (if the\n data is small and fits inside the array's GC header), so callers must take\n care not to hold on across anything that could GC.\n\n |obj| must have passed a JS::IsArrayBufferObject test, or somehow be known\n that it would pass such a test: it is an ArrayBuffer or a wrapper of an\n ArrayBuffer, and the unwrapping will succeed.\n\n |*isSharedMemory| is always set to false.  The argument is present to\n simplify its use from code that also interacts with SharedArrayBuffer."]
             #[link_name = "\u{1}_ZN2JS18GetArrayBufferDataEP8JSObjectPbRKNS_15AutoRequireNoGCE"]
             pub fn GetArrayBufferData(
@@ -11614,7 +11614,7 @@ pub mod root {
                 arg1: *const root::JS::AutoRequireNoGC,
             ) -> *mut u8;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Detach an ArrayBuffer, causing all associated views to no longer refer to\n the ArrayBuffer's original attached memory.\n\n This function throws only if it is provided a non-ArrayBuffer object or if\n the provided ArrayBuffer is a WASM-backed ArrayBuffer or an ArrayBuffer used\n in asm.js code."]
             #[link_name = "\u{1}_ZN2JS17DetachArrayBufferEP9JSContextNS_6HandleIP8JSObjectEE"]
             pub fn DetachArrayBuffer(
@@ -11622,7 +11622,7 @@ pub mod root {
                 obj: root::JS::Handle<*mut root::JSObject>,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS30HasDefinedArrayBufferDetachKeyEP9JSContextNS_6HandleIP8JSObjectEEPb"]
             pub fn HasDefinedArrayBufferDetachKey(
                 cx: *mut root::JSContext,
@@ -11630,7 +11630,7 @@ pub mod root {
                 isDefined: *mut bool,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Steal the contents of the given ArrayBuffer. The ArrayBuffer has its length\n set to 0 and its contents array cleared. The caller takes ownership of the\n return value and must free it or transfer ownership via\n JS::NewArrayBufferWithContents when done using it."]
             #[link_name = "\u{1}_ZN2JS24StealArrayBufferContentsEP9JSContextNS_6HandleIP8JSObjectEE"]
             pub fn StealArrayBufferContents(
@@ -11638,7 +11638,7 @@ pub mod root {
                 obj: root::JS::Handle<*mut root::JSObject>,
             ) -> *mut ::std::os::raw::c_void;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Copy data from one array buffer to another.\n\n Both fromBuffer and toBuffer must be (possibly wrapped)\n ArrayBufferObjectMaybeShared.\n\n This method may throw if the sizes don't match, or if unwrapping fails.\n\n The API for this is modelled on CopyDataBlockBytes from the spec:\n https://tc39.es/ecma262/#sec-copydatablockbytes"]
             #[link_name = "\u{1}_ZN2JS19ArrayBufferCopyDataEP9JSContextNS_6HandleIP8JSObjectEEmS5_mm"]
             pub fn ArrayBufferCopyData(
@@ -11650,7 +11650,7 @@ pub mod root {
                 count: usize,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Copy data from one array buffer to another.\n\n srcBuffer must be a (possibly wrapped) ArrayBufferObjectMaybeShared.\n\n This method may throw if unwrapping or allocation fails.\n\n The API for this is modelled on CloneArrayBuffer from the spec:\n https://tc39.es/ecma262/#sec-clonearraybuffer"]
             #[link_name = "\u{1}_ZN2JS16ArrayBufferCloneEP9JSContextNS_6HandleIP8JSObjectEEmm"]
             pub fn ArrayBufferClone(
@@ -11660,16 +11660,16 @@ pub mod root {
                 srcLength: usize,
             ) -> *mut root::JSObject;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Check whether obj supports the JS::GetArrayBufferMaybeShared* APIs.  Note\n that this may return false if a security wrapper is encountered that denies\n the unwrapping. If this test succeeds, then it is safe to call the various\n predicate and accessor JSAPI calls defined below."]
             #[link_name = "\u{1}_ZN2JS30IsArrayBufferObjectMaybeSharedEP8JSObject"]
             pub fn IsArrayBufferObjectMaybeShared(obj: *mut root::JSObject) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS28UnwrapArrayBufferMaybeSharedEP8JSObject"]
             pub fn UnwrapArrayBufferMaybeShared(obj: *mut root::JSObject) -> *mut root::JSObject;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Get the length, sharedness, and data from an ArrayBufferMaybeShared subtypes.\n\n The computed length and data pointer may be invalidated by a GC or by an\n unshared array buffer becoming detached. Callers must take care not to\n perform any actions that could trigger a GC or result in an unshared array\n buffer becoming detached. If such actions nonetheless must be performed,\n callers should perform this call a second time (and sensibly handle results\n that may be different from those returned the first time). (Sharedness is an\n immutable characteristic of an array buffer or shared array buffer, so that\n boolean remains valid across GC or detaching.)\n\n |obj| must be an ArrayBufferMaybeShared subtype: an ArrayBuffer or a\n SharedArrayBuffer.\n\n |*length| will be set to bytes in the buffer.\n\n |*isSharedMemory| will be set to true if it is a SharedArrayBuffer, otherwise\n to false.\n\n |*data| will be set to a pointer to the bytes in the buffer."]
             #[link_name = "\u{1}_ZN2JS38GetArrayBufferMaybeSharedLengthAndDataEP8JSObjectPmPbPPh"]
             pub fn GetArrayBufferMaybeSharedLengthAndData(
@@ -11679,7 +11679,7 @@ pub mod root {
                 data: *mut *mut u8,
             );
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Return a pointer to the start of the array buffer's data, and indicate\n whether the data is from a shared array buffer through an outparam.\n\n The returned data pointer may be invalidated by a GC or by an unshared array\n buffer becoming detached. Callers must take care not to perform any actions\n that could trigger a GC or result in an unshared array buffer becoming\n detached. If such actions nonetheless must be performed, callers should\n perform this call a second time (and sensibly handle results that may be\n different from those returned the first time). (Sharedness is an immutable\n characteristic of an array buffer or shared array buffer, so that boolean\n remains valid across GC or detaching.)\n\n |obj| must have passed a JS::IsArrayBufferObjectMaybeShared test, or somehow\n be known that it would pass such a test: it is an ArrayBuffer or\n SharedArrayBuffer or a wrapper of an ArrayBuffer/SharedArrayBuffer, and the\n unwrapping will succeed.\n\n |*isSharedMemory| will be set to true if the typed array maps a\n SharedArrayBuffer, otherwise to false."]
             #[link_name = "\u{1}_ZN2JS29GetArrayBufferMaybeSharedDataEP8JSObjectPbRKNS_15AutoRequireNoGCE"]
             pub fn GetArrayBufferMaybeSharedData(
@@ -11688,27 +11688,27 @@ pub mod root {
                 arg1: *const root::JS::AutoRequireNoGC,
             ) -> *mut u8;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Returns whether the passed array buffer is 'large': its byteLength >= 2 GB.\n\n |obj| must pass a JS::IsArrayBufferObjectMaybeShared test."]
             #[link_name = "\u{1}_ZN2JS29IsLargeArrayBufferMaybeSharedEP8JSObject"]
             pub fn IsLargeArrayBufferMaybeShared(obj: *mut root::JSObject) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Returns whether the passed array buffer is resizable or growable for shared\n array buffers.\n\n |obj| must pass a JS::IsArrayBufferObjectMaybeShared test."]
             #[link_name = "\u{1}_ZN2JS33IsResizableArrayBufferMaybeSharedEP8JSObject"]
             pub fn IsResizableArrayBufferMaybeShared(obj: *mut root::JSObject) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Returns whether the passed array buffer is immutable.\n\n |obj| must pass a JS::IsArrayBufferObjectMaybeShared test."]
             #[link_name = "\u{1}_ZN2JS33IsImmutableArrayBufferMaybeSharedEP8JSObject"]
             pub fn IsImmutableArrayBufferMaybeShared(obj: *mut root::JSObject) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Create a BigInt from a floating-point value. If the number isn't integral\n (that is, if it's NaN, an infinity, or contains a fractional component),\n this function returns null and throws an exception.\n\n Passing -0.0 will produce the bigint 0n."]
             #[link_name = "\u{1}_ZN2JS14NumberToBigIntEP9JSContextd"]
             pub fn NumberToBigInt(cx: *mut root::JSContext, num: f64) -> *mut root::JS::BigInt;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Create a BigInt by parsing a string using the ECMAScript StringToBigInt\n algorithm (https://tc39.es/ecma262/#sec-stringtobigint). Latin1 and two-byte\n character ranges are supported. It may be convenient to use\n JS::ConstLatin1Chars or JS::ConstTwoByteChars.\n\n (StringToBigInt performs parsing similar to that performed by the |Number|\n global function when passed a string, but it doesn't allow infinities,\n decimal points, or exponential notation, and neither algorithm allows numeric\n separators or an 'n' suffix character. This fast-and-loose description is\n offered purely as a convenience to the reader: see the specification\n algorithm for exact behavior.)\n\n If parsing fails, this function returns null and throws an exception."]
             #[link_name = "\u{1}_ZN2JS14StringToBigIntEP9JSContextRKN7mozilla5RangeIKhEE"]
             pub fn StringToBigInt(
@@ -11716,14 +11716,14 @@ pub mod root {
                 chars: *const root::mozilla::Range<root::JS::Latin1Char>,
             ) -> *mut root::JS::BigInt;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS14StringToBigIntEP9JSContextRKN7mozilla5RangeIKDsEE"]
             pub fn StringToBigInt1(
                 cx: *mut root::JSContext,
                 chars: *const root::mozilla::Range<u16>,
             ) -> *mut root::JS::BigInt;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Create a BigInt by parsing a string consisting of an optional sign character\n followed by one or more alphanumeric ASCII digits in the provided radix.\n\n If the radix is not in the range [2, 36], or the string fails to parse, this\n function returns null and throws an exception."]
             #[link_name = "\u{1}_ZN2JS20SimpleStringToBigIntEP9JSContextN7mozilla4SpanIKcLm18446744073709551615EEEh"]
             pub fn SimpleStringToBigInt(
@@ -11732,7 +11732,7 @@ pub mod root {
                 radix: u8,
             ) -> *mut root::JS::BigInt;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Convert a JS::Value to a BigInt using the ECMAScript ToBigInt algorithm\n (https://tc39.es/ecma262/#sec-tobigint).\n\n (Note in particular that this will throw if passed a value whose type is\n 'number'. To convert a number to a BigInt, use one of the overloads of\n JS::NumberToBigInt().)"]
             #[link_name = "\u{1}_ZN2JS8ToBigIntEP9JSContextNS_6HandleINS_5ValueEEE"]
             pub fn ToBigInt(
@@ -11740,32 +11740,32 @@ pub mod root {
                 val: root::JS::Handle<root::JS::Value>,
             ) -> *mut root::JS::BigInt;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Convert the given BigInt, modulo 2**64, to a signed 64-bit integer."]
             #[link_name = "\u{1}_ZN2JS10ToBigInt64EPKNS_6BigIntE"]
             pub fn ToBigInt64(bi: *const root::JS::BigInt) -> i64;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Convert the given BigInt, modulo 2**64, to an unsigned 64-bit integer."]
             #[link_name = "\u{1}_ZN2JS11ToBigUint64EPKNS_6BigIntE"]
             pub fn ToBigUint64(bi: *const root::JS::BigInt) -> u64;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Convert the given BigInt to a Number value as if calling the Number\n constructor on it\n (https://tc39.es/ecma262/#sec-number-constructor-number-value). The value\n may be rounded if it doesn't fit without loss of precision."]
             #[link_name = "\u{1}_ZN2JS14BigIntToNumberEPKNS_6BigIntE"]
             pub fn BigIntToNumber(bi: *const root::JS::BigInt) -> f64;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Return true if the given BigInt is negative."]
             #[link_name = "\u{1}_ZN2JS16BigIntIsNegativeEPKNS_6BigIntE"]
             pub fn BigIntIsNegative(bi: *const root::JS::BigInt) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Same as BigIntFits(), but checks if the value fits inside a JS Number value."]
             #[link_name = "\u{1}_ZN2JS16BigIntFitsNumberEPKNS_6BigIntEPd"]
             pub fn BigIntFitsNumber(bi: *const root::JS::BigInt, out: *mut f64) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Convert the given BigInt to a String value as if toString() were called on\n it.\n\n If the radix is not in the range [2, 36], then this function returns null and\n throws an exception."]
             #[link_name = "\u{1}_ZN2JS14BigIntToStringEP9JSContextNS_6HandleIPNS_6BigIntEEEh"]
             pub fn BigIntToString(
@@ -11780,12 +11780,12 @@ pub mod root {
         pub type BuildIdOp = ::std::option::Option<
             unsafe extern "C" fn(buildId: *mut root::JS::BuildIdCharVector) -> bool,
         >;
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Embedder hook to set the buildId-generating function."]
             #[link_name = "\u{1}_ZN2JS19SetProcessBuildIdOpEPFbPN7mozilla6VectorIcLm0EN2js17SystemAllocPolicyEEEE"]
             pub fn SetProcessBuildIdOp(buildIdOp: root::JS::BuildIdOp);
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Evaluate the given source buffer in the scope of the current global of cx,\n and return the completion value in |rval|."]
             #[link_name = "\u{1}_ZN2JS8EvaluateEP9JSContextRKNS_22ReadOnlyCompileOptionsERNS_10SourceTextIDsEENS_13MutableHandleINS_5ValueEEE"]
             pub fn Evaluate(
@@ -11795,7 +11795,7 @@ pub mod root {
                 rval: root::JS::MutableHandle<root::JS::Value>,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " As above, but providing an explicit scope chain.  envChain must not include\n the global object on it; that's implicit.  It needs to contain the other\n objects that should end up on the script's scope chain."]
             #[link_name = "\u{1}_ZN2JS8EvaluateEP9JSContextRKNS_16EnvironmentChainERKNS_22ReadOnlyCompileOptionsERNS_10SourceTextIDsEENS_13MutableHandleINS_5ValueEEE"]
             pub fn Evaluate1(
@@ -11806,7 +11806,7 @@ pub mod root {
                 rval: root::JS::MutableHandle<root::JS::Value>,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Evaluate the provided UTF-8 data in the scope of the current global of |cx|,\n and return the completion value in |rval|.  If the data contains invalid\n UTF-8, an error is reported."]
             #[link_name = "\u{1}_ZN2JS8EvaluateEP9JSContextRKNS_22ReadOnlyCompileOptionsERNS_10SourceTextIN7mozilla8Utf8UnitEEENS_13MutableHandleINS_5ValueEEE"]
             pub fn Evaluate2(
@@ -11816,7 +11816,7 @@ pub mod root {
                 rval: root::JS::MutableHandle<root::JS::Value>,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Evaluate the UTF-8 contents of the file at the given path, and return the\n completion value in |rval|.  (The path itself is UTF-8 encoded, too.)  If\n the contents contain any malformed UTF-8, an error is reported."]
             #[link_name = "\u{1}_ZN2JS16EvaluateUtf8PathEP9JSContextRKNS_22ReadOnlyCompileOptionsEPKcNS_13MutableHandleINS_5ValueEEE"]
             pub fn EvaluateUtf8Path(
@@ -11826,7 +11826,7 @@ pub mod root {
                 rval: root::JS::MutableHandle<root::JS::Value>,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Compile the provided script using the given options.  Return the script on\n success, or return null on failure (usually with an error reported)."]
             #[link_name = "\u{1}_ZN2JS7CompileEP9JSContextRKNS_22ReadOnlyCompileOptionsERNS_10SourceTextIDsEE"]
             pub fn Compile(
@@ -11835,7 +11835,7 @@ pub mod root {
                 srcBuf: *mut root::JS::SourceText<u16>,
             ) -> *mut root::JSScript;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Compile the provided script using the given options.  Return the script on\n success, or return null on failure (usually with an error reported)."]
             #[link_name = "\u{1}_ZN2JS7CompileEP9JSContextRKNS_22ReadOnlyCompileOptionsERNS_10SourceTextIN7mozilla8Utf8UnitEEE"]
             pub fn Compile1(
@@ -11844,7 +11844,7 @@ pub mod root {
                 srcBuf: *mut root::JS::SourceText<root::mozilla::Utf8Unit>,
             ) -> *mut root::JSScript;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Compile the UTF-8 contents of the given file into a script.  It is an error\n if the file contains invalid UTF-8.  Return the script on success, or return\n null on failure (usually with an error reported)."]
             #[link_name = "\u{1}_ZN2JS15CompileUtf8FileEP9JSContextRKNS_22ReadOnlyCompileOptionsEP8_IO_FILE"]
             pub fn CompileUtf8File(
@@ -11853,7 +11853,7 @@ pub mod root {
                 file: *mut root::FILE,
             ) -> *mut root::JSScript;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Compile the UTF-8 contents of the file at the given path into a script.\n (The path itself is in the system encoding, not [necessarily] UTF-8.)  It\n is an error if the file's contents are invalid UTF-8.  Return the script on\n success, or return null on failure (usually with an error reported)."]
             #[link_name = "\u{1}_ZN2JS15CompileUtf8PathEP9JSContextRKNS_22ReadOnlyCompileOptionsEPKc"]
             pub fn CompileUtf8Path(
@@ -11862,7 +11862,7 @@ pub mod root {
                 filename: *const ::std::os::raw::c_char,
             ) -> *mut root::JSScript;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Compile a function with envChain plus the global as its scope chain.\n envChain must contain objects in the current compartment of cx.  The actual\n scope chain used for the function will consist of With wrappers for those\n objects, followed by the current global of the compartment cx is in.  This\n global must not be explicitly included in the scope chain."]
             #[link_name = "\u{1}_ZN2JS15CompileFunctionEP9JSContextRKNS_16EnvironmentChainERKNS_22ReadOnlyCompileOptionsEPKcjPKS9_RNS_10SourceTextIDsEE"]
             pub fn CompileFunction(
@@ -11875,7 +11875,7 @@ pub mod root {
                 srcBuf: *mut root::JS::SourceText<u16>,
             ) -> *mut root::JSFunction;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Compile a function with envChain plus the global as its scope chain.\n envChain must contain objects in the current compartment of cx.  The actual\n scope chain used for the function will consist of With wrappers for those\n objects, followed by the current global of the compartment cx is in.  This\n global must not be explicitly included in the scope chain."]
             #[link_name = "\u{1}_ZN2JS15CompileFunctionEP9JSContextRKNS_16EnvironmentChainERKNS_22ReadOnlyCompileOptionsEPKcjPKS9_RNS_10SourceTextIN7mozilla8Utf8UnitEEE"]
             pub fn CompileFunction1(
@@ -11888,7 +11888,7 @@ pub mod root {
                 srcBuf: *mut root::JS::SourceText<root::mozilla::Utf8Unit>,
             ) -> *mut root::JSFunction;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Identical to the CompileFunction overload above for UTF-8, but with\n Rust-friendly ergonomics."]
             #[link_name = "\u{1}_ZN2JS19CompileFunctionUtf8EP9JSContextRKNS_16EnvironmentChainERKNS_22ReadOnlyCompileOptionsEPKcjPKS9_S9_m"]
             pub fn CompileFunctionUtf8(
@@ -11902,7 +11902,7 @@ pub mod root {
                 length: usize,
             ) -> *mut root::JSFunction;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS19UpdateDebugMetadataEP9JSContextNS_6HandleIP8JSScriptEERKNS_18InstantiateOptionsENS2_INS_5ValueEEENS2_IP8JSStringEES5_S5_"]
             pub fn UpdateDebugMetadata(
                 cx: *mut root::JSContext,
@@ -12477,11 +12477,11 @@ pub mod root {
                 __bindgen_bitfield_unit
             }
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS17ContextOptionsRefEP9JSContext"]
             pub fn ContextOptionsRef(cx: *mut root::JSContext) -> *mut root::JS::ContextOptions;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " ES6 draft 20141224, 7.1.1, second algorithm.\n\n Most users shouldn't call this -- use JS::ToBoolean, ToNumber, or ToString\n instead.  This will typically only be called from custom convert hooks that\n wish to fall back to the ES6 default conversion behavior shared by most\n objects in JS, codified as OrdinaryToPrimitive."]
             #[link_name = "\u{1}_ZN2JS19OrdinaryToPrimitiveEP9JSContextNS_6HandleIP8JSObjectEE6JSTypeNS_13MutableHandleINS_5ValueEEE"]
             pub fn OrdinaryToPrimitive(
@@ -12491,12 +12491,12 @@ pub mod root {
                 vp: root::JS::MutableHandleValue,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Store in |out| the null-terminated, base-10 result of |ToString| applied to\n |d| per <https://tc39.es/ecma262/#sec-tostring-applied-to-the-number-type>.\n (This will produce \"NaN\", \"-Infinity\", or \"Infinity\" for non-finite |d|.)"]
             #[link_name = "\u{1}_ZN2JS14NumberToStringEdRA32_c"]
             pub fn NumberToString(d: f64, out: *mut [::std::os::raw::c_char; 32usize]);
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Re-query the system to determine the current time zone adjustment from UTC,\n including any component due to DST.  If the time zone has changed, this will\n cause all Date object non-UTC methods and formatting functions to produce\n appropriately adjusted results.\n\n Left to its own devices, SpiderMonkey itself may occasionally try to detect\n system time changes.  However, no particular frequency of checking is\n guaranteed.  Embedders unable to accept occasional inaccuracies should call\n this method in response to system time changes, or immediately before\n operations requiring instantaneous correctness, to guarantee correct\n behavior."]
             #[link_name = "\u{1}_ZN2JS13ResetTimeZoneEv"]
             pub fn ResetTimeZone();
@@ -12512,14 +12512,14 @@ pub mod root {
             ["Alignment of ClippedTime"][::std::mem::align_of::<ClippedTime>() - 8usize];
             ["Offset of field: ClippedTime::t"][::std::mem::offset_of!(ClippedTime, t) - 0usize];
         };
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS13NewDateObjectEP9JSContextNS_11ClippedTimeE"]
             pub fn NewDateObject(
                 cx: *mut root::JSContext,
                 time: root::JS::ClippedTime,
             ) -> *mut root::JSObject;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Create a new Date object for a year/month/day-of-month/hour/minute/second.\n\n The created date is initialized with the time value\n\n   TimeClip(UTC(MakeDate(MakeDay(year, mon, mday),\n                MakeTime(hour, min, sec, 0.0))))\n\n where each function/operation is as specified in ECMAScript.\n\n Assert that mon < 12 to help catch off-by-one user errors, which are common\n due to the 0-based month numbering copied into JS from Java (java.util.Date\n in 1995)."]
             #[link_name = "\u{1}_ZN2JS13NewDateObjectEP9JSContextiiiiii"]
             pub fn NewDateObject1(
@@ -12532,7 +12532,7 @@ pub mod root {
                 sec: ::std::os::raw::c_int,
             ) -> *mut root::JSObject;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " On success, returns true, setting |*isDate| to true if |obj| is a Date\n object or a wrapper around one, or to false if not.  Returns false on\n failure.\n\n This method returns true with |*isDate == false| when passed an ES6 proxy\n whose target is a Date, or when passed a revoked proxy."]
             #[link_name = "\u{1}_ZN2JS12ObjectIsDateEP9JSContextNS_6HandleIP8JSObjectEEPb"]
             pub fn ObjectIsDate(
@@ -12541,7 +12541,7 @@ pub mod root {
                 isDate: *mut bool,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS8MakeDateEdjj"]
             pub fn MakeDate(
                 year: f64,
@@ -12549,7 +12549,7 @@ pub mod root {
                 day: ::std::os::raw::c_uint,
             ) -> f64;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS8MakeDateEdjjd"]
             pub fn MakeDate1(
                 year: f64,
@@ -12558,23 +12558,23 @@ pub mod root {
                 time: f64,
             ) -> f64;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS12YearFromTimeEd"]
             pub fn YearFromTime(time: f64) -> f64;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS13MonthFromTimeEd"]
             pub fn MonthFromTime(time: f64) -> f64;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS11DayFromTimeEd"]
             pub fn DayFromTime(time: f64) -> f64;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS11DayFromYearEd"]
             pub fn DayFromYear(year: f64) -> f64;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS13DayWithinYearEdd"]
             pub fn DayWithinYear(time: f64, year: f64) -> f64;
         }
@@ -12585,18 +12585,18 @@ pub mod root {
                 arg3: *mut root::JSContext,
             ) -> f64,
         >;
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS41SetReduceMicrosecondTimePrecisionCallbackEPFddNS_18RTPCallerTypeTokenEP9JSContextE"]
             pub fn SetReduceMicrosecondTimePrecisionCallback(
                 callback: root::JS::ReduceMicrosecondTimePrecisionCallback,
             );
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS41GetReduceMicrosecondTimePrecisionCallbackEv"]
             pub fn GetReduceMicrosecondTimePrecisionCallback(
             ) -> root::JS::ReduceMicrosecondTimePrecisionCallback;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS14IsISOStyleDateEP9JSContextRKNS_11Latin1CharsE"]
             pub fn IsISOStyleDate(
                 cx: *mut root::JSContext,
@@ -12621,7 +12621,7 @@ pub mod root {
             ["Size of EnvironmentChain"][::std::mem::size_of::<EnvironmentChain>() - 128usize];
             ["Alignment of EnvironmentChain"][::std::mem::align_of::<EnvironmentChain>() - 8usize];
         };
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Store |v1 === v2| to |*equal| -- strict equality, which performs no\n conversions on |v1| or |v2| before comparing.\n\n This operation can fail only if an internal error occurs (e.g. OOM while\n linearizing a string value)."]
             #[link_name = "\u{1}_ZN2JS13StrictlyEqualEP9JSContextNS_6HandleINS_5ValueEEES4_Pb"]
             pub fn StrictlyEqual(
@@ -12631,7 +12631,7 @@ pub mod root {
                 equal: *mut bool,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Store |v1 == v2| to |*equal| -- loose equality, which may perform\n user-modifiable conversions on |v1| or |v2|.\n\n This operation can fail if a user-modifiable conversion fails *or* if an\n internal error occurs. (e.g. OOM while linearizing a string value)."]
             #[link_name = "\u{1}_ZN2JS12LooselyEqualEP9JSContextNS_6HandleINS_5ValueEEES4_Pb"]
             pub fn LooselyEqual(
@@ -12641,7 +12641,7 @@ pub mod root {
                 equal: *mut bool,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Stores |SameValue(v1, v2)| to |*equal| -- using the SameValue operation\n defined in ECMAScript, initially exposed to script as |Object.is|.  SameValue\n behaves identically to strict equality, except that it equates two NaN values\n and does not equate differently-signed zeroes.  It performs no conversions on\n |v1| or |v2| before comparing.\n\n This operation can fail only if an internal error occurs (e.g. OOM while\n linearizing a string value)."]
             #[link_name = "\u{1}_ZN2JS9SameValueEP9JSContextNS_6HandleINS_5ValueEEES4_Pb"]
             pub fn SameValue(
@@ -12687,7 +12687,7 @@ pub mod root {
                 arg2: root::JS::SelfHostedCache,
             ) -> bool,
         >;
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS18InitSelfHostedCodeEP9JSContextN7mozilla4SpanIKhLm18446744073709551615EEEPFbS1_S5_E"]
             pub fn InitSelfHostedCode(
                 cx: *mut root::JSContext,
@@ -12695,15 +12695,15 @@ pub mod root {
                 writer: root::JS::SelfHostedWriter,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS17DisableJitBackendEv"]
             pub fn DisableJitBackend();
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS13SetAVXEnabledEb"]
             pub fn SetAVXEnabled(enabled: bool);
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " An API akin to JS_Stringify but with the goal of not having observable\n side-effects when the stringification is performed.  This means it does not\n allow a replacer or a custom space and has the following constraints on its\n input:\n\n 1) The input must be a plain object or array, not an arbitrary value.\n 2) Every value in the graph reached by the algorithm starting with this\n    object must be one of the following: null, undefined, a string (NOT a\n    string object!), a boolean, a finite number (i.e. no NaN or Infinity or\n    -Infinity), a plain object with no accessor properties, or an Array with\n    no holes.\n\n The actual behavior differs from JS_Stringify only in asserting the above and\n NOT attempting to get the \"toJSON\" property from things, since that could\n clearly have side-effects."]
             #[link_name = "\u{1}_ZN2JS17ToJSONMaybeSafelyEP9JSContextNS_6HandleIP8JSObjectEEPFbPKDsjPvES8_"]
             pub fn ToJSONMaybeSafely(
@@ -12713,7 +12713,7 @@ pub mod root {
                 data: *mut ::std::os::raw::c_void,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Performs the JSON.stringify operation, as specified by ECMAScript, except\n writing stringified data by one call of |callback|, passing |data| as\n argument.\n\n In cases where JSON.stringify would return undefined, this function does not\n call |callback| at all."]
             #[link_name = "\u{1}_ZN2JS6ToJSONEP9JSContextNS_6HandleINS_5ValueEEENS2_IP8JSObjectEES4_PFbPKDsjPvESA_"]
             pub fn ToJSON(
@@ -12725,12 +12725,12 @@ pub mod root {
                 data: *mut ::std::os::raw::c_void,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Returns true if the given text is valid JSON."]
             #[link_name = "\u{1}_ZN2JS11IsValidJSONEPKhj"]
             pub fn IsValidJSON(chars: *const root::JS::Latin1Char, len: u32) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS11IsValidJSONEPKDsj"]
             pub fn IsValidJSON1(chars: *const u16, len: u32) -> bool;
         }
@@ -12747,7 +12747,7 @@ pub mod root {
             ["Size of JSONParseHandler"][::std::mem::size_of::<JSONParseHandler>() - 8usize];
             ["Alignment of JSONParseHandler"][::std::mem::align_of::<JSONParseHandler>() - 8usize];
         };
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Performs the JSON.parse operation as specified by ECMAScript, and call\n callbacks defined by the handler."]
             #[link_name = "\u{1}_ZN2JS20ParseJSONWithHandlerEPKhjPNS_16JSONParseHandlerE"]
             pub fn ParseJSONWithHandler(
@@ -12756,7 +12756,7 @@ pub mod root {
                 handler: *mut root::JS::JSONParseHandler,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS20ParseJSONWithHandlerEPKDsjPNS_16JSONParseHandlerE"]
             pub fn ParseJSONWithHandler1(
                 chars: *const u16,
@@ -13500,11 +13500,11 @@ pub mod root {
             ["Offset of field: ObjectPrivateVisitor::getISupports_"]
                 [::std::mem::offset_of!(ObjectPrivateVisitor, getISupports_) - 8usize];
         };
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS18CollectGlobalStatsEPNS_11GlobalStatsE"]
             pub fn CollectGlobalStats(gStats: *mut root::JS::GlobalStats) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS19CollectRuntimeStatsEP9JSContextPNS_12RuntimeStatsEPNS_20ObjectPrivateVisitorEb"]
             pub fn CollectRuntimeStats(
                 cx: *mut root::JSContext,
@@ -13513,27 +13513,27 @@ pub mod root {
                 anonymize: bool,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS22SystemCompartmentCountEP9JSContext"]
             pub fn SystemCompartmentCount(cx: *mut root::JSContext) -> usize;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS20UserCompartmentCountEP9JSContext"]
             pub fn UserCompartmentCount(cx: *mut root::JSContext) -> usize;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS16SystemRealmCountEP9JSContext"]
             pub fn SystemRealmCount(cx: *mut root::JSContext) -> usize;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS14UserRealmCountEP9JSContext"]
             pub fn UserRealmCount(cx: *mut root::JSContext) -> usize;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS19PeakSizeOfTemporaryEPK9JSContext"]
             pub fn PeakSizeOfTemporary(cx: *const root::JSContext) -> usize;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS12AddSizeOfTabEP9JSContextPNS_4ZoneEPFmPKvEPNS_20ObjectPrivateVisitorEPNS_8TabSizesERKNS_15AutoRequireNoGCE"]
             pub fn AddSizeOfTab(
                 cx: *mut root::JSContext,
@@ -13544,7 +13544,7 @@ pub mod root {
                 nogc: *const root::JS::AutoRequireNoGC,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS14AddServoSizeOfEP9JSContextPFmPKvEPNS_20ObjectPrivateVisitorEPNS_10ServoSizesE"]
             pub fn AddServoSizeOf(
                 cx: *mut root::JSContext,
@@ -13581,12 +13581,12 @@ pub mod root {
                 columnNumber: root::JS::ColumnNumberOneOrigin,
             ) -> bool,
         >;
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Get the HostLoadImportedModule hook for the runtime."]
             #[link_name = "\u{1}_ZN2JS17GetModuleLoadHookEP9JSRuntime"]
             pub fn GetModuleLoadHook(rt: *mut root::JSRuntime) -> root::JS::ModuleLoadHook;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Set the HostLoadImportedModule hook for the runtime to the given function."]
             #[link_name = "\u{1}_ZN2JS17SetModuleLoadHookEP9JSRuntimePFbP9JSContextNS_6HandleIP8JSScriptEENS4_IP8JSObjectEENS4_INS_5ValueEEESC_jNS_21ColumnNumberOneOriginEE"]
             pub fn SetModuleLoadHook(rt: *mut root::JSRuntime, func: root::JS::ModuleLoadHook);
@@ -13604,7 +13604,7 @@ pub mod root {
                 error: root::JS::Handle<root::JS::Value>,
             ) -> bool,
         >;
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " https://tc39.es/ecma262/#sec-LoadRequestedModules\n\n Load the dependency module graph of the parameter 'module'.\n\n The spec defines using 'promise objects' to notify the result.\n To address the synchronous loading behavior from mozJSModuleLoader, an\n overloaded version that takes function callbacks to notify the result is also\n provided."]
             #[link_name = "\u{1}_ZN2JS20LoadRequestedModulesEP9JSContextNS_6HandleIP8JSObjectEENS2_INS_5ValueEEEPFbS1_S7_EPFbS1_S7_S7_E"]
             pub fn LoadRequestedModules(
@@ -13615,7 +13615,7 @@ pub mod root {
                 rejected: root::JS::LoadModuleRejectedCallback,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS20LoadRequestedModulesEP9JSContextNS_6HandleIP8JSObjectEENS2_INS_5ValueEEENS_13MutableHandleIS4_EE"]
             pub fn LoadRequestedModules1(
                 cx: *mut root::JSContext,
@@ -13632,12 +13632,12 @@ pub mod root {
                 metaObject: root::JS::Handle<*mut root::JSObject>,
             ) -> bool,
         >;
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Get the hook for populating the import.meta metadata object."]
             #[link_name = "\u{1}_ZN2JS21GetModuleMetadataHookEP9JSRuntime"]
             pub fn GetModuleMetadataHook(rt: *mut root::JSRuntime) -> root::JS::ModuleMetadataHook;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Set the hook for populating the import.meta metadata object to the given\n function."]
             #[link_name = "\u{1}_ZN2JS21SetModuleMetadataHookEP9JSRuntimePFbP9JSContextNS_6HandleIP8JSObjectEES7_E"]
             pub fn SetModuleMetadataHook(
@@ -13645,7 +13645,7 @@ pub mod root {
                 func: root::JS::ModuleMetadataHook,
             );
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " A function callback called by the host layer to indicate the call of\n HostLoadImportedModule has finished.\n\n See https://tc39.es/ecma262/#sec-FinishLoadingImportedModule"]
             #[link_name = "\u{1}_ZN2JS27FinishLoadingImportedModuleEP9JSContextNS_6HandleIP8JSScriptEENS2_IP8JSObjectEENS2_INS_5ValueEEES8_b"]
             pub fn FinishLoadingImportedModule(
@@ -13657,7 +13657,7 @@ pub mod root {
                 usePromise: bool,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Overloaded version of FinishLoadingImportedModule for error handling."]
             #[link_name = "\u{1}_ZN2JS33FinishLoadingImportedModuleFailedEP9JSContextNS_6HandleINS_5ValueEEES4_"]
             pub fn FinishLoadingImportedModuleFailed(
@@ -13666,14 +13666,14 @@ pub mod root {
                 error: root::JS::Handle<root::JS::Value>,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS53FinishLoadingImportedModuleFailedWithPendingExceptionEP9JSContextNS_6HandleINS_5ValueEEE"]
             pub fn FinishLoadingImportedModuleFailedWithPendingException(
                 cx: *mut root::JSContext,
                 payload: root::JS::Handle<root::JS::Value>,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Servo-only. Allows a custom `ContinueDynamicImport` implementation to handle\n dynamic import descendant loading, bypassing SpiderMonkey's outdated implementation.\n\n See https://bugzilla.mozilla.org/show_bug.cgi?id=1990416"]
             #[link_name = "\u{1}_ZN2JS34FinishLoadingDynamicImportedModuleEP9JSContextNS_6HandleIP8JSScriptEENS2_IP8JSObjectEENS2_INS_5ValueEEES8_"]
             pub fn FinishLoadingDynamicImportedModule(
@@ -13684,7 +13684,7 @@ pub mod root {
                 result: root::JS::Handle<*mut root::JSObject>,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Parse the given source buffer as a module in the scope of the current global\n of cx and return a source text module record."]
             #[link_name = "\u{1}_ZN2JS13CompileModuleEP9JSContextRKNS_22ReadOnlyCompileOptionsERNS_10SourceTextIDsEE"]
             pub fn CompileModule(
@@ -13693,7 +13693,7 @@ pub mod root {
                 srcBuf: *mut root::JS::SourceText<u16>,
             ) -> *mut root::JSObject;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Parse the given source buffer as a module in the scope of the current global\n of cx and return a source text module record.  An error is reported if a\n UTF-8 encoding error is encountered."]
             #[link_name = "\u{1}_ZN2JS13CompileModuleEP9JSContextRKNS_22ReadOnlyCompileOptionsERNS_10SourceTextIN7mozilla8Utf8UnitEEE"]
             pub fn CompileModule1(
@@ -13702,7 +13702,7 @@ pub mod root {
                 srcBuf: *mut root::JS::SourceText<root::mozilla::Utf8Unit>,
             ) -> *mut root::JSObject;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Parse the given source buffer as a JSON module in the scope of the current\n global of cx and return a synthetic module record."]
             #[link_name = "\u{1}_ZN2JS17CompileJsonModuleEP9JSContextRKNS_22ReadOnlyCompileOptionsERNS_10SourceTextIDsEE"]
             pub fn CompileJsonModule(
@@ -13711,7 +13711,7 @@ pub mod root {
                 srcBuf: *mut root::JS::SourceText<u16>,
             ) -> *mut root::JSObject;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Parse the given source buffer as a JSON module in the scope of the current\n global of cx and return a synthetic module record. An error is reported if a\n UTF-8 encoding error is encountered."]
             #[link_name = "\u{1}_ZN2JS17CompileJsonModuleEP9JSContextRKNS_22ReadOnlyCompileOptionsERNS_10SourceTextIN7mozilla8Utf8UnitEEE"]
             pub fn CompileJsonModule1(
@@ -13720,7 +13720,7 @@ pub mod root {
                 srcBuf: *mut root::JS::SourceText<root::mozilla::Utf8Unit>,
             ) -> *mut root::JSObject;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Create a synthetic module record that exports a single value as its default\n export. The caller is responsible for providing the already-constructed\n value to export.\n\n This matches the ECMAScript specification's definition:\n https://tc39.es/ecma262/#sec-create-default-export-synthetic-module"]
             #[link_name = "\u{1}_ZN2JS34CreateDefaultExportSyntheticModuleEP9JSContextNS_6HandleINS_5ValueEEE"]
             pub fn CreateDefaultExportSyntheticModule(
@@ -13728,7 +13728,7 @@ pub mod root {
                 defaultExport: root::JS::Handle<root::JS::Value>,
             ) -> *mut root::JSObject;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Compile the given wasm source buffer as an evaluation phase module record."]
             #[link_name = "\u{1}_ZN2JS17CompileWasmModuleEP9JSContextRKNS_22ReadOnlyCompileOptionsERN7mozilla6VectorIhLm0EN2js17MallocAllocPolicyEEE"]
             pub fn CompileWasmModule(
@@ -13737,7 +13737,7 @@ pub mod root {
                 srcBuf: *mut u8,
             ) -> *mut root::JSObject;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Compile the given wasm source buffer as a source phase module record."]
             #[link_name = "\u{1}_ZN2JS25CompileWasmModuleAsSourceEP9JSContextRKNS_22ReadOnlyCompileOptionsERN7mozilla6VectorIhLm0EN2js17MallocAllocPolicyEEE"]
             pub fn CompileWasmModuleAsSource(
@@ -13746,34 +13746,34 @@ pub mod root {
                 srcBuf: *mut u8,
             ) -> *mut root::JSObject;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Set a private value associated with a source text module record."]
             #[link_name = "\u{1}_ZN2JS16SetModulePrivateEP8JSObjectRKNS_5ValueE"]
             pub fn SetModulePrivate(module: *mut root::JSObject, value: *const root::JS::Value);
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Clear the private value associated with a source text module record.\n\n This is used during unlinking and can be called on a gray module, skipping\n the usual checks."]
             #[link_name = "\u{1}_ZN2JS18ClearModulePrivateEP8JSObject"]
             pub fn ClearModulePrivate(module: *mut root::JSObject);
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Checks if the given module is a cyclic module."]
             #[link_name = "\u{1}_ZN2JS14IsCyclicModuleEP8JSObject"]
             pub fn IsCyclicModule(module: *mut root::JSObject) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Set module status to New and clear the [[LoadedModules]] slot and in a Cycloc\n Module.\n Used to reset modules that were preloaded earlier, in case the resolution of\n their specifiers may have changed."]
             #[link_name = "\u{1}_ZN2JS20ResetPreloadedModuleEP8JSObject"]
             pub fn ResetPreloadedModule(module: *mut root::JSObject);
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS10ModuleLinkEP9JSContextNS_6HandleIP8JSObjectEE"]
             pub fn ModuleLink(
                 cx: *mut root::JSContext,
                 moduleRecord: root::JS::Handle<*mut root::JSObject>,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS14ModuleEvaluateEP9JSContextNS_6HandleIP8JSObjectEENS_13MutableHandleINS_5ValueEEE"]
             pub fn ModuleEvaluate(
                 cx: *mut root::JSContext,
@@ -13787,7 +13787,7 @@ pub mod root {
             ReportModuleErrorsAsync = 0,
             ThrowModuleErrorsSync = 1,
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS30ThrowOnModuleEvaluationFailureEP9JSContextNS_6HandleIP8JSObjectEENS_20ModuleErrorBehaviourE"]
             pub fn ThrowOnModuleEvaluationFailure(
                 cx: *mut root::JSContext,
@@ -13795,7 +13795,7 @@ pub mod root {
                 errorBehaviour: root::JS::ModuleErrorBehaviour,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS22GetRequestedModuleTypeEP9JSContextNS_6HandleIP8JSObjectEEj"]
             pub fn GetRequestedModuleType(
                 cx: *mut root::JSContext,
@@ -13803,69 +13803,69 @@ pub mod root {
                 index: u32,
             ) -> root::JS::ModuleType;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS15GetModuleScriptENS_6HandleIP8JSObjectEE"]
             pub fn GetModuleScript(
                 moduleRecord: root::JS::Handle<*mut root::JSObject>,
             ) -> *mut root::JSScript;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS25GetModuleRequestSpecifierEP9JSContextNS_6HandleIP8JSObjectEE"]
             pub fn GetModuleRequestSpecifier(
                 cx: *mut root::JSContext,
                 moduleRequestArg: root::JS::Handle<*mut root::JSObject>,
             ) -> *mut root::JSString;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS20GetModuleRequestTypeEP9JSContextNS_6HandleIP8JSObjectEE"]
             pub fn GetModuleRequestType(
                 cx: *mut root::JSContext,
                 moduleRequestArg: root::JS::Handle<*mut root::JSObject>,
             ) -> root::JS::ModuleType;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS26ModuleRequestIsSourcePhaseEP9JSContextNS_6HandleIP8JSObjectEE"]
             pub fn ModuleRequestIsSourcePhase(
                 cx: *mut root::JSContext,
                 moduleRequestArg: root::JS::Handle<*mut root::JSObject>,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS15GetModuleObjectENS_6HandleIP8JSScriptEE"]
             pub fn GetModuleObject(
                 moduleScript: root::JS::Handle<*mut root::JSScript>,
             ) -> *mut root::JSObject;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS18GetModuleNamespaceEP9JSContextNS_6HandleIP8JSObjectEE"]
             pub fn GetModuleNamespace(
                 cx: *mut root::JSContext,
                 moduleRecord: root::JS::Handle<*mut root::JSObject>,
             ) -> *mut root::JSObject;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS21GetModuleForNamespaceEP9JSContextNS_6HandleIP8JSObjectEE"]
             pub fn GetModuleForNamespace(
                 cx: *mut root::JSContext,
                 moduleNamespace: root::JS::Handle<*mut root::JSObject>,
             ) -> *mut root::JSObject;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS20GetModuleEnvironmentEP9JSContextNS_6HandleIP8JSObjectEE"]
             pub fn GetModuleEnvironment(
                 cx: *mut root::JSContext,
                 moduleObj: root::JS::Handle<*mut root::JSObject>,
             ) -> *mut root::JSObject;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS22ClearModuleEnvironmentEP8JSObject"]
             pub fn ClearModuleEnvironment(moduleObj: *mut root::JSObject);
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS14ModuleIsLinkedEP8JSObject"]
             pub fn ModuleIsLinked(moduleObj: *mut root::JSObject) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Create an Array from the current realm with the given contents."]
             #[link_name = "\u{1}_ZN2JS14NewArrayObjectEP9JSContextRKNS_16HandleValueArrayE"]
             pub fn NewArrayObject(
@@ -13873,12 +13873,12 @@ pub mod root {
                 contents: *const root::JS::HandleValueArray,
             ) -> *mut root::JSObject;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Create an Array from the current realm with the given length and allocate\n memory for all its elements.  (The elements nonetheless will not exist as\n properties on the returned array until values have been assigned to them.)"]
             #[link_name = "\u{1}_ZN2JS14NewArrayObjectEP9JSContextm"]
             pub fn NewArrayObject1(cx: *mut root::JSContext, length: usize) -> *mut root::JSObject;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Determine whether |value| is an Array object or a wrapper around one.  (An\n ES6 proxy whose target is an Array object, e.g.\n |var target = [], handler = {}; Proxy.revocable(target, handler).proxy|, is\n not considered to be an Array.)\n\n On success set |*isArray| accordingly and return true; on failure return\n false."]
             #[link_name = "\u{1}_ZN2JS13IsArrayObjectEP9JSContextNS_6HandleINS_5ValueEEEPb"]
             pub fn IsArrayObject(
@@ -13887,7 +13887,7 @@ pub mod root {
                 isArray: *mut bool,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Determine whether |obj| is an Array object or a wrapper around one.  (An\n ES6 proxy whose target is an Array object, e.g.\n |var target = [], handler = {}; Proxy.revocable(target, handler).proxy|, is\n not considered to be an Array.)\n\n On success set |*isArray| accordingly and return true; on failure return\n false."]
             #[link_name = "\u{1}_ZN2JS13IsArrayObjectEP9JSContextNS_6HandleIP8JSObjectEEPb"]
             pub fn IsArrayObject1(
@@ -13896,7 +13896,7 @@ pub mod root {
                 isArray: *mut bool,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Store |*lengthp = ToLength(obj.length)| and return true on success, else\n return false.\n\n If the length does not fit in |uint32_t|, an exception is reported and false\n is returned.\n\n |ToLength| converts its input to an integer usable to index an\n array-like object.\n\n If |obj| is an Array, this overall operation is the same as getting\n |obj.length|."]
             #[link_name = "\u{1}_ZN2JS14GetArrayLengthEP9JSContextNS_6HandleIP8JSObjectEEPj"]
             pub fn GetArrayLength(
@@ -13905,7 +13905,7 @@ pub mod root {
                 lengthp: *mut u32,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Perform |obj.length = length| as if in strict mode code, with a fast path for\n the case where |obj| is an Array.\n\n This operation is exactly and only assigning to a \"length\" property.  In\n general, it can invoke an existing \"length\" setter, throw if the property is\n non-writable, or do anything else a property-set operation might do."]
             #[link_name = "\u{1}_ZN2JS14SetArrayLengthEP9JSContextNS_6HandleIP8JSObjectEEj"]
             pub fn SetArrayLength(
@@ -13922,7 +13922,7 @@ pub mod root {
             NotArray = 1,
             RevokedProxy = 2,
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " ES6 7.2.2.\n\n Returns false on failure, otherwise returns true and sets |*isArray|\n indicating whether the object passes ECMAScript's IsArray test.  This is the\n same test performed by |Array.isArray|.\n\n This is NOT the same as asking whether |obj| is an Array or a wrapper around\n one.  If |obj| is a proxy created by |Proxy.revocable()| and has been\n revoked, or if |obj| is a proxy whose target (at any number of hops) is a\n revoked proxy, this method throws a TypeError and returns false."]
             #[link_name = "\u{1}_ZN2JS7IsArrayEP9JSContextNS_6HandleIP8JSObjectEEPb"]
             pub fn IsArray(
@@ -13931,7 +13931,7 @@ pub mod root {
                 isArray: *mut bool,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Identical to IsArray above, but the nature of the object (if successfully\n determined) is communicated via |*answer|.  In particular this method\n returns true and sets |*answer = IsArrayAnswer::RevokedProxy| when called on\n a revoked proxy.\n\n Most users will want the overload above, not this one."]
             #[link_name = "\u{1}_ZN2JS7IsArrayEP9JSContextNS_6HandleIP8JSObjectEEPNS_13IsArrayAnswerE"]
             pub fn IsArray1(
@@ -13945,7 +13945,7 @@ pub mod root {
         pub type NativeImpl = ::std::option::Option<
             unsafe extern "C" fn(cx: *mut root::JSContext, args: *const root::JS::CallArgs) -> bool,
         >;
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Determine the ECMAScript \"class\" -- Date, String, RegExp, and all the other\n builtin object types (described in ECMAScript in terms of an objecting having\n \"an [[ArrayBufferData]] internal slot\" or similar language for other kinds of\n object -- of the provided object.\n\n If this function is passed a wrapper that can be unwrapped, the determination\n is performed on that object.  If the wrapper can't be unwrapped, and it's not\n a wrapper that prefers to treat this operation as a failure, this function\n will indicate that the object is |js::ESClass::Other|."]
             #[link_name = "\u{1}_ZN2JS15GetBuiltinClassEP9JSContextNS_6HandleIP8JSObjectEEPN2js7ESClassE"]
             pub fn GetBuiltinClass(
@@ -13954,12 +13954,12 @@ pub mod root {
                 cls: *mut root::js::ESClass,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Returns true if |obj| is a plain object: a standard JS object with no exotic\n behavior, such as one created from a '{}' object literal or 'Object.create'.\n Unlike |GetBuiltinClass|, this does not unwrap proxies and tests |obj|\n directly."]
             #[link_name = "\u{1}_ZN2JS13IsPlainObjectEP8JSObject"]
             pub fn IsPlainObject(obj: *mut root::JSObject) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Returns true if the native object has own named properties, i.e. user-added\n properties (expandos). Must not be called on proxy objects."]
             #[link_name = "\u{1}_ZN2JS28NativeObjectHasOwnPropertiesEPK8JSObject"]
             pub fn NativeObjectHasOwnProperties(obj: *const root::JSObject) -> bool;
@@ -13992,12 +13992,12 @@ pub mod root {
             ["Size of JobQueue"][::std::mem::size_of::<JobQueue>() - 8usize];
             ["Alignment of JobQueue"][::std::mem::align_of::<JobQueue>() - 8usize];
         };
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Tell SpiderMonkey to use `queue` to schedule promise reactions.\n\n SpiderMonkey does not take ownership of the queue; it is the embedding's\n responsibility to clean it up after the runtime is destroyed."]
             #[link_name = "\u{1}_ZN2JS11SetJobQueueEP9JSContextPNS_8JobQueueE"]
             pub fn SetJobQueue(cx: *mut root::JSContext, queue: *mut root::JS::JobQueue);
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS11GetJobQueueEP9JSContext"]
             pub fn GetJobQueue(cx: *mut root::JSContext) -> *mut root::JS::JobQueue;
         }
@@ -14034,7 +14034,7 @@ pub mod root {
                 data: *mut ::std::os::raw::c_void,
             ),
         >;
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Sets the callback that's invoked whenever a Promise is rejected without\n a rejection handler, and when a Promise that was previously rejected\n without a handler gets a handler attached."]
             #[link_name = "\u{1}_ZN2JS34SetPromiseRejectionTrackerCallbackEP9JSContextPFvS1_bNS_6HandleIP8JSObjectEENS_29PromiseRejectionHandlingStateEPvES7_"]
             pub fn SetPromiseRejectionTrackerCallback(
@@ -14043,17 +14043,17 @@ pub mod root {
                 data: *mut ::std::os::raw::c_void,
             );
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Inform the runtime that the job queue is empty and the embedding is going to\n execute its last promise job. The runtime may now choose to skip creating\n promise jobs for asynchronous execution and instead continue execution\n synchronously. More specifically, this optimization is used to skip the\n standard job queuing behavior for `await` operations in async functions.\n\n This function may be called before executing the last job in the job queue.\n When it was called, JobQueueMayNotBeEmpty must be called in order to restore\n the default job queuing behavior before the embedding enqueues its next job\n into the job queue."]
             #[link_name = "\u{1}_ZN2JS15JobQueueIsEmptyEP9JSContext"]
             pub fn JobQueueIsEmpty(cx: *mut root::JSContext);
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Inform the runtime that job queue is no longer empty. The runtime can now no\n longer skip creating promise jobs for asynchronous execution, because\n pending jobs in the job queue must be executed first to preserve the FIFO\n (first in - first out) property of the queue. This effectively undoes\n JobQueueIsEmpty and re-enables the standard job queuing behavior.\n\n This function must be called whenever enqueuing a job to the job queue when\n JobQueueIsEmpty was called previously."]
             #[link_name = "\u{1}_ZN2JS21JobQueueMayNotBeEmptyEP9JSContext"]
             pub fn JobQueueMayNotBeEmpty(cx: *mut root::JSContext);
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Returns a new instance of the Promise builtin class in the current\n compartment, with the right slot layout.\n\n The `executor` can be a `nullptr`. In that case, the only way to resolve or\n reject the returned promise is via the `JS::ResolvePromise` and\n `JS::RejectPromise` JSAPI functions."]
             #[link_name = "\u{1}_ZN2JS16NewPromiseObjectEP9JSContextNS_6HandleIP8JSObjectEE"]
             pub fn NewPromiseObject(
@@ -14061,17 +14061,17 @@ pub mod root {
                 executor: root::JS::HandleObject,
             ) -> *mut root::JSObject;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Returns true if the given object is an unwrapped PromiseObject, false\n otherwise."]
             #[link_name = "\u{1}_ZN2JS15IsPromiseObjectENS_6HandleIP8JSObjectEE"]
             pub fn IsPromiseObject(obj: root::JS::HandleObject) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Returns the current compartment's original Promise constructor."]
             #[link_name = "\u{1}_ZN2JS21GetPromiseConstructorEP9JSContext"]
             pub fn GetPromiseConstructor(cx: *mut root::JSContext) -> *mut root::JSObject;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Returns the current compartment's original Promise.prototype."]
             #[link_name = "\u{1}_ZN2JS19GetPromisePrototypeEP9JSContext"]
             pub fn GetPromisePrototype(cx: *mut root::JSContext) -> *mut root::JSObject;
@@ -14083,54 +14083,54 @@ pub mod root {
             Fulfilled = 1,
             Rejected = 2,
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Returns the given Promise's state as a JS::PromiseState enum value.\n\n Returns JS::PromiseState::Pending if the given object is a wrapper that\n can't safely be unwrapped."]
             #[link_name = "\u{1}_ZN2JS15GetPromiseStateENS_6HandleIP8JSObjectEE"]
             pub fn GetPromiseState(promise: root::JS::HandleObject) -> root::JS::PromiseState;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Returns the given Promise's process-unique ID."]
             #[link_name = "\u{1}_ZN2JS12GetPromiseIDENS_6HandleIP8JSObjectEE"]
             pub fn GetPromiseID(promise: root::JS::HandleObject) -> u64;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Returns whether the given promise's rejection is already handled or not.\n\n The caller must check the given promise is rejected before checking it's\n handled or not."]
             #[link_name = "\u{1}_ZN2JS19GetPromiseIsHandledENS_6HandleIP8JSObjectEE"]
             pub fn GetPromiseIsHandled(promise: root::JS::HandleObject) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS26SetSettledPromiseIsHandledEP9JSContextNS_6HandleIP8JSObjectEE"]
             pub fn SetSettledPromiseIsHandled(
                 cx: *mut root::JSContext,
                 promise: root::JS::HandleObject,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS22SetAnyPromiseIsHandledEP9JSContextNS_6HandleIP8JSObjectEE"]
             pub fn SetAnyPromiseIsHandled(
                 cx: *mut root::JSContext,
                 promise: root::JS::HandleObject,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Returns a js::SavedFrame linked list of the stack that lead to the given\n Promise's allocation.\n\n The promise parameter here should be an unwrapped promise."]
             #[link_name = "\u{1}_ZN2JS24GetPromiseAllocationSiteENS_6HandleIP8JSObjectEE"]
             pub fn GetPromiseAllocationSite(promise: root::JS::HandleObject)
                 -> *mut root::JSObject;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " A more flexible version of the above: Handles the cases where\n 1. maybePromise is wrapped\n 2. maybePromise is null\n 3. maybePromise isn't actually a promise.\n\n Returns js::SavedFrame if the passed argument is a\n wrapped promise (that's not a dead object wrapper) and it\n has an allocation site."]
             #[link_name = "\u{1}_ZN2JS55MaybeGetPromiseAllocationSiteFromPossiblyWrappedPromiseENS_6HandleIP8JSObjectEE"]
             pub fn MaybeGetPromiseAllocationSiteFromPossiblyWrappedPromise(
                 maybePromise: root::JS::HandleObject,
             ) -> *mut root::JSObject;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS24GetPromiseResolutionSiteENS_6HandleIP8JSObjectEE"]
             pub fn GetPromiseResolutionSite(promise: root::JS::HandleObject)
                 -> *mut root::JSObject;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Calls the current compartment's original Promise.resolve on the original\n Promise constructor, with `resolutionValue` passed as an argument."]
             #[link_name = "\u{1}_ZN2JS26CallOriginalPromiseResolveEP9JSContextNS_6HandleINS_5ValueEEE"]
             pub fn CallOriginalPromiseResolve(
@@ -14138,7 +14138,7 @@ pub mod root {
                 resolutionValue: root::JS::HandleValue,
             ) -> *mut root::JSObject;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Calls the current compartment's original Promise.reject on the original\n Promise constructor, with `resolutionValue` passed as an argument."]
             #[link_name = "\u{1}_ZN2JS25CallOriginalPromiseRejectEP9JSContextNS_6HandleINS_5ValueEEE"]
             pub fn CallOriginalPromiseReject(
@@ -14146,7 +14146,7 @@ pub mod root {
                 rejectionValue: root::JS::HandleValue,
             ) -> *mut root::JSObject;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Resolves the given Promise with the given `resolutionValue`.\n\n Calls the `resolve` function that was passed to the executor function when\n the Promise was created."]
             #[link_name = "\u{1}_ZN2JS14ResolvePromiseEP9JSContextNS_6HandleIP8JSObjectEENS2_INS_5ValueEEE"]
             pub fn ResolvePromise(
@@ -14155,7 +14155,7 @@ pub mod root {
                 resolutionValue: root::JS::HandleValue,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Rejects the given `promise` with the given `rejectionValue`.\n\n Calls the `reject` function that was passed to the executor function when\n the Promise was created."]
             #[link_name = "\u{1}_ZN2JS13RejectPromiseEP9JSContextNS_6HandleIP8JSObjectEENS2_INS_5ValueEEE"]
             pub fn RejectPromise(
@@ -14164,7 +14164,7 @@ pub mod root {
                 rejectionValue: root::JS::HandleValue,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Create a Promise with the given fulfill/reject handlers, that will be\n fulfilled/rejected with the value/reason that the promise `promise` is\n fulfilled/rejected with.\n\n This function basically acts like `promise.then(onFulfilled, onRejected)`,\n except that its behavior is unaffected by changes to `Promise`,\n `Promise[Symbol.species]`, `Promise.prototype.then`, `promise.constructor`,\n `promise.then`, and so on.\n\n This function throws if `promise` is not a Promise from this or another\n realm.\n\n This function will assert if `onFulfilled` or `onRejected` is non-null and\n also not IsCallable."]
             #[link_name = "\u{1}_ZN2JS23CallOriginalPromiseThenEP9JSContextNS_6HandleIP8JSObjectEES5_S5_"]
             pub fn CallOriginalPromiseThen(
@@ -14174,7 +14174,7 @@ pub mod root {
                 onRejected: root::JS::HandleObject,
             ) -> *mut root::JSObject;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Unforgeable, optimized version of the JS builtin Promise.prototype.then.\n\n Takes a Promise instance and nullable `onFulfilled`/`onRejected` callables to\n enqueue as reactions for that promise. In contrast to Promise.prototype.then,\n this doesn't create and return a new Promise instance.\n\n Throws a TypeError if `promise` isn't a Promise (or possibly a different\n error if it's a security wrapper or dead object proxy)."]
             #[link_name = "\u{1}_ZN2JS19AddPromiseReactionsEP9JSContextNS_6HandleIP8JSObjectEES5_S5_"]
             pub fn AddPromiseReactions(
@@ -14184,7 +14184,7 @@ pub mod root {
                 onRejected: root::JS::HandleObject,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Unforgeable, optimized version of the JS builtin Promise.prototype.then.\n\n Takes a Promise instance and nullable `onFulfilled`/`onRejected` callables to\n enqueue as reactions for that promise. In contrast to Promise.prototype.then,\n this doesn't create and return a new Promise instance.\n\n Throws a TypeError if `promise` isn't a Promise (or possibly a different\n error if it's a security wrapper or dead object proxy).\n\n If `onRejected` is null and `promise` is rejected, this function -- unlike\n the function above -- will not report an unhandled rejection."]
             #[link_name = "\u{1}_ZN2JS45AddPromiseReactionsIgnoringUnhandledRejectionEP9JSContextNS_6HandleIP8JSObjectEES5_S5_"]
             pub fn AddPromiseReactionsIgnoringUnhandledRejection(
@@ -14201,14 +14201,14 @@ pub mod root {
             HadUserInteractionAtCreation = 1,
             DidntHaveUserInteractionAtCreation = 2,
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Returns the given Promise's activation behavior state flag per above as a\n JS::PromiseUserInputEventHandlingState value.  All promises are created with\n the DontCare state by default.\n\n Returns JS::PromiseUserInputEventHandlingState::DontCare if the given object\n is a wrapper that can't safely be unwrapped."]
             #[link_name = "\u{1}_ZN2JS37GetPromiseUserInputEventHandlingStateEP8JSObject"]
             pub fn GetPromiseUserInputEventHandlingState(
                 promise: *mut root::JSObject,
             ) -> root::JS::PromiseUserInputEventHandlingState;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Sets the given Promise's activation behavior state flag per above as a\n JS::PromiseUserInputEventHandlingState value.\n\n Returns false if the given object is a wrapper that can't safely be\n unwrapped."]
             #[link_name = "\u{1}_ZN2JS37SetPromiseUserInputEventHandlingStateENS_6HandleIP8JSObjectEENS_34PromiseUserInputEventHandlingStateE"]
             pub fn SetPromiseUserInputEventHandlingState(
@@ -14216,7 +14216,7 @@ pub mod root {
                 state: root::JS::PromiseUserInputEventHandlingState,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Unforgeable version of the JS builtin Promise.all.\n\n Takes a HandleObjectVector of Promise objects and returns a promise that's\n resolved with an array of resolution values when all those promises have\n been resolved, or rejected with the rejection value of the first rejected\n promise.\n\n Asserts that all objects in the `promises` vector are, maybe wrapped,\n instances of `Promise` or a subclass of `Promise`."]
             #[link_name = "\u{1}_ZN2JS20GetWaitForAllPromiseEP9JSContextNS_6HandleINS_13StackGCVectorIP8JSObjectN2js15TempAllocPolicyEEEEE"]
             pub fn GetWaitForAllPromise(
@@ -14275,7 +14275,7 @@ pub mod root {
                 dispatchable: *mut root::JS::Dispatchable,
             ),
         >;
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Initialize the async task callbacks. Embedders must use this or else call\n js::UseInternalJobQueues to select a default implementation built into\n SpiderMonkey. This latter depends on the embedding to call js::RunJobs on\n the JavaScript thread to process queued Dispatchables at appropriate times.\n\n The dispatchCallback and delayedDispatchCallback are mandatory.\n asyncTaskStartedCallback and asyncTaskFinishedCallback are optional and may\n be null.\n"]
             #[link_name = "\u{1}_ZN2JS22InitAsyncTaskCallbacksEP9JSContextPFbPvOSt10unique_ptrINS_12DispatchableENS_12DeletePolicyIS4_EEEEPFbS2_S8_jEPFvS2_PS4_ESF_S2_"]
             pub fn InitAsyncTaskCallbacks(
@@ -14287,12 +14287,12 @@ pub mod root {
                 closure: *mut ::std::os::raw::c_void,
             );
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Cancel all cancellable async tasks. Some tasks may not be cancellable, and\n must be waited on through a call to JS::ShutdownAsyncTasks.\n\n This will fire JSAsyncTaskFinished callbacks for cancelled tasks."]
             #[link_name = "\u{1}_ZN2JS16CancelAsyncTasksEP9JSContext"]
             pub fn CancelAsyncTasks(cx: *mut root::JSContext);
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Cancel all cancellable async tasks and block until non-cancellable tasks are\n finished.\n\n This will fire JSAsyncTaskFinished callbacks for all tasks, and there should\n be no outstanding tasks after this returns. All roots held by tasks will be\n released.\n\n Destroying a JSRuntime will implicitly perform this. However, this is not\n soon enough for cycle collection, which needs to have roots dropped earlier\n so that the cycle collector can transitively remove roots for a future GC.\n For these and other cases, the set of pending async tasks can be canceled\n with this call earlier than JSRuntime destruction."]
             #[link_name = "\u{1}_ZN2JS18ShutdownAsyncTasksEP9JSContext"]
             pub fn ShutdownAsyncTasks(cx: *mut root::JSContext);
@@ -14341,7 +14341,7 @@ pub mod root {
             ["Offset of field: RegExpFlags::flags_"]
                 [::std::mem::offset_of!(RegExpFlags, flags_) - 0usize];
         };
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Create a new RegExp for the given Latin-1-encoded bytes and flags."]
             #[link_name = "\u{1}_ZN2JS15NewRegExpObjectEP9JSContextPKcmNS_11RegExpFlagsE"]
             pub fn NewRegExpObject(
@@ -14351,7 +14351,7 @@ pub mod root {
                 flags: root::JS::RegExpFlags,
             ) -> *mut root::JSObject;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Create a new RegExp for the given source and flags."]
             #[link_name = "\u{1}_ZN2JS17NewUCRegExpObjectEP9JSContextPKDsmNS_11RegExpFlagsE"]
             pub fn NewUCRegExpObject(
@@ -14361,7 +14361,7 @@ pub mod root {
                 flags: root::JS::RegExpFlags,
             ) -> *mut root::JSObject;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS14SetRegExpInputEP9JSContextNS_6HandleIP8JSObjectEENS2_IP8JSStringEE"]
             pub fn SetRegExpInput(
                 cx: *mut root::JSContext,
@@ -14369,14 +14369,14 @@ pub mod root {
                 input: root::JS::Handle<*mut root::JSString>,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS18ClearRegExpStaticsEP9JSContextNS_6HandleIP8JSObjectEE"]
             pub fn ClearRegExpStatics(
                 cx: *mut root::JSContext,
                 obj: root::JS::Handle<*mut root::JSObject>,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Execute a regexp on a given input, starting from |indexp|.\n Returns false on OOM or over-recursion.\n\n On no match, |rval| is set to Null.\n On a match, |indexp| and the RegExp statics are updated.\n Then, if |test| is true, |rval| is set to true.\n Otherwise, |rval| is set to a match result object."]
             #[link_name = "\u{1}_ZN2JS13ExecuteRegExpEP9JSContextNS_6HandleIP8JSObjectEES5_PKDsmPmbNS_13MutableHandleINS_5ValueEEE"]
             pub fn ExecuteRegExp(
@@ -14390,7 +14390,7 @@ pub mod root {
                 rval: root::JS::MutableHandle<root::JS::Value>,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Execute a regexp on a given input, starting from |indexp|.\n This is the same as ExecuteRegExp, except it does not update the RegExp\n statics and can be called without a global object."]
             #[link_name = "\u{1}_ZN2JS22ExecuteRegExpNoStaticsEP9JSContextNS_6HandleIP8JSObjectEEPKDsmPmbNS_13MutableHandleINS_5ValueEEE"]
             pub fn ExecuteRegExpNoStatics(
@@ -14403,7 +14403,7 @@ pub mod root {
                 rval: root::JS::MutableHandle<root::JS::Value>,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " On success, returns true, setting |*isRegExp| to true if |obj| is a RegExp\n object or a wrapper around one, or to false if not.  Returns false on\n failure.\n\n This method returns true with |*isRegExp == false| when passed an ES6 proxy\n whose target is a RegExp, or when passed a revoked proxy."]
             #[link_name = "\u{1}_ZN2JS14ObjectIsRegExpEP9JSContextNS_6HandleIP8JSObjectEEPb"]
             pub fn ObjectIsRegExp(
@@ -14412,7 +14412,7 @@ pub mod root {
                 isRegExp: *mut bool,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Return the source text for a RegExp object (or a wrapper around one), or null\n on failure."]
             #[link_name = "\u{1}_ZN2JS15GetRegExpSourceEP9JSContextNS_6HandleIP8JSObjectEE"]
             pub fn GetRegExpSource(
@@ -14420,7 +14420,7 @@ pub mod root {
                 obj: root::JS::Handle<*mut root::JSObject>,
             ) -> *mut root::JSString;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Check whether the given source is a valid regexp. If the regexp parses\n successfully, returns true and sets |error| to undefined. If the regexp\n has a syntax error, returns true, sets |error| to that error object, and\n clears the exception. Returns false on OOM or over-recursion."]
             #[link_name = "\u{1}_ZN2JS17CheckRegExpSyntaxEP9JSContextPKDsmNS_11RegExpFlagsENS_13MutableHandleINS_5ValueEEE"]
             pub fn CheckRegExpSyntax(
@@ -14443,7 +14443,7 @@ pub mod root {
             Include = 0,
             Exclude = 1,
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Given a SavedFrame JSObject, get its source property. Defaults to the empty\n string."]
             #[link_name = "\u{1}_ZN2JS19GetSavedFrameSourceEP9JSContextP12JSPrincipalsNS_6HandleIP8JSObjectEENS_13MutableHandleIP8JSStringEENS_20SavedFrameSelfHostedE"]
             pub fn GetSavedFrameSource(
@@ -14454,7 +14454,7 @@ pub mod root {
                 selfHosted: root::JS::SavedFrameSelfHosted,
             ) -> root::JS::SavedFrameResult;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Given a SavedFrame JSObject, get an ID identifying its ScriptSource.\n Defaults to 0."]
             #[link_name = "\u{1}_ZN2JS21GetSavedFrameSourceIdEP9JSContextP12JSPrincipalsNS_6HandleIP8JSObjectEEPjNS_20SavedFrameSelfHostedE"]
             pub fn GetSavedFrameSourceId(
@@ -14465,7 +14465,7 @@ pub mod root {
                 selfHosted: root::JS::SavedFrameSelfHosted,
             ) -> root::JS::SavedFrameResult;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Given a SavedFrame JSObject, get its line property (1-origin).\n Defaults to 0."]
             #[link_name = "\u{1}_ZN2JS17GetSavedFrameLineEP9JSContextP12JSPrincipalsNS_6HandleIP8JSObjectEEPjNS_20SavedFrameSelfHostedE"]
             pub fn GetSavedFrameLine(
@@ -14476,7 +14476,7 @@ pub mod root {
                 selfHosted: root::JS::SavedFrameSelfHosted,
             ) -> root::JS::SavedFrameResult;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Given a SavedFrame JSObject, get its column property. Defaults to 0."]
             #[link_name = "\u{1}_ZN2JS19GetSavedFrameColumnEP9JSContextP12JSPrincipalsNS_6HandleIP8JSObjectEEPNS_27TaggedColumnNumberOneOriginENS_20SavedFrameSelfHostedE"]
             pub fn GetSavedFrameColumn(
@@ -14487,7 +14487,7 @@ pub mod root {
                 selfHosted: root::JS::SavedFrameSelfHosted,
             ) -> root::JS::SavedFrameResult;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Given a SavedFrame JSObject, get its functionDisplayName string, or nullptr\n if SpiderMonkey was unable to infer a name for the captured frame's\n function. Defaults to nullptr."]
             #[link_name = "\u{1}_ZN2JS32GetSavedFrameFunctionDisplayNameEP9JSContextP12JSPrincipalsNS_6HandleIP8JSObjectEENS_13MutableHandleIP8JSStringEENS_20SavedFrameSelfHostedE"]
             pub fn GetSavedFrameFunctionDisplayName(
@@ -14498,7 +14498,7 @@ pub mod root {
                 selfHosted: root::JS::SavedFrameSelfHosted,
             ) -> root::JS::SavedFrameResult;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Given a SavedFrame JSObject, get its asyncCause string. Defaults to nullptr."]
             #[link_name = "\u{1}_ZN2JS23GetSavedFrameAsyncCauseEP9JSContextP12JSPrincipalsNS_6HandleIP8JSObjectEENS_13MutableHandleIP8JSStringEENS_20SavedFrameSelfHostedE"]
             pub fn GetSavedFrameAsyncCause(
@@ -14509,7 +14509,7 @@ pub mod root {
                 selfHosted: root::JS::SavedFrameSelfHosted,
             ) -> root::JS::SavedFrameResult;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Given a SavedFrame JSObject, get its asyncParent SavedFrame object or nullptr\n if there is no asyncParent. The `asyncParentp` out parameter is _NOT_\n guaranteed to be in the cx's compartment. Defaults to nullptr."]
             #[link_name = "\u{1}_ZN2JS24GetSavedFrameAsyncParentEP9JSContextP12JSPrincipalsNS_6HandleIP8JSObjectEENS_13MutableHandleIS6_EENS_20SavedFrameSelfHostedE"]
             pub fn GetSavedFrameAsyncParent(
@@ -14520,7 +14520,7 @@ pub mod root {
                 selfHosted: root::JS::SavedFrameSelfHosted,
             ) -> root::JS::SavedFrameResult;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Given a SavedFrame JSObject, get its parent SavedFrame object or nullptr if\n it is the oldest frame in the stack. The `parentp` out parameter is _NOT_\n guaranteed to be in the cx's compartment. Defaults to nullptr."]
             #[link_name = "\u{1}_ZN2JS19GetSavedFrameParentEP9JSContextP12JSPrincipalsNS_6HandleIP8JSObjectEENS_13MutableHandleIS6_EENS_20SavedFrameSelfHostedE"]
             pub fn GetSavedFrameParent(
@@ -14531,7 +14531,7 @@ pub mod root {
                 selfHosted: root::JS::SavedFrameSelfHosted,
             ) -> root::JS::SavedFrameResult;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Given a SavedFrame object, convert it and its transitive parents to plain\n objects. Because SavedFrame objects store their properties on the prototype,\n they cannot be usefully stringified to JSON. Assigning their properties to\n plain objects allow those objects to be stringified and the saved frame stack\n can be encoded as a string."]
             #[link_name = "\u{1}_ZN2JS30ConvertSavedFrameToPlainObjectEP9JSContextNS_6HandleIP8JSObjectEENS_20SavedFrameSelfHostedE"]
             pub fn ConvertSavedFrameToPlainObject(
@@ -14570,7 +14570,7 @@ pub mod root {
                 Simd128 = 14,
             }
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Create a new SharedArrayBuffer with the given byte length.  This\n may only be called if\n JS::RealmCreationOptionsRef(cx).getSharedMemoryAndAtomicsEnabled() is\n true."]
             #[link_name = "\u{1}_ZN2JS20NewSharedArrayBufferEP9JSContextm"]
             pub fn NewSharedArrayBuffer(
@@ -14578,20 +14578,20 @@ pub mod root {
                 nbytes: usize,
             ) -> *mut root::JSObject;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Check whether obj supports the JS::GetSharedArrayBuffer* APIs.  Note that\n this may return false if a security wrapper is encountered that denies the\n unwrapping. If this test succeeds, then it is safe to call the various\n accessor JSAPI calls defined below."]
             #[link_name = "\u{1}_ZN2JS25IsSharedArrayBufferObjectEP8JSObject"]
             pub fn IsSharedArrayBufferObject(obj: *mut root::JSObject) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS23UnwrapSharedArrayBufferEP8JSObject"]
             pub fn UnwrapSharedArrayBuffer(obj: *mut root::JSObject) -> *mut root::JSObject;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS30GetSharedArrayBufferByteLengthEP8JSObject"]
             pub fn GetSharedArrayBufferByteLength(obj: *mut root::JSObject) -> usize;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS24GetSharedArrayBufferDataEP8JSObjectPbRKNS_15AutoRequireNoGCE"]
             pub fn GetSharedArrayBufferData(
                 obj: *mut root::JSObject,
@@ -14599,7 +14599,7 @@ pub mod root {
                 arg1: *const root::JS::AutoRequireNoGC,
             ) -> *mut u8;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS33GetSharedArrayBufferLengthAndDataEP8JSObjectPmPbPPh"]
             pub fn GetSharedArrayBufferLengthAndData(
                 obj: *mut root::JSObject,
@@ -14608,12 +14608,12 @@ pub mod root {
                 data: *mut *mut u8,
             );
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Returns true if there are any live SharedArrayBuffer objects, including those\n for wasm memories, associated with the context.  This is conservative,\n because it does not run GC.  Some dead objects may not have been collected\n yet and thus will be thought live."]
             #[link_name = "\u{1}_ZN2JS25ContainsSharedArrayBufferEP9JSContext"]
             pub fn ContainsSharedArrayBuffer(cx: *mut root::JSContext) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Return the isShared flag of a ArrayBufferView subtypes, which denotes whether\n the underlying buffer is a SharedArrayBuffer.\n\n |obj| must have passed a JS_IsArrayBufferViewObject test, or somehow\n be known that it would pass such a test: it is a ArrayBufferView subtypes or\n a wrapper of a ArrayBufferView subtypes, and the unwrapping will succeed."]
             #[link_name = "\u{1}_ZN2JS23IsArrayBufferViewSharedEP8JSObject"]
             pub fn IsArrayBufferViewShared(obj: *mut root::JSObject) -> bool;
@@ -14699,7 +14699,7 @@ pub mod root {
             ["Offset of field: CloneDataPolicy::allowSharedMemoryObjects_"]
                 [::std::mem::offset_of!(CloneDataPolicy, allowSharedMemoryObjects_) - 1usize];
         };
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Report a warning represented by the sprintf-like conversion of ASCII format\n filled from trailing ASCII arguments.\n\n Return true iff the warning was successfully reported without reporting an\n error (or being upgraded into one)."]
             #[link_name = "\u{1}_ZN2JS9WarnASCIIEP9JSContextPKcz"]
             pub fn WarnASCII(
@@ -14708,7 +14708,7 @@ pub mod root {
                 ...
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Report a warning represented by the sprintf-like conversion of Latin-1 format\n filled from trailing Latin-1 arguments.\n\n Return true iff the warning was successfully reported without reporting an\n error (or being upgraded into one)."]
             #[link_name = "\u{1}_ZN2JS10WarnLatin1EP9JSContextPKcz"]
             pub fn WarnLatin1(
@@ -14717,7 +14717,7 @@ pub mod root {
                 ...
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Report a warning represented by the sprintf-like conversion of UTF-8 format\n filled from trailing UTF-8 arguments.\n\n Return true iff the warning was successfully reported without reporting an\n error (or being upgraded into one)."]
             #[link_name = "\u{1}_ZN2JS8WarnUTF8EP9JSContextPKcz"]
             pub fn WarnUTF8(
@@ -14729,11 +14729,11 @@ pub mod root {
         pub type WarningReporter = ::std::option::Option<
             unsafe extern "C" fn(cx: *mut root::JSContext, report: *mut root::JSErrorReport),
         >;
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS18GetWarningReporterEP9JSContext"]
             pub fn GetWarningReporter(cx: *mut root::JSContext) -> root::JS::WarningReporter;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS18SetWarningReporterEP9JSContextPFvS1_P13JSErrorReportE"]
             pub fn SetWarningReporter(
                 cx: *mut root::JSContext,
@@ -14772,11 +14772,11 @@ pub mod root {
             ["Size of WasmModule"][::std::mem::size_of::<WasmModule>() - 16usize];
             ["Alignment of WasmModule"][::std::mem::align_of::<WasmModule>() - 8usize];
         };
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS18IsWasmModuleObjectENS_6HandleIP8JSObjectEE"]
             pub fn IsWasmModuleObject(obj: root::JS::HandleObject) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS13GetWasmModuleENS_6HandleIP8JSObjectEE"]
             pub fn GetWasmModule(obj: root::JS::HandleObject)
                 -> root::RefPtr<root::JS::WasmModule>;
@@ -14795,26 +14795,26 @@ pub mod root {
             ["Offset of field: InstantiationStorage::gcOutput_"]
                 [::std::mem::offset_of!(InstantiationStorage, gcOutput_) - 0usize];
         };
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS13StencilAddRefEPN2js8frontend32InitialStencilAndDelazificationsE"]
             pub fn StencilAddRef(stencil: *mut root::JS::Stencil);
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS14StencilReleaseEPN2js8frontend32InitialStencilAndDelazificationsE"]
             pub fn StencilRelease(stencil: *mut root::JS::Stencil);
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS17StencilIsBorrowedEPN2js8frontend32InitialStencilAndDelazificationsE"]
             pub fn StencilIsBorrowed(stencil: *mut root::JS::Stencil) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS13SizeOfStencilEPN2js8frontend32InitialStencilAndDelazificationsEPFmPKvE"]
             pub fn SizeOfStencil(
                 stencil: *mut root::JS::Stencil,
                 mallocSizeOf: root::mozilla::MallocSizeOf,
             ) -> usize;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS28CompileGlobalScriptToStencilEP9JSContextRKNS_22ReadOnlyCompileOptionsERNS_10SourceTextIN7mozilla8Utf8UnitEEE"]
             pub fn CompileGlobalScriptToStencil(
                 cx: *mut root::JSContext,
@@ -14822,7 +14822,7 @@ pub mod root {
                 srcBuf: *mut root::JS::SourceText<root::mozilla::Utf8Unit>,
             ) -> root::already_AddRefed<root::JS::Stencil>;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS28CompileGlobalScriptToStencilEP9JSContextRKNS_22ReadOnlyCompileOptionsERNS_10SourceTextIDsEE"]
             pub fn CompileGlobalScriptToStencil1(
                 cx: *mut root::JSContext,
@@ -14830,7 +14830,7 @@ pub mod root {
                 srcBuf: *mut root::JS::SourceText<u16>,
             ) -> root::already_AddRefed<root::JS::Stencil>;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS28CompileModuleScriptToStencilEP9JSContextRKNS_22ReadOnlyCompileOptionsERNS_10SourceTextIN7mozilla8Utf8UnitEEE"]
             pub fn CompileModuleScriptToStencil(
                 cx: *mut root::JSContext,
@@ -14838,7 +14838,7 @@ pub mod root {
                 srcBuf: *mut root::JS::SourceText<root::mozilla::Utf8Unit>,
             ) -> root::already_AddRefed<root::JS::Stencil>;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS28CompileModuleScriptToStencilEP9JSContextRKNS_22ReadOnlyCompileOptionsERNS_10SourceTextIDsEE"]
             pub fn CompileModuleScriptToStencil1(
                 cx: *mut root::JSContext,
@@ -14846,7 +14846,7 @@ pub mod root {
                 srcBuf: *mut root::JS::SourceText<u16>,
             ) -> root::already_AddRefed<root::JS::Stencil>;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS24InstantiateGlobalStencilEP9JSContextRKNS_18InstantiateOptionsEPN2js8frontend32InitialStencilAndDelazificationsEPNS_20InstantiationStorageE"]
             pub fn InstantiateGlobalStencil(
                 cx: *mut root::JSContext,
@@ -14855,7 +14855,7 @@ pub mod root {
                 storage: *mut root::JS::InstantiationStorage,
             ) -> *mut root::JSScript;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS24InstantiateModuleStencilEP9JSContextRKNS_18InstantiateOptionsEPN2js8frontend32InitialStencilAndDelazificationsEPNS_20InstantiationStorageE"]
             pub fn InstantiateModuleStencil(
                 cx: *mut root::JSContext,
@@ -14864,7 +14864,7 @@ pub mod root {
                 storage: *mut root::JS::InstantiationStorage,
             ) -> *mut root::JSObject;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS13DecodeStencilEP9JSContextRKNS_21ReadOnlyDecodeOptionsERKN7mozilla5RangeIKhEEPPN2js8frontend32InitialStencilAndDelazificationsE"]
             pub fn DecodeStencil(
                 cx: *mut root::JSContext,
@@ -14873,7 +14873,7 @@ pub mod root {
                 stencilOut: *mut *mut root::JS::Stencil,
             ) -> root::JS::TranscodeResult;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS13DecodeStencilEPN2js15FrontendContextERKNS_21ReadOnlyDecodeOptionsERKN7mozilla5RangeIKhEEPPNS0_8frontend32InitialStencilAndDelazificationsE"]
             pub fn DecodeStencil1(
                 fc: *mut root::JS::FrontendContext,
@@ -14889,7 +14889,7 @@ pub mod root {
             AlreadyStarted = 1,
             NotSupported = 2,
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS30StartCollectingDelazificationsEP9JSContextNS_6HandleIP8JSScriptEEPN2js8frontend32InitialStencilAndDelazificationsERNS_28CollectDelazificationsResultE"]
             pub fn StartCollectingDelazifications(
                 cx: *mut root::JSContext,
@@ -14898,7 +14898,7 @@ pub mod root {
                 result: *mut root::JS::CollectDelazificationsResult,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS30StartCollectingDelazificationsEP9JSContextNS_6HandleIP8JSObjectEEPN2js8frontend32InitialStencilAndDelazificationsERNS_28CollectDelazificationsResultE"]
             pub fn StartCollectingDelazifications1(
                 cx: *mut root::JSContext,
@@ -14907,7 +14907,7 @@ pub mod root {
                 result: *mut root::JS::CollectDelazificationsResult,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS31FinishCollectingDelazificationsEP9JSContextNS_6HandleIP8JSScriptEEPPN2js8frontend32InitialStencilAndDelazificationsE"]
             pub fn FinishCollectingDelazifications(
                 cx: *mut root::JSContext,
@@ -14915,7 +14915,7 @@ pub mod root {
                 stencilOut: *mut *mut root::JS::Stencil,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS31FinishCollectingDelazificationsEP9JSContextNS_6HandleIP8JSObjectEEPPN2js8frontend32InitialStencilAndDelazificationsE"]
             pub fn FinishCollectingDelazifications1(
                 cx: *mut root::JSContext,
@@ -14923,23 +14923,23 @@ pub mod root {
                 stencilOut: *mut *mut root::JS::Stencil,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS30AbortCollectingDelazificationsEP8JSScript"]
             pub fn AbortCollectingDelazifications(script: *mut root::JSScript);
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS30AbortCollectingDelazificationsEP8JSObject"]
             pub fn AbortCollectingDelazifications1(module: *mut root::JSObject);
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS18IsStencilCacheableEPN2js8frontend32InitialStencilAndDelazificationsE"]
             pub fn IsStencilCacheable(stencil: *mut root::JS::Stencil) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS21GetScriptSourceLengthEPN2js8frontend32InitialStencilAndDelazificationsE"]
             pub fn GetScriptSourceLength(stencil: *mut root::JS::Stencil) -> usize;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS19GetScriptSourceTextEP9JSContextPN2js8frontend32InitialStencilAndDelazificationsENS_13MutableHandleINS_5ValueEEE"]
             pub fn GetScriptSourceText(
                 cx: *mut root::JSContext,
@@ -14961,32 +14961,32 @@ pub mod root {
             ["Offset of field: FrontendContextCreationOptions::shareScriptData"]
                 [::std::mem::offset_of!(FrontendContextCreationOptions, shareScriptData) - 0usize];
         };
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS18NewFrontendContextEPKNS_30FrontendContextCreationOptionsE"]
             pub fn NewFrontendContext(
                 options: *const root::JS::FrontendContextCreationOptions,
             ) -> *mut root::JS::FrontendContext;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS22DestroyFrontendContextEPN2js15FrontendContextE"]
             pub fn DestroyFrontendContext(fc: *mut root::JS::FrontendContext);
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS19SetNativeStackQuotaEPN2js15FrontendContextEm"]
             pub fn SetNativeStackQuota(
                 fc: *mut root::JS::FrontendContext,
                 stackSize: root::JS::NativeStackSize,
             );
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS23ThreadStackQuotaForSizeEm"]
             pub fn ThreadStackQuotaForSize(stackSize: usize) -> root::JS::NativeStackSize;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS17HadFrontendErrorsEPN2js15FrontendContextE"]
             pub fn HadFrontendErrors(fc: *mut root::JS::FrontendContext) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS36ConvertFrontendErrorsToRuntimeErrorsEP9JSContextPN2js15FrontendContextERKNS_22ReadOnlyCompileOptionsE"]
             pub fn ConvertFrontendErrorsToRuntimeErrors(
                 cx: *mut root::JSContext,
@@ -14994,34 +14994,34 @@ pub mod root {
                 options: *const root::JS::ReadOnlyCompileOptions,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS22GetFrontendErrorReportEPN2js15FrontendContextERKNS_22ReadOnlyCompileOptionsE"]
             pub fn GetFrontendErrorReport(
                 fc: *mut root::JS::FrontendContext,
                 options: *const root::JS::ReadOnlyCompileOptions,
             ) -> *const root::JSErrorReport;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS23HadFrontendOverRecursedEPN2js15FrontendContextE"]
             pub fn HadFrontendOverRecursed(fc: *mut root::JS::FrontendContext) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS22HadFrontendOutOfMemoryEPN2js15FrontendContextE"]
             pub fn HadFrontendOutOfMemory(fc: *mut root::JS::FrontendContext) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS29HadFrontendAllocationOverflowEPN2js15FrontendContextE"]
             pub fn HadFrontendAllocationOverflow(fc: *mut root::JS::FrontendContext) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS19ClearFrontendErrorsEPN2js15FrontendContextE"]
             pub fn ClearFrontendErrors(fc: *mut root::JS::FrontendContext);
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS23GetFrontendWarningCountEPN2js15FrontendContextE"]
             pub fn GetFrontendWarningCount(fc: *mut root::JS::FrontendContext) -> usize;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS20GetFrontendWarningAtEPN2js15FrontendContextEmRKNS_22ReadOnlyCompileOptionsE"]
             pub fn GetFrontendWarningAt(
                 fc: *mut root::JS::FrontendContext,
@@ -15029,7 +15029,7 @@ pub mod root {
                 options: *const root::JS::ReadOnlyCompileOptions,
             ) -> *const root::JSErrorReport;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS28CompileGlobalScriptToStencilEPN2js15FrontendContextERKNS_22ReadOnlyCompileOptionsERNS_10SourceTextIN7mozilla8Utf8UnitEEE"]
             pub fn CompileGlobalScriptToStencil2(
                 fc: *mut root::JS::FrontendContext,
@@ -15037,7 +15037,7 @@ pub mod root {
                 srcBuf: *mut root::JS::SourceText<root::mozilla::Utf8Unit>,
             ) -> root::already_AddRefed<root::JS::Stencil>;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS28CompileGlobalScriptToStencilEPN2js15FrontendContextERKNS_22ReadOnlyCompileOptionsERNS_10SourceTextIDsEE"]
             pub fn CompileGlobalScriptToStencil3(
                 fc: *mut root::JS::FrontendContext,
@@ -15045,7 +15045,7 @@ pub mod root {
                 srcBuf: *mut root::JS::SourceText<u16>,
             ) -> root::already_AddRefed<root::JS::Stencil>;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS28CompileModuleScriptToStencilEPN2js15FrontendContextERKNS_22ReadOnlyCompileOptionsERNS_10SourceTextIN7mozilla8Utf8UnitEEE"]
             pub fn CompileModuleScriptToStencil2(
                 fc: *mut root::JS::FrontendContext,
@@ -15053,7 +15053,7 @@ pub mod root {
                 srcBuf: *mut root::JS::SourceText<root::mozilla::Utf8Unit>,
             ) -> root::already_AddRefed<root::JS::Stencil>;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS28CompileModuleScriptToStencilEPN2js15FrontendContextERKNS_22ReadOnlyCompileOptionsERNS_10SourceTextIDsEE"]
             pub fn CompileModuleScriptToStencil3(
                 fc: *mut root::JS::FrontendContext,
@@ -15061,7 +15061,7 @@ pub mod root {
                 srcBuf: *mut root::JS::SourceText<u16>,
             ) -> root::already_AddRefed<root::JS::Stencil>;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS21PrepareForInstantiateEPN2js15FrontendContextERNS0_8frontend32InitialStencilAndDelazificationsERNS_20InstantiationStorageE"]
             pub fn PrepareForInstantiate(
                 fc: *mut root::JS::FrontendContext,
@@ -15069,23 +15069,23 @@ pub mod root {
                 storage: *mut root::JS::InstantiationStorage,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS22IsLargeArrayBufferViewEP8JSObject"]
             pub fn IsLargeArrayBufferView(obj: *mut root::JSObject) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS26IsResizableArrayBufferViewEP8JSObject"]
             pub fn IsResizableArrayBufferView(obj: *mut root::JSObject) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS26IsImmutableArrayBufferViewEP8JSObject"]
             pub fn IsImmutableArrayBufferView(obj: *mut root::JSObject) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS26PinArrayBufferOrViewLengthEP8JSObjectb"]
             pub fn PinArrayBufferOrViewLength(obj: *mut root::JSObject, pin: bool) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS32EnsureNonInlineArrayBufferOrViewEP9JSContextP8JSObject"]
             pub fn EnsureNonInlineArrayBufferOrView(
                 cx: *mut root::JSContext,
@@ -15111,23 +15111,23 @@ pub mod root {
         pub struct ArrayBuffer {
             pub _base: root::JS::ArrayBufferOrView,
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS11ArrayBuffer24FixedLengthUnsharedClassE"]
             pub static ArrayBuffer_FixedLengthUnsharedClass: *const root::JSClass;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS11ArrayBuffer22ResizableUnsharedClassE"]
             pub static ArrayBuffer_ResizableUnsharedClass: *const root::JSClass;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS11ArrayBuffer22ImmutableUnsharedClassE"]
             pub static ArrayBuffer_ImmutableUnsharedClass: *const root::JSClass;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS11ArrayBuffer22FixedLengthSharedClassE"]
             pub static ArrayBuffer_FixedLengthSharedClass: *const root::JSClass;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS11ArrayBuffer19GrowableSharedClassE"]
             pub static ArrayBuffer_GrowableSharedClass: *const root::JSClass;
         }
@@ -15151,15 +15151,15 @@ pub mod root {
         pub struct DataView {
             pub _base: root::JS::ArrayBufferView,
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS8DataView19FixedLengthClassPtrE"]
             pub static DataView_FixedLengthClassPtr: *const root::JSClass;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS8DataView17ResizableClassPtrE"]
             pub static DataView_ResizableClassPtr: *const root::JSClass;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS8DataView17ImmutableClassPtrE"]
             pub static DataView_ImmutableClassPtr: *const root::JSClass;
         }
@@ -15173,15 +15173,15 @@ pub mod root {
         pub struct TypedArray_base {
             pub _base: root::JS::ArrayBufferView,
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS15TypedArray_base18fixedLengthClassesE"]
             pub static TypedArray_base_fixedLengthClasses: *const root::JSClass;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS15TypedArray_base16resizableClassesE"]
             pub static TypedArray_base_resizableClasses: *const root::JSClass;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS15TypedArray_base16immutableClassesE"]
             pub static TypedArray_base_immutableClasses: *const root::JSClass;
         }
@@ -15191,7 +15191,7 @@ pub mod root {
             ["Alignment of TypedArray_base"][::std::mem::align_of::<TypedArray_base>() - 8usize];
         };
         pub type TypedArray_DataType = root::JS::detail::ExternalTypeOf_t;
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}Scalar"]
             pub static TypedArray_Scalar: root::JS::Scalar::Type;
         }
@@ -15224,7 +15224,7 @@ pub mod root {
                 arg3: root::JS::Handle<root::JS::PropertyKey>,
             ) -> root::JS::DOMProxyShadowsResult,
         >;
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS22SetDOMProxyInformationEPKvPFNS_21DOMProxyShadowsResultEP9JSContextNS_6HandleIP8JSObjectEENS5_INS_11PropertyKeyEEEES1_"]
             pub fn SetDOMProxyInformation(
                 domProxyHandlerFamily: *const ::std::os::raw::c_void,
@@ -15235,83 +15235,83 @@ pub mod root {
         #[doc = " [SMDOC] JS::Value type\n\n JS::Value is the interface for a single JavaScript Engine value.  A few\n general notes on JS::Value:\n\n - JS::Value has setX() and isX() members for X in\n\n     { Int32, Double, String, Symbol, BigInt, Boolean, Undefined, Null,\n       Object, Magic }\n\n   JS::Value also contains toX() for each of the non-singleton types.\n\n - Magic is a singleton type whose payload contains either a JSWhyMagic\n   \"reason\" for the magic value or a uint32_t value. By providing JSWhyMagic\n   values when creating and checking for magic values, it is possible to\n   assert, at runtime, that only magic values with the expected reason flow\n   through a particular value. For example, if cx->exception has a magic\n   value, the reason must be JS_GENERATOR_CLOSING.\n\n - To help prevent mistakenly boxing a nullable JSObject* as an object,\n   Value::setObject takes a JSObject&. (Conversely, Value::toObject returns a\n   JSObject&.)  A convenience member Value::setObjectOrNull is provided.\n\n - Note that JS::Value is 8 bytes on 32 and 64-bit architectures. Because most\n   of our users are now on 64-bit platforms, code should prefer passing\n   JS::Value by value instead of |const Value&|.\n\n Spectre mitigations\n ===================\n To mitigate Spectre attacks, we do the following:\n\n - On 64-bit platforms, when unboxing a Value, we XOR the bits with the\n   expected type tag (instead of masking the payload bits). This guarantees\n   that toString, toObject, toSymbol will return an invalid pointer (because\n   some high bits will be set) when called on a Value with a different type\n   tag.\n\n - On 32-bit platforms,when unboxing an object/string/symbol Value, we use a\n   conditional move (not speculated) to zero the payload register if the type\n   doesn't match."]
         pub type GenericMicroTask = root::JS::Value;
         pub type JSMicroTask = root::JSObject;
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS13IsJSMicroTaskERKNS_5ValueE"]
             pub fn IsJSMicroTask(hv: *const root::JS::GenericMicroTask) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS22ToUnwrappedJSMicroTaskERKNS_5ValueE"]
             pub fn ToUnwrappedJSMicroTask(
                 genericMicroTask: *const root::JS::GenericMicroTask,
             ) -> *mut root::JS::JSMicroTask;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS25ToMaybeWrappedJSMicroTaskERKNS_5ValueE"]
             pub fn ToMaybeWrappedJSMicroTask(
                 genericMicroTask: *const root::JS::GenericMicroTask,
             ) -> *mut root::JS::JSMicroTask;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS14RunJSMicroTaskEP9JSContextNS_6HandleIP8JSObjectEE"]
             pub fn RunJSMicroTask(
                 cx: *mut root::JSContext,
                 entry: root::JS::Handle<*mut root::JS::JSMicroTask>,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS16EnqueueMicroTaskEP9JSContextRKNS_5ValueE"]
             pub fn EnqueueMicroTask(
                 cx: *mut root::JSContext,
                 entry: *const root::JS::GenericMicroTask,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS21EnqueueDebugMicroTaskEP9JSContextRKNS_5ValueE"]
             pub fn EnqueueDebugMicroTask(
                 cx: *mut root::JSContext,
                 entry: *const root::JS::GenericMicroTask,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS16PrependMicroTaskEP9JSContextRKNS_5ValueE"]
             pub fn PrependMicroTask(
                 cx: *mut root::JSContext,
                 entry: *const root::JS::GenericMicroTask,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS28DequeueNextDebuggerMicroTaskEP9JSContext"]
             pub fn DequeueNextDebuggerMicroTask(
                 cx: *mut root::JSContext,
             ) -> root::JS::GenericMicroTask;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS27DequeueNextRegularMicroTaskEP9JSContext"]
             pub fn DequeueNextRegularMicroTask(
                 cx: *mut root::JSContext,
             ) -> root::JS::GenericMicroTask;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS17PeekNextMicroTaskEP9JSContext"]
             pub fn PeekNextMicroTask(cx: *mut root::JSContext) -> root::JS::GenericMicroTask;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS16HasAnyMicroTasksEP9JSContext"]
             pub fn HasAnyMicroTasks(cx: *mut root::JSContext) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS21HasDebuggerMicroTasksEP9JSContext"]
             pub fn HasDebuggerMicroTasks(cx: *mut root::JSContext) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS20HasRegularMicroTasksEP9JSContext"]
             pub fn HasRegularMicroTasks(cx: *mut root::JSContext) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS24GetRegularMicroTaskCountEP9JSContext"]
             pub fn GetRegularMicroTaskCount(cx: *mut root::JSContext) -> usize;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS33GetExecutionGlobalFromJSMicroTaskEP8JSObject"]
             pub fn GetExecutionGlobalFromJSMicroTask(
                 entry: *mut root::JS::JSMicroTask,
@@ -15330,15 +15330,15 @@ pub mod root {
             ["Alignment of SavedMicroTaskQueue"]
                 [::std::mem::align_of::<SavedMicroTaskQueue>() - 8usize];
         };
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS18SaveMicroTaskQueueEP9JSContext"]
             pub fn SaveMicroTaskQueue(cx: *mut root::JSContext) -> u8;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS21RestoreMicroTaskQueueEP9JSContextSt10unique_ptrINS_19SavedMicroTaskQueueENS_12DeletePolicyIS3_EEE"]
             pub fn RestoreMicroTaskQueue(cx: *mut root::JSContext, savedQueue: u8);
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS38MaybeGetHostDefinedDataFromJSMicroTaskEP8JSObjectNS_13MutableHandleIS1_EES3_"]
             pub fn MaybeGetHostDefinedDataFromJSMicroTask(
                 entry: *mut root::JS::JSMicroTask,
@@ -15346,27 +15346,27 @@ pub mod root {
                 optionalHostDefinedData: root::JS::MutableHandleObject,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS37MaybeGetAllocationSiteFromJSMicroTaskEP8JSObjectNS_13MutableHandleIS1_EE"]
             pub fn MaybeGetAllocationSiteFromJSMicroTask(
                 entry: *mut root::JS::JSMicroTask,
                 out: root::JS::MutableHandleObject,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS30MaybeGetPromiseFromJSMicroTaskEP8JSObject"]
             pub fn MaybeGetPromiseFromJSMicroTask(
                 entry: *mut root::JS::JSMicroTask,
             ) -> *mut root::JSObject;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS24GetFlowIdFromJSMicroTaskEP8JSObjectPm"]
             pub fn GetFlowIdFromJSMicroTask(
                 entry: *mut root::JS::JSMicroTask,
                 uid: *mut u64,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Set all of the uninitialized lexicals on an object to undefined. Return\n true if any lexicals were initialized and false otherwise."]
             #[link_name = "\u{1}_ZN2JS26ForceLexicalInitializationEP9JSContextNS_6HandleIP8JSObjectEE"]
             pub fn ForceLexicalInitialization(
@@ -15374,27 +15374,27 @@ pub mod root {
                 obj: root::JS::HandleObject,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Whether we are poisoning unused/released data for error detection. Governed\n by the JS_GC_ALLOW_EXTRA_POISONING #ifdef as well as the\n javascript.options.extra_gc_poisoning pref."]
             #[link_name = "\u{1}_ZN2JS13IsGCPoisoningEv"]
             pub fn IsGCPoisoning() -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS18GetRealmPrincipalsEPNS_5RealmE"]
             pub fn GetRealmPrincipals(realm: *mut root::JS::Realm) -> *mut root::JSPrincipals;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS18SetRealmPrincipalsEPNS_5RealmEP12JSPrincipals"]
             pub fn SetRealmPrincipals(
                 realm: *mut root::JS::Realm,
                 principals: *mut root::JSPrincipals,
             );
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS18GetIsSecureContextEPNS_5RealmE"]
             pub fn GetIsSecureContext(realm: *mut root::JS::Realm) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN2JS23GetDebuggerObservesWasmEPNS_5RealmE"]
             pub fn GetDebuggerObservesWasm(realm: *mut root::JS::Realm) -> bool;
         }
@@ -15738,7 +15738,7 @@ pub mod root {
             [::std::mem::align_of::<InfallibleAllocPolicy>() - 1usize];
     };
     pub type arena_id_t = usize;
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z9JS_AssertPKcS0_i"]
         pub fn JS_Assert(
             s: *const ::std::os::raw::c_char,
@@ -15746,7 +15746,7 @@ pub mod root {
             ln: ::std::os::raw::c_int,
         );
     }
-    extern "C" {
+    extern "C-unwind" {
         #[doc = " Complain when out of memory."]
         #[link_name = "\u{1}_Z20JS_ReportOutOfMemoryP9JSContext"]
         pub fn JS_ReportOutOfMemory(cx: *mut root::JSContext);
@@ -15985,7 +15985,7 @@ pub mod root {
             vp: *mut root::JS::Value,
         ) -> bool,
     >;
-    extern "C" {
+    extern "C-unwind" {
         #[doc = " Call a function, passing a this-value and arguments. This is the C++\n equivalent of `rval = Reflect.apply(fun, obj, args)`.\n\n Implements: ES6 7.3.12 Call(F, V, [argumentsList]).\n Use this function to invoke the [[Call]] internal method."]
         #[link_name = "\u{1}_Z20JS_CallFunctionValueP9JSContextN2JS6HandleIP8JSObjectEENS2_INS1_5ValueEEERKNS1_16HandleValueArrayENS1_13MutableHandleIS6_EE"]
         pub fn JS_CallFunctionValue(
@@ -15996,7 +15996,7 @@ pub mod root {
             rval: root::JS::MutableHandle<root::JS::Value>,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z15JS_CallFunctionP9JSContextN2JS6HandleIP8JSObjectEENS2_IP10JSFunctionEERKNS1_16HandleValueArrayENS1_13MutableHandleINS1_5ValueEEE"]
         pub fn JS_CallFunction(
             cx: *mut root::JSContext,
@@ -16006,7 +16006,7 @@ pub mod root {
             rval: root::JS::MutableHandle<root::JS::Value>,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[doc = " Perform the method call `rval = obj[name](args)`."]
         #[link_name = "\u{1}_Z19JS_CallFunctionNameP9JSContextN2JS6HandleIP8JSObjectEEPKcRKNS1_16HandleValueArrayENS1_13MutableHandleINS1_5ValueEEE"]
         pub fn JS_CallFunctionName(
@@ -16017,7 +16017,7 @@ pub mod root {
             rval: root::JS::MutableHandle<root::JS::Value>,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[doc = " DEPRECATED\n\n Allocate memory sufficient to contain the characters of |str| truncated to\n Latin-1 and a trailing null terminator, fill the memory with the characters\n interpreted in that manner plus the null terminator, and return a pointer to\n the memory.\n\n This function *loses information* when it copies the characters of |str| if\n |str| contains code units greater than 0xFF.  Additionally, users that\n depend on null-termination will misinterpret the copied characters if |str|\n contains any nulls.  Avoid using this function if possible, because it will\n eventually be removed."]
         #[link_name = "\u{1}_Z23JS_EncodeStringToLatin1P9JSContextP8JSString"]
         pub fn JS_EncodeStringToLatin1(
@@ -16025,7 +16025,7 @@ pub mod root {
             str_: *mut root::JSString,
         ) -> root::JS::UniqueChars;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[doc = " DEPRECATED\n\n Same behavior as JS_EncodeStringToLatin1(), but encode into a UTF-8 string.\n\n This function *loses information* when it copies the characters of |str| if\n |str| contains invalid UTF-16: U+FFFD REPLACEMENT CHARACTER will be copied\n instead.\n\n The returned string is also subject to misinterpretation if |str| contains\n any nulls (which are faithfully transcribed into the returned string, but\n which will implicitly truncate the string if it's passed to functions that\n expect null-terminated strings).\n\n Avoid using this function if possible, because we'll remove it once we can\n devise a better API for the task."]
         #[link_name = "\u{1}_Z21JS_EncodeStringToUTF8P9JSContextN2JS6HandleIP8JSStringEE"]
         pub fn JS_EncodeStringToUTF8(
@@ -16033,7 +16033,7 @@ pub mod root {
             str_: root::JS::Handle<*mut root::JSString>,
         ) -> root::JS::UniqueChars;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[doc = " DEPRECATED\n\n Same behavior as JS_EncodeStringToLatin1(), but encode into an ASCII string.\n\n This function asserts in debug mode that the input string contains only\n ASCII characters.\n\n The returned string is also subject to misinterpretation if |str| contains\n any nulls (which are faithfully transcribed into the returned string, but\n which will implicitly truncate the string if it's passed to functions that\n expect null-terminated strings).\n\n Avoid using this function if possible, because we'll remove it once we can\n devise a better API for the task."]
         #[link_name = "\u{1}_Z22JS_EncodeStringToASCIIP9JSContextP8JSString"]
         pub fn JS_EncodeStringToASCII(
@@ -16113,15 +16113,15 @@ pub mod root {
     pub type JSObjectMovedOp = ::std::option::Option<
         unsafe extern "C" fn(obj: *mut root::JSObject, old: *mut root::JSObject) -> usize,
     >;
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_ZL18JS_NULL_CLASS_SPEC"]
         pub static JS_NULL_CLASS_SPEC: *const root::js::ClassSpec;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_ZL17JS_NULL_CLASS_EXT"]
         pub static JS_NULL_CLASS_EXT: *const root::js::ClassExtension;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_ZL18JS_NULL_OBJECT_OPS"]
         pub static JS_NULL_OBJECT_OPS: *const root::js::ObjectOps;
     }
@@ -16189,7 +16189,7 @@ pub mod root {
             [::std::mem::offset_of!(JSClassOps, construct) - 64usize];
         ["Offset of field: JSClassOps::trace"][::std::mem::offset_of!(JSClassOps, trace) - 72usize];
     };
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_ZL17JS_NULL_CLASS_OPS"]
         pub static JS_NULL_CLASS_OPS: *const root::JSClassOps;
     }
@@ -16215,34 +16215,34 @@ pub mod root {
         ["Offset of field: JSClass::ext"][::std::mem::offset_of!(JSClass, ext) - 32usize];
         ["Offset of field: JSClass::oOps"][::std::mem::offset_of!(JSClass, oOps) - 40usize];
     };
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z13JS_NewContextjP9JSRuntime"]
         pub fn JS_NewContext(
             maxbytes: u32,
             parentRuntime: *mut root::JSRuntime,
         ) -> *mut root::JSContext;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z17JS_DestroyContextP9JSContext"]
         pub fn JS_DestroyContext(cx: *mut root::JSContext);
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z20JS_GetContextPrivateP9JSContext"]
         pub fn JS_GetContextPrivate(cx: *mut root::JSContext) -> *mut ::std::os::raw::c_void;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z20JS_SetContextPrivateP9JSContextPv"]
         pub fn JS_SetContextPrivate(cx: *mut root::JSContext, data: *mut ::std::os::raw::c_void);
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z19JS_GetParentRuntimeP9JSContext"]
         pub fn JS_GetParentRuntime(cx: *mut root::JSContext) -> *mut root::JSRuntime;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z13JS_GetRuntimeP9JSContext"]
         pub fn JS_GetRuntime(cx: *mut root::JSContext) -> *mut root::JSRuntime;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z18JS_SetFutexCanWaitP9JSContext"]
         pub fn JS_SetFutexCanWait(cx: *mut root::JSContext);
     }
@@ -16422,7 +16422,7 @@ pub mod root {
             data: *mut ::std::os::raw::c_void,
         ),
     >;
-    extern "C" {
+    extern "C-unwind" {
         #[doc = " Register externally maintained GC roots.\n\n traceOp: the trace operation. For each root the implementation should call\n          JS::TraceEdge whenever the root contains a traceable thing.\n data:    the data argument to pass to each invocation of traceOp."]
         #[link_name = "\u{1}_Z24JS_AddExtraGCRootsTracerP9JSContextPFvP8JSTracerPvES3_"]
         pub fn JS_AddExtraGCRootsTracer(
@@ -16431,7 +16431,7 @@ pub mod root {
             data: *mut ::std::os::raw::c_void,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[doc = " Undo a call to JS_AddExtraGCRootsTracer."]
         #[link_name = "\u{1}_Z27JS_RemoveExtraGCRootsTracerP9JSContextPFvP8JSTracerPvES3_"]
         pub fn JS_RemoveExtraGCRootsTracer(
@@ -16440,15 +16440,15 @@ pub mod root {
             data: *mut ::std::os::raw::c_void,
         );
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z5JS_GCP9JSContextN2JS8GCReasonE"]
         pub fn JS_GC(cx: *mut root::JSContext, reason: root::JS::GCReason);
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z10JS_MaybeGCP9JSContext"]
         pub fn JS_MaybeGC(cx: *mut root::JSContext);
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z16JS_SetGCCallbackP9JSContextPFvS0_10JSGCStatusN2JS8GCReasonEPvES4_"]
         pub fn JS_SetGCCallback(
             cx: *mut root::JSContext,
@@ -16456,7 +16456,7 @@ pub mod root {
             data: *mut ::std::os::raw::c_void,
         );
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z22JS_AddFinalizeCallbackP9JSContextPFvPN2JS9GCContextE16JSFinalizeStatusPvES5_"]
         pub fn JS_AddFinalizeCallback(
             cx: *mut root::JSContext,
@@ -16464,11 +16464,11 @@ pub mod root {
             data: *mut ::std::os::raw::c_void,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z25JS_RemoveFinalizeCallbackP9JSContextPFvPN2JS9GCContextE16JSFinalizeStatusPvE"]
         pub fn JS_RemoveFinalizeCallback(cx: *mut root::JSContext, cb: root::JSFinalizeCallback);
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z30JS_AddWeakPointerZonesCallbackP9JSContextPFvP8JSTracerPvES3_"]
         pub fn JS_AddWeakPointerZonesCallback(
             cx: *mut root::JSContext,
@@ -16476,14 +16476,14 @@ pub mod root {
             data: *mut ::std::os::raw::c_void,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z33JS_RemoveWeakPointerZonesCallbackP9JSContextPFvP8JSTracerPvE"]
         pub fn JS_RemoveWeakPointerZonesCallback(
             cx: *mut root::JSContext,
             cb: root::JSWeakPointerZonesCallback,
         );
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z36JS_AddWeakPointerCompartmentCallbackP9JSContextPFvP8JSTracerPN2JS11CompartmentEPvES6_"]
         pub fn JS_AddWeakPointerCompartmentCallback(
             cx: *mut root::JSContext,
@@ -16491,44 +16491,44 @@ pub mod root {
             data: *mut ::std::os::raw::c_void,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z39JS_RemoveWeakPointerCompartmentCallbackP9JSContextPFvP8JSTracerPN2JS11CompartmentEPvE"]
         pub fn JS_RemoveWeakPointerCompartmentCallback(
             cx: *mut root::JSContext,
             cb: root::JSWeakPointerCompartmentCallback,
         );
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z27JS_UpdateWeakPointerAfterGCP8JSTracerPN2JS4HeapIP8JSObjectEE"]
         pub fn JS_UpdateWeakPointerAfterGC(
             trc: *mut root::JSTracer,
             objp: *mut root::JS::Heap<*mut root::JSObject>,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z38JS_UpdateWeakPointerAfterGCUnbarrieredP8JSTracerPP8JSObject"]
         pub fn JS_UpdateWeakPointerAfterGCUnbarriered(
             trc: *mut root::JSTracer,
             objp: *mut *mut root::JSObject,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z17JS_SetGCParameterP9JSContext12JSGCParamKeyj"]
         pub fn JS_SetGCParameter(cx: *mut root::JSContext, key: root::JSGCParamKey, value: u32);
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z19JS_ResetGCParameterP9JSContext12JSGCParamKey"]
         pub fn JS_ResetGCParameter(cx: *mut root::JSContext, key: root::JSGCParamKey);
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z17JS_GetGCParameterP9JSContext12JSGCParamKey"]
         pub fn JS_GetGCParameter(cx: *mut root::JSContext, key: root::JSGCParamKey) -> u32;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z40JS_SetGCParametersBasedOnAvailableMemoryP9JSContextj"]
         pub fn JS_SetGCParametersBasedOnAvailableMemory(cx: *mut root::JSContext, availMemMB: u32);
     }
-    extern "C" {
+    extern "C-unwind" {
         #[doc = " Create a new JSString whose chars member refers to external memory, i.e.,\n memory requiring application-specific finalization."]
         #[link_name = "\u{1}_Z26JS_NewExternalStringLatin1P9JSContextPKhmPK25JSExternalStringCallbacks"]
         pub fn JS_NewExternalStringLatin1(
@@ -16538,7 +16538,7 @@ pub mod root {
             callbacks: *const root::JSExternalStringCallbacks,
         ) -> *mut root::JSString;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z22JS_NewExternalUCStringP9JSContextPKDsmPK25JSExternalStringCallbacks"]
         pub fn JS_NewExternalUCString(
             cx: *mut root::JSContext,
@@ -16547,7 +16547,7 @@ pub mod root {
             callbacks: *const root::JSExternalStringCallbacks,
         ) -> *mut root::JSString;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[doc = " Create a new JSString whose chars member may refer to external memory.\n If a new external string is allocated, |*allocatedExternal| is set to true.\n Otherwise the returned string is either not an external string or an\n external string allocated by a previous call and |*allocatedExternal| is set\n to false. If |*allocatedExternal| is false, |fin| won't be called."]
         #[link_name = "\u{1}_Z31JS_NewMaybeExternalStringLatin1P9JSContextPKhmPK25JSExternalStringCallbacksPb"]
         pub fn JS_NewMaybeExternalStringLatin1(
@@ -16558,7 +16558,7 @@ pub mod root {
             allocatedExternal: *mut bool,
         ) -> *mut root::JSString;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z27JS_NewMaybeExternalUCStringP9JSContextPKDsmPK25JSExternalStringCallbacksPb"]
         pub fn JS_NewMaybeExternalUCString(
             cx: *mut root::JSContext,
@@ -16568,7 +16568,7 @@ pub mod root {
             allocatedExternal: *mut bool,
         ) -> *mut root::JSString;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[doc = " Similar to JS_NewMaybeExternalStringLatin1.\n\n Create an external Latin1 string if the utf8 buffer contains only ASCII\n chars, otherwise copy the chars into a non-external string."]
         #[link_name = "\u{1}_Z29JS_NewMaybeExternalStringUTF8P9JSContextRKN2JS9UTF8CharsEPK25JSExternalStringCallbacksPb"]
         pub fn JS_NewMaybeExternalStringUTF8(
@@ -16578,47 +16578,47 @@ pub mod root {
             allocatedExternal: *mut bool,
         ) -> *mut root::JSString;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[doc = " Return the 'callbacks' arg passed to JS_NewExternalStringLatin1,\n JS_NewExternalUCString, JS_NewMaybeExternalStringLatin1,\n or JS_NewMaybeExternalUCString."]
         #[link_name = "\u{1}_Z29JS_GetExternalStringCallbacksP8JSString"]
         pub fn JS_GetExternalStringCallbacks(
             str_: *mut root::JSString,
         ) -> *const root::JSExternalStringCallbacks;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z23JS_DefineDebuggerObjectP9JSContextN2JS6HandleIP8JSObjectEE"]
         pub fn JS_DefineDebuggerObject(
             cx: *mut root::JSContext,
             obj: root::JS::HandleObject,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z23JS_GetLastOOMStackTraceP9JSContext"]
         pub fn JS_GetLastOOMStackTrace(cx: *mut root::JSContext) -> *const ::std::os::raw::c_char;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z25JS_TracerEnterLabelLatin1P9JSContextPKc"]
         pub fn JS_TracerEnterLabelLatin1(
             cx: *mut root::JSContext,
             label: *const ::std::os::raw::c_char,
         );
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z26JS_TracerEnterLabelTwoByteP9JSContextPKDs"]
         pub fn JS_TracerEnterLabelTwoByte(cx: *mut root::JSContext, label: *const u16);
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z18JS_TracerIsTracingP9JSContext"]
         pub fn JS_TracerIsTracing(cx: *mut root::JSContext) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z25JS_TracerLeaveLabelLatin1P9JSContextPKc"]
         pub fn JS_TracerLeaveLabelLatin1(
             cx: *mut root::JSContext,
             label: *const ::std::os::raw::c_char,
         );
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z26JS_TracerLeaveLabelTwoByteP9JSContextPKDs"]
         pub fn JS_TracerLeaveLabelTwoByte(cx: *mut root::JSContext, label: *const u16);
     }
@@ -16635,35 +16635,35 @@ pub mod root {
         ["Size of JSErrorInterceptor"][::std::mem::size_of::<JSErrorInterceptor>() - 8usize];
         ["Alignment of JSErrorInterceptor"][::std::mem::align_of::<JSErrorInterceptor>() - 8usize];
     };
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z30JS_SetErrorInterceptorCallbackP9JSRuntimeP18JSErrorInterceptor"]
         pub fn JS_SetErrorInterceptorCallback(
             arg1: *mut root::JSRuntime,
             callback: *mut root::JSErrorInterceptor,
         );
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z30JS_GetErrorInterceptorCallbackP9JSRuntime"]
         pub fn JS_GetErrorInterceptorCallback(
             arg1: *mut root::JSRuntime,
         ) -> *mut root::JSErrorInterceptor;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z21JS_IsExceptionPendingP9JSContext"]
         pub fn JS_IsExceptionPending(cx: *mut root::JSContext) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z24JS_IsThrowingOutOfMemoryP9JSContext"]
         pub fn JS_IsThrowingOutOfMemory(cx: *mut root::JSContext) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z22JS_GetPendingExceptionP9JSContextN2JS13MutableHandleINS1_5ValueEEE"]
         pub fn JS_GetPendingException(
             cx: *mut root::JSContext,
             vp: root::JS::MutableHandleValue,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z22JS_SetPendingExceptionP9JSContextN2JS6HandleINS1_5ValueEEENS1_22ExceptionStackBehaviorE"]
         pub fn JS_SetPendingException(
             cx: *mut root::JSContext,
@@ -16671,11 +16671,11 @@ pub mod root {
             behavior: root::JS::ExceptionStackBehavior,
         );
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z24JS_ClearPendingExceptionP9JSContext"]
         pub fn JS_ClearPendingException(cx: *mut root::JSContext);
     }
-    extern "C" {
+    extern "C-unwind" {
         #[doc = " If the given object is an exception object, the exception will have (or be\n able to lazily create) an error report struct, and this function will\n populate |errorReport| with it and return true. Otherwise, returns false.\n\n See |BorrowedErrorReport| for a usage example."]
         #[link_name = "\u{1}_Z21JS_ErrorFromExceptionP9JSContextN2JS6HandleIP8JSObjectEERNS1_19BorrowedErrorReportE"]
         pub fn JS_ErrorFromException(
@@ -17017,7 +17017,7 @@ pub mod root {
             __bindgen_bitfield_unit
         }
     }
-    extern "C" {
+    extern "C-unwind" {
         #[doc = " Report an exception represented by the sprintf-like conversion of format\n and its arguments."]
         #[link_name = "\u{1}_Z19JS_ReportErrorASCIIP9JSContextPKcz"]
         pub fn JS_ReportErrorASCII(
@@ -17026,7 +17026,7 @@ pub mod root {
             ...
         );
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z20JS_ReportErrorLatin1P9JSContextPKcz"]
         pub fn JS_ReportErrorLatin1(
             cx: *mut root::JSContext,
@@ -17034,7 +17034,7 @@ pub mod root {
             ...
         );
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z18JS_ReportErrorUTF8P9JSContextPKcz"]
         pub fn JS_ReportErrorUTF8(
             cx: *mut root::JSContext,
@@ -17042,7 +17042,7 @@ pub mod root {
             ...
         );
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z25JS_ReportErrorNumberASCIIP9JSContextPFPK19JSErrorFormatStringPvjES4_jz"]
         pub fn JS_ReportErrorNumberASCII(
             cx: *mut root::JSContext,
@@ -17052,7 +17052,7 @@ pub mod root {
             ...
         );
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z27JS_ReportErrorNumberASCIIVAP9JSContextPFPK19JSErrorFormatStringPvjES4_jP13__va_list_tag"]
         pub fn JS_ReportErrorNumberASCIIVA(
             cx: *mut root::JSContext,
@@ -17062,7 +17062,7 @@ pub mod root {
             ap: *mut root::__va_list_tag,
         );
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z26JS_ReportErrorNumberLatin1P9JSContextPFPK19JSErrorFormatStringPvjES4_jz"]
         pub fn JS_ReportErrorNumberLatin1(
             cx: *mut root::JSContext,
@@ -17072,7 +17072,7 @@ pub mod root {
             ...
         );
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z28JS_ReportErrorNumberLatin1VAP9JSContextPFPK19JSErrorFormatStringPvjES4_jP13__va_list_tag"]
         pub fn JS_ReportErrorNumberLatin1VA(
             cx: *mut root::JSContext,
@@ -17082,7 +17082,7 @@ pub mod root {
             ap: *mut root::__va_list_tag,
         );
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z24JS_ReportErrorNumberUTF8P9JSContextPFPK19JSErrorFormatStringPvjES4_jz"]
         pub fn JS_ReportErrorNumberUTF8(
             cx: *mut root::JSContext,
@@ -17092,7 +17092,7 @@ pub mod root {
             ...
         );
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z26JS_ReportErrorNumberUTF8VAP9JSContextPFPK19JSErrorFormatStringPvjES4_jP13__va_list_tag"]
         pub fn JS_ReportErrorNumberUTF8VA(
             cx: *mut root::JSContext,
@@ -17102,7 +17102,7 @@ pub mod root {
             ap: *mut root::__va_list_tag,
         );
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z29JS_ReportErrorNumberUTF8ArrayP9JSContextPFPK19JSErrorFormatStringPvjES4_jPPKc"]
         pub fn JS_ReportErrorNumberUTF8Array(
             cx: *mut root::JSContext,
@@ -17112,7 +17112,7 @@ pub mod root {
             args: *mut *const ::std::os::raw::c_char,
         );
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z22JS_ReportErrorNumberUCP9JSContextPFPK19JSErrorFormatStringPvjES4_jz"]
         pub fn JS_ReportErrorNumberUC(
             cx: *mut root::JSContext,
@@ -17122,7 +17122,7 @@ pub mod root {
             ...
         );
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z27JS_ReportErrorNumberUCArrayP9JSContextPFPK19JSErrorFormatStringPvjES4_jPPKDs"]
         pub fn JS_ReportErrorNumberUCArray(
             cx: *mut root::JSContext,
@@ -17132,7 +17132,7 @@ pub mod root {
             args: *mut *const u16,
         );
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z28JS_ExpandErrorArgumentsASCIIP9JSContextPFPK19JSErrorFormatStringPvjEjP13JSErrorReportz"]
         pub fn JS_ExpandErrorArgumentsASCII(
             cx: *mut root::JSContext,
@@ -17142,16 +17142,16 @@ pub mod root {
             ...
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[doc = " Complain when an allocation size overflows the maximum supported limit."]
         #[link_name = "\u{1}_Z27JS_ReportAllocationOverflowP9JSContext"]
         pub fn JS_ReportAllocationOverflow(cx: *mut root::JSContext);
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z17JS_IsGlobalObjectP8JSObject"]
         pub fn JS_IsGlobalObject(obj: *mut root::JSObject) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z18JS_NewGlobalObjectP9JSContextPK7JSClassP12JSPrincipalsN2JS21OnNewGlobalHookOptionERKNS6_12RealmOptionsE"]
         pub fn JS_NewGlobalObject(
             cx: *mut root::JSContext,
@@ -17166,44 +17166,44 @@ pub mod root {
         #[link_name = "\u{1}_Z24JS_GlobalObjectTraceHookP8JSTracerP8JSObject"]
         pub fn JS_GlobalObjectTraceHook(trc: *mut root::JSTracer, global: *mut root::JSObject);
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z24JS_FireOnNewGlobalObjectP9JSContextN2JS6HandleIP8JSObjectEE"]
         pub fn JS_FireOnNewGlobalObject(cx: *mut root::JSContext, global: root::JS::HandleObject);
     }
     pub type JSInterruptCallback =
         ::std::option::Option<unsafe extern "C" fn(arg1: *mut root::JSContext) -> bool>;
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z20JS_CheckForInterruptP9JSContext"]
         pub fn JS_CheckForInterrupt(cx: *mut root::JSContext) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z23JS_AddInterruptCallbackP9JSContextPFbS0_E"]
         pub fn JS_AddInterruptCallback(
             cx: *mut root::JSContext,
             callback: root::JSInterruptCallback,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z27JS_DisableInterruptCallbackP9JSContext"]
         pub fn JS_DisableInterruptCallback(cx: *mut root::JSContext) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z25JS_ResetInterruptCallbackP9JSContextb"]
         pub fn JS_ResetInterruptCallback(cx: *mut root::JSContext, enable: bool);
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z27JS_RequestInterruptCallbackP9JSContext"]
         pub fn JS_RequestInterruptCallback(cx: *mut root::JSContext);
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z34JS_RequestInterruptCallbackCanWaitP9JSContext"]
         pub fn JS_RequestInterruptCallbackCanWait(cx: *mut root::JSContext);
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z9JS_mallocP9JSContextm"]
         pub fn JS_malloc(cx: *mut root::JSContext, nbytes: usize) -> *mut ::std::os::raw::c_void;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z10JS_reallocP9JSContextPvmm"]
         pub fn JS_realloc(
             cx: *mut root::JSContext,
@@ -17212,12 +17212,12 @@ pub mod root {
             newBytes: usize,
         ) -> *mut ::std::os::raw::c_void;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[doc = " A wrapper for |js_free(p)| that may delay |js_free(p)| invocation as a\n performance optimization.  |cx| may be nullptr."]
         #[link_name = "\u{1}_Z7JS_freeP9JSContextPv"]
         pub fn JS_free(cx: *mut root::JSContext, p: *mut ::std::os::raw::c_void);
     }
-    extern "C" {
+    extern "C-unwind" {
         #[doc = " Same as above, but for buffers that will be used with the BYOB\n (Bring Your Own Buffer) JSString creation functions, such as\n JS_NewLatin1String and JS_NewUCString"]
         #[link_name = "\u{1}_Z16JS_string_mallocP9JSContextm"]
         pub fn JS_string_malloc(
@@ -17225,7 +17225,7 @@ pub mod root {
             nbytes: usize,
         ) -> *mut ::std::os::raw::c_void;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z17JS_string_reallocP9JSContextPvmm"]
         pub fn JS_string_realloc(
             cx: *mut root::JSContext,
@@ -17234,7 +17234,7 @@ pub mod root {
             newBytes: usize,
         ) -> *mut ::std::os::raw::c_void;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z14JS_string_freeP9JSContextPv"]
         pub fn JS_string_free(cx: *mut root::JSContext, p: *mut ::std::os::raw::c_void);
     }
@@ -17266,11 +17266,11 @@ pub mod root {
         ["Offset of field: JSPrincipals::refcount"]
             [::std::mem::offset_of!(JSPrincipals, refcount) - 8usize];
     };
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z17JS_HoldPrincipalsP12JSPrincipals"]
         pub fn JS_HoldPrincipals(principals: *mut root::JSPrincipals);
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z17JS_DropPrincipalsP9JSContextP12JSPrincipals"]
         pub fn JS_DropPrincipals(cx: *mut root::JSContext, principals: *mut root::JSPrincipals);
     }
@@ -17323,26 +17323,26 @@ pub mod root {
         ["Offset of field: JSSecurityCallbacks::subsumes"]
             [::std::mem::offset_of!(JSSecurityCallbacks, subsumes) - 16usize];
     };
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z23JS_SetSecurityCallbacksP9JSContextPK19JSSecurityCallbacks"]
         pub fn JS_SetSecurityCallbacks(
             cx: *mut root::JSContext,
             callbacks: *const root::JSSecurityCallbacks,
         );
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z23JS_GetSecurityCallbacksP9JSContext"]
         pub fn JS_GetSecurityCallbacks(
             cx: *mut root::JSContext,
         ) -> *const root::JSSecurityCallbacks;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z23JS_SetTrustedPrincipalsP9JSContextP12JSPrincipals"]
         pub fn JS_SetTrustedPrincipals(cx: *mut root::JSContext, prin: *mut root::JSPrincipals);
     }
     pub type JSDestroyPrincipalsOp =
         ::std::option::Option<unsafe extern "C" fn(principals: *mut root::JSPrincipals)>;
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z32JS_InitDestroyPrincipalsCallbackP9JSContextPFvP12JSPrincipalsE"]
         pub fn JS_InitDestroyPrincipalsCallback(
             cx: *mut root::JSContext,
@@ -17356,14 +17356,14 @@ pub mod root {
             outPrincipals: *mut *mut root::JSPrincipals,
         ) -> bool,
     >;
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z29JS_InitReadPrincipalsCallbackP9JSContextPFbS0_P23JSStructuredCloneReaderPP12JSPrincipalsE"]
         pub fn JS_InitReadPrincipalsCallback(
             cx: *mut root::JSContext,
             read: root::JSReadPrincipalsOp,
         );
     }
-    extern "C" {
+    extern "C-unwind" {
         #[doc = " Define a property on obj.\n\n This function uses JS::ObjectOpResult to indicate conditions that ES6\n specifies as non-error failures. This is inconvenient at best, so use this\n function only if you are implementing a proxy handler's defineProperty()\n method. For all other purposes, use one of the many DefineProperty functions\n below that throw an exception in all failure cases.\n\n Implements: ES6 [[DefineOwnProperty]] internal method."]
         #[link_name = "\u{1}_Z21JS_DefinePropertyByIdP9JSContextN2JS6HandleIP8JSObjectEENS2_INS1_11PropertyKeyEEENS2_INS1_18PropertyDescriptorEEERNS1_14ObjectOpResultE"]
         pub fn JS_DefinePropertyById(
@@ -17374,7 +17374,7 @@ pub mod root {
             result: *mut root::JS::ObjectOpResult,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[doc = " Define a property on obj, throwing a TypeError if the attempt fails.\n This is the C++ equivalent of `Object.defineProperty(obj, id, desc)`."]
         #[link_name = "\u{1}_Z21JS_DefinePropertyByIdP9JSContextN2JS6HandleIP8JSObjectEENS2_INS1_11PropertyKeyEEENS2_INS1_18PropertyDescriptorEEE"]
         pub fn JS_DefinePropertyById1(
@@ -17384,7 +17384,7 @@ pub mod root {
             desc: root::JS::Handle<root::JS::PropertyDescriptor>,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z21JS_DefinePropertyByIdP9JSContextN2JS6HandleIP8JSObjectEENS2_INS1_11PropertyKeyEEENS2_INS1_5ValueEEEj"]
         pub fn JS_DefinePropertyById2(
             cx: *mut root::JSContext,
@@ -17394,7 +17394,7 @@ pub mod root {
             attrs: ::std::os::raw::c_uint,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z21JS_DefinePropertyByIdP9JSContextN2JS6HandleIP8JSObjectEENS2_INS1_11PropertyKeyEEEPFbS0_jPNS1_5ValueEESB_j"]
         pub fn JS_DefinePropertyById3(
             cx: *mut root::JSContext,
@@ -17405,7 +17405,7 @@ pub mod root {
             attrs: ::std::os::raw::c_uint,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z21JS_DefinePropertyByIdP9JSContextN2JS6HandleIP8JSObjectEENS2_INS1_11PropertyKeyEEES5_S5_j"]
         pub fn JS_DefinePropertyById4(
             cx: *mut root::JSContext,
@@ -17416,7 +17416,7 @@ pub mod root {
             attrs: ::std::os::raw::c_uint,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z21JS_DefinePropertyByIdP9JSContextN2JS6HandleIP8JSObjectEENS2_INS1_11PropertyKeyEEES5_j"]
         pub fn JS_DefinePropertyById5(
             cx: *mut root::JSContext,
@@ -17426,7 +17426,7 @@ pub mod root {
             attrs: ::std::os::raw::c_uint,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z21JS_DefinePropertyByIdP9JSContextN2JS6HandleIP8JSObjectEENS2_INS1_11PropertyKeyEEENS2_IP8JSStringEEj"]
         pub fn JS_DefinePropertyById6(
             cx: *mut root::JSContext,
@@ -17436,7 +17436,7 @@ pub mod root {
             attrs: ::std::os::raw::c_uint,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z21JS_DefinePropertyByIdP9JSContextN2JS6HandleIP8JSObjectEENS2_INS1_11PropertyKeyEEEij"]
         pub fn JS_DefinePropertyById7(
             cx: *mut root::JSContext,
@@ -17446,7 +17446,7 @@ pub mod root {
             attrs: ::std::os::raw::c_uint,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z21JS_DefinePropertyByIdP9JSContextN2JS6HandleIP8JSObjectEENS2_INS1_11PropertyKeyEEEjj"]
         pub fn JS_DefinePropertyById8(
             cx: *mut root::JSContext,
@@ -17456,7 +17456,7 @@ pub mod root {
             attrs: ::std::os::raw::c_uint,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z21JS_DefinePropertyByIdP9JSContextN2JS6HandleIP8JSObjectEENS2_INS1_11PropertyKeyEEEdj"]
         pub fn JS_DefinePropertyById9(
             cx: *mut root::JSContext,
@@ -17466,7 +17466,7 @@ pub mod root {
             attrs: ::std::os::raw::c_uint,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z17JS_DefinePropertyP9JSContextN2JS6HandleIP8JSObjectEEPKcNS2_INS1_5ValueEEEj"]
         pub fn JS_DefineProperty(
             cx: *mut root::JSContext,
@@ -17476,7 +17476,7 @@ pub mod root {
             attrs: ::std::os::raw::c_uint,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z17JS_DefinePropertyP9JSContextN2JS6HandleIP8JSObjectEEPKcPFbS0_jPNS1_5ValueEESB_j"]
         pub fn JS_DefineProperty1(
             cx: *mut root::JSContext,
@@ -17487,7 +17487,7 @@ pub mod root {
             attrs: ::std::os::raw::c_uint,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z17JS_DefinePropertyP9JSContextN2JS6HandleIP8JSObjectEEPKcS5_S5_j"]
         pub fn JS_DefineProperty2(
             cx: *mut root::JSContext,
@@ -17498,7 +17498,7 @@ pub mod root {
             attrs: ::std::os::raw::c_uint,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z17JS_DefinePropertyP9JSContextN2JS6HandleIP8JSObjectEEPKcS5_j"]
         pub fn JS_DefineProperty3(
             cx: *mut root::JSContext,
@@ -17508,7 +17508,7 @@ pub mod root {
             attrs: ::std::os::raw::c_uint,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z17JS_DefinePropertyP9JSContextN2JS6HandleIP8JSObjectEEPKcNS2_IP8JSStringEEj"]
         pub fn JS_DefineProperty4(
             cx: *mut root::JSContext,
@@ -17518,7 +17518,7 @@ pub mod root {
             attrs: ::std::os::raw::c_uint,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z17JS_DefinePropertyP9JSContextN2JS6HandleIP8JSObjectEEPKcij"]
         pub fn JS_DefineProperty5(
             cx: *mut root::JSContext,
@@ -17528,7 +17528,7 @@ pub mod root {
             attrs: ::std::os::raw::c_uint,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z17JS_DefinePropertyP9JSContextN2JS6HandleIP8JSObjectEEPKcjj"]
         pub fn JS_DefineProperty6(
             cx: *mut root::JSContext,
@@ -17538,7 +17538,7 @@ pub mod root {
             attrs: ::std::os::raw::c_uint,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z17JS_DefinePropertyP9JSContextN2JS6HandleIP8JSObjectEEPKcdj"]
         pub fn JS_DefineProperty7(
             cx: *mut root::JSContext,
@@ -17548,7 +17548,7 @@ pub mod root {
             attrs: ::std::os::raw::c_uint,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z19JS_DefineUCPropertyP9JSContextN2JS6HandleIP8JSObjectEEPKDsmNS2_INS1_18PropertyDescriptorEEERNS1_14ObjectOpResultE"]
         pub fn JS_DefineUCProperty(
             cx: *mut root::JSContext,
@@ -17559,7 +17559,7 @@ pub mod root {
             result: *mut root::JS::ObjectOpResult,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z19JS_DefineUCPropertyP9JSContextN2JS6HandleIP8JSObjectEEPKDsmNS2_INS1_18PropertyDescriptorEEE"]
         pub fn JS_DefineUCProperty1(
             cx: *mut root::JSContext,
@@ -17569,7 +17569,7 @@ pub mod root {
             desc: root::JS::Handle<root::JS::PropertyDescriptor>,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z19JS_DefineUCPropertyP9JSContextN2JS6HandleIP8JSObjectEEPKDsmNS2_INS1_5ValueEEEj"]
         pub fn JS_DefineUCProperty2(
             cx: *mut root::JSContext,
@@ -17580,7 +17580,7 @@ pub mod root {
             attrs: ::std::os::raw::c_uint,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z19JS_DefineUCPropertyP9JSContextN2JS6HandleIP8JSObjectEEPKDsmS5_S5_j"]
         pub fn JS_DefineUCProperty3(
             cx: *mut root::JSContext,
@@ -17592,7 +17592,7 @@ pub mod root {
             attrs: ::std::os::raw::c_uint,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z19JS_DefineUCPropertyP9JSContextN2JS6HandleIP8JSObjectEEPKDsmS5_j"]
         pub fn JS_DefineUCProperty4(
             cx: *mut root::JSContext,
@@ -17603,7 +17603,7 @@ pub mod root {
             attrs: ::std::os::raw::c_uint,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z19JS_DefineUCPropertyP9JSContextN2JS6HandleIP8JSObjectEEPKDsmNS2_IP8JSStringEEj"]
         pub fn JS_DefineUCProperty5(
             cx: *mut root::JSContext,
@@ -17614,7 +17614,7 @@ pub mod root {
             attrs: ::std::os::raw::c_uint,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z19JS_DefineUCPropertyP9JSContextN2JS6HandleIP8JSObjectEEPKDsmij"]
         pub fn JS_DefineUCProperty6(
             cx: *mut root::JSContext,
@@ -17625,7 +17625,7 @@ pub mod root {
             attrs: ::std::os::raw::c_uint,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z19JS_DefineUCPropertyP9JSContextN2JS6HandleIP8JSObjectEEPKDsmjj"]
         pub fn JS_DefineUCProperty7(
             cx: *mut root::JSContext,
@@ -17636,7 +17636,7 @@ pub mod root {
             attrs: ::std::os::raw::c_uint,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z19JS_DefineUCPropertyP9JSContextN2JS6HandleIP8JSObjectEEPKDsmdj"]
         pub fn JS_DefineUCProperty8(
             cx: *mut root::JSContext,
@@ -17647,7 +17647,7 @@ pub mod root {
             attrs: ::std::os::raw::c_uint,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z16JS_DefineElementP9JSContextN2JS6HandleIP8JSObjectEEjNS2_INS1_5ValueEEEj"]
         pub fn JS_DefineElement(
             cx: *mut root::JSContext,
@@ -17657,7 +17657,7 @@ pub mod root {
             attrs: ::std::os::raw::c_uint,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z16JS_DefineElementP9JSContextN2JS6HandleIP8JSObjectEEjS5_S5_j"]
         pub fn JS_DefineElement1(
             cx: *mut root::JSContext,
@@ -17668,7 +17668,7 @@ pub mod root {
             attrs: ::std::os::raw::c_uint,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z16JS_DefineElementP9JSContextN2JS6HandleIP8JSObjectEEjS5_j"]
         pub fn JS_DefineElement2(
             cx: *mut root::JSContext,
@@ -17678,7 +17678,7 @@ pub mod root {
             attrs: ::std::os::raw::c_uint,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z16JS_DefineElementP9JSContextN2JS6HandleIP8JSObjectEEjNS2_IP8JSStringEEj"]
         pub fn JS_DefineElement3(
             cx: *mut root::JSContext,
@@ -17688,7 +17688,7 @@ pub mod root {
             attrs: ::std::os::raw::c_uint,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z16JS_DefineElementP9JSContextN2JS6HandleIP8JSObjectEEjij"]
         pub fn JS_DefineElement4(
             cx: *mut root::JSContext,
@@ -17698,7 +17698,7 @@ pub mod root {
             attrs: ::std::os::raw::c_uint,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z16JS_DefineElementP9JSContextN2JS6HandleIP8JSObjectEEjjj"]
         pub fn JS_DefineElement5(
             cx: *mut root::JSContext,
@@ -17708,7 +17708,7 @@ pub mod root {
             attrs: ::std::os::raw::c_uint,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z16JS_DefineElementP9JSContextN2JS6HandleIP8JSObjectEEjdj"]
         pub fn JS_DefineElement6(
             cx: *mut root::JSContext,
@@ -17718,7 +17718,7 @@ pub mod root {
             attrs: ::std::os::raw::c_uint,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[doc = " Compute the expression `id in obj`.\n\n If obj has an own or inherited property obj[id], set *foundp = true and\n return true. If not, set *foundp = false and return true. On error, return\n false with an exception pending.\n\n Implements: ES6 [[Has]] internal method."]
         #[link_name = "\u{1}_Z18JS_HasPropertyByIdP9JSContextN2JS6HandleIP8JSObjectEENS2_INS1_11PropertyKeyEEEPb"]
         pub fn JS_HasPropertyById(
@@ -17728,7 +17728,7 @@ pub mod root {
             foundp: *mut bool,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z14JS_HasPropertyP9JSContextN2JS6HandleIP8JSObjectEEPKcPb"]
         pub fn JS_HasProperty(
             cx: *mut root::JSContext,
@@ -17737,7 +17737,7 @@ pub mod root {
             foundp: *mut bool,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z16JS_HasUCPropertyP9JSContextN2JS6HandleIP8JSObjectEEPKDsmPb"]
         pub fn JS_HasUCProperty(
             cx: *mut root::JSContext,
@@ -17747,7 +17747,7 @@ pub mod root {
             vp: *mut bool,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z13JS_HasElementP9JSContextN2JS6HandleIP8JSObjectEEjPb"]
         pub fn JS_HasElement(
             cx: *mut root::JSContext,
@@ -17756,7 +17756,7 @@ pub mod root {
             foundp: *mut bool,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[doc = " Determine whether obj has an own property with the key `id`.\n\n Implements: ES6 7.3.11 HasOwnProperty(O, P)."]
         #[link_name = "\u{1}_Z21JS_HasOwnPropertyByIdP9JSContextN2JS6HandleIP8JSObjectEENS2_INS1_11PropertyKeyEEEPb"]
         pub fn JS_HasOwnPropertyById(
@@ -17766,7 +17766,7 @@ pub mod root {
             foundp: *mut bool,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z17JS_HasOwnPropertyP9JSContextN2JS6HandleIP8JSObjectEEPKcPb"]
         pub fn JS_HasOwnProperty(
             cx: *mut root::JSContext,
@@ -17775,7 +17775,7 @@ pub mod root {
             foundp: *mut bool,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[doc = " Get the value of the property `obj[id]`, or undefined if no such property\n exists. This is the C++ equivalent of `vp = Reflect.get(obj, id, receiver)`.\n\n Most callers don't need the `receiver` argument. Consider using\n JS_GetProperty instead. (But if you're implementing a proxy handler's set()\n method, it's often correct to call this function and pass the receiver\n through.)\n\n Implements: ES6 [[Get]] internal method."]
         #[link_name = "\u{1}_Z23JS_ForwardGetPropertyToP9JSContextN2JS6HandleIP8JSObjectEENS2_INS1_11PropertyKeyEEENS2_INS1_5ValueEEENS1_13MutableHandleIS8_EE"]
         pub fn JS_ForwardGetPropertyTo(
@@ -17786,7 +17786,7 @@ pub mod root {
             vp: root::JS::MutableHandleValue,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z22JS_ForwardGetElementToP9JSContextN2JS6HandleIP8JSObjectEEjS5_NS1_13MutableHandleINS1_5ValueEEE"]
         pub fn JS_ForwardGetElementTo(
             cx: *mut root::JSContext,
@@ -17796,7 +17796,7 @@ pub mod root {
             vp: root::JS::MutableHandleValue,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[doc = " Get the value of the property `obj[id]`, or undefined if no such property\n exists. The result is stored in vp.\n\n Implements: ES6 7.3.1 Get(O, P)."]
         #[link_name = "\u{1}_Z18JS_GetPropertyByIdP9JSContextN2JS6HandleIP8JSObjectEENS2_INS1_11PropertyKeyEEENS1_13MutableHandleINS1_5ValueEEE"]
         pub fn JS_GetPropertyById(
@@ -17806,7 +17806,7 @@ pub mod root {
             vp: root::JS::MutableHandleValue,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z14JS_GetPropertyP9JSContextN2JS6HandleIP8JSObjectEEPKcNS1_13MutableHandleINS1_5ValueEEE"]
         pub fn JS_GetProperty(
             cx: *mut root::JSContext,
@@ -17815,7 +17815,7 @@ pub mod root {
             vp: root::JS::MutableHandleValue,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z16JS_GetUCPropertyP9JSContextN2JS6HandleIP8JSObjectEEPKDsmNS1_13MutableHandleINS1_5ValueEEE"]
         pub fn JS_GetUCProperty(
             cx: *mut root::JSContext,
@@ -17825,7 +17825,7 @@ pub mod root {
             vp: root::JS::MutableHandleValue,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z13JS_GetElementP9JSContextN2JS6HandleIP8JSObjectEEjNS1_13MutableHandleINS1_5ValueEEE"]
         pub fn JS_GetElement(
             cx: *mut root::JSContext,
@@ -17834,7 +17834,7 @@ pub mod root {
             vp: root::JS::MutableHandleValue,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[doc = " Perform the same property assignment as `Reflect.set(obj, id, v, receiver)`.\n\n This function has a `receiver` argument that most callers don't need.\n Consider using JS_SetProperty instead.\n\n Implements: ES6 [[Set]] internal method."]
         #[link_name = "\u{1}_Z23JS_ForwardSetPropertyToP9JSContextN2JS6HandleIP8JSObjectEENS2_INS1_11PropertyKeyEEENS2_INS1_5ValueEEES9_RNS1_14ObjectOpResultE"]
         pub fn JS_ForwardSetPropertyTo(
@@ -17846,7 +17846,7 @@ pub mod root {
             result: *mut root::JS::ObjectOpResult,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[doc = " Perform the assignment `obj[id] = v`.\n\n This function performs non-strict assignment, so if the property is\n read-only, nothing happens and no error is thrown."]
         #[link_name = "\u{1}_Z18JS_SetPropertyByIdP9JSContextN2JS6HandleIP8JSObjectEENS2_INS1_11PropertyKeyEEENS2_INS1_5ValueEEE"]
         pub fn JS_SetPropertyById(
@@ -17856,7 +17856,7 @@ pub mod root {
             v: root::JS::Handle<root::JS::Value>,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z14JS_SetPropertyP9JSContextN2JS6HandleIP8JSObjectEEPKcNS2_INS1_5ValueEEE"]
         pub fn JS_SetProperty(
             cx: *mut root::JSContext,
@@ -17865,7 +17865,7 @@ pub mod root {
             v: root::JS::Handle<root::JS::Value>,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z16JS_SetUCPropertyP9JSContextN2JS6HandleIP8JSObjectEEPKDsmNS2_INS1_5ValueEEE"]
         pub fn JS_SetUCProperty(
             cx: *mut root::JSContext,
@@ -17875,7 +17875,7 @@ pub mod root {
             v: root::JS::Handle<root::JS::Value>,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z13JS_SetElementP9JSContextN2JS6HandleIP8JSObjectEEjNS2_INS1_5ValueEEE"]
         pub fn JS_SetElement(
             cx: *mut root::JSContext,
@@ -17884,7 +17884,7 @@ pub mod root {
             v: root::JS::Handle<root::JS::Value>,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z13JS_SetElementP9JSContextN2JS6HandleIP8JSObjectEEjS5_"]
         pub fn JS_SetElement1(
             cx: *mut root::JSContext,
@@ -17893,7 +17893,7 @@ pub mod root {
             v: root::JS::Handle<*mut root::JSObject>,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z13JS_SetElementP9JSContextN2JS6HandleIP8JSObjectEEjNS2_IP8JSStringEE"]
         pub fn JS_SetElement2(
             cx: *mut root::JSContext,
@@ -17902,7 +17902,7 @@ pub mod root {
             v: root::JS::Handle<*mut root::JSString>,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z13JS_SetElementP9JSContextN2JS6HandleIP8JSObjectEEji"]
         pub fn JS_SetElement3(
             cx: *mut root::JSContext,
@@ -17911,7 +17911,7 @@ pub mod root {
             v: i32,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z13JS_SetElementP9JSContextN2JS6HandleIP8JSObjectEEjj"]
         pub fn JS_SetElement4(
             cx: *mut root::JSContext,
@@ -17920,7 +17920,7 @@ pub mod root {
             v: u32,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z13JS_SetElementP9JSContextN2JS6HandleIP8JSObjectEEjd"]
         pub fn JS_SetElement5(
             cx: *mut root::JSContext,
@@ -17929,7 +17929,7 @@ pub mod root {
             v: f64,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[doc = " Delete a property. This is the C++ equivalent of\n `result = Reflect.deleteProperty(obj, id)`.\n\n This function has a `result` out parameter that most callers don't need.\n Unless you can pass through an ObjectOpResult provided by your caller, it's\n probably best to use the JS_DeletePropertyById signature with just 3\n arguments.\n\n Implements: ES6 [[Delete]] internal method."]
         #[link_name = "\u{1}_Z21JS_DeletePropertyByIdP9JSContextN2JS6HandleIP8JSObjectEENS2_INS1_11PropertyKeyEEERNS1_14ObjectOpResultE"]
         pub fn JS_DeletePropertyById(
@@ -17939,7 +17939,7 @@ pub mod root {
             result: *mut root::JS::ObjectOpResult,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z17JS_DeletePropertyP9JSContextN2JS6HandleIP8JSObjectEEPKcRNS1_14ObjectOpResultE"]
         pub fn JS_DeleteProperty(
             cx: *mut root::JSContext,
@@ -17948,7 +17948,7 @@ pub mod root {
             result: *mut root::JS::ObjectOpResult,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z19JS_DeleteUCPropertyP9JSContextN2JS6HandleIP8JSObjectEEPKDsmRNS1_14ObjectOpResultE"]
         pub fn JS_DeleteUCProperty(
             cx: *mut root::JSContext,
@@ -17958,7 +17958,7 @@ pub mod root {
             result: *mut root::JS::ObjectOpResult,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z16JS_DeleteElementP9JSContextN2JS6HandleIP8JSObjectEEjRNS1_14ObjectOpResultE"]
         pub fn JS_DeleteElement(
             cx: *mut root::JSContext,
@@ -17967,7 +17967,7 @@ pub mod root {
             result: *mut root::JS::ObjectOpResult,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[doc = " Delete a property, ignoring strict failures. This is the C++ equivalent of\n the JS `delete obj[id]` in non-strict mode code."]
         #[link_name = "\u{1}_Z21JS_DeletePropertyByIdP9JSContextN2JS6HandleIP8JSObjectEENS2_INS1_11PropertyKeyEEE"]
         pub fn JS_DeletePropertyById1(
@@ -17976,7 +17976,7 @@ pub mod root {
             id: root::JS::Handle<root::jsid>,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z17JS_DeletePropertyP9JSContextN2JS6HandleIP8JSObjectEEPKc"]
         pub fn JS_DeleteProperty1(
             cx: *mut root::JSContext,
@@ -17984,7 +17984,7 @@ pub mod root {
             name: *const ::std::os::raw::c_char,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z16JS_DeleteElementP9JSContextN2JS6HandleIP8JSObjectEEj"]
         pub fn JS_DeleteElement1(
             cx: *mut root::JSContext,
@@ -17992,7 +17992,7 @@ pub mod root {
             index: u32,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[doc = " Get an array of the non-symbol enumerable properties of obj.\n This function is roughly equivalent to:\n\n     var result = [];\n     for (key in obj) {\n         result.push(key);\n     }\n     return result;\n\n This is the closest thing we currently have to the ES6 [[Enumerate]]\n internal method.\n\n The array of ids returned by JS_Enumerate must be rooted to protect its\n contents from garbage collection. Use JS::Rooted<JS::IdVector>."]
         #[link_name = "\u{1}_Z12JS_EnumerateP9JSContextN2JS6HandleIP8JSObjectEENS1_13MutableHandleINS1_8GCVectorINS1_11PropertyKeyELm0EN2js15TempAllocPolicyEEEEE"]
         pub fn JS_Enumerate(
@@ -18001,7 +18001,7 @@ pub mod root {
             props: root::JS::MutableHandle<root::JS::IdVector>,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[doc = " Other property-defining functions"]
         #[link_name = "\u{1}_Z15JS_DefineObjectP9JSContextN2JS6HandleIP8JSObjectEEPKcPK7JSClassj"]
         pub fn JS_DefineObject(
@@ -18012,7 +18012,7 @@ pub mod root {
             attrs: ::std::os::raw::c_uint,
         ) -> *mut root::JSObject;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z19JS_DefinePropertiesP9JSContextN2JS6HandleIP8JSObjectEEPK14JSPropertySpec"]
         pub fn JS_DefineProperties(
             cx: *mut root::JSContext,
@@ -18020,7 +18020,7 @@ pub mod root {
             ps: *const root::JSPropertySpec,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z28JS_AlreadyHasOwnPropertyByIdP9JSContextN2JS6HandleIP8JSObjectEENS2_INS1_11PropertyKeyEEEPb"]
         pub fn JS_AlreadyHasOwnPropertyById(
             cx: *mut root::JSContext,
@@ -18029,7 +18029,7 @@ pub mod root {
             foundp: *mut bool,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z24JS_AlreadyHasOwnPropertyP9JSContextN2JS6HandleIP8JSObjectEEPKcPb"]
         pub fn JS_AlreadyHasOwnProperty(
             cx: *mut root::JSContext,
@@ -18038,7 +18038,7 @@ pub mod root {
             foundp: *mut bool,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z26JS_AlreadyHasOwnUCPropertyP9JSContextN2JS6HandleIP8JSObjectEEPKDsmPb"]
         pub fn JS_AlreadyHasOwnUCProperty(
             cx: *mut root::JSContext,
@@ -18048,7 +18048,7 @@ pub mod root {
             foundp: *mut bool,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z23JS_AlreadyHasOwnElementP9JSContextN2JS6HandleIP8JSObjectEEjPb"]
         pub fn JS_AlreadyHasOwnElement(
             cx: *mut root::JSContext,
@@ -18057,7 +18057,7 @@ pub mod root {
             foundp: *mut bool,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z18JS_DefineFunctionsP9JSContextN2JS6HandleIP8JSObjectEEPK14JSFunctionSpec"]
         pub fn JS_DefineFunctions(
             cx: *mut root::JSContext,
@@ -18065,7 +18065,7 @@ pub mod root {
             fs: *const root::JSFunctionSpec,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z17JS_DefineFunctionP9JSContextN2JS6HandleIP8JSObjectEEPKcPFbS0_jPNS1_5ValueEEjj"]
         pub fn JS_DefineFunction(
             cx: *mut root::JSContext,
@@ -18076,7 +18076,7 @@ pub mod root {
             attrs: ::std::os::raw::c_uint,
         ) -> *mut root::JSFunction;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z19JS_DefineUCFunctionP9JSContextN2JS6HandleIP8JSObjectEEPKDsmPFbS0_jPNS1_5ValueEEjj"]
         pub fn JS_DefineUCFunction(
             cx: *mut root::JSContext,
@@ -18088,7 +18088,7 @@ pub mod root {
             attrs: ::std::os::raw::c_uint,
         ) -> *mut root::JSFunction;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z21JS_DefineFunctionByIdP9JSContextN2JS6HandleIP8JSObjectEENS2_INS1_11PropertyKeyEEEPFbS0_jPNS1_5ValueEEjj"]
         pub fn JS_DefineFunctionById(
             cx: *mut root::JSContext,
@@ -18310,7 +18310,7 @@ pub mod root {
             arg3: *mut root::JS::Compartment,
         ) -> root::JS::CompartmentIterResult,
     >;
-    extern "C" {
+    extern "C-unwind" {
         #[doc = " This function calls |compartmentCallback| on every compartment until either\n all compartments have been iterated or CompartmentIterResult::Stop is\n returned. Beware that there is no guarantee that the compartment will survive\n after the callback returns. Also, barriers are disabled via the TraceSession."]
         #[link_name = "\u{1}_Z22JS_IterateCompartmentsP9JSContextPvPFN2JS21CompartmentIterResultES0_S1_PNS2_11CompartmentEE"]
         pub fn JS_IterateCompartments(
@@ -18319,7 +18319,7 @@ pub mod root {
             compartmentCallback: root::JSIterateCompartmentCallback,
         );
     }
-    extern "C" {
+    extern "C-unwind" {
         #[doc = " This function calls |compartmentCallback| on every compartment in the given\n zone until either all compartments have been iterated or\n CompartmentIterResult::Stop is returned. Beware that there is no guarantee\n that the compartment will survive after the callback returns. Also, barriers\n are disabled via the TraceSession."]
         #[link_name = "\u{1}_Z28JS_IterateCompartmentsInZoneP9JSContextPN2JS4ZoneEPvPFNS1_21CompartmentIterResultES0_S4_PNS1_11CompartmentEE"]
         pub fn JS_IterateCompartmentsInZone(
@@ -18329,7 +18329,7 @@ pub mod root {
             compartmentCallback: root::JSIterateCompartmentCallback,
         );
     }
-    extern "C" {
+    extern "C-unwind" {
         #[doc = " Set the size of the native stack that should not be exceed. To disable\n stack size checking pass 0.\n\n SpiderMonkey allows for a distinction between system code (such as GCs, which\n may incidentally be triggered by script but are not strictly performed on\n behalf of such script), trusted script (as determined by\n JS_SetTrustedPrincipals), and untrusted script. Each kind of code may have a\n different stack quota, allowing embedders to keep higher-priority machinery\n running in the face of scripted stack exhaustion by something else.\n\n The stack quotas for each kind of code should be monotonically descending,\n and may be specified with this function. If 0 is passed for a given kind\n of code, it defaults to the value of the next-highest-priority kind.\n\n This function may only be called immediately after the runtime is initialized\n and before any code is executed and/or interrupts requested."]
         #[link_name = "\u{1}_Z22JS_SetNativeStackQuotaP9JSContextmmm"]
         pub fn JS_SetNativeStackQuota(
@@ -18339,11 +18339,11 @@ pub mod root {
             untrustedScriptStackSize: root::JS::NativeStackSize,
         );
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z17JS_GetEmptyStringP9JSContext"]
         pub fn JS_GetEmptyString(cx: *mut root::JSContext) -> *mut root::JSString;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z17JS_NewStringCopyNP9JSContextPKcm"]
         pub fn JS_NewStringCopyN(
             cx: *mut root::JSContext,
@@ -18351,28 +18351,28 @@ pub mod root {
             n: usize,
         ) -> *mut root::JSString;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z17JS_NewStringCopyZP9JSContextPKc"]
         pub fn JS_NewStringCopyZ(
             cx: *mut root::JSContext,
             s: *const ::std::os::raw::c_char,
         ) -> *mut root::JSString;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z21JS_NewStringCopyUTF8ZP9JSContextN2JS15ConstUTF8CharsZE"]
         pub fn JS_NewStringCopyUTF8Z(
             cx: *mut root::JSContext,
             s: root::JS::ConstUTF8CharsZ,
         ) -> *mut root::JSString;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z21JS_NewStringCopyUTF8NP9JSContextRKN2JS9UTF8CharsE"]
         pub fn JS_NewStringCopyUTF8N(
             cx: *mut root::JSContext,
             s: *const root::JS::UTF8Chars,
         ) -> *mut root::JSString;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z17JS_AtomizeStringNP9JSContextPKcm"]
         pub fn JS_AtomizeStringN(
             cx: *mut root::JSContext,
@@ -18380,14 +18380,14 @@ pub mod root {
             length: usize,
         ) -> *mut root::JSString;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z16JS_AtomizeStringP9JSContextPKc"]
         pub fn JS_AtomizeString(
             cx: *mut root::JSContext,
             s: *const ::std::os::raw::c_char,
         ) -> *mut root::JSString;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z23JS_AtomizeAndPinStringNP9JSContextPKcm"]
         pub fn JS_AtomizeAndPinStringN(
             cx: *mut root::JSContext,
@@ -18395,14 +18395,14 @@ pub mod root {
             length: usize,
         ) -> *mut root::JSString;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z22JS_AtomizeAndPinStringP9JSContextPKc"]
         pub fn JS_AtomizeAndPinString(
             cx: *mut root::JSContext,
             s: *const ::std::os::raw::c_char,
         ) -> *mut root::JSString;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z19JS_NewUCStringCopyNP9JSContextPKDsm"]
         pub fn JS_NewUCStringCopyN(
             cx: *mut root::JSContext,
@@ -18410,11 +18410,11 @@ pub mod root {
             n: usize,
         ) -> *mut root::JSString;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z19JS_NewUCStringCopyZP9JSContextPKDs"]
         pub fn JS_NewUCStringCopyZ(cx: *mut root::JSContext, s: *const u16) -> *mut root::JSString;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z19JS_AtomizeUCStringNP9JSContextPKDsm"]
         pub fn JS_AtomizeUCStringN(
             cx: *mut root::JSContext,
@@ -18422,11 +18422,11 @@ pub mod root {
             length: usize,
         ) -> *mut root::JSString;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z18JS_AtomizeUCStringP9JSContextPKDs"]
         pub fn JS_AtomizeUCString(cx: *mut root::JSContext, s: *const u16) -> *mut root::JSString;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z17JS_CompareStringsP9JSContextP8JSStringS2_Pi"]
         pub fn JS_CompareStrings(
             cx: *mut root::JSContext,
@@ -18435,7 +18435,7 @@ pub mod root {
             result: *mut i32,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z20JS_StringEqualsAsciiP9JSContextP8JSStringPKcPb"]
         pub fn JS_StringEqualsAscii(
             cx: *mut root::JSContext,
@@ -18444,7 +18444,7 @@ pub mod root {
             match_: *mut bool,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z20JS_StringEqualsAsciiP9JSContextP8JSStringPKcmPb"]
         pub fn JS_StringEqualsAscii1(
             cx: *mut root::JSContext,
@@ -18454,7 +18454,7 @@ pub mod root {
             match_: *mut bool,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z19JS_PutEscapedStringP9JSContextPcmP8JSStringc"]
         pub fn JS_PutEscapedString(
             cx: *mut root::JSContext,
@@ -18464,15 +18464,15 @@ pub mod root {
             quote: ::std::os::raw::c_char,
         ) -> usize;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z18JS_GetStringLengthP8JSString"]
         pub fn JS_GetStringLength(str_: *mut root::JSString) -> usize;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z17JS_StringIsLinearP8JSString"]
         pub fn JS_StringIsLinear(str_: *mut root::JSString) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z32JS_GetLatin1StringCharsAndLengthP9JSContextRKN2JS15AutoRequireNoGCEP8JSStringPm"]
         pub fn JS_GetLatin1StringCharsAndLength(
             cx: *mut root::JSContext,
@@ -18481,7 +18481,7 @@ pub mod root {
             length: *mut usize,
         ) -> *const root::JS::Latin1Char;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z33JS_GetTwoByteStringCharsAndLengthP9JSContextRKN2JS15AutoRequireNoGCEP8JSStringPm"]
         pub fn JS_GetTwoByteStringCharsAndLength(
             cx: *mut root::JSContext,
@@ -18490,7 +18490,7 @@ pub mod root {
             length: *mut usize,
         ) -> *const u16;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z18JS_GetStringCharAtP9JSContextP8JSStringmPDs"]
         pub fn JS_GetStringCharAt(
             cx: *mut root::JSContext,
@@ -18499,11 +18499,11 @@ pub mod root {
             res: *mut u16,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z32JS_GetTwoByteExternalStringCharsP8JSString"]
         pub fn JS_GetTwoByteExternalStringChars(str_: *mut root::JSString) -> *const u16;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z18JS_CopyStringCharsP9JSContextRKN7mozilla5RangeIDsEEP8JSString"]
         pub fn JS_CopyStringChars(
             cx: *mut root::JSContext,
@@ -18511,7 +18511,7 @@ pub mod root {
             str_: *mut root::JSString,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[doc = " Copies the string's characters to a null-terminated char16_t buffer.\n\n Returns nullptr on OOM."]
         #[link_name = "\u{1}_Z19JS_CopyStringCharsZP9JSContextP8JSString"]
         pub fn JS_CopyStringCharsZ(
@@ -18519,21 +18519,21 @@ pub mod root {
             str_: *mut root::JSString,
         ) -> root::JS::UniqueTwoByteChars;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z21JS_EnsureLinearStringP9JSContextP8JSString"]
         pub fn JS_EnsureLinearString(
             cx: *mut root::JSContext,
             str_: *mut root::JSString,
         ) -> *mut root::JSLinearString;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z26JS_LinearStringEqualsAsciiP14JSLinearStringPKc"]
         pub fn JS_LinearStringEqualsAscii(
             str_: *mut root::JSLinearString,
             asciiBytes: *const ::std::os::raw::c_char,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z26JS_LinearStringEqualsAsciiP14JSLinearStringPKcm"]
         pub fn JS_LinearStringEqualsAscii1(
             str_: *mut root::JSLinearString,
@@ -18541,7 +18541,7 @@ pub mod root {
             length: usize,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z25JS_PutEscapedLinearStringPcmP14JSLinearStringc"]
         pub fn JS_PutEscapedLinearString(
             buffer: *mut ::std::os::raw::c_char,
@@ -18550,7 +18550,7 @@ pub mod root {
             quote: ::std::os::raw::c_char,
         ) -> usize;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[doc = " Create a dependent string, i.e., a string that owns no character storage,\n but that refers to a slice of another string's chars.  Dependent strings\n are mutable by definition, so the thread safety comments above apply."]
         #[link_name = "\u{1}_Z21JS_NewDependentStringP9JSContextN2JS6HandleIP8JSStringEEmm"]
         pub fn JS_NewDependentString(
@@ -18560,7 +18560,7 @@ pub mod root {
             length: usize,
         ) -> *mut root::JSString;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[doc = " Concatenate two strings, possibly resulting in a rope.\n See above for thread safety comments."]
         #[link_name = "\u{1}_Z16JS_ConcatStringsP9JSContextN2JS6HandleIP8JSStringEES5_"]
         pub fn JS_ConcatStrings(
@@ -18569,7 +18569,7 @@ pub mod root {
             right: root::JS::Handle<*mut root::JSString>,
         ) -> *mut root::JSString;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[doc = " For JS_DecodeBytes, set *dstlenp to the size of the destination buffer before\n the call; on return, *dstlenp contains the number of characters actually\n stored. To determine the necessary destination buffer size, make a sizing\n call that passes nullptr for dst.\n\n On errors, the functions report the error. In that case, *dstlenp contains\n the number of characters or bytes transferred so far.  If cx is nullptr, no\n error is reported on failure, and the functions simply return false.\n\n NB: This function does not store an additional zero byte or char16_t after\n the transcoded string."]
         #[link_name = "\u{1}_Z14JS_DecodeBytesP9JSContextPKcmPDsPm"]
         pub fn JS_DecodeBytes(
@@ -18580,7 +18580,7 @@ pub mod root {
             dstlenp: *mut usize,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[doc = " Get number of bytes in the string encoding (without accounting for a\n terminating zero bytes. The function returns (size_t) -1 if the string\n can not be encoded into bytes and reports an error using cx accordingly."]
         #[link_name = "\u{1}_Z26JS_GetStringEncodingLengthP9JSContextP8JSString"]
         pub fn JS_GetStringEncodingLength(
@@ -18588,7 +18588,7 @@ pub mod root {
             str_: *mut root::JSString,
         ) -> usize;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[doc = " Encode string into a buffer. The function does not stores an additional\n zero byte. The function returns (size_t) -1 if the string can not be\n encoded into bytes with no error reported. Otherwise it returns the number\n of bytes that are necessary to encode the string. If that exceeds the\n length parameter, the string will be cut and only length bytes will be\n written into the buffer."]
         #[link_name = "\u{1}_Z23JS_EncodeStringToBufferP9JSContextP8JSStringPcm"]
         pub fn JS_EncodeStringToBuffer(
@@ -18598,7 +18598,7 @@ pub mod root {
             length: usize,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[doc = " DO NOT USE, only present for Rust bindings as a temporary hack"]
         #[link_name = "\u{1}_Z33JS_DeprecatedStringHasLatin1CharsP8JSString"]
         pub fn JS_DeprecatedStringHasLatin1Chars(str_: *mut root::JSString) -> bool;
@@ -18650,65 +18650,65 @@ pub mod root {
             arg2: *mut root::JS::Compartment,
         ) -> usize,
     >;
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z25JS_SetDestroyZoneCallbackP9JSContextPFvPN2JS9GCContextEPNS1_4ZoneEE"]
         pub fn JS_SetDestroyZoneCallback(
             cx: *mut root::JSContext,
             callback: root::JSDestroyZoneCallback,
         );
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z32JS_SetDestroyCompartmentCallbackP9JSContextPFvPN2JS9GCContextEPNS1_11CompartmentEE"]
         pub fn JS_SetDestroyCompartmentCallback(
             cx: *mut root::JSContext,
             callback: root::JSDestroyCompartmentCallback,
         );
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z44JS_SetSizeOfIncludingThisCompartmentCallbackP9JSContextPFmPFmPKvEPN2JS11CompartmentEE"]
         pub fn JS_SetSizeOfIncludingThisCompartmentCallback(
             cx: *mut root::JSContext,
             callback: root::JSSizeOfIncludingThisCompartmentCallback,
         );
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z24JS_SetCompartmentPrivatePN2JS11CompartmentEPv"]
         pub fn JS_SetCompartmentPrivate(
             compartment: *mut root::JS::Compartment,
             data: *mut ::std::os::raw::c_void,
         );
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z24JS_GetCompartmentPrivatePN2JS11CompartmentE"]
         pub fn JS_GetCompartmentPrivate(
             compartment: *mut root::JS::Compartment,
         ) -> *mut ::std::os::raw::c_void;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z18JS_SetZoneUserDataPN2JS4ZoneEPv"]
         pub fn JS_SetZoneUserData(zone: *mut root::JS::Zone, data: *mut ::std::os::raw::c_void);
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z18JS_GetZoneUserDataPN2JS4ZoneE"]
         pub fn JS_GetZoneUserData(zone: *mut root::JS::Zone) -> *mut ::std::os::raw::c_void;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z34JS_RefreshCrossCompartmentWrappersP9JSContextN2JS6HandleIP8JSObjectEE"]
         pub fn JS_RefreshCrossCompartmentWrappers(
             cx: *mut root::JSContext,
             obj: root::JS::Handle<*mut root::JSObject>,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z22JS_StringHasBeenPinnedP9JSContextP8JSString"]
         pub fn JS_StringHasBeenPinned(cx: *mut root::JSContext, str_: *mut root::JSString) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[doc = " Microseconds since the epoch, midnight, January 1, 1970 UTC."]
         #[link_name = "\u{1}_Z6JS_Nowv"]
         pub fn JS_Now() -> i64;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z16JS_ValueToObjectP9JSContextN2JS6HandleINS1_5ValueEEENS1_13MutableHandleIP8JSObjectEE"]
         pub fn JS_ValueToObject(
             cx: *mut root::JSContext,
@@ -18716,75 +18716,75 @@ pub mod root {
             objp: root::JS::MutableHandleObject,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z18JS_ValueToFunctionP9JSContextN2JS6HandleINS1_5ValueEEE"]
         pub fn JS_ValueToFunction(
             cx: *mut root::JSContext,
             v: root::JS::HandleValue,
         ) -> *mut root::JSFunction;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z21JS_ValueToConstructorP9JSContextN2JS6HandleINS1_5ValueEEE"]
         pub fn JS_ValueToConstructor(
             cx: *mut root::JSContext,
             v: root::JS::HandleValue,
         ) -> *mut root::JSFunction;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z16JS_ValueToSourceP9JSContextN2JS6HandleINS1_5ValueEEE"]
         pub fn JS_ValueToSource(
             cx: *mut root::JSContext,
             v: root::JS::Handle<root::JS::Value>,
         ) -> *mut root::JSString;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z16JS_DoubleIsInt32dPi"]
         pub fn JS_DoubleIsInt32(d: f64, ip: *mut i32) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z14JS_TypeOfValueP9JSContextN2JS6HandleINS1_5ValueEEE"]
         pub fn JS_TypeOfValue(
             cx: *mut root::JSContext,
             v: root::JS::Handle<root::JS::Value>,
         ) -> root::JSType;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[doc = " True iff fun is the global eval function."]
         #[link_name = "\u{1}_Z24JS_IsBuiltinEvalFunctionP10JSFunction"]
         pub fn JS_IsBuiltinEvalFunction(fun: *mut root::JSFunction) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[doc = " True iff fun is the Function constructor."]
         #[link_name = "\u{1}_Z31JS_IsBuiltinFunctionConstructorP10JSFunction"]
         pub fn JS_IsBuiltinFunctionConstructor(fun: *mut root::JSFunction) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z27JS_GetImplementationVersionv"]
         pub fn JS_GetImplementationVersion() -> *const ::std::os::raw::c_char;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z25JS_SetWrapObjectCallbacksP9JSContextPK21JSWrapObjectCallbacks"]
         pub fn JS_SetWrapObjectCallbacks(
             cx: *mut root::JSContext,
             callbacks: *const root::JSWrapObjectCallbacks,
         );
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z13JS_WrapObjectP9JSContextN2JS13MutableHandleIP8JSObjectEE"]
         pub fn JS_WrapObject(cx: *mut root::JSContext, objp: root::JS::MutableHandleObject)
             -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z12JS_WrapValueP9JSContextN2JS13MutableHandleINS1_5ValueEEE"]
         pub fn JS_WrapValue(cx: *mut root::JSContext, vp: root::JS::MutableHandleValue) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[doc = " Wrap a jsid after entering a new compartment. Different zones separately mark\n the ids in a runtime, and this must be used any time an id is obtained from\n one compartment and then used in another compartment, unless the two\n compartments are guaranteed to be in the same zone."]
         #[link_name = "\u{1}_Z9JS_WrapIdP9JSContextN2JS13MutableHandleINS1_11PropertyKeyEEE"]
         pub fn JS_WrapId(cx: *mut root::JSContext, id: root::JS::MutableHandle<root::jsid>)
             -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z19JS_TransplantObjectP9JSContextN2JS6HandleIP8JSObjectEES5_"]
         pub fn JS_TransplantObject(
             cx: *mut root::JSContext,
@@ -18827,7 +18827,7 @@ pub mod root {
             enumerableOnly: bool,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[doc = " Fill \"properties\" with a list of standard class names.  This can be used for\n proxies that want to define behavior that looks like enumerating a global\n without touching the global itself."]
         #[link_name = "\u{1}_Z47JS_NewEnumerateStandardClassesIncludingResolvedP9JSContextN2JS6HandleIP8JSObjectEENS1_13MutableHandleINS1_13StackGCVectorINS1_11PropertyKeyEN2js15TempAllocPolicyEEEEEb"]
         pub fn JS_NewEnumerateStandardClassesIncludingResolved(
@@ -18837,7 +18837,7 @@ pub mod root {
             enumerableOnly: bool,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z17JS_GetClassObjectP9JSContext10JSProtoKeyN2JS13MutableHandleIP8JSObjectEE"]
         pub fn JS_GetClassObject(
             cx: *mut root::JSContext,
@@ -18845,7 +18845,7 @@ pub mod root {
             objp: root::JS::MutableHandle<*mut root::JSObject>,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z20JS_GetClassPrototypeP9JSContext10JSProtoKeyN2JS13MutableHandleIP8JSObjectEE"]
         pub fn JS_GetClassPrototype(
             cx: *mut root::JSContext,
@@ -18853,26 +18853,26 @@ pub mod root {
             objp: root::JS::MutableHandle<*mut root::JSObject>,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z15JS_IdToProtoKeyP9JSContextN2JS6HandleINS1_11PropertyKeyEEE"]
         pub fn JS_IdToProtoKey(
             cx: *mut root::JSContext,
             id: root::JS::HandleId,
         ) -> root::JSProtoKey;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z27JS_GlobalLexicalEnvironmentP8JSObject"]
         pub fn JS_GlobalLexicalEnvironment(obj: *mut root::JSObject) -> *mut root::JSObject;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z34JS_HasExtensibleLexicalEnvironmentP8JSObject"]
         pub fn JS_HasExtensibleLexicalEnvironment(obj: *mut root::JSObject) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z31JS_ExtensibleLexicalEnvironmentP8JSObject"]
         pub fn JS_ExtensibleLexicalEnvironment(obj: *mut root::JSObject) -> *mut root::JSObject;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[doc = " Add 'Reflect.parse', a SpiderMonkey extension, to the Reflect object on the\n given global."]
         #[link_name = "\u{1}_Z19JS_InitReflectParseP9JSContextN2JS6HandleIP8JSObjectEE"]
         pub fn JS_InitReflectParse(
@@ -18880,7 +18880,7 @@ pub mod root {
             global: root::JS::HandleObject,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[doc = " Add various profiling-related functions as properties of the given object.\n Defined in builtin/Profilers.cpp."]
         #[link_name = "\u{1}_Z27JS_DefineProfilingFunctionsP9JSContextN2JS6HandleIP8JSObjectEE"]
         pub fn JS_DefineProfilingFunctions(
@@ -18888,7 +18888,7 @@ pub mod root {
             obj: root::JS::HandleObject,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z12JS_ValueToIdP9JSContextN2JS6HandleINS1_5ValueEEENS1_13MutableHandleINS1_11PropertyKeyEEE"]
         pub fn JS_ValueToId(
             cx: *mut root::JSContext,
@@ -18896,7 +18896,7 @@ pub mod root {
             idp: root::JS::MutableHandleId,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z13JS_StringToIdP9JSContextN2JS6HandleIP8JSStringEENS1_13MutableHandleINS1_11PropertyKeyEEE"]
         pub fn JS_StringToId(
             cx: *mut root::JSContext,
@@ -18904,7 +18904,7 @@ pub mod root {
             idp: root::JS::MutableHandleId,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z12JS_IdToValueP9JSContextN2JS11PropertyKeyENS1_13MutableHandleINS1_5ValueEEE"]
         pub fn JS_IdToValue(
             cx: *mut root::JSContext,
@@ -18912,7 +18912,7 @@ pub mod root {
             vp: root::JS::MutableHandle<root::JS::Value>,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[doc = " Defines a builtin constructor and prototype. Returns the prototype object.\n\n - Defines a property named `name` on `obj`, with its value set to a\n   newly-created JS function that invokes the `constructor` JSNative. The\n   `length` of the function is `nargs`.\n\n - Creates a prototype object with proto `protoProto` and class `protoClass`.\n   If `protoProto` is `nullptr`, `Object.prototype` will be used instead.\n   If `protoClass` is `nullptr`, the prototype object will be a plain JS\n   object.\n\n - The `ps` and `fs` properties/functions will be defined on the prototype\n   object.\n\n - The `static_ps` and `static_fs` properties/functions will be defined on the\n   constructor."]
         #[link_name = "\u{1}_Z12JS_InitClassP9JSContextN2JS6HandleIP8JSObjectEEPK7JSClassS5_PKcPFbS0_jPNS1_5ValueEEjPK14JSPropertySpecPK14JSFunctionSpecSH_SK_"]
         pub fn JS_InitClass(
@@ -18929,7 +18929,7 @@ pub mod root {
             static_fs: *const root::JSFunctionSpec,
         ) -> *mut root::JSObject;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[doc = " Set up ctor.prototype = proto and proto.constructor = ctor with the\n right property flags."]
         #[link_name = "\u{1}_Z30JS_LinkConstructorAndPrototypeP9JSContextN2JS6HandleIP8JSObjectEES5_"]
         pub fn JS_LinkConstructorAndPrototype(
@@ -18938,7 +18938,7 @@ pub mod root {
             proto: root::JS::Handle<*mut root::JSObject>,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z13JS_InstanceOfP9JSContextN2JS6HandleIP8JSObjectEEPK7JSClassPNS1_8CallArgsE"]
         pub fn JS_InstanceOf(
             cx: *mut root::JSContext,
@@ -18947,7 +18947,7 @@ pub mod root {
             args: *mut root::JS::CallArgs,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z14JS_HasInstanceP9JSContextN2JS6HandleIP8JSObjectEENS2_INS1_5ValueEEEPb"]
         pub fn JS_HasInstance(
             cx: *mut root::JSContext,
@@ -18956,25 +18956,25 @@ pub mod root {
             bp: *mut bool,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z17JS_GetConstructorP9JSContextN2JS6HandleIP8JSObjectEE"]
         pub fn JS_GetConstructor(
             cx: *mut root::JSContext,
             proto: root::JS::Handle<*mut root::JSObject>,
         ) -> *mut root::JSObject;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z12JS_NewObjectP9JSContextPK7JSClass"]
         pub fn JS_NewObject(
             cx: *mut root::JSContext,
             clasp: *const root::JSClass,
         ) -> *mut root::JSObject;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z11JS_IsNativeP8JSObject"]
         pub fn JS_IsNative(obj: *mut root::JSObject) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[doc = " Unlike JS_NewObject, JS_NewObjectWithGivenProto does not compute a default\n proto. If proto is nullptr, the JS object will have `null` as [[Prototype]]."]
         #[link_name = "\u{1}_Z26JS_NewObjectWithGivenProtoP9JSContextPK7JSClassN2JS6HandleIP8JSObjectEE"]
         pub fn JS_NewObjectWithGivenProto(
@@ -18983,12 +18983,12 @@ pub mod root {
             proto: root::JS::Handle<*mut root::JSObject>,
         ) -> *mut root::JSObject;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[doc = " Creates a new plain object, like `new Object()`, with Object.prototype as\n [[Prototype]]."]
         #[link_name = "\u{1}_Z17JS_NewPlainObjectP9JSContext"]
         pub fn JS_NewPlainObject(cx: *mut root::JSContext) -> *mut root::JSObject;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[doc = " Freeze obj, and all objects it refers to, recursively. This will not recurse\n through non-extensible objects, on the assumption that those are already\n deep-frozen."]
         #[link_name = "\u{1}_Z19JS_DeepFreezeObjectP9JSContextN2JS6HandleIP8JSObjectEE"]
         pub fn JS_DeepFreezeObject(
@@ -18996,7 +18996,7 @@ pub mod root {
             obj: root::JS::Handle<*mut root::JSObject>,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[doc = " Freezes an object; see ES5's Object.freeze(obj) method."]
         #[link_name = "\u{1}_Z15JS_FreezeObjectP9JSContextN2JS6HandleIP8JSObjectEE"]
         pub fn JS_FreezeObject(
@@ -19004,7 +19004,7 @@ pub mod root {
             obj: root::JS::Handle<*mut root::JSObject>,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[doc = " Get the prototype of |obj|, storing it in |proto|.\n\n Implements: ES6 [[GetPrototypeOf]] internal method."]
         #[link_name = "\u{1}_Z15JS_GetPrototypeP9JSContextN2JS6HandleIP8JSObjectEENS1_13MutableHandleIS4_EE"]
         pub fn JS_GetPrototype(
@@ -19013,7 +19013,7 @@ pub mod root {
             result: root::JS::MutableHandleObject,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[doc = " If |obj| (underneath any functionally-transparent wrapper proxies) has as\n its [[GetPrototypeOf]] trap the ordinary [[GetPrototypeOf]] behavior defined\n for ordinary objects, set |*isOrdinary = true| and store |obj|'s prototype\n in |result|.  Otherwise set |*isOrdinary = false|.  In case of error, both\n outparams have unspecified value."]
         #[link_name = "\u{1}_Z25JS_GetPrototypeIfOrdinaryP9JSContextN2JS6HandleIP8JSObjectEEPbNS1_13MutableHandleIS4_EE"]
         pub fn JS_GetPrototypeIfOrdinary(
@@ -19023,7 +19023,7 @@ pub mod root {
             result: root::JS::MutableHandleObject,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[doc = " Change the prototype of obj.\n\n Implements: ES6 [[SetPrototypeOf]] internal method.\n\n In cases where ES6 [[SetPrototypeOf]] returns false without an exception,\n JS_SetPrototype throws a TypeError and returns false."]
         #[link_name = "\u{1}_Z15JS_SetPrototypeP9JSContextN2JS6HandleIP8JSObjectEES5_"]
         pub fn JS_SetPrototype(
@@ -19032,7 +19032,7 @@ pub mod root {
             proto: root::JS::HandleObject,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[doc = " Determine whether obj is extensible. Extensible objects can have new\n properties defined on them. Inextensible objects can't, and their\n [[Prototype]] slot is fixed as well.\n\n Implements: ES6 [[IsExtensible]] internal method."]
         #[link_name = "\u{1}_Z15JS_IsExtensibleP9JSContextN2JS6HandleIP8JSObjectEEPb"]
         pub fn JS_IsExtensible(
@@ -19041,7 +19041,7 @@ pub mod root {
             extensible: *mut bool,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[doc = " Attempt to make |obj| non-extensible.\n\n Not all failures are treated as errors. See the comment on\n JS::ObjectOpResult in js/public/Class.h.\n\n Implements: ES6 [[PreventExtensions]] internal method."]
         #[link_name = "\u{1}_Z20JS_PreventExtensionsP9JSContextN2JS6HandleIP8JSObjectEERNS1_14ObjectOpResultE"]
         pub fn JS_PreventExtensions(
@@ -19050,7 +19050,7 @@ pub mod root {
             result: *mut root::JS::ObjectOpResult,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[doc = " Attempt to make the [[Prototype]] of |obj| immutable, such that any attempt\n to modify it will fail.  If an error occurs during the attempt, return false\n (with a pending exception set, depending upon the nature of the error).  If\n no error occurs, return true with |*succeeded| set to indicate whether the\n attempt successfully made the [[Prototype]] immutable.\n\n This is a nonstandard internal method."]
         #[link_name = "\u{1}_Z24JS_SetImmutablePrototypeP9JSContextN2JS6HandleIP8JSObjectEEPb"]
         pub fn JS_SetImmutablePrototype(
@@ -19059,7 +19059,7 @@ pub mod root {
             succeeded: *mut bool,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[doc = " Equivalent to `Object.assign(target, src)`: Copies the properties from the\n `src` object (which must not be null) to `target` (which also must not be\n null)."]
         #[link_name = "\u{1}_Z15JS_AssignObjectP9JSContextN2JS6HandleIP8JSObjectEES5_"]
         pub fn JS_AssignObject(
@@ -19068,16 +19068,16 @@ pub mod root {
             src: root::JS::HandleObject,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[doc = " Assign 'undefined' to all of the object's non-reserved slots. Note: this is\n done for all slots, regardless of the associated property descriptor."]
         #[link_name = "\u{1}_Z36JS_SetAllNonReservedSlotsToUndefinedN2JS6HandleIP8JSObjectEE"]
         pub fn JS_SetAllNonReservedSlotsToUndefined(obj: root::JS::HandleObject);
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z18JS_SetReservedSlotP8JSObjectjRKN2JS5ValueE"]
         pub fn JS_SetReservedSlot(obj: *mut root::JSObject, index: u32, v: *const root::JS::Value);
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z19JS_InitReservedSlotP8JSObjectjPvmN2JS9MemoryUseE"]
         pub fn JS_InitReservedSlot(
             obj: *mut root::JSObject,
@@ -19089,7 +19089,7 @@ pub mod root {
     }
     pub const JSFUN_CONSTRUCTOR: ::std::os::raw::c_uint = 1024;
     pub const JSFUN_FLAGS_MASK: ::std::os::raw::c_uint = 1024;
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z14JS_NewFunctionP9JSContextPFbS0_jPN2JS5ValueEEjjPKc"]
         pub fn JS_NewFunction(
             cx: *mut root::JSContext,
@@ -19099,11 +19099,11 @@ pub mod root {
             name: *const ::std::os::raw::c_char,
         ) -> *mut root::JSFunction;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z20JS_GetFunctionObjectP10JSFunction"]
         pub fn JS_GetFunctionObject(fun: *mut root::JSFunction) -> *mut root::JSObject;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[doc = " Return the function's identifier as a JSString, or null if fun is unnamed.\n\n The returned string lives as long as fun, so you don't need to root a saved\n reference to it if fun is well-connected or rooted, and provided you bound\n the use of the saved reference by fun's lifetime.\n\n This function returns false if any error happens while generating the\n function name string for a function with lazy name."]
         #[link_name = "\u{1}_Z16JS_GetFunctionIdP9JSContextN2JS6HandleIP10JSFunctionEENS1_13MutableHandleIP8JSStringEE"]
         pub fn JS_GetFunctionId(
@@ -19112,12 +19112,12 @@ pub mod root {
             name: root::JS::MutableHandle<*mut root::JSString>,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[doc = " Almost same as JS_GetFunctionId.\n\n If the function has lazy name, this returns partial name, such as the\n function name without \"get \" or \"set \" prefix."]
         #[link_name = "\u{1}_Z28JS_GetMaybePartialFunctionIdP10JSFunction"]
         pub fn JS_GetMaybePartialFunctionId(fun: *mut root::JSFunction) -> *mut root::JSString;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[doc = " Return a function's display name as `name` out-parameter.\n\n This is the defined name if one was given where the function was defined, or\n it could be an inferred name by the JS engine in the case that the function\n was defined to be anonymous.\n\n This can still return nullptr as `name` out-parameter if a useful display\n name could not be inferred.\n\n This function returns false if any error happens while generating the\n function name string for a function with lazy name."]
         #[link_name = "\u{1}_Z23JS_GetFunctionDisplayIdP9JSContextN2JS6HandleIP10JSFunctionEENS1_13MutableHandleIP8JSStringEE"]
         pub fn JS_GetFunctionDisplayId(
@@ -19126,18 +19126,18 @@ pub mod root {
             name: root::JS::MutableHandle<*mut root::JSString>,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[doc = " Almost same as JS_GetFunctionDisplayId.\n\n If the function has lazy name, this returns partial name, such as the\n function name without \"get \" or \"set \" prefix."]
         #[link_name = "\u{1}_Z35JS_GetMaybePartialFunctionDisplayIdP10JSFunction"]
         pub fn JS_GetMaybePartialFunctionDisplayId(
             arg1: *mut root::JSFunction,
         ) -> *mut root::JSString;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z19JS_GetFunctionArityP10JSFunction"]
         pub fn JS_GetFunctionArity(fun: *mut root::JSFunction) -> u16;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z20JS_GetFunctionLengthP9JSContextN2JS6HandleIP10JSFunctionEEPt"]
         pub fn JS_GetFunctionLength(
             cx: *mut root::JSContext,
@@ -19145,70 +19145,70 @@ pub mod root {
             length: *mut u16,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[doc = " Infallible predicate to test whether obj is a function object (faster than\n comparing obj's class name to \"Function\", but equivalent unless someone has\n overwritten the \"Function\" identifier with a different constructor and then\n created instances using that constructor that might be passed in as obj)."]
         #[link_name = "\u{1}_Z19JS_ObjectIsFunctionP8JSObject"]
         pub fn JS_ObjectIsFunction(obj: *mut root::JSObject) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z19JS_IsNativeFunctionP8JSObjectPFbP9JSContextjPN2JS5ValueEE"]
         pub fn JS_IsNativeFunction(funobj: *mut root::JSObject, call: root::JSNative) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[doc = " Return whether the given function is a valid constructor."]
         #[link_name = "\u{1}_Z16JS_IsConstructorP10JSFunction"]
         pub fn JS_IsConstructor(fun: *mut root::JSFunction) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z24JS_ObjectIsBoundFunctionP8JSObject"]
         pub fn JS_ObjectIsBoundFunction(obj: *mut root::JSObject) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z25JS_GetBoundFunctionTargetP8JSObject"]
         pub fn JS_GetBoundFunctionTarget(obj: *mut root::JSObject) -> *mut root::JSObject;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z22JS_GetGlobalFromScriptP8JSScript"]
         pub fn JS_GetGlobalFromScript(script: *mut root::JSScript) -> *mut root::JSObject;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z20JS_GetScriptFilenameP8JSScript"]
         pub fn JS_GetScriptFilename(script: *mut root::JSScript) -> *const ::std::os::raw::c_char;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z26JS_GetScriptBaseLineNumberP9JSContextP8JSScript"]
         pub fn JS_GetScriptBaseLineNumber(
             cx: *mut root::JSContext,
             script: *mut root::JSScript,
         ) -> ::std::os::raw::c_uint;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z20JS_GetFunctionScriptP9JSContextN2JS6HandleIP10JSFunctionEE"]
         pub fn JS_GetFunctionScript(
             cx: *mut root::JSContext,
             fun: root::JS::HandleFunction,
         ) -> *mut root::JSScript;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z18JS_DecompileScriptP9JSContextN2JS6HandleIP8JSScriptEE"]
         pub fn JS_DecompileScript(
             cx: *mut root::JSContext,
             script: root::JS::Handle<*mut root::JSScript>,
         ) -> *mut root::JSString;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z20JS_DecompileFunctionP9JSContextN2JS6HandleIP10JSFunctionEE"]
         pub fn JS_DecompileFunction(
             cx: *mut root::JSContext,
             fun: root::JS::Handle<*mut root::JSFunction>,
         ) -> *mut root::JSString;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[doc = " A JS context always has an \"owner thread\". The owner thread is set when the\n context is created (to the current thread) and practically all entry points\n into the JS engine check that a context (or anything contained in the\n context: runtime, compartment, object, etc) is only touched by its owner\n thread. Embeddings may check this invariant outside the JS engine by calling\n JS_AbortIfWrongThread (which will abort if not on the owner thread, even for\n non-debug builds)."]
         #[link_name = "\u{1}_Z21JS_AbortIfWrongThreadP9JSContext"]
         pub fn JS_AbortIfWrongThread(cx: *mut root::JSContext);
     }
-    extern "C" {
+    extern "C-unwind" {
         #[doc = " A constructor can request that the JS engine create a default new 'this'\n object of the given class, using the callee to determine parentage and\n [[Prototype]]."]
         #[link_name = "\u{1}_Z26JS_NewObjectForConstructorP9JSContextPK7JSClassRKN2JS8CallArgsE"]
         pub fn JS_NewObjectForConstructor(
@@ -19217,11 +19217,11 @@ pub mod root {
             args: *const root::JS::CallArgs,
         ) -> *mut root::JSObject;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z41JS_SetOffthreadBaselineCompilationEnabledP9JSContextb"]
         pub fn JS_SetOffthreadBaselineCompilationEnabled(cx: *mut root::JSContext, enabled: bool);
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z36JS_SetOffthreadIonCompilationEnabledP9JSContextb"]
         pub fn JS_SetOffthreadIonCompilationEnabled(cx: *mut root::JSContext, enabled: bool);
     }
@@ -19264,7 +19264,7 @@ pub mod root {
         JSJITCOMPILER_REGEXP_MODIFIERS = 33,
         JSJITCOMPILER_NOT_AN_OPTION = 34,
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z29JS_SetGlobalJitCompilerOptionP9JSContext19JSJitCompilerOptionj"]
         pub fn JS_SetGlobalJitCompilerOption(
             cx: *mut root::JSContext,
@@ -19272,7 +19272,7 @@ pub mod root {
             value: u32,
         );
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z29JS_GetGlobalJitCompilerOptionP9JSContext19JSJitCompilerOptionPj"]
         pub fn JS_GetGlobalJitCompilerOption(
             cx: *mut root::JSContext,
@@ -19280,7 +19280,7 @@ pub mod root {
             valueOut: *mut u32,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[doc = " Convert a uint32_t index into a jsid."]
         #[link_name = "\u{1}_Z12JS_IndexToIdP9JSContextjN2JS13MutableHandleINS1_11PropertyKeyEEE"]
         pub fn JS_IndexToId(
@@ -19289,7 +19289,7 @@ pub mod root {
             arg1: root::JS::MutableHandleId,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[doc = " Convert chars into a jsid.\n\n |chars| may not be an index."]
         #[link_name = "\u{1}_Z12JS_CharsToIdP9JSContextN2JS12TwoByteCharsENS1_13MutableHandleINS1_11PropertyKeyEEE"]
         pub fn JS_CharsToId(
@@ -19298,7 +19298,7 @@ pub mod root {
             arg1: root::JS::MutableHandleId,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[doc = "  Test if the given string is a valid ECMAScript identifier"]
         #[link_name = "\u{1}_Z15JS_IsIdentifierP9JSContextN2JS6HandleIP8JSStringEEPb"]
         pub fn JS_IsIdentifier(
@@ -19307,12 +19307,12 @@ pub mod root {
             isIdentifier: *mut bool,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[doc = " Test whether the given chars + length are a valid ECMAScript identifier.\n This version is infallible, so just returns whether the chars are an\n identifier."]
         #[link_name = "\u{1}_Z15JS_IsIdentifierPKDsm"]
         pub fn JS_IsIdentifier1(chars: *const u16, length: usize) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[doc = " Given a buffer, return false if the buffer might become a valid JavaScript\n script with the addition of more lines, or true if the validity of such a\n script is conclusively known (because it's the prefix of a valid script --\n and possibly the entirety of such a script).\n\n The intent of this function is to enable interactive compilation: accumulate\n lines in a buffer until JS_Utf8BufferIsCompilableUnit is true, then pass it\n to the compiler.\n\n The provided buffer is interpreted as UTF-8 data.  If a UTF-8 encoding error\n is encountered, reports an error to JSContext and returns *true*."]
         #[link_name = "\u{1}_Z29JS_Utf8BufferIsCompilableUnitP9JSContextN2JS6HandleIP8JSObjectEEPKcm"]
         pub fn JS_Utf8BufferIsCompilableUnit(
@@ -19322,7 +19322,7 @@ pub mod root {
             length: usize,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[doc = " Evaluate a script in the scope of the current global of cx."]
         #[link_name = "\u{1}_Z16JS_ExecuteScriptP9JSContextN2JS6HandleIP8JSScriptEENS1_13MutableHandleINS1_5ValueEEE"]
         pub fn JS_ExecuteScript(
@@ -19331,14 +19331,14 @@ pub mod root {
             rval: root::JS::MutableHandle<root::JS::Value>,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z16JS_ExecuteScriptP9JSContextN2JS6HandleIP8JSScriptEE"]
         pub fn JS_ExecuteScript1(
             cx: *mut root::JSContext,
             script: root::JS::Handle<*mut root::JSScript>,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[doc = " As above, but providing an explicit scope chain.  envChain must not include\n the global object on it; that's implicit.  It needs to contain the other\n objects that should end up on the script's scope chain."]
         #[link_name = "\u{1}_Z16JS_ExecuteScriptP9JSContextRKN2JS16EnvironmentChainENS1_6HandleIP8JSScriptEENS1_13MutableHandleINS1_5ValueEEE"]
         pub fn JS_ExecuteScript2(
@@ -19348,7 +19348,7 @@ pub mod root {
             rval: root::JS::MutableHandle<root::JS::Value>,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z16JS_ExecuteScriptP9JSContextRKN2JS16EnvironmentChainENS1_6HandleIP8JSScriptEE"]
         pub fn JS_ExecuteScript3(
             cx: *mut root::JSContext,
@@ -19372,7 +19372,7 @@ pub mod root {
     pub type JS_ICUFreeFn = ::std::option::Option<
         unsafe extern "C" fn(arg1: *const ::std::os::raw::c_void, p: *mut ::std::os::raw::c_void),
     >;
-    extern "C" {
+    extern "C-unwind" {
         #[doc = " This function can be used to track memory used by ICU.  If it is called, it\n *must* be called before JS_Init.  Don't use it unless you know what you're\n doing!"]
         #[link_name = "\u{1}_Z24JS_SetICUMemoryFunctionsPFPvPKvmEPFS_S1_S_mEPFvS1_S_E"]
         pub fn JS_SetICUMemoryFunctions(
@@ -19381,12 +19381,12 @@ pub mod root {
             freeFn: root::JS_ICUFreeFn,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[doc = " Destroy free-standing resources allocated by SpiderMonkey, not associated\n with any runtime, context, or other structure.\n\n This method should be called after all other JSAPI data has been properly\n cleaned up: every new runtime must have been destroyed, every new context\n must have been destroyed, and so on.  Calling this method before all other\n resources have been destroyed has undefined behavior.\n\n Failure to call this method, at present, has no adverse effects other than\n leaking memory.  This may not always be the case; it's recommended that all\n embedders call this method when all other JSAPI operations have completed.\n\n It is currently not possible to initialize SpiderMonkey multiple times (that\n is, calling JS_Init/JSAPI methods/JS_ShutDown in that order, then doing so\n again).  This restriction may eventually be lifted."]
         #[link_name = "\u{1}_Z11JS_ShutDownv"]
         pub fn JS_ShutDown();
     }
-    extern "C" {
+    extern "C-unwind" {
         #[doc = " A variant of JS_ShutDown for process which used JS_FrontendOnlyInit instead\n of JS_Init."]
         #[link_name = "\u{1}_Z23JS_FrontendOnlyShutDownv"]
         pub fn JS_FrontendOnlyShutDown();
@@ -19394,7 +19394,7 @@ pub mod root {
     pub type JSONWriteCallback = ::std::option::Option<
         unsafe extern "C" fn(buf: *const u16, len: u32, data: *mut ::std::os::raw::c_void) -> bool,
     >;
-    extern "C" {
+    extern "C-unwind" {
         #[doc = " Performs the JSON.stringify operation, as specified by ECMAScript, except\n writing stringified data by exactly one call of |callback|, passing |data| as\n argument.\n\n In cases where JSON.stringify would return undefined, this function calls\n |callback| with the string \"null\".\n\n If a length hint is passed, space will be reserved for at least that many\n characters."]
         #[link_name = "\u{1}_Z12JS_StringifyP9JSContextN2JS13MutableHandleINS1_5ValueEEENS1_6HandleIP8JSObjectEENS5_IS3_EEPFbPKDsjPvESC_"]
         pub fn JS_Stringify(
@@ -19406,7 +19406,7 @@ pub mod root {
             data: *mut ::std::os::raw::c_void,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z26JS_StringifyWithLengthHintP9JSContextN2JS13MutableHandleINS1_5ValueEEENS1_6HandleIP8JSObjectEENS5_IS3_EEPFbPKDsjPvESC_m"]
         pub fn JS_StringifyWithLengthHint(
             cx: *mut root::JSContext,
@@ -19418,7 +19418,7 @@ pub mod root {
             lengthHint: usize,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[doc = " Performs the JSON.parse operation as specified by ECMAScript."]
         #[link_name = "\u{1}_Z12JS_ParseJSONP9JSContextPKDsjN2JS13MutableHandleINS3_5ValueEEE"]
         pub fn JS_ParseJSON(
@@ -19428,7 +19428,7 @@ pub mod root {
             vp: root::JS::MutableHandle<root::JS::Value>,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[doc = " Performs the JSON.parse operation as specified by ECMAScript."]
         #[link_name = "\u{1}_Z12JS_ParseJSONP9JSContextN2JS6HandleIP8JSStringEENS1_13MutableHandleINS1_5ValueEEE"]
         pub fn JS_ParseJSON1(
@@ -19437,7 +19437,7 @@ pub mod root {
             vp: root::JS::MutableHandle<root::JS::Value>,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[doc = " Performs the JSON.parse operation as specified by ECMAScript."]
         #[link_name = "\u{1}_Z12JS_ParseJSONP9JSContextPKhjN2JS13MutableHandleINS3_5ValueEEE"]
         pub fn JS_ParseJSON2(
@@ -19447,7 +19447,7 @@ pub mod root {
             vp: root::JS::MutableHandle<root::JS::Value>,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[doc = " Performs the JSON.parse operation as specified by ECMAScript, using the\n given |reviver| argument as the corresponding optional argument to that\n function."]
         #[link_name = "\u{1}_Z23JS_ParseJSONWithReviverP9JSContextPKDsjN2JS6HandleINS3_5ValueEEENS3_13MutableHandleIS5_EE"]
         pub fn JS_ParseJSONWithReviver(
@@ -19458,7 +19458,7 @@ pub mod root {
             vp: root::JS::MutableHandle<root::JS::Value>,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[doc = " Performs the JSON.parse operation as specified by ECMAScript, using the\n given |reviver| argument as the corresponding optional argument to that\n function."]
         #[link_name = "\u{1}_Z23JS_ParseJSONWithReviverP9JSContextN2JS6HandleIP8JSStringEENS2_INS1_5ValueEEENS1_13MutableHandleIS6_EE"]
         pub fn JS_ParseJSONWithReviver1(
@@ -19632,7 +19632,7 @@ pub mod root {
         ["Offset of field: JSStructuredCloneData::stringBufferRefsHeld_"]
             [::std::mem::offset_of!(JSStructuredCloneData, stringBufferRefsHeld_) - 128usize];
     };
-    extern "C" {
+    extern "C-unwind" {
         #[doc = " Implements StructuredDeserialize and StructuredDeserializeWithTransfer.\n\n Note: If `data` contains transferable objects, it can be read only once."]
         #[link_name = "\u{1}_Z22JS_ReadStructuredCloneP9JSContextRK21JSStructuredCloneDatajN2JS20StructuredCloneScopeENS4_13MutableHandleINS4_5ValueEEERKNS4_15CloneDataPolicyEPK26JSStructuredCloneCallbacksPv"]
         pub fn JS_ReadStructuredClone(
@@ -19646,7 +19646,7 @@ pub mod root {
             closure: *mut ::std::os::raw::c_void,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[doc = " Implements StructuredSerialize, StructuredSerializeForStorage, and\n StructuredSerializeWithTransfer.\n\n Note: If the scope is DifferentProcess then the cloneDataPolicy must deny\n shared-memory objects, or an error will be signaled if a shared memory object\n is seen."]
         #[link_name = "\u{1}_Z23JS_WriteStructuredCloneP9JSContextN2JS6HandleINS1_5ValueEEEP21JSStructuredCloneDataNS1_20StructuredCloneScopeERKNS1_15CloneDataPolicyEPK26JSStructuredCloneCallbacksPvS4_"]
         pub fn JS_WriteStructuredClone(
@@ -19660,14 +19660,14 @@ pub mod root {
             transferable: root::JS::HandleValue,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z34JS_StructuredCloneHasTransferablesR21JSStructuredCloneDataPb"]
         pub fn JS_StructuredCloneHasTransferables(
             data: *mut root::JSStructuredCloneData,
             hasTransferable: *mut bool,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z18JS_StructuredCloneP9JSContextN2JS6HandleINS1_5ValueEEENS1_13MutableHandleIS3_EEPK26JSStructuredCloneCallbacksPv"]
         pub fn JS_StructuredClone(
             cx: *mut root::JSContext,
@@ -19695,7 +19695,7 @@ pub mod root {
         ["Offset of field: JSAutoStructuredCloneBuffer::version_"]
             [::std::mem::offset_of!(JSAutoStructuredCloneBuffer, version_) - 184usize];
     };
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z17JS_ReadUint32PairP23JSStructuredCloneReaderPjS1_"]
         pub fn JS_ReadUint32Pair(
             r: *mut root::JSStructuredCloneReader,
@@ -19703,7 +19703,7 @@ pub mod root {
             p2: *mut u32,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z12JS_ReadBytesP23JSStructuredCloneReaderPvm"]
         pub fn JS_ReadBytes(
             r: *mut root::JSStructuredCloneReader,
@@ -19711,25 +19711,25 @@ pub mod root {
             len: usize,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z13JS_ReadStringP23JSStructuredCloneReaderN2JS13MutableHandleIP8JSStringEE"]
         pub fn JS_ReadString(
             r: *mut root::JSStructuredCloneReader,
             str_: root::JS::MutableHandleString,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z13JS_ReadDoubleP23JSStructuredCloneReaderPd"]
         pub fn JS_ReadDouble(r: *mut root::JSStructuredCloneReader, v: *mut f64) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z17JS_ReadTypedArrayP23JSStructuredCloneReaderN2JS13MutableHandleINS1_5ValueEEE"]
         pub fn JS_ReadTypedArray(
             r: *mut root::JSStructuredCloneReader,
             vp: root::JS::MutableHandleValue,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[doc = " Same as JS_WriteUint32Pair but let implicit conversions from integers of a\n wider range happen without performing bounds checks.\n Using this function directly is not recommended: it is here mainly to allow\n compiler optimizations in JS_WriteUint32Pair for cases where integer values\n are known at compile time (in which case .isValid() calls can be elided)"]
         #[link_name = "\u{1}_Z27JS_WriteUint32PairUncheckedP23JSStructuredCloneWriterjj"]
         pub fn JS_WriteUint32PairUnchecked(
@@ -19738,7 +19738,7 @@ pub mod root {
             data: u32,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z13JS_WriteBytesP23JSStructuredCloneWriterPKvm"]
         pub fn JS_WriteBytes(
             w: *mut root::JSStructuredCloneWriter,
@@ -19746,32 +19746,32 @@ pub mod root {
             len: usize,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z14JS_WriteStringP23JSStructuredCloneWriterN2JS6HandleIP8JSStringEE"]
         pub fn JS_WriteString(
             w: *mut root::JSStructuredCloneWriter,
             str_: root::JS::HandleString,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z14JS_WriteDoubleP23JSStructuredCloneWriterd"]
         pub fn JS_WriteDouble(w: *mut root::JSStructuredCloneWriter, v: f64) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z18JS_WriteTypedArrayP23JSStructuredCloneWriterN2JS6HandleINS1_5ValueEEE"]
         pub fn JS_WriteTypedArray(
             w: *mut root::JSStructuredCloneWriter,
             v: root::JS::HandleValue,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z19JS_ObjectNotWrittenP23JSStructuredCloneWriterN2JS6HandleIP8JSObjectEE"]
         pub fn JS_ObjectNotWritten(
             w: *mut root::JSStructuredCloneWriter,
             obj: root::JS::HandleObject,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z26JS_GetStructuredCloneScopeP23JSStructuredCloneWriter"]
         pub fn JS_GetStructuredCloneScope(
             w: *mut root::JSStructuredCloneWriter,
@@ -20370,18 +20370,18 @@ pub mod root {
         ["Offset of field: JSTypedMethodJitInfo::argTypes"]
             [::std::mem::offset_of!(JSTypedMethodJitInfo, argTypes) - 16usize];
     };
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z15JS_NewInt8ArrayP9JSContextm"]
         pub fn JS_NewInt8Array(cx: *mut root::JSContext, nelements: usize) -> *mut root::JSObject;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z24JS_NewInt8ArrayFromArrayP9JSContextN2JS6HandleIP8JSObjectEE"]
         pub fn JS_NewInt8ArrayFromArray(
             cx: *mut root::JSContext,
             array: root::JS::Handle<*mut root::JSObject>,
         ) -> *mut root::JSObject;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z25JS_NewInt8ArrayWithBufferP9JSContextN2JS6HandleIP8JSObjectEEml"]
         pub fn JS_NewInt8ArrayWithBuffer(
             cx: *mut root::JSContext,
@@ -20390,18 +20390,18 @@ pub mod root {
             length: i64,
         ) -> *mut root::JSObject;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z16JS_NewUint8ArrayP9JSContextm"]
         pub fn JS_NewUint8Array(cx: *mut root::JSContext, nelements: usize) -> *mut root::JSObject;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z25JS_NewUint8ArrayFromArrayP9JSContextN2JS6HandleIP8JSObjectEE"]
         pub fn JS_NewUint8ArrayFromArray(
             cx: *mut root::JSContext,
             array: root::JS::Handle<*mut root::JSObject>,
         ) -> *mut root::JSObject;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z26JS_NewUint8ArrayWithBufferP9JSContextN2JS6HandleIP8JSObjectEEml"]
         pub fn JS_NewUint8ArrayWithBuffer(
             cx: *mut root::JSContext,
@@ -20410,18 +20410,18 @@ pub mod root {
             length: i64,
         ) -> *mut root::JSObject;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z16JS_NewInt16ArrayP9JSContextm"]
         pub fn JS_NewInt16Array(cx: *mut root::JSContext, nelements: usize) -> *mut root::JSObject;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z25JS_NewInt16ArrayFromArrayP9JSContextN2JS6HandleIP8JSObjectEE"]
         pub fn JS_NewInt16ArrayFromArray(
             cx: *mut root::JSContext,
             array: root::JS::Handle<*mut root::JSObject>,
         ) -> *mut root::JSObject;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z26JS_NewInt16ArrayWithBufferP9JSContextN2JS6HandleIP8JSObjectEEml"]
         pub fn JS_NewInt16ArrayWithBuffer(
             cx: *mut root::JSContext,
@@ -20430,19 +20430,19 @@ pub mod root {
             length: i64,
         ) -> *mut root::JSObject;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z17JS_NewUint16ArrayP9JSContextm"]
         pub fn JS_NewUint16Array(cx: *mut root::JSContext, nelements: usize)
             -> *mut root::JSObject;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z26JS_NewUint16ArrayFromArrayP9JSContextN2JS6HandleIP8JSObjectEE"]
         pub fn JS_NewUint16ArrayFromArray(
             cx: *mut root::JSContext,
             array: root::JS::Handle<*mut root::JSObject>,
         ) -> *mut root::JSObject;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z27JS_NewUint16ArrayWithBufferP9JSContextN2JS6HandleIP8JSObjectEEml"]
         pub fn JS_NewUint16ArrayWithBuffer(
             cx: *mut root::JSContext,
@@ -20451,18 +20451,18 @@ pub mod root {
             length: i64,
         ) -> *mut root::JSObject;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z16JS_NewInt32ArrayP9JSContextm"]
         pub fn JS_NewInt32Array(cx: *mut root::JSContext, nelements: usize) -> *mut root::JSObject;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z25JS_NewInt32ArrayFromArrayP9JSContextN2JS6HandleIP8JSObjectEE"]
         pub fn JS_NewInt32ArrayFromArray(
             cx: *mut root::JSContext,
             array: root::JS::Handle<*mut root::JSObject>,
         ) -> *mut root::JSObject;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z26JS_NewInt32ArrayWithBufferP9JSContextN2JS6HandleIP8JSObjectEEml"]
         pub fn JS_NewInt32ArrayWithBuffer(
             cx: *mut root::JSContext,
@@ -20471,19 +20471,19 @@ pub mod root {
             length: i64,
         ) -> *mut root::JSObject;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z17JS_NewUint32ArrayP9JSContextm"]
         pub fn JS_NewUint32Array(cx: *mut root::JSContext, nelements: usize)
             -> *mut root::JSObject;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z26JS_NewUint32ArrayFromArrayP9JSContextN2JS6HandleIP8JSObjectEE"]
         pub fn JS_NewUint32ArrayFromArray(
             cx: *mut root::JSContext,
             array: root::JS::Handle<*mut root::JSObject>,
         ) -> *mut root::JSObject;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z27JS_NewUint32ArrayWithBufferP9JSContextN2JS6HandleIP8JSObjectEEml"]
         pub fn JS_NewUint32ArrayWithBuffer(
             cx: *mut root::JSContext,
@@ -20492,21 +20492,21 @@ pub mod root {
             length: i64,
         ) -> *mut root::JSObject;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z18JS_NewFloat32ArrayP9JSContextm"]
         pub fn JS_NewFloat32Array(
             cx: *mut root::JSContext,
             nelements: usize,
         ) -> *mut root::JSObject;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z27JS_NewFloat32ArrayFromArrayP9JSContextN2JS6HandleIP8JSObjectEE"]
         pub fn JS_NewFloat32ArrayFromArray(
             cx: *mut root::JSContext,
             array: root::JS::Handle<*mut root::JSObject>,
         ) -> *mut root::JSObject;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z28JS_NewFloat32ArrayWithBufferP9JSContextN2JS6HandleIP8JSObjectEEml"]
         pub fn JS_NewFloat32ArrayWithBuffer(
             cx: *mut root::JSContext,
@@ -20515,21 +20515,21 @@ pub mod root {
             length: i64,
         ) -> *mut root::JSObject;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z18JS_NewFloat64ArrayP9JSContextm"]
         pub fn JS_NewFloat64Array(
             cx: *mut root::JSContext,
             nelements: usize,
         ) -> *mut root::JSObject;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z27JS_NewFloat64ArrayFromArrayP9JSContextN2JS6HandleIP8JSObjectEE"]
         pub fn JS_NewFloat64ArrayFromArray(
             cx: *mut root::JSContext,
             array: root::JS::Handle<*mut root::JSObject>,
         ) -> *mut root::JSObject;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z28JS_NewFloat64ArrayWithBufferP9JSContextN2JS6HandleIP8JSObjectEEml"]
         pub fn JS_NewFloat64ArrayWithBuffer(
             cx: *mut root::JSContext,
@@ -20538,21 +20538,21 @@ pub mod root {
             length: i64,
         ) -> *mut root::JSObject;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z23JS_NewUint8ClampedArrayP9JSContextm"]
         pub fn JS_NewUint8ClampedArray(
             cx: *mut root::JSContext,
             nelements: usize,
         ) -> *mut root::JSObject;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z32JS_NewUint8ClampedArrayFromArrayP9JSContextN2JS6HandleIP8JSObjectEE"]
         pub fn JS_NewUint8ClampedArrayFromArray(
             cx: *mut root::JSContext,
             array: root::JS::Handle<*mut root::JSObject>,
         ) -> *mut root::JSObject;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z33JS_NewUint8ClampedArrayWithBufferP9JSContextN2JS6HandleIP8JSObjectEEml"]
         pub fn JS_NewUint8ClampedArrayWithBuffer(
             cx: *mut root::JSContext,
@@ -20561,21 +20561,21 @@ pub mod root {
             length: i64,
         ) -> *mut root::JSObject;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z19JS_NewBigInt64ArrayP9JSContextm"]
         pub fn JS_NewBigInt64Array(
             cx: *mut root::JSContext,
             nelements: usize,
         ) -> *mut root::JSObject;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z28JS_NewBigInt64ArrayFromArrayP9JSContextN2JS6HandleIP8JSObjectEE"]
         pub fn JS_NewBigInt64ArrayFromArray(
             cx: *mut root::JSContext,
             array: root::JS::Handle<*mut root::JSObject>,
         ) -> *mut root::JSObject;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z29JS_NewBigInt64ArrayWithBufferP9JSContextN2JS6HandleIP8JSObjectEEml"]
         pub fn JS_NewBigInt64ArrayWithBuffer(
             cx: *mut root::JSContext,
@@ -20584,21 +20584,21 @@ pub mod root {
             length: i64,
         ) -> *mut root::JSObject;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z20JS_NewBigUint64ArrayP9JSContextm"]
         pub fn JS_NewBigUint64Array(
             cx: *mut root::JSContext,
             nelements: usize,
         ) -> *mut root::JSObject;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z29JS_NewBigUint64ArrayFromArrayP9JSContextN2JS6HandleIP8JSObjectEE"]
         pub fn JS_NewBigUint64ArrayFromArray(
             cx: *mut root::JSContext,
             array: root::JS::Handle<*mut root::JSObject>,
         ) -> *mut root::JSObject;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z30JS_NewBigUint64ArrayWithBufferP9JSContextN2JS6HandleIP8JSObjectEEml"]
         pub fn JS_NewBigUint64ArrayWithBuffer(
             cx: *mut root::JSContext,
@@ -20607,21 +20607,21 @@ pub mod root {
             length: i64,
         ) -> *mut root::JSObject;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z18JS_NewFloat16ArrayP9JSContextm"]
         pub fn JS_NewFloat16Array(
             cx: *mut root::JSContext,
             nelements: usize,
         ) -> *mut root::JSObject;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z27JS_NewFloat16ArrayFromArrayP9JSContextN2JS6HandleIP8JSObjectEE"]
         pub fn JS_NewFloat16ArrayFromArray(
             cx: *mut root::JSContext,
             array: root::JS::Handle<*mut root::JSObject>,
         ) -> *mut root::JSObject;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z28JS_NewFloat16ArrayWithBufferP9JSContextN2JS6HandleIP8JSObjectEEml"]
         pub fn JS_NewFloat16ArrayWithBuffer(
             cx: *mut root::JSContext,
@@ -20630,22 +20630,22 @@ pub mod root {
             length: i64,
         ) -> *mut root::JSObject;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[doc = " Check whether obj supports JS_GetTypedArray* APIs. Note that this may return\n false if a security wrapper is encountered that denies the unwrapping. If\n this test or one of the JS_Is*Array tests succeeds, then it is safe to call\n the various accessor JSAPI calls defined below."]
         #[link_name = "\u{1}_Z21JS_IsTypedArrayObjectP8JSObject"]
         pub fn JS_IsTypedArrayObject(obj: *mut root::JSObject) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[doc = " Check whether obj supports JS_GetArrayBufferView* APIs. Note that this may\n return false if a security wrapper is encountered that denies the\n unwrapping. If this test or one of the more specific tests succeeds, then it\n is safe to call the various ArrayBufferView accessor JSAPI calls defined\n below."]
         #[link_name = "\u{1}_Z26JS_IsArrayBufferViewObjectP8JSObject"]
         pub fn JS_IsArrayBufferViewObject(obj: *mut root::JSObject) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[doc = " Return the isShared flag of a typed array, which denotes whether\n the underlying buffer is a SharedArrayBuffer.\n\n |obj| must have passed a JS_IsTypedArrayObject/JS_Is*Array test, or somehow\n be known that it would pass such a test: it is a typed array or a wrapper of\n a typed array, and the unwrapping will succeed."]
         #[link_name = "\u{1}_Z26JS_GetTypedArraySharednessP8JSObject"]
         pub fn JS_GetTypedArraySharedness(obj: *mut root::JSObject) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z23JS_GetObjectAsInt8ArrayP8JSObjectPmPbPPa"]
         pub fn JS_GetObjectAsInt8Array(
             maybeWrapped: *mut root::JSObject,
@@ -20654,7 +20654,7 @@ pub mod root {
             data: *mut *mut i8,
         ) -> *mut root::JSObject;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z24JS_GetObjectAsUint8ArrayP8JSObjectPmPbPPh"]
         pub fn JS_GetObjectAsUint8Array(
             maybeWrapped: *mut root::JSObject,
@@ -20663,7 +20663,7 @@ pub mod root {
             data: *mut *mut u8,
         ) -> *mut root::JSObject;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z24JS_GetObjectAsInt16ArrayP8JSObjectPmPbPPs"]
         pub fn JS_GetObjectAsInt16Array(
             maybeWrapped: *mut root::JSObject,
@@ -20672,7 +20672,7 @@ pub mod root {
             data: *mut *mut i16,
         ) -> *mut root::JSObject;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z25JS_GetObjectAsUint16ArrayP8JSObjectPmPbPPt"]
         pub fn JS_GetObjectAsUint16Array(
             maybeWrapped: *mut root::JSObject,
@@ -20681,7 +20681,7 @@ pub mod root {
             data: *mut *mut u16,
         ) -> *mut root::JSObject;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z24JS_GetObjectAsInt32ArrayP8JSObjectPmPbPPi"]
         pub fn JS_GetObjectAsInt32Array(
             maybeWrapped: *mut root::JSObject,
@@ -20690,7 +20690,7 @@ pub mod root {
             data: *mut *mut i32,
         ) -> *mut root::JSObject;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z25JS_GetObjectAsUint32ArrayP8JSObjectPmPbPPj"]
         pub fn JS_GetObjectAsUint32Array(
             maybeWrapped: *mut root::JSObject,
@@ -20699,7 +20699,7 @@ pub mod root {
             data: *mut *mut u32,
         ) -> *mut root::JSObject;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z26JS_GetObjectAsFloat32ArrayP8JSObjectPmPbPPf"]
         pub fn JS_GetObjectAsFloat32Array(
             maybeWrapped: *mut root::JSObject,
@@ -20708,7 +20708,7 @@ pub mod root {
             data: *mut *mut f32,
         ) -> *mut root::JSObject;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z26JS_GetObjectAsFloat64ArrayP8JSObjectPmPbPPd"]
         pub fn JS_GetObjectAsFloat64Array(
             maybeWrapped: *mut root::JSObject,
@@ -20717,7 +20717,7 @@ pub mod root {
             data: *mut *mut f64,
         ) -> *mut root::JSObject;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z31JS_GetObjectAsUint8ClampedArrayP8JSObjectPmPbPPh"]
         pub fn JS_GetObjectAsUint8ClampedArray(
             maybeWrapped: *mut root::JSObject,
@@ -20726,7 +20726,7 @@ pub mod root {
             data: *mut *mut u8,
         ) -> *mut root::JSObject;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z27JS_GetObjectAsBigInt64ArrayP8JSObjectPmPbPPl"]
         pub fn JS_GetObjectAsBigInt64Array(
             maybeWrapped: *mut root::JSObject,
@@ -20735,7 +20735,7 @@ pub mod root {
             data: *mut *mut i64,
         ) -> *mut root::JSObject;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z28JS_GetObjectAsBigUint64ArrayP8JSObjectPmPbPS1_"]
         pub fn JS_GetObjectAsBigUint64Array(
             maybeWrapped: *mut root::JSObject,
@@ -20744,7 +20744,7 @@ pub mod root {
             data: *mut *mut u64,
         ) -> *mut root::JSObject;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z26JS_GetObjectAsFloat16ArrayP8JSObjectPmPbPPt"]
         pub fn JS_GetObjectAsFloat16Array(
             maybeWrapped: *mut root::JSObject,
@@ -20753,7 +20753,7 @@ pub mod root {
             data: *mut *mut u16,
         ) -> *mut root::JSObject;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z29JS_GetObjectAsArrayBufferViewP8JSObjectPmPbPPh"]
         pub fn JS_GetObjectAsArrayBufferView(
             obj: *mut root::JSObject,
@@ -20762,36 +20762,36 @@ pub mod root {
             data: *mut *mut u8,
         ) -> *mut root::JSObject;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z25JS_GetArrayBufferViewTypeP8JSObject"]
         pub fn JS_GetArrayBufferViewType(obj: *mut root::JSObject) -> root::JS::Scalar::Type;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[doc = " Return the number of elements in a typed array.\n\n |obj| must have passed a JS_IsTypedArrayObject/JS_Is*Array test, or somehow\n be known that it would pass such a test: it is a typed array or a wrapper of\n a typed array, and the unwrapping will succeed."]
         #[link_name = "\u{1}_Z22JS_GetTypedArrayLengthP8JSObject"]
         pub fn JS_GetTypedArrayLength(obj: *mut root::JSObject) -> usize;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[doc = " Return the byte offset from the start of an ArrayBuffer to the start of a\n typed array view.\n\n |obj| must have passed a JS_IsTypedArrayObject/JS_Is*Array test, or somehow\n be known that it would pass such a test: it is a typed array or a wrapper of\n a typed array, and the unwrapping will succeed."]
         #[link_name = "\u{1}_Z26JS_GetTypedArrayByteOffsetP8JSObject"]
         pub fn JS_GetTypedArrayByteOffset(obj: *mut root::JSObject) -> usize;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[doc = " Return the byte length of a typed array.\n\n |obj| must have passed a JS_IsTypedArrayObject/JS_Is*Array test, or somehow\n be known that it would pass such a test: it is a typed array or a wrapper of\n a typed array, and the unwrapping will succeed."]
         #[link_name = "\u{1}_Z26JS_GetTypedArrayByteLengthP8JSObject"]
         pub fn JS_GetTypedArrayByteLength(obj: *mut root::JSObject) -> usize;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[doc = " More generic name for JS_GetTypedArrayByteLength to cover DataViews as well"]
         #[link_name = "\u{1}_Z31JS_GetArrayBufferViewByteLengthP8JSObject"]
         pub fn JS_GetArrayBufferViewByteLength(obj: *mut root::JSObject) -> usize;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[doc = " More generic name for JS_GetTypedArrayByteOffset to cover DataViews as well"]
         #[link_name = "\u{1}_Z31JS_GetArrayBufferViewByteOffsetP8JSObject"]
         pub fn JS_GetArrayBufferViewByteOffset(obj: *mut root::JSObject) -> usize;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[doc = " Same as above, but for any kind of ArrayBufferView. Prefer the type-specific\n versions when possible."]
         #[link_name = "\u{1}_Z25JS_GetArrayBufferViewDataP8JSObjectPbRKN2JS15AutoRequireNoGCE"]
         pub fn JS_GetArrayBufferViewData(
@@ -20800,7 +20800,7 @@ pub mod root {
             arg1: *const root::JS::AutoRequireNoGC,
         ) -> *mut ::std::os::raw::c_void;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[doc = " Return a \"fixed\" pointer (one that will not move during a GC) to the\n ArrayBufferView's data. Note that this will not keep the object alive; the\n holding object should be rooted or traced. If the view is storing the data\n inline, this will copy the data to the provided buffer, returning nullptr if\n bufSize is inadequate.\n\n Avoid using this unless necessary. JS_GetArrayBufferViewData is simpler and\n more efficient because it requires the caller to ensure that a GC will not\n occur and thus does not need to handle movable data."]
         #[link_name = "\u{1}_Z30JS_GetArrayBufferViewFixedDataP8JSObjectPhm"]
         pub fn JS_GetArrayBufferViewFixedData(
@@ -20809,12 +20809,12 @@ pub mod root {
             bufSize: usize,
         ) -> *mut u8;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[doc = " If the bufSize passed to JS_GetArrayBufferViewFixedData is at least this\n many bytes, then any copied data is guaranteed to fit into the provided\n buffer."]
         #[link_name = "\u{1}_Z27JS_MaxMovableTypedArraySizev"]
         pub fn JS_MaxMovableTypedArraySize() -> usize;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[doc = " Return the ArrayBuffer or SharedArrayBuffer underlying an ArrayBufferView.\n This may return a detached buffer.  |obj| must be an object that would\n return true for JS_IsArrayBufferViewObject()."]
         #[link_name = "\u{1}_Z27JS_GetArrayBufferViewBufferP9JSContextN2JS6HandleIP8JSObjectEEPb"]
         pub fn JS_GetArrayBufferViewBuffer(
@@ -20823,7 +20823,7 @@ pub mod root {
             isSharedMemory: *mut bool,
         ) -> *mut root::JSObject;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[doc = " Create a new DataView using the given buffer for storage. The given buffer\n must be an ArrayBuffer or SharedArrayBuffer (or a cross-compartment wrapper\n of either type), and the offset and length must fit within the bounds of the\n buffer. Currently, nullptr will be returned and an exception will be thrown\n if these conditions do not hold, but do not depend on that behavior."]
         #[link_name = "\u{1}_Z14JS_NewDataViewP9JSContextN2JS6HandleIP8JSObjectEEmm"]
         pub fn JS_NewDataView(
@@ -20833,7 +20833,7 @@ pub mod root {
             byteLength: usize,
         ) -> *mut root::JSObject;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z19JS_GetInt8ArrayDataP8JSObjectPbRKN2JS15AutoRequireNoGCE"]
         pub fn JS_GetInt8ArrayData(
             maybeWrapped: *mut root::JSObject,
@@ -20841,7 +20841,7 @@ pub mod root {
             arg1: *const root::JS::AutoRequireNoGC,
         ) -> *mut i8;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z20JS_GetUint8ArrayDataP8JSObjectPbRKN2JS15AutoRequireNoGCE"]
         pub fn JS_GetUint8ArrayData(
             maybeWrapped: *mut root::JSObject,
@@ -20849,7 +20849,7 @@ pub mod root {
             arg1: *const root::JS::AutoRequireNoGC,
         ) -> *mut u8;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z20JS_GetInt16ArrayDataP8JSObjectPbRKN2JS15AutoRequireNoGCE"]
         pub fn JS_GetInt16ArrayData(
             maybeWrapped: *mut root::JSObject,
@@ -20857,7 +20857,7 @@ pub mod root {
             arg1: *const root::JS::AutoRequireNoGC,
         ) -> *mut i16;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z21JS_GetUint16ArrayDataP8JSObjectPbRKN2JS15AutoRequireNoGCE"]
         pub fn JS_GetUint16ArrayData(
             maybeWrapped: *mut root::JSObject,
@@ -20865,7 +20865,7 @@ pub mod root {
             arg1: *const root::JS::AutoRequireNoGC,
         ) -> *mut u16;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z20JS_GetInt32ArrayDataP8JSObjectPbRKN2JS15AutoRequireNoGCE"]
         pub fn JS_GetInt32ArrayData(
             maybeWrapped: *mut root::JSObject,
@@ -20873,7 +20873,7 @@ pub mod root {
             arg1: *const root::JS::AutoRequireNoGC,
         ) -> *mut i32;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z21JS_GetUint32ArrayDataP8JSObjectPbRKN2JS15AutoRequireNoGCE"]
         pub fn JS_GetUint32ArrayData(
             maybeWrapped: *mut root::JSObject,
@@ -20881,7 +20881,7 @@ pub mod root {
             arg1: *const root::JS::AutoRequireNoGC,
         ) -> *mut u32;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z22JS_GetFloat32ArrayDataP8JSObjectPbRKN2JS15AutoRequireNoGCE"]
         pub fn JS_GetFloat32ArrayData(
             maybeWrapped: *mut root::JSObject,
@@ -20889,7 +20889,7 @@ pub mod root {
             arg1: *const root::JS::AutoRequireNoGC,
         ) -> *mut f32;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z22JS_GetFloat64ArrayDataP8JSObjectPbRKN2JS15AutoRequireNoGCE"]
         pub fn JS_GetFloat64ArrayData(
             maybeWrapped: *mut root::JSObject,
@@ -20897,7 +20897,7 @@ pub mod root {
             arg1: *const root::JS::AutoRequireNoGC,
         ) -> *mut f64;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z27JS_GetUint8ClampedArrayDataP8JSObjectPbRKN2JS15AutoRequireNoGCE"]
         pub fn JS_GetUint8ClampedArrayData(
             maybeWrapped: *mut root::JSObject,
@@ -20905,7 +20905,7 @@ pub mod root {
             arg1: *const root::JS::AutoRequireNoGC,
         ) -> *mut u8;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z23JS_GetBigInt64ArrayDataP8JSObjectPbRKN2JS15AutoRequireNoGCE"]
         pub fn JS_GetBigInt64ArrayData(
             maybeWrapped: *mut root::JSObject,
@@ -20913,7 +20913,7 @@ pub mod root {
             arg1: *const root::JS::AutoRequireNoGC,
         ) -> *mut i64;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z24JS_GetBigUint64ArrayDataP8JSObjectPbRKN2JS15AutoRequireNoGCE"]
         pub fn JS_GetBigUint64ArrayData(
             maybeWrapped: *mut root::JSObject,
@@ -20921,7 +20921,7 @@ pub mod root {
             arg1: *const root::JS::AutoRequireNoGC,
         ) -> *mut u64;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z22JS_GetFloat16ArrayDataP8JSObjectPbRKN2JS15AutoRequireNoGCE"]
         pub fn JS_GetFloat16ArrayData(
             maybeWrapped: *mut root::JSObject,
@@ -21753,18 +21753,18 @@ pub mod root {
         JSMSG_SUMPRECISE_EXPECTED_NUMBER = 818,
         JSErr_Limit = 819,
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z23JS_FindCompilationScopeP9JSContextN2JS6HandleIP8JSObjectEE"]
         pub fn JS_FindCompilationScope(
             cx: *mut root::JSContext,
             obj: root::JS::HandleObject,
         ) -> *mut root::JSObject;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z20JS_GetObjectFunctionP8JSObject"]
         pub fn JS_GetObjectFunction(obj: *mut root::JSObject) -> *mut root::JSFunction;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[doc = " Allocate an object in exactly the same way as JS_NewObjectWithGivenProto, but\n without invoking the metadata callback on it.  This allows creation of\n internal bookkeeping objects that are guaranteed to not have metadata\n attached to them."]
         #[link_name = "\u{1}_Z27JS_NewObjectWithoutMetadataP9JSContextPK7JSClassN2JS6HandleIP8JSObjectEE"]
         pub fn JS_NewObjectWithoutMetadata(
@@ -21773,7 +21773,7 @@ pub mod root {
             proto: root::JS::Handle<*mut root::JSObject>,
         ) -> *mut root::JSObject;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z33JS_NondeterministicGetWeakMapKeysP9JSContextN2JS6HandleIP8JSObjectEENS1_13MutableHandleIS4_EE"]
         pub fn JS_NondeterministicGetWeakMapKeys(
             cx: *mut root::JSContext,
@@ -21781,7 +21781,7 @@ pub mod root {
             ret: root::JS::MutableHandleObject,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z33JS_NondeterministicGetWeakSetKeysP9JSContextN2JS6HandleIP8JSObjectEENS1_13MutableHandleIS4_EE"]
         pub fn JS_NondeterministicGetWeakSetKeys(
             cx: *mut root::JSContext,
@@ -21789,12 +21789,12 @@ pub mod root {
             ret: root::JS::MutableHandleObject,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[doc = " Determine whether the given object is backed by a DeadObjectProxy.\n\n Such objects hold no other objects (they have no outgoing reference edges)\n and will throw if you touch them (e.g. by reading/writing a property)."]
         #[link_name = "\u{1}_Z16JS_IsDeadWrapperP8JSObject"]
         pub fn JS_IsDeadWrapper(obj: *mut root::JSObject) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[doc = " Creates a new dead wrapper object in the given scope. To be used when\n attempting to wrap objects from scopes which are already dead.\n\n If origObject is passed, it must be an proxy object, and will be\n used to determine the characteristics of the new dead wrapper."]
         #[link_name = "\u{1}_Z17JS_NewDeadWrapperP9JSContextP8JSObject"]
         pub fn JS_NewDeadWrapper(
@@ -21802,15 +21802,15 @@ pub mod root {
             origObject: *mut root::JSObject,
         ) -> *mut root::JSObject;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z22JS_GetScriptPrincipalsP8JSScript"]
         pub fn JS_GetScriptPrincipals(script: *mut root::JSScript) -> *mut root::JSPrincipals;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z23JS_ScriptHasMutedErrorsP8JSScript"]
         pub fn JS_ScriptHasMutedErrors(script: *mut root::JSScript) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[doc = " Copy the own properties of src to dst in a fast way.  src and dst must both\n be native and must be in the compartment of cx.  They must have the same\n class, the same parent, and the same prototype.  Class reserved slots will\n NOT be copied.\n\n dst must not have any properties on it before this function is called.\n\n src must have been allocated via JS_NewObjectWithoutMetadata so that we can\n be sure it has no metadata that needs copying to dst.  This also means that\n dst needs to have the compartment global as its parent.  This function will\n preserve the existing metadata on dst, if any."]
         #[link_name = "\u{1}_Z49JS_InitializePropertiesFromCompatibleNativeObjectP9JSContextN2JS6HandleIP8JSObjectEES5_"]
         pub fn JS_InitializePropertiesFromCompatibleNativeObject(
@@ -21819,14 +21819,14 @@ pub mod root {
             src: root::JS::HandleObject,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z25JS_WrapPropertyDescriptorP9JSContextN2JS13MutableHandleINS1_18PropertyDescriptorEEE"]
         pub fn JS_WrapPropertyDescriptor(
             cx: *mut root::JSContext,
             desc: root::JS::MutableHandle<root::JS::PropertyDescriptor>,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z25JS_WrapPropertyDescriptorP9JSContextN2JS13MutableHandleIN7mozilla5MaybeINS1_18PropertyDescriptorEEEEE"]
         pub fn JS_WrapPropertyDescriptor1(cx: *mut root::JSContext, desc: u64) -> bool;
     }
@@ -21862,7 +21862,7 @@ pub mod root {
         ["Offset of field: JSFunctionSpecWithHelp::help"]
             [::std::mem::offset_of!(JSFunctionSpecWithHelp, help) - 40usize];
     };
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z26JS_DefineFunctionsWithHelpP9JSContextN2JS6HandleIP8JSObjectEEPK22JSFunctionSpecWithHelp"]
         pub fn JS_DefineFunctionsWithHelp(
             cx: *mut root::JSContext,
@@ -21873,48 +21873,48 @@ pub mod root {
     pub mod glue {
         #[allow(unused_imports)]
         use self::super::super::root;
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN4glue7JS_InitEv"]
             pub fn JS_Init() -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN4glue18JS_NewRealmOptionsEv"]
             pub fn JS_NewRealmOptions() -> *mut root::JS::RealmOptions;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN4glue18DeleteRealmOptionsEPN2JS12RealmOptionsE"]
             pub fn DeleteRealmOptions(options: *mut root::JS::RealmOptions);
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN4glue26JS_NewOwningCompileOptionsEP9JSContext"]
             pub fn JS_NewOwningCompileOptions(
                 cx: *mut root::JSContext,
             ) -> *mut root::JS::OwningCompileOptions;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN4glue26DeleteOwningCompileOptionsEPN2JS20OwningCompileOptionsE"]
             pub fn DeleteOwningCompileOptions(opts: *mut root::JS::OwningCompileOptions);
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN4glue15JS_AsShadowZoneEPN2JS4ZoneE"]
             pub fn JS_AsShadowZone(zone: *mut root::JS::Zone) -> *mut root::JS::shadow::Zone;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN4glue17JS_CallArgsFromVpEjPN2JS5ValueE"]
             pub fn JS_CallArgsFromVp(
                 argc: ::std::os::raw::c_uint,
                 vp: *mut root::JS::Value,
             ) -> root::JS::CallArgs;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN4glue25JS_StackCapture_AllFramesEPN7mozilla7VariantIJN2JS9AllFramesENS2_9MaxFramesENS2_18FirstSubsumedFrameEEEE"]
             pub fn JS_StackCapture_AllFrames(capture: *mut root::JS::StackCapture);
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN4glue25JS_StackCapture_MaxFramesEjPN7mozilla7VariantIJN2JS9AllFramesENS2_9MaxFramesENS2_18FirstSubsumedFrameEEEE"]
             pub fn JS_StackCapture_MaxFrames(max: u32, capture: *mut root::JS::StackCapture);
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN4glue34JS_StackCapture_FirstSubsumedFrameEP9JSContextbPN7mozilla7VariantIJN2JS9AllFramesENS4_9MaxFramesENS4_18FirstSubsumedFrameEEEE"]
             pub fn JS_StackCapture_FirstSubsumedFrame(
                 cx: *mut root::JSContext,
@@ -21922,19 +21922,19 @@ pub mod root {
                 capture: *mut root::JS::StackCapture,
             );
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN4glue21GetLinearStringLengthEP14JSLinearString"]
             pub fn GetLinearStringLength(s: *mut root::JSLinearString) -> usize;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN4glue21GetLinearStringCharAtEP14JSLinearStringm"]
             pub fn GetLinearStringCharAt(s: *mut root::JSLinearString, idx: usize) -> u16;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN4glue18AtomToLinearStringEP6JSAtom"]
             pub fn AtomToLinearString(atom: *mut root::JSAtom) -> *mut root::JSLinearString;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[doc = " Create a new ArrayBuffer with the given contents. The contents must not be\n modified by any other code, internal or external.\n\n !!! IMPORTANT !!!\n If and only if an ArrayBuffer is successfully created and returned,\n ownership of |contents| is transferred to the new ArrayBuffer.\n\n When the ArrayBuffer is ready to be disposed of, `freeFunc(contents,\n freeUserData)` will be called to release the ArrayBuffer's reference on the\n contents.\n\n `freeFunc()` must not call any JSAPI functions that could cause a garbage\n collection.\n\n The caller must keep the buffer alive until `freeFunc()` is called, or, if\n `freeFunc` is null, until the JSRuntime is destroyed.\n\n The caller must not access the buffer on other threads. The JS engine will\n not allow the buffer to be transferred to other threads. If you try to\n transfer an external ArrayBuffer to another thread, the data is copied to a\n new malloc buffer. `freeFunc()` must be threadsafe, and may be called from\n any thread.\n\n This allows ArrayBuffers to be used with embedder objects that use reference\n counting, for example. In that case the caller is responsible\n for incrementing the reference count before passing the contents to this\n function. This also allows using non-reference-counted contents that must be\n freed with some function other than free()."]
             #[link_name = "\u{1}_ZN4glue22NewExternalArrayBufferEP9JSContextmPvPFvS2_S2_ES2_"]
             pub fn NewExternalArrayBuffer(
@@ -21945,7 +21945,7 @@ pub mod root {
                 freeUserData: *mut ::std::os::raw::c_void,
             ) -> *mut root::JSObject;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN4glue26NewArrayBufferWithContentsEP9JSContextmPv"]
             pub fn NewArrayBufferWithContents(
                 cx: *mut root::JSContext,
@@ -21953,7 +21953,7 @@ pub mod root {
                 contents: *mut ::std::os::raw::c_void,
             ) -> *mut root::JSObject;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN4glue20JS_ForOfIteratorInitEPN2JS13ForOfIteratorENS0_6HandleINS0_5ValueEEENS1_19NonIterableBehaviorE"]
             pub fn JS_ForOfIteratorInit(
                 iterator: *mut root::JS::ForOfIterator,
@@ -21961,7 +21961,7 @@ pub mod root {
                 nonIterableBehavior: root::JS::ForOfIterator_NonIterableBehavior,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN4glue20JS_ForOfIteratorNextEPN2JS13ForOfIteratorENS0_13MutableHandleINS0_5ValueEEEPb"]
             pub fn JS_ForOfIteratorNext(
                 iterator: *mut root::JS::ForOfIterator,
@@ -21969,69 +21969,69 @@ pub mod root {
                 done: *mut bool,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN4glue31JS_ForOfIteratorValueIsIterableEPKN2JS13ForOfIteratorE"]
             pub fn JS_ForOfIteratorValueIsIterable(
                 iterator: *const root::JS::ForOfIterator,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN4glue18JS_ValueSetBooleanEPN2JS5ValueEb"]
             pub fn JS_ValueSetBoolean(value: *mut root::JS::Value, x: bool);
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN4glue17JS_ValueIsBooleanEPKN2JS5ValueE"]
             pub fn JS_ValueIsBoolean(value: *const root::JS::Value) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN4glue17JS_ValueToBooleanEPKN2JS5ValueE"]
             pub fn JS_ValueToBoolean(value: *const root::JS::Value) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN4glue17JS_ValueSetDoubleEPN2JS5ValueEd"]
             pub fn JS_ValueSetDouble(value: *mut root::JS::Value, x: f64);
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN4glue16JS_ValueIsDoubleEPKN2JS5ValueE"]
             pub fn JS_ValueIsDouble(value: *const root::JS::Value) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN4glue16JS_ValueToDoubleEPKN2JS5ValueE"]
             pub fn JS_ValueToDouble(value: *const root::JS::Value) -> f64;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN4glue16JS_ValueSetInt32EPN2JS5ValueEi"]
             pub fn JS_ValueSetInt32(value: *mut root::JS::Value, x: i32);
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN4glue15JS_ValueIsInt32EPKN2JS5ValueE"]
             pub fn JS_ValueIsInt32(value: *const root::JS::Value) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN4glue15JS_ValueToInt32EPKN2JS5ValueE"]
             pub fn JS_ValueToInt32(value: *const root::JS::Value) -> i32;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN4glue16JS_ValueIsNumberEPKN2JS5ValueE"]
             pub fn JS_ValueIsNumber(value: *const root::JS::Value) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN4glue16JS_ValueToNumberEPKN2JS5ValueE"]
             pub fn JS_ValueToNumber(value: *const root::JS::Value) -> f64;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN4glue15JS_ValueSetNullEPN2JS5ValueE"]
             pub fn JS_ValueSetNull(value: *mut root::JS::Value);
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN4glue14JS_ValueIsNullEPKN2JS5ValueE"]
             pub fn JS_ValueIsNull(value: *const root::JS::Value) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN4glue19JS_ValueIsUndefinedEPKN2JS5ValueE"]
             pub fn JS_ValueIsUndefined(value: *const root::JS::Value) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN4glue22FromPropertyDescriptorEP9JSContextN2JS6HandleINS2_18PropertyDescriptorEEENS2_13MutableHandleINS2_5ValueEEE"]
             pub fn FromPropertyDescriptor(
                 cx: *mut root::JSContext,
@@ -22039,7 +22039,7 @@ pub mod root {
                 vp: root::JS::MutableHandleValue,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN4glue24JS_GetPropertyDescriptorEP9JSContextN2JS6HandleIP8JSObjectEEPKcNS2_13MutableHandleINS2_18PropertyDescriptorEEENS9_IS5_EEPb"]
             pub fn JS_GetPropertyDescriptor(
                 cx: *mut root::JSContext,
@@ -22050,7 +22050,7 @@ pub mod root {
                 isNone: *mut bool,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN4glue31JS_GetOwnPropertyDescriptorByIdEP9JSContextN2JS6HandleIP8JSObjectEENS3_INS2_11PropertyKeyEEENS2_13MutableHandleINS2_18PropertyDescriptorEEEPb"]
             pub fn JS_GetOwnPropertyDescriptorById(
                 cx: *mut root::JSContext,
@@ -22060,7 +22060,7 @@ pub mod root {
                 isNone: *mut bool,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN4glue27JS_GetOwnPropertyDescriptorEP9JSContextN2JS6HandleIP8JSObjectEEPKcNS2_13MutableHandleINS2_18PropertyDescriptorEEEPb"]
             pub fn JS_GetOwnPropertyDescriptor(
                 cx: *mut root::JSContext,
@@ -22070,7 +22070,7 @@ pub mod root {
                 isNone: *mut bool,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN4glue29JS_GetOwnUCPropertyDescriptorEP9JSContextN2JS6HandleIP8JSObjectEEPKDsmNS2_13MutableHandleINS2_18PropertyDescriptorEEEPb"]
             pub fn JS_GetOwnUCPropertyDescriptor(
                 cx: *mut root::JSContext,
@@ -22081,7 +22081,7 @@ pub mod root {
                 isNone: *mut bool,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN4glue28JS_GetPropertyDescriptorByIdEP9JSContextN2JS6HandleIP8JSObjectEENS3_INS2_11PropertyKeyEEENS2_13MutableHandleINS2_18PropertyDescriptorEEENS9_IS5_EEPb"]
             pub fn JS_GetPropertyDescriptorById(
                 cx: *mut root::JSContext,
@@ -22092,7 +22092,7 @@ pub mod root {
                 isNone: *mut bool,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN4glue26JS_GetUCPropertyDescriptorEP9JSContextN2JS6HandleIP8JSObjectEEPKDsmNS2_13MutableHandleINS2_18PropertyDescriptorEEENS9_IS5_EEPb"]
             pub fn JS_GetUCPropertyDescriptor(
                 cx: *mut root::JSContext,
@@ -22104,7 +22104,7 @@ pub mod root {
                 isNone: *mut bool,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN4glue30SetPropertyIgnoringNamedGetterEP9JSContextN2JS6HandleIP8JSObjectEENS3_INS2_11PropertyKeyEEENS3_INS2_5ValueEEESA_PKNS3_INS2_18PropertyDescriptorEEERNS2_14ObjectOpResultE"]
             pub fn SetPropertyIgnoringNamedGetter(
                 cx: *mut root::JSContext,
@@ -22116,7 +22116,7 @@ pub mod root {
                 result: *mut root::JS::ObjectOpResult,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN4glue11CreateErrorEP9JSContext9JSExnTypeN2JS6HandleIP8JSObjectEENS4_IP8JSStringEEjjP13JSErrorReportSA_NS4_INS3_5ValueEEENS3_13MutableHandleISD_EE"]
             pub fn CreateError(
                 cx: *mut root::JSContext,
@@ -22131,26 +22131,26 @@ pub mod root {
                 rval: root::JS::MutableHandleValue,
             ) -> bool;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN4glue12GetErrorTypeERKN2JS5ValueE"]
             pub fn GetErrorType(val: *const root::JS::Value) -> root::JSExnType;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN4glue17GetExceptionCauseEP8JSObjectN2JS13MutableHandleINS2_5ValueEEE"]
             pub fn GetExceptionCause(exc: *mut root::JSObject, dest: root::JS::MutableHandleValue);
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN4glue19NewEnvironmentChainEP9JSContextN2JS18SupportUnscopablesE"]
             pub fn NewEnvironmentChain(
                 cx: *mut root::JSContext,
                 supportUnscopables: root::JS::SupportUnscopables,
             ) -> *mut root::JS::EnvironmentChain;
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN4glue22DeleteEnvironmentChainEPN2JS16EnvironmentChainE"]
             pub fn DeleteEnvironmentChain(chain: *mut root::JS::EnvironmentChain);
         }
-        extern "C" {
+        extern "C-unwind" {
             #[link_name = "\u{1}_ZN4glue24AppendToEnvironmentChainEPN2JS16EnvironmentChainEP8JSObject"]
             pub fn AppendToEnvironmentChain(
                 chain: *mut root::JS::EnvironmentChain,

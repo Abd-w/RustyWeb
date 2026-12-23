@@ -1794,6 +1794,10 @@ impl Interp {
         self.flags.tco_ok = false;
         let result = self.exec_block(block, env);
         self.flags.tco_ok = saved_tco;
+        // Neither `catch` nor `finally` runs in a script that is being stopped.
+        if self.terminating {
+            return result;
+        }
         let after_catch = match result {
             Err(Abrupt::Throw(ex)) => {
                 if let Some((param, body)) = handler.as_deref() {

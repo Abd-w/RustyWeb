@@ -12,17 +12,21 @@ use std::{env, fs};
 struct Declared {
     name: String,
     link: String,
+    abi: String,
     /// `(name: type, ...) -> type`
     signature: String,
 }
 
-/// The functions declared in the `extern "C"` blocks of bindgen's output.
+/// The functions declared in the `extern` blocks of bindgen's output.
 fn declared(source: &str) -> Vec<Declared> {
     let mut found = Vec::new();
     let mut link = None;
+    let mut abi = "";
     let mut lines = source.lines().map(str::trim);
     while let Some(line) = lines.next() {
-        if let Some(rest) = line.strip_prefix("#[link_name = \"\\u{1}") {
+        if let Some(rest) = line.strip_prefix("extern \"") {
+            abi = rest.split('"').next().unwrap();
+        } else if let Some(rest) = line.strip_prefix("#[link_name = \"\\u{1}") {
             link = rest.strip_suffix("\"]").map(str::to_owned);
         } else if let Some(rest) = line.strip_prefix("pub fn ") {
             // Only a declaration ends in `;`: a function with a body opens a brace first.
@@ -36,6 +40,7 @@ fn declared(source: &str) -> Vec<Declared> {
                 let at = text.find('(').expect("a parameter list");
                 let name = text[..at].to_owned();
                 found.push(Declared {
+                    abi: abi.to_owned(),
                     link: link.take().unwrap_or_else(|| name.clone()),
                     signature: text[at..].to_owned(),
                     name,
@@ -101,7 +106,7 @@ fn main() {
             if !links.insert(f.link.clone()) {
                 continue;
             }
-            let Declared { name, link, signature } = f;
+            let Declared { abi, name, link, signature } = f;
             // Rust cannot define C's variable arguments. Where they are pointers, the systems we
             // build for pass them like the named ones, and no caller has more than two.
             let signature = signature.replace("...", "a: *const std::ffi::c_char, b: *const std::ffi::c_char");
@@ -110,9 +115,9 @@ fn main() {
             if implemented.contains(&name) && !foreign {
                 *uses.entry(name.clone()).or_default() += 1;
                 let args = arguments(&signature).join(", ");
-                writeln!(out, "    #[export_name = \"{link}\"]\n    unsafe extern \"C\" fn {name}{signature} {{ crate::api::{name}({args}) }}").unwrap();
+                writeln!(out, "    #[export_name = \"{link}\"]\n    unsafe extern \"{abi}\" fn {name}{signature} {{ crate::api::{name}({args}) }}").unwrap();
             } else {
-                writeln!(out, "    #[export_name = \"{link}\"]\n    extern \"C\" fn missing_{}() -> ! {{ crate::api::missing(\"{name}\") }}", links.len()).unwrap();
+                writeln!(out, "    #[export_name = \"{link}\"]\n    extern \"{abi}\" fn missing_{}() -> ! {{ crate::api::missing(\"{name}\") }}", links.len()).unwrap();
             }
         }
         out.push_str("}\n");

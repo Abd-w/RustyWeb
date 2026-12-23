@@ -741,7 +741,7 @@ pub trait Lang: Sized + 'static {
     }
     /// Whether handlers may catch `exc` (an engine termination may not).
     #[inline]
-    fn catchable(exc: &Self::Value) -> bool {
+    fn catchable(&self, exc: &Self::Value) -> bool {
         let _ = exc;
         true
     }

@@ -474,7 +474,7 @@ fn throw<L: Lang>(
     }
     let f = *th.frames.last().expect("frame");
     passes(lang, &mut exc, &f, pc, raised);
-    if !L::catchable(&exc) {
+    if !lang.catchable(&exc) {
         while th.frames.len() > stop {
             if L::UNWIND_HOOK {
                 lang.frame_unwind(th, &exc);

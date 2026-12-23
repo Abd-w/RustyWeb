@@ -130,6 +130,16 @@ impl Props {
         self.entries.get(slot)
     }
 
+    /// [`entry_at_mut`](Self::entry_at_mut) of a map with no elements that owns its entries;
+    /// `None` also for any other.
+    #[inline(always)]
+    pub(crate) fn plain_entry_at_mut(&mut self, slot: usize) -> Option<&mut Property> {
+        if self.elems.is_present() || self.entries.is_shared() {
+            return None;
+        }
+        self.entries.get_mut(slot)
+    }
+
     /// Mutable [`entry_at`], for the property write inline cache.
     #[inline]
     pub(crate) fn entry_at_mut(&mut self, slot: usize) -> Option<&mut Property> {

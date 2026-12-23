@@ -13,11 +13,12 @@ pub trait IcSlot: Copy {
     const EMPTY: Self;
 }
 
-type Page<S, const WAYS: usize> = Box<[Cell<S>; WAYS]>;
+/// One site's ways, once it ran.
+pub(crate) type Page<S, const WAYS: usize> = OnceCell<Box<[Cell<S>; WAYS]>>;
 
 /// The cache cells of one code unit (see the module docs).
 pub struct IcPages<S: IcSlot, const WAYS: usize> {
-    pages: Box<[OnceCell<Page<S, WAYS>>]>,
+    pages: Box<[Page<S, WAYS>]>,
 }
 
 impl<S: IcSlot, const WAYS: usize> IcPages<S, WAYS> {
@@ -39,9 +40,15 @@ impl<S: IcSlot, const WAYS: usize> IcPages<S, WAYS> {
         self.pages.is_empty()
     }
 
+    /// The page table, by site.
+    #[inline(always)]
+    pub(crate) fn pages(&self) -> &[Page<S, WAYS>] {
+        &self.pages
+    }
+
     #[cold]
     #[inline(never)]
-    fn alloc_page(page: &OnceCell<Page<S, WAYS>>) -> &Page<S, WAYS> {
+    fn alloc_page(page: &Page<S, WAYS>) -> &[Cell<S>; WAYS] {
         page.get_or_init(|| Box::new([const { Cell::new(S::EMPTY) }; WAYS]))
     }
 
@@ -80,7 +87,7 @@ impl<S: IcSlot, const WAYS: usize> IcPages<S, WAYS> {
 
     /// Heap bytes: the page table plus the allocated pages.
     pub fn heap_bytes(&self) -> usize {
-        self.pages.len() * size_of::<OnceCell<Page<S, WAYS>>>()
+        self.pages.len() * size_of::<Page<S, WAYS>>()
             + self.allocated_pages().count() * WAYS * size_of::<S>()
     }
 

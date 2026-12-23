@@ -4371,8 +4371,7 @@ impl Interp {
             drop(hb);
             walk = next;
         }
-        b.props
-            .insert(std::rc::Rc::<str>::from(lkey), Property::plain(v));
+        b.props.insert_absent(key, Property::plain(v));
         Ok(true)
     }
 
@@ -4707,6 +4706,30 @@ impl Interp {
                 p.set_value(v.clone());
                 true
             }
+            _ => false,
+        }
+    }
+
+    /// [`ic_set_hit`](Self::ic_set_hit) of `*v`, when that takes no call.
+    ///
+    /// # Safety
+    /// `v` points to an initialized value.
+    #[inline(always)]
+    pub(crate) unsafe fn ic_set_quick(
+        o: &Gc,
+        v: *const Value,
+        cache: &std::cell::Cell<crate::bytecode::IcState>,
+    ) -> bool {
+        let st = cache.get();
+        if st.depth != 0 {
+            return false;
+        }
+        let Ok(mut b) = o.try_borrow_mut() else { return false };
+        if !b.ic_plain.get() || !matches!(b.exotic, Exotic::None) || b.props.shape() != st.recv_shape {
+            return false;
+        }
+        match b.props.plain_entry_at_mut(st.slot as usize) {
+            Some(p) if !p.accessor() && p.writable() => p.set_quick(v),
             _ => false,
         }
     }

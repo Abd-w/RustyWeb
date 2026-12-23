@@ -44,6 +44,8 @@ jobs:
         run: |
           TEST262="$RUNNER_TEMP/test262" T262_KNOWN_FAILURES=test262-known-failures.txt \
             cargo run --locked --release -p test262-runner -- language built-ins annexB intl402 staging
+      - name: Long loops, which the interpreter runs in constant stack space
+        run: LUMEN_VM_JIT=off cargo run --locked --release -p lumen-js --bin lumen -- crates/lumen-js/tests/long_loops.js
 
   webassembly:
     runs-on: ubuntu-24.04

@@ -316,6 +316,58 @@ impl Lang for JsLang {
     fn trivial(v: &Value) -> bool {
         !v.is_handle()
     }
+    const CHAIN: bool = true;
+    const CHAIN_QUICK: u32 = {
+        let mut ops = 1 << (ext::LOAD_LOCAL - ext::OP) | 1 << (ext::LOAD_NAME - ext::OP) | 1 << (ext::LOAD_NAME_CALL - ext::OP);
+        let mut op = ext::BIT;
+        while op < ext::BIT_END {
+            ops |= 1 << (op - ext::OP);
+            op += 1;
+        }
+        ops
+    };
+    const CHAIN_LEAF: u32 = 1 << (ext::LOOSE_EQ - ext::OP)
+        | 1 << (ext::LOOSE_NE - ext::OP)
+        | 1 << (ext::STORE_NAME - ext::OP)
+        | 1 << (ext::APPEND_PROP - ext::OP)
+        | 1 << (ext::OP_LEAF - ext::OP)
+        | 1 << (ext::OP_SLOTS - ext::OP);
+
+    #[inline(always)]
+    unsafe fn release_quick(slot: *mut Value) -> bool {
+        Value::release_quick(slot)
+    }
+    #[inline(always)]
+    unsafe fn copy_quick(dst: *mut Value, src: *const Value) -> bool {
+        Value::copy_quick(dst, src)
+    }
+    #[inline(always)]
+    unsafe fn write_num(slot: *mut Value, n: f64) {
+        crate::bytecode::vm_regs::write_num(slot, n);
+    }
+    #[inline(always)]
+    unsafe fn write_bool(slot: *mut Value, b: bool) {
+        crate::bytecode::vm_regs::write_bool(slot, b);
+    }
+    #[inline(always)]
+    unsafe fn field_quick(obj: *const Value, ic: &Cell<IcState>, dst: *mut Value) -> bool {
+        let Value::Obj(o) = &*obj else { return false };
+        Interp::ic_data_entry(o, ic).is_some_and(|p| p.value_quick(dst))
+    }
+    #[inline(always)]
+    unsafe fn set_field_quick(obj: &Value, val: *const Value, ic: &Cell<IcState>) -> bool {
+        let Value::Obj(o) = obj else { return false };
+        Interp::ic_set_quick(o, val, ic)
+    }
+    #[inline(always)]
+    fn jit_eager(&self) -> bool {
+        match self.0.jit_mode {
+            crate::JitMode::Disabled => false,
+            crate::JitMode::Eager => true,
+            crate::JitMode::Hot => JitMode::process_eager(),
+        }
+    }
+
     #[inline(always)]
     fn is_nil(v: &Value) -> bool {
         matches!(v, Value::Undefined)
@@ -633,6 +685,32 @@ impl Lang for JsLang {
         }
     }
 
+    #[inline(always)]
+    fn call_quick(&mut self, th: &mut JsThread, call: NativeCall) -> bool {
+        let (i, func) = (&mut self.0, call.func);
+        let Some(f) = i.leaf_native(th.slot(func)) else { return false };
+        let w = th.window_mut(func - 1, func + 1 + call.nargs);
+        if let Some(leaf) = crate::builtins::leaf::leaf_fn(f as usize) {
+            let Some(v) = leaf(i, w) else { return false };
+            w[1] = v;
+            return true;
+        }
+        // `hasOwnProperty.call(o, k)`: from [f, call, o, k..] to [f, o, call, k..], a call of `f` one
+        // up in the place of `call`.
+        if call.nargs == 0 || f as usize != crate::builtins::nf_function_call as crate::value::NativeFn as usize {
+            return false;
+        }
+        let Some(leaf) = i.leaf_native(&w[0]).and_then(|f| crate::builtins::leaf::leaf_fn(f as usize)) else {
+            return false;
+        };
+        w.swap(1, 2);
+        let v = leaf(i, &mut w[1..]);
+        w.swap(1, 2);
+        let Some(v) = v else { return false };
+        w[1] = v;
+        true
+    }
+
     #[inline(never)]
     fn throw_at(&mut self, exc: &mut Value, at: lumen_vm::bytecode::Site<'_, Self>) {
         if at.raised {
@@ -735,7 +813,7 @@ impl Lang for JsLang {
     fn jit_entry_reg(p: &lumen_vm::bytecode::Proto<Self>, r: usize, nargs: usize) -> lumen_vm::bytecode::jit::EntryReg {
         use super::translate::{FN_ARROW, FN_PLAIN, FN_STRICT};
         use lumen_vm::bytecode::jit::EntryReg;
-        let flags = p.data.fn_flags.get();
+        let flags = p.data.entry.get().flags;
         let chunk = p.data.chunk();
         if flags & FN_PLAIN == 0 {
             return EntryReg::Unknown;

@@ -114,6 +114,15 @@ impl Props {
         slot
     }
 
+    /// [`insert`](Self::insert) of a key that is absent and no array index.
+    pub(crate) fn insert_absent(&mut self, key: &str, prop: Property) {
+        debug_assert!(canonical_index(key).is_none() && self.slot_of(key).is_none());
+        self.note_structural();
+        let slot = self.open_named_slot(prop);
+        self.transition_key(key);
+        self.note_inserted(slot, key);
+    }
+
     /// Insert a key *known to be absent* (the caller shape-validated the map), landing on a
     /// *known* child shape: skips both the existence scan and the transition-table lookup that
     /// [`Props::insert`] pays. `new_shape` must be the memoized `shape_transition(shape, key)`

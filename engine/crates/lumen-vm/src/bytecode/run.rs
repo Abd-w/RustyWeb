@@ -14,6 +14,7 @@ use super::jit::{self, JitMode, Outcome};
 use super::lang::{CallOther, Callee, ExtCtx, ExtFlow, IterStep, NativeCall, NativeRet, Site, VmError};
 use super::op::{ArithOp, CmpOp, Op, RegType, CMP_NEGATE, EXT_BASE};
 use super::debug::{attn, on_break, poll, BreakFlow, BREAK};
+use super::chain::{self, Cur, Left};
 use super::step::{self, FieldFlow};
 use super::thread::{Frame, Thread};
 use super::{Closure, Lang, Proto};
@@ -134,7 +135,7 @@ fn bind_args<L: Lang>(lang: &mut L, th: &mut Thread<L>, c: &Closure<L>, func: us
 /// Whether prototypes compile at their first entry or backedge.
 #[inline(always)]
 fn eager<L: Lang>(lang: &L) -> bool {
-    L::JIT.is_some() && lang.jit_mode() == JitMode::Eager
+    L::JIT.is_some() && lang.jit_eager()
 }
 
 /// Code words up to which an outermost frame without loop entries stays interpreted (not in
@@ -514,8 +515,10 @@ pub(super) fn dispatch<L: Lang>(
     jit_entry: bool,
 ) -> Result<Exit<L::Value>, L::Value> {
     let outer = std::mem::replace(&mut th.loop_stop, stop as u32);
+    let cur = th.cur;
     let r = dispatch_loop(lang, th, stop, pending, jit_entry);
     th.loop_stop = outer;
+    th.cur = cur;
     r
 }
 
@@ -572,6 +575,9 @@ fn dispatch_loop<L: Lang>(
             consts = (*proto!()).consts.as_ptr();
             ip = code!().add(f.pc as usize);
             regs = th.stack.as_mut_ptr().add(f.base as usize);
+            if L::CHAIN {
+                th.cur = Cur::of(cl);
+            }
         }};
     }
     macro_rules! reload {
@@ -651,6 +657,14 @@ fn dispatch_loop<L: Lang>(
             macro_rules! backedge {
                 () => {
                     if (*proto!()).tier.backedge_due(|| eager(lang)) {
+                        backedge_due!();
+                    } else if th.attention != 0 {
+                        backedge_poll!();
+                    }
+                };
+            }
+            macro_rules! backedge_due {
+                () => {{
                         save!(pc!());
                         if poll(lang, th) {
                             load!();
@@ -670,7 +684,10 @@ fn dispatch_loop<L: Lang>(
                         } else {
                             reload!();
                         }
-                    } else if th.attention != 0 {
+                }};
+            }
+            macro_rules! backedge_poll {
+                () => {{
                         save!(pc!());
                         if poll(lang, th) {
                             load!();
@@ -683,8 +700,7 @@ fn dispatch_loop<L: Lang>(
                             }
                         }
                         reload!();
-                    }
-                };
+                }};
             }
             if let Some((e, at, raised)) = pending.take() {
                 throw(lang, th, stop, e, at, raised)?;
@@ -695,6 +711,26 @@ fn dispatch_loop<L: Lang>(
                 native!(0);
             }
             loop {
+                if L::CHAIN {
+                    ip = chain::go(ip, regs, consts, th, lang);
+                    if ip.is_null() {
+                        let left = th.left.take().unwrap_unchecked();
+                        load!();
+                        match left {
+                            Left::Throw(e, at) => {
+                                pending = Some((e, at, true));
+                                continue 'outer;
+                            }
+                            Left::Native => native!(0),
+                            Left::Backedge => backedge_due!(),
+                            Left::Poll => backedge_poll!(),
+                        }
+                        continue;
+                    }
+                    reload!();
+                    cl = frame!().closure;
+                    consts = (*proto!()).consts.as_ptr();
+                }
                 let mut w = *ip;
                 ip = ip.add(1);
                 macro_rules! tri {

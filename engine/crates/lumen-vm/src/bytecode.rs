@@ -13,6 +13,7 @@
 //!
 //! See `docs/lumen-vm.md` (`bytecode`).
 
+mod chain;
 pub mod insn;
 pub mod debug;
 pub mod image;

@@ -197,6 +197,14 @@ impl Clone for Value {
 const COUNTED: u32 = 1 << 8 | 1 << 6;
 const _: () = assert!(GC_STRONG_OFFSET == 0 && crate::lstr::LSTR_STRONG_OFFSET == 0);
 
+/// The strong count in the first eight bytes of what a counted handle points to, and an object's
+/// [`lumen_vm::heap::WEAK_FLAG`] as 0 or 1.
+#[inline(always)]
+fn split_header(header: u64) -> (u32, u32) {
+    const _: () = assert!(GC_WEAK_OFFSET == 4 && cfg!(target_endian = "little"));
+    (header as u32, (header >> 47) as u32 & 1)
+}
+
 impl Value {
     #[inline(always)]
     pub(crate) fn tag(&self) -> u8 {
@@ -245,17 +253,102 @@ impl Value {
     /// The words are those of a value the caller owns and gives up.
     #[inline(always)]
     unsafe fn release_words(tag: u8, payload: u64) {
-        if COUNTED >> tag & 1 != 0 {
-            let count = &*(payload as usize as *const std::cell::Cell<u32>);
-            let n = count.get();
-            // Not the last count, nor the last but one (an object may then have work to do, see
-            // `GcPayload::last_but_one`), nor a saturated one.
-            if n.wrapping_sub(3) < u32::MAX - 3 {
-                count.set(n - 1);
-                return;
-            }
+        if !Self::release_words_quick(tag, payload) {
+            Self::drop_words(tag as u64, payload);
         }
-        Self::drop_words(tag as u64, payload);
+    }
+
+    /// [`release_words`](Self::release_words) when counting down in place is all there is to do;
+    /// `false` having changed nothing otherwise.
+    ///
+    /// # Safety
+    /// As for `release_words`.
+    #[inline(always)]
+    unsafe fn release_words_quick(tag: u8, payload: u64) -> bool {
+        if COUNTED >> tag & 1 == 0 {
+            return false;
+        }
+        // The count and the flag at once: every handle's header has at least eight bytes.
+        let header = payload as usize as *const u64;
+        let (count, flag) = split_header(*header);
+        // Not the last count, nor a saturated one, nor the last but one of a flagged object, which
+        // then has work to do (see `GcPayload::last_but_one`). That bit is one of a string's
+        // length, and only sends some strings the long way.
+        if count.wrapping_sub(2 + flag) < u32::MAX - 3 {
+            (*(header as *const std::cell::Cell<u32>)).set(count - 1);
+            return true;
+        }
+        false
+    }
+
+    /// Give up the value in `*slot` when that takes no call: the slot is then to be overwritten.
+    ///
+    /// # Safety
+    /// `slot` points to an initialized value.
+    #[inline(always)]
+    pub(crate) unsafe fn release_quick(slot: *mut Value) -> bool {
+        let tag = (*slot).tag();
+        tag <= 4 || Self::release_words_quick(tag, Self::payload_word(slot).assume_init())
+    }
+
+    /// [`copy`](Self::copy) when that takes no call; `false` having changed nothing otherwise.
+    ///
+    /// # Safety
+    /// As for `copy`.
+    #[inline(always)]
+    pub(crate) unsafe fn copy_quick(dst: *mut Value, src: *const Value) -> bool {
+        let tag = (*src).tag();
+        if tag > 4 {
+            if COUNTED >> tag & 1 == 0 {
+                return false;
+            }
+            // Before the release: the two values may be the same handle.
+            (*src).retain();
+            if !Self::release_quick(dst) {
+                let count = &*(Self::payload_word(src).assume_init() as usize as *const std::cell::Cell<u32>);
+                let n = count.get();
+                count.set(n - (n != u32::MAX) as u32);
+                return false;
+            }
+        } else if !Self::release_quick(dst) {
+            return false;
+        }
+        std::ptr::copy(src, dst, 1);
+        true
+    }
+
+    /// [`unpack_to`](Self::unpack_to) when that takes no call; `false` having changed nothing
+    /// otherwise.
+    ///
+    /// # Safety
+    /// As for `unpack_to`.
+    #[inline(always)]
+    pub(crate) unsafe fn unpack_quick(w: &PackedValue, dst: *mut Value) -> bool {
+        let tag = w.tag();
+        let (t, payload) = if tag == PACK_OBJ || tag == PACK_STR {
+            // The word is held by an object besides `dst`: releasing `dst` first cannot be the
+            // last of it.
+            if !Self::release_quick(dst) {
+                return false;
+            }
+            let count = &*(w.payload() as usize as *const std::cell::Cell<u32>);
+            let n = count.get();
+            count.set(n + (n != u32::MAX) as u32);
+            crate::bytecode::vm_regs::write_words(dst, if tag == PACK_OBJ { 8 } else { 6 }, w.payload());
+            return true;
+        } else if tag.wrapping_sub(PACK_UNDEFINED) > PACK_SYM - PACK_UNDEFINED {
+            (4, w.bits())
+        } else if tag <= PACK_BOOL {
+            // As in `unpack_to`.
+            ((tag - PACK_UNDEFINED) >> 48 | w.payload() << 8, 0)
+        } else {
+            return false;
+        };
+        if !Self::release_quick(dst) {
+            return false;
+        }
+        crate::bytecode::vm_regs::write_words(dst, t, payload);
+        true
     }
 
     #[inline(never)]
@@ -1967,6 +2060,15 @@ impl Property {
     pub(crate) fn value(&self) -> Value {
         self.packed.unpack()
     }
+    /// `*dst = self.value()` when that takes no call; `false` having changed nothing otherwise.
+    ///
+    /// # Safety
+    /// `dst` points to an initialized value.
+    #[inline(always)]
+    pub(crate) unsafe fn value_quick(&self, dst: *mut Value) -> bool {
+        Value::unpack_quick(&self.packed, dst)
+    }
+
     /// `*dst = self.value()`.
     ///
     /// # Safety
@@ -1974,6 +2076,31 @@ impl Property {
     #[inline(always)]
     pub(crate) unsafe fn value_to(&self, dst: *mut Value) {
         Value::unpack_to(&self.packed, dst);
+    }
+    /// `self.set_value((*v).clone())` when that takes no call; `false` having changed nothing
+    /// otherwise.
+    ///
+    /// # Safety
+    /// `v` points to an initialized value.
+    #[inline(always)]
+    pub(crate) unsafe fn set_quick(&mut self, v: *const Value) -> bool {
+        let tag = (*v).tag();
+        if tag > 4 && COUNTED >> tag & 1 == 0 {
+            return false;
+        }
+        let old = self.packed.tag();
+        let released = if old == PACK_OBJ {
+            Value::release_words_quick(8, self.packed.payload())
+        } else if old == PACK_STR {
+            Value::release_words_quick(6, self.packed.payload())
+        } else {
+            old != PACK_BIGINT && old != PACK_SYM
+        };
+        if released {
+            (*v).retain();
+            std::ptr::write(&mut self.packed, PackedValue::pack(std::ptr::read(v)));
+        }
+        released
     }
     /// The number held by a data property, if any (no clone).
     #[inline]

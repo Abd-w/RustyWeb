@@ -8735,6 +8735,8 @@ pub(crate) fn nf_string_split(i: &mut Interp, this: Value, args: &[Value]) -> Re
 
 fn install_string(it: &mut Interp) {
     let sp = it.string_proto.clone();
+    // It is itself a string object, of the empty string.
+    sp.borrow_mut().props.insert("length", Property::data(Value::Num(0.0), false, false, false));
     // String.prototype[@@iterator]: a lazy String Iterator over the receiver, by code point.
     if let Some(sym) = it.iterator_sym.clone() {
         let f = it.make_native("[Symbol.iterator]", 0, |i, this, _| {
@@ -8949,14 +8951,15 @@ fn install_string(it: &mut Interp) {
         let a = this_string(i, &this)?;
         let b = ab(i.to_string(&arg(args, 0)))?;
         #[cfg(feature = "intl")]
-        if matches!(arg(args, 1), Value::Undefined) && matches!(arg(args, 2), Value::Undefined) {
-            return Ok(Value::Num(
-                match crate::intl::collator::compare_default(a.as_str(), b.as_str()) {
-                    std::cmp::Ordering::Less => -1.0,
-                    std::cmp::Ordering::Equal => 0.0,
-                    std::cmp::Ordering::Greater => 1.0,
-                },
-            ));
+        if matches!(arg(args, 2), Value::Undefined) {
+            let order = match arg(args, 1) {
+                Value::Undefined => Some(crate::intl::collator::compare_default(&a, &b)),
+                Value::Str(locale) => Some(crate::intl::collator::compare_in(i, &a, &b, &locale)?),
+                _ => None,
+            };
+            if let Some(order) = order {
+                return Ok(Value::Num(order as i32 as f64));
+            }
         }
         let (a, b) = (Value::Str(a), Value::Str(b));
         intl_delegate(

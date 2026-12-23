@@ -2384,3 +2384,921 @@ zh-TW dateParts: 2026年2月3日 星期二 晚上9:30:00 [世界標準時間]
 zh-TW numberParts: minusSign=-|currency=US$|integer=123|compact=萬
 zh-TW relativeParts: integer=12|literal= 分鐘前
 zh-TW listParts: element=x|literal=、|element=y|literal=和|element=z
+en-US language/long: English|British English|American English|Traditional Chinese|Chinese (Simplified, China)|Serbian (Latin)|Austrian German|Brazilian Portuguese|Latin American Spanish|Flemish|Hindi (Latin, India)|Catalan (Spain, Valencian)|Cantonese|xx (YY)
+en-US language/short: English|UK English|US English|Traditional Chinese|Chinese (Simplified, China)|Serbian (Latin)|Austrian German|Brazilian Portuguese|Latin American Spanish|Flemish|Hindi (Latin, India)|Catalan (Spain, Valencian)|Cantonese|xx (YY)
+en-US region/long: United States|United Kingdom|Germany|Czechia|Hong Kong SAR China|Palestinian Territories|world|Latin America|European Union|Unknown Region
+en-US region/short: US|UK|Germany|Czechia|Hong Kong|Palestine|world|Latin America|European Union|Unknown Region
+en-US script/long: Latin|Cyrillic|Simplified|Thai|Qaaa
+en-US script/short: Latin|Cyrillic|Simplified|Thai|Qaaa
+en-US calendar/long: Gregorian Calendar|Buddhist Calendar|Hijri Calendar (Umm al-Qura)
+en-US calendar/short: Gregorian Calendar|Buddhist Calendar|Hijri Calendar (Umm al-Qura)
+en-US standard: English (United Kingdom)|Chinese (Traditional)|German (Austria)
+en-US sort: #1 €1 aalborg ähre ångström apfel Apfel Äpfel ärger Århus čaj cena chata co-op coop g ğ hodina i I İ ı llama luz ñandú nube ohne öl østers resume Resume résumé ss ß z_1 z-1 z1 z10 z9 żaba zebra Zebra zebro źle е ё ж я ا ب 가 나 あ ア か 中 字 文
+en-US sort2: €1 #1 aalborg ähre ångström apfel Äpfel Apfel ärger Århus čaj cena chata co-op coop ğ g hodina i İ I ı llama luz ñandú nube ohne öl østers résumé resume Resume ss ß z-1 z_1 z1 z9 z10 żaba zebra Zebra zebro źle ё е ж я ا ب 가 나 あ ア か 中 字 文
+en-GB language/long: English|British English|American English|Traditional Chinese|Chinese (Simplified, China)|Serbian (Latin)|Austrian German|Brazilian Portuguese|Latin American Spanish|Flemish|Hindi (Latin, India)|Catalan (Spain, Valencian)|Cantonese|xx (YY)
+en-GB language/short: English|UK English|US English|Traditional Chinese|Chinese (Simplified, China)|Serbian (Latin)|Austrian German|Brazilian Portuguese|Latin American Spanish|Flemish|Hindi (Latin, India)|Catalan (Spain, Valencian)|Cantonese|xx (YY)
+en-GB region/long: United States|United Kingdom|Germany|Czechia|Hong Kong SAR China|Palestinian Territories|world|Latin America|European Union|Unknown Region
+en-GB region/short: US|UK|Germany|Czechia|Hong Kong|Palestine|world|Latin America|European Union|Unknown Region
+en-GB script/long: Latin|Cyrillic|Simplified|Thai|Qaaa
+en-GB script/short: Latin|Cyrillic|Simplified|Thai|Qaaa
+en-GB calendar/long: Gregorian Calendar|Buddhist Calendar|Hijri Calendar (Umm al-Qura)
+en-GB calendar/short: Gregorian Calendar|Buddhist Calendar|Hijri Calendar (Umm al-Qura)
+en-GB standard: English (United Kingdom)|Chinese (Traditional)|German (Austria)
+en-GB sort: #1 €1 aalborg ähre ångström apfel Apfel Äpfel ärger Århus čaj cena chata co-op coop g ğ hodina i I İ ı llama luz ñandú nube ohne öl østers resume Resume résumé ss ß z_1 z-1 z1 z10 z9 żaba zebra Zebra zebro źle е ё ж я ا ب 가 나 あ ア か 中 字 文
+en-GB sort2: €1 #1 aalborg ähre ångström apfel Äpfel Apfel ärger Århus čaj cena chata co-op coop ğ g hodina i İ I ı llama luz ñandú nube ohne öl østers résumé resume Resume ss ß z-1 z_1 z1 z9 z10 żaba zebra Zebra zebro źle ё е ж я ا ب 가 나 あ ア か 中 字 文
+en-CA language/long: English|British English|American English|Traditional Chinese|Chinese (Simplified, China)|Serbian (Latin)|Austrian German|Brazilian Portuguese|Latin American Spanish|Flemish|Hindi (Latin, India)|Catalan (Spain, Valencian)|Cantonese|xx (YY)
+en-CA language/short: English|UK English|US English|Traditional Chinese|Chinese (Simplified, China)|Serbian (Latin)|Austrian German|Brazilian Portuguese|Latin American Spanish|Flemish|Hindi (Latin, India)|Catalan (Spain, Valencian)|Cantonese|xx (YY)
+en-CA region/long: United States|United Kingdom|Germany|Czechia|Hong Kong SAR China|Palestinian territories|world|Latin America|European Union|Unknown Region
+en-CA region/short: US|UK|Germany|Czechia|Hong Kong|Palestine|world|Latin America|European Union|Unknown Region
+en-CA script/long: Latin|Cyrillic|Simplified|Thai|Qaaa
+en-CA script/short: Latin|Cyrillic|Simplified|Thai|Qaaa
+en-CA calendar/long: Gregorian calendar|Buddhist calendar|Hijri calendar (Umm al-Qura)
+en-CA calendar/short: Gregorian calendar|Buddhist calendar|Hijri calendar (Umm al-Qura)
+en-CA standard: English (United Kingdom)|Chinese (Traditional)|German (Austria)
+en-CA sort: #1 €1 aalborg ähre ångström apfel Apfel Äpfel ärger Århus čaj cena chata co-op coop g ğ hodina i I İ ı llama luz ñandú nube ohne öl østers resume Resume résumé ss ß z_1 z-1 z1 z10 z9 żaba zebra Zebra zebro źle е ё ж я ا ب 가 나 あ ア か 中 字 文
+en-CA sort2: €1 #1 aalborg ähre ångström apfel Äpfel Apfel ärger Århus čaj cena chata co-op coop ğ g hodina i İ I ı llama luz ñandú nube ohne öl østers résumé resume Resume ss ß z-1 z_1 z1 z9 z10 żaba zebra Zebra zebro źle ё е ж я ا ب 가 나 あ ア か 中 字 文
+en-AU language/long: English|British English|United States English|Traditional Chinese|Chinese (Simplified, China)|Serbian (Latin)|Austrian German|Brazilian Portuguese|Latin American Spanish|Flemish|Hindi (Latin, India)|Catalan (Spain, Valencian)|Cantonese|xx (YY)
+en-AU language/short: English|UK English|US English|Traditional Chinese|Chinese (Simplified, China)|Serbian (Latin)|Austrian German|Brazilian Portuguese|Latin American Spanish|Flemish|Hindi (Latin, India)|Catalan (Spain, Valencian)|Cantonese|xx (YY)
+en-AU region/long: United States|United Kingdom|Germany|Czechia|Hong Kong SAR China|Palestinian Territories|World|Latin America|European Union|Unknown Region
+en-AU region/short: US|UK|Germany|Czechia|Hong Kong|Palestine|World|Latin America|European Union|Unknown Region
+en-AU script/long: Latin|Cyrillic|Simplified|Thai|Qaaa
+en-AU script/short: Latin|Cyrillic|Simplified|Thai|Qaaa
+en-AU calendar/long: Gregorian Calendar|Buddhist Calendar|Hijri Calendar (Umm al-Qura)
+en-AU calendar/short: Gregorian Calendar|Buddhist Calendar|Hijri Calendar (Umm al-Qura)
+en-AU standard: English (United Kingdom)|Chinese (Traditional)|German (Austria)
+en-AU sort: #1 €1 aalborg ähre ångström apfel Apfel Äpfel ärger Århus čaj cena chata co-op coop g ğ hodina i I İ ı llama luz ñandú nube ohne öl østers resume Resume résumé ss ß z_1 z-1 z1 z10 z9 żaba zebra Zebra zebro źle е ё ж я ا ب 가 나 あ ア か 中 字 文
+en-AU sort2: €1 #1 aalborg ähre ångström apfel Äpfel Apfel ärger Århus čaj cena chata co-op coop ğ g hodina i İ I ı llama luz ñandú nube ohne öl østers résumé resume Resume ss ß z-1 z_1 z1 z9 z10 żaba zebra Zebra zebro źle ё е ж я ا ب 가 나 あ ア か 中 字 文
+en-IN language/long: English|British English|American English|Traditional Chinese|Chinese (Simplified, China)|Serbian (Latin)|Austrian German|Brazilian Portuguese|Latin American Spanish|Flemish|Hindi (Latin, India)|Catalan (Spain, Valencian)|Cantonese|xx (YY)
+en-IN language/short: English|UK English|US English|Traditional Chinese|Chinese (Simplified, China)|Serbian (Latin)|Austrian German|Brazilian Portuguese|Latin American Spanish|Flemish|Hindi (Latin, India)|Catalan (Spain, Valencian)|Cantonese|xx (YY)
+en-IN region/long: United States|United Kingdom|Germany|Czechia|Hong Kong SAR China|Palestinian Territories|world|Latin America|European Union|Unknown Region
+en-IN region/short: US|UK|Germany|Czechia|Hong Kong|Palestine|world|Latin America|European Union|Unknown Region
+en-IN script/long: Latin|Cyrillic|Simplified|Thai|Qaaa
+en-IN script/short: Latin|Cyrillic|Simplified|Thai|Qaaa
+en-IN calendar/long: Gregorian Calendar|Buddhist Calendar|Hijri Calendar (Umm al-Qura)
+en-IN calendar/short: Gregorian Calendar|Buddhist Calendar|Hijri Calendar (Umm al-Qura)
+en-IN standard: English (United Kingdom)|Chinese (Traditional)|German (Austria)
+en-IN sort: #1 €1 aalborg ähre ångström apfel Apfel Äpfel ärger Århus čaj cena chata co-op coop g ğ hodina i I İ ı llama luz ñandú nube ohne öl østers resume Resume résumé ss ß z_1 z-1 z1 z10 z9 żaba zebra Zebra zebro źle е ё ж я ا ب 가 나 あ ア か 中 字 文
+en-IN sort2: €1 #1 aalborg ähre ångström apfel Äpfel Apfel ärger Århus čaj cena chata co-op coop ğ g hodina i İ I ı llama luz ñandú nube ohne öl østers résumé resume Resume ss ß z-1 z_1 z1 z9 z10 żaba zebra Zebra zebro źle ё е ж я ا ب 가 나 あ ア か 中 字 文
+de-DE language/long: Englisch|Englisch (Vereinigtes Königreich)|Englisch (Vereinigte Staaten)|Chinesisch (traditionell)|Chinesisch (Vereinfacht, China)|Serbisch (Lateinisch)|Österreichisches Deutsch|Portugiesisch (Brasilien)|Spanisch (Lateinamerika)|Flämisch|Hindi (Lateinisch, Indien)|Katalanisch (Spanien, Valencianisch)|Kantonesisch|xx (YY)
+de-DE language/short: Englisch|Englisch (GB)|Englisch (USA)|Chinesisch (traditionell)|Chinesisch (Vereinfacht, China)|Serbisch (Lateinisch)|Österreichisches Deutsch|Portugiesisch (Brasilien)|Spanisch (Lateinamerika)|Flämisch|Hindi (Lateinisch, Indien)|Katalanisch (Spanien, Valencianisch)|Kantonesisch|xx (YY)
+de-DE region/long: Vereinigte Staaten|Vereinigtes Königreich|Deutschland|Tschechien|Sonderverwaltungsregion Hongkong|Palästinensische Autonomiegebiete|Welt|Lateinamerika|Europäische Union|Unbekannte Region
+de-DE region/short: USA|UK|Deutschland|Tschechien|Hongkong|Palästina|Welt|Lateinamerika|Europäische Union|Unbekannte Region
+de-DE script/long: Lateinisch|Kyrillisch|Vereinfacht|Thai|Qaaa
+de-DE script/short: Lateinisch|Kyrillisch|Vereinfacht|Thai|Qaaa
+de-DE calendar/long: Gregorianischer Kalender|Buddhistischer Kalender|Hidschra-Kalender (Umm al-Qura)
+de-DE calendar/short: Gregorianischer Kalender|Buddhistischer Kalender|Hidschra-Kalender (Umm al-Qura)
+de-DE standard: Englisch (Vereinigtes Königreich)|Chinesisch (Traditionell)|Deutsch (Österreich)
+de-DE sort: #1 €1 aalborg ähre ångström apfel Apfel Äpfel ärger Århus čaj cena chata co-op coop g ğ hodina i I İ ı llama luz ñandú nube ohne öl østers resume Resume résumé ss ß z_1 z-1 z1 z10 z9 żaba zebra Zebra zebro źle е ё ж я ا ب 가 나 あ ア か 中 字 文
+de-DE sort2: €1 #1 aalborg ähre ångström apfel Äpfel Apfel ärger Århus čaj cena chata co-op coop ğ g hodina i İ I ı llama luz ñandú nube ohne öl østers résumé resume Resume ss ß z-1 z_1 z1 z9 z10 żaba zebra Zebra zebro źle ё е ж я ا ب 가 나 あ ア か 中 字 文
+de-AT language/long: Englisch|Englisch (Vereinigtes Königreich)|Englisch (Vereinigte Staaten)|Chinesisch (traditionell)|Chinesisch (Vereinfacht, China)|Serbisch (Lateinisch)|Österreichisches Deutsch|Portugiesisch (Brasilien)|Spanisch (Lateinamerika)|Flämisch|Hindi (Lateinisch, Indien)|Katalanisch (Spanien, Valencianisch)|Kantonesisch|xx (YY)
+de-AT language/short: Englisch|Englisch (GB)|Englisch (USA)|Chinesisch (traditionell)|Chinesisch (Vereinfacht, China)|Serbisch (Lateinisch)|Österreichisches Deutsch|Portugiesisch (Brasilien)|Spanisch (Lateinamerika)|Flämisch|Hindi (Lateinisch, Indien)|Katalanisch (Spanien, Valencianisch)|Kantonesisch|xx (YY)
+de-AT region/long: Vereinigte Staaten|Vereinigtes Königreich|Deutschland|Tschechien|Sonderverwaltungsregion Hongkong|Palästinensische Autonomiegebiete|Welt|Lateinamerika|Europäische Union|Unbekannte Region
+de-AT region/short: USA|UK|Deutschland|Tschechien|Hongkong|Palästina|Welt|Lateinamerika|Europäische Union|Unbekannte Region
+de-AT script/long: Lateinisch|Kyrillisch|Vereinfacht|Thai|Qaaa
+de-AT script/short: Lateinisch|Kyrillisch|Vereinfacht|Thai|Qaaa
+de-AT calendar/long: Gregorianischer Kalender|Buddhistischer Kalender|Hidschra-Kalender (Umm al-Qura)
+de-AT calendar/short: Gregorianischer Kalender|Buddhistischer Kalender|Hidschra-Kalender (Umm al-Qura)
+de-AT standard: Englisch (Vereinigtes Königreich)|Chinesisch (Traditionell)|Deutsch (Österreich)
+de-AT sort: #1 €1 aalborg ähre ångström apfel Apfel Äpfel ärger Århus čaj cena chata co-op coop g ğ hodina i I İ ı llama luz ñandú nube ohne öl østers resume Resume résumé ss ß z_1 z-1 z1 z10 z9 żaba zebra Zebra zebro źle е ё ж я ا ب 가 나 あ ア か 中 字 文
+de-AT sort2: €1 #1 aalborg ähre ångström apfel Äpfel Apfel ärger Århus čaj cena chata co-op coop ğ g hodina i İ I ı llama luz ñandú nube ohne öl østers résumé resume Resume ss ß z-1 z_1 z1 z9 z10 żaba zebra Zebra zebro źle ё е ж я ا ب 가 나 あ ア か 中 字 文
+de-CH language/long: Englisch|Englisch (Vereinigtes Königreich)|Englisch (Vereinigte Staaten)|Chinesisch (traditionell)|Chinesisch (Vereinfacht, China)|Serbisch (Lateinisch)|Österreichisches Deutsch|Portugiesisch (Brasilien)|Spanisch (Lateinamerika)|Flämisch|Hindi (Lateinisch, Indien)|Katalanisch (Spanien, Valencianisch)|Kantonesisch|xx (YY)
+de-CH language/short: Englisch|Englisch (GB)|Englisch (USA)|Chinesisch (traditionell)|Chinesisch (Vereinfacht, China)|Serbisch (Lateinisch)|Österreichisches Deutsch|Portugiesisch (Brasilien)|Spanisch (Lateinamerika)|Flämisch|Hindi (Lateinisch, Indien)|Katalanisch (Spanien, Valencianisch)|Kantonesisch|xx (YY)
+de-CH region/long: Vereinigte Staaten|Vereinigtes Königreich|Deutschland|Tschechien|Sonderverwaltungsregion Hongkong|Palästinensische Autonomiegebiete|Welt|Lateinamerika|Europäische Union|Unbekannte Region
+de-CH region/short: USA|UK|Deutschland|Tschechien|Hongkong|Palästina|Welt|Lateinamerika|Europäische Union|Unbekannte Region
+de-CH script/long: Lateinisch|Kyrillisch|Vereinfacht|Thai|Qaaa
+de-CH script/short: Lateinisch|Kyrillisch|Vereinfacht|Thai|Qaaa
+de-CH calendar/long: Gregorianischer Kalender|Buddhistischer Kalender|Hidschra-Kalender (Umm al-Qura)
+de-CH calendar/short: Gregorianischer Kalender|Buddhistischer Kalender|Hidschra-Kalender (Umm al-Qura)
+de-CH standard: Englisch (Vereinigtes Königreich)|Chinesisch (Traditionell)|Deutsch (Österreich)
+de-CH sort: #1 €1 aalborg ähre ångström apfel Apfel Äpfel ärger Århus čaj cena chata co-op coop g ğ hodina i I İ ı llama luz ñandú nube ohne öl østers resume Resume résumé ss ß z_1 z-1 z1 z10 z9 żaba zebra Zebra zebro źle е ё ж я ا ب 가 나 あ ア か 中 字 文
+de-CH sort2: €1 #1 aalborg ähre ångström apfel Äpfel Apfel ärger Århus čaj cena chata co-op coop ğ g hodina i İ I ı llama luz ñandú nube ohne öl østers résumé resume Resume ss ß z-1 z_1 z1 z9 z10 żaba zebra Zebra zebro źle ё е ж я ا ب 가 나 あ ア か 中 字 文
+fr-FR language/long: anglais|anglais britannique|anglais américain|chinois traditionnel|chinois (simplifié, Chine)|serbe (latin)|allemand autrichien|portugais brésilien|espagnol d’Amérique latine|flamand|hindi (latin, Inde)|catalan (Espagne, valencien)|cantonais|xx (YY)
+fr-FR language/short: anglais|anglais britannique|anglais américain|chinois traditionnel|chinois (simplifié, Chine)|serbe (latin)|allemand autrichien|portugais brésilien|espagnol d’Amérique latine|flamand|hindi (latin, Inde)|catalan (Espagne, valencien)|cantonais|xx (YY)
+fr-FR region/long: États-Unis|Royaume-Uni|Allemagne|Tchéquie|R.A.S. chinoise de Hong Kong|Territoires palestiniens|Monde|Amérique latine|Union européenne|région inconnue
+fr-FR region/short: É.-U.|R.-U.|Allemagne|Tchéquie|Hong Kong|Palestine|Monde|Amérique latine|Union européenne|région inconnue
+fr-FR script/long: latin|cyrillique|simplifié|thaï|Qaaa
+fr-FR script/short: latin|cyrillique|simplifié|thaï|Qaaa
+fr-FR calendar/long: calendrier grégorien|calendrier bouddhiste|calendrier hégirien (Umm al-Qura)
+fr-FR calendar/short: calendrier grégorien|calendrier bouddhiste|calendrier hégirien (Umm al-Qura)
+fr-FR standard: anglais (Royaume-Uni)|chinois (traditionnel)|allemand (Autriche)
+fr-FR sort: #1 €1 aalborg ähre ångström apfel Apfel Äpfel ärger Århus čaj cena chata co-op coop g ğ hodina i I İ ı llama luz ñandú nube ohne öl østers resume Resume résumé ss ß z_1 z-1 z1 z10 z9 żaba zebra Zebra zebro źle е ё ж я ا ب 가 나 あ ア か 中 字 文
+fr-FR sort2: €1 #1 aalborg ähre ångström apfel Äpfel Apfel ärger Århus čaj cena chata co-op coop ğ g hodina i İ I ı llama luz ñandú nube ohne öl østers résumé resume Resume ss ß z-1 z_1 z1 z9 z10 żaba zebra Zebra zebro źle ё е ж я ا ب 가 나 あ ア か 中 字 文
+fr-CA language/long: anglais|anglais britannique|anglais américain|chinois traditionnel|chinois (idéogrammes han simplifiés, Chine)|serbe (latin)|allemand autrichien|portugais brésilien|espagnol d’Amérique latine|flamand|hindi (latin, Inde)|catalan (Espagne, valencien)|cantonais|xx (YY)
+fr-CA language/short: anglais|anglais (R.-U.)|anglais (É.-U.)|chinois traditionnel|chinois (idéogrammes han simplifiés, Chine)|serbe (latin)|allemand autrichien|portugais brésilien|espagnol d’Amérique latine|flamand|hindi (latin, Inde)|catalan (Espagne, valencien)|cantonais|xx (YY)
+fr-CA region/long: États-Unis|Royaume-Uni|Allemagne|Tchéquie|R.A.S. chinoise de Hong Kong|Territoires palestiniens|Monde|Amérique latine|Union européenne|région inconnue
+fr-CA region/short: É.-U.|R.-U.|Allemagne|Tchéquie|Hong Kong|Palestine|Monde|Amérique latine|Union européenne|région inconnue
+fr-CA script/long: latin|cyrillique|idéogrammes han simplifiés|thaï|Qaaa
+fr-CA script/short: latin|cyrillique|idéogrammes han simplifiés|thaï|Qaaa
+fr-CA calendar/long: calendrier grégorien|calendrier bouddhiste|calendrier hégirien (Umm al-Qura)
+fr-CA calendar/short: calendrier grégorien|calendrier bouddhiste|calendrier hégirien (Umm al-Qura)
+fr-CA standard: anglais (Royaume-Uni)|chinois (idéogrammes han traditionnels)|allemand (Autriche)
+fr-CA sort: #1 €1 aalborg ähre ångström apfel Apfel Äpfel ärger Århus čaj cena chata co-op coop g ğ hodina i I İ ı llama luz ñandú nube ohne öl østers resume Resume résumé ss ß z_1 z-1 z1 z10 z9 żaba zebra Zebra zebro źle е ё ж я ا ب 가 나 あ ア か 中 字 文
+fr-CA sort2: €1 #1 aalborg ähre ångström apfel Äpfel Apfel ärger Århus čaj cena chata co-op coop ğ g hodina i İ I ı llama luz ñandú nube ohne öl østers résumé resume Resume ss ß z-1 z_1 z1 z9 z10 żaba zebra Zebra zebro źle ё е ж я ا ب 가 나 あ ア か 中 字 文
+fr-CH language/long: anglais|anglais britannique|anglais américain|chinois traditionnel|chinois (simplifié, Chine)|serbe (latin)|allemand autrichien|portugais brésilien|espagnol d’Amérique latine|flamand|hindi (latin, Inde)|catalan (Espagne, valencien)|cantonais|xx (YY)
+fr-CH language/short: anglais|anglais britannique|anglais américain|chinois traditionnel|chinois (simplifié, Chine)|serbe (latin)|allemand autrichien|portugais brésilien|espagnol d’Amérique latine|flamand|hindi (latin, Inde)|catalan (Espagne, valencien)|cantonais|xx (YY)
+fr-CH region/long: États-Unis|Royaume-Uni|Allemagne|Tchéquie|R.A.S. chinoise de Hong Kong|Territoires palestiniens|Monde|Amérique latine|Union européenne|région inconnue
+fr-CH region/short: É.-U.|R.-U.|Allemagne|Tchéquie|Hong Kong|Palestine|Monde|Amérique latine|Union européenne|région inconnue
+fr-CH script/long: latin|cyrillique|simplifié|thaï|Qaaa
+fr-CH script/short: latin|cyrillique|simplifié|thaï|Qaaa
+fr-CH calendar/long: calendrier grégorien|calendrier bouddhiste|calendrier hégirien (Umm al-Qura)
+fr-CH calendar/short: calendrier grégorien|calendrier bouddhiste|calendrier hégirien (Umm al-Qura)
+fr-CH standard: anglais (Royaume-Uni)|chinois (traditionnel)|allemand (Autriche)
+fr-CH sort: #1 €1 aalborg ähre ångström apfel Apfel Äpfel ärger Århus čaj cena chata co-op coop g ğ hodina i I İ ı llama luz ñandú nube ohne öl østers resume Resume résumé ss ß z_1 z-1 z1 z10 z9 żaba zebra Zebra zebro źle е ё ж я ا ب 가 나 あ ア か 中 字 文
+fr-CH sort2: €1 #1 aalborg ähre ångström apfel Äpfel Apfel ärger Århus čaj cena chata co-op coop ğ g hodina i İ I ı llama luz ñandú nube ohne öl østers résumé resume Resume ss ß z-1 z_1 z1 z9 z10 żaba zebra Zebra zebro źle ё е ж я ا ب 가 나 あ ア か 中 字 文
+es-ES language/long: inglés|inglés británico|inglés estadounidense|chino tradicional|chino (simplificado, China)|serbio (latino)|alemán austríaco|portugués de Brasil|español latinoamericano|flamenco|hindi (latino, India)|catalán (España, Valenciano)|cantonés|xx (YY)
+es-ES language/short: inglés|inglés (RU)|inglés (EE. UU.)|chino tradicional|chino (simplificado, China)|serbio (latino)|alemán austríaco|portugués de Brasil|español latinoamericano|flamenco|hindi (latino, India)|catalán (España, Valenciano)|cantonés|xx (YY)
+es-ES region/long: Estados Unidos|Reino Unido|Alemania|Chequia|RAE de Hong Kong (China)|Territorios Palestinos|Mundo|Latinoamérica|Unión Europea|Región desconocida
+es-ES region/short: EE. UU.|RU|Alemania|Chequia|Hong Kong|Palestina|Mundo|Latinoamérica|Unión Europea|Región desconocida
+es-ES script/long: latino|cirílico|simplificado|tailandés|Qaaa
+es-ES script/short: latino|cirílico|simplificado|tailandés|Qaaa
+es-ES calendar/long: calendario gregoriano|calendario budista|calendario hijri Umm al-Qura
+es-ES calendar/short: calendario gregoriano|calendario budista|calendario hijri Umm al-Qura
+es-ES standard: inglés (Reino Unido)|chino (tradicional)|alemán (Austria)
+es-ES sort: #1 €1 aalborg ähre ångström apfel Apfel Äpfel ärger Århus čaj cena chata co-op coop g ğ hodina i I İ ı llama luz nube ñandú ohne öl østers resume Resume résumé ss ß z_1 z-1 z1 z10 z9 żaba zebra Zebra zebro źle е ё ж я ا ب 가 나 あ ア か 中 字 文
+es-ES sort2: €1 #1 aalborg ähre ångström apfel Äpfel Apfel ärger Århus čaj cena chata co-op coop ğ g hodina i İ I ı llama luz nube ñandú ohne öl østers résumé resume Resume ss ß z-1 z_1 z1 z9 z10 żaba zebra Zebra zebro źle ё е ж я ا ب 가 나 あ ア か 中 字 文
+es-MX language/long: inglés|inglés británico|inglés estadounidense|chino tradicional|chino (simplificado, China)|serbio (latín)|alemán austríaco|portugués de Brasil|español latinoamericano|flamenco|hindi (latín, India)|catalán (España, Valenciano)|cantonés|xx (YY)
+es-MX language/short: inglés|inglés (R. U.)|inglés (EE. UU.)|chino tradicional|chino (simplificado, China)|serbio (latín)|alemán austríaco|portugués de Brasil|español latinoamericano|flamenco|hindi (latín, India)|catalán (España, Valenciano)|cantonés|xx (YY)
+es-MX region/long: Estados Unidos|Reino Unido|Alemania|Chequia|RAE de Hong Kong (China)|Territorios Palestinos|mundo|Latinoamérica|Unión Europea|Región desconocida
+es-MX region/short: EE. UU.|RU|Alemania|Chequia|Hong Kong|Palestina|mundo|Latinoamérica|Unión Europea|Región desconocida
+es-MX script/long: latín|cirílico|simplificado|tailandés|Qaaa
+es-MX script/short: latín|cirílico|simplificado|tailandés|Qaaa
+es-MX calendar/long: calendario gregoriano|calendario budista|calendario hijri Umm al-Qura
+es-MX calendar/short: calendario gregoriano|calendario budista|calendario hijri Umm al-Qura
+es-MX standard: inglés (Reino Unido)|chino (tradicional)|alemán (Austria)
+es-MX sort: #1 €1 aalborg ähre ångström apfel Apfel Äpfel ärger Århus čaj cena chata co-op coop g ğ hodina i I İ ı llama luz nube ñandú ohne öl østers resume Resume résumé ss ß z_1 z-1 z1 z10 z9 żaba zebra Zebra zebro źle е ё ж я ا ب 가 나 あ ア か 中 字 文
+es-MX sort2: €1 #1 aalborg ähre ångström apfel Äpfel Apfel ärger Århus čaj cena chata co-op coop ğ g hodina i İ I ı llama luz nube ñandú ohne öl østers résumé resume Resume ss ß z-1 z_1 z1 z9 z10 żaba zebra Zebra zebro źle ё е ж я ا ب 가 나 あ ア か 中 字 文
+it-IT language/long: inglese|inglese britannico|inglese americano|cinese tradizionale|cinese (semplificato, Cina)|serbo (latino)|tedesco austriaco|portoghese brasiliano|spagnolo latinoamericano|fiammingo|hindi (latino, India)|catalano (Spagna, valenziano)|cantonese|xx (YY)
+it-IT language/short: inglese|inglese (GB)|inglese (USA)|cinese tradizionale|cinese (semplificato, Cina)|serbo (latino)|tedesco austriaco|portoghese brasiliano|spagnolo latinoamericano|fiammingo|hindi (latino, India)|catalano (Spagna, valenziano)|cantonese|xx (YY)
+it-IT region/long: Stati Uniti|Regno Unito|Germania|Cechia|RAS di Hong Kong|Territori Palestinesi|Mondo|America Latina|Unione europea|Regione sconosciuta
+it-IT region/short: USA|UK|Germania|Cechia|Hong Kong|Palestina|Mondo|America Latina|Unione europea|Regione sconosciuta
+it-IT script/long: latino|cirillico|semplificato|thailandese|Qaaa
+it-IT script/short: latino|cirillico|semplificato|thailandese|Qaaa
+it-IT calendar/long: Calendario gregoriano|Calendario buddista|Calendario Hijri (Umm al-Qura)
+it-IT calendar/short: Calendario gregoriano|Calendario buddista|Calendario Hijri (Umm al-Qura)
+it-IT standard: inglese (Regno Unito)|cinese (tradizionale)|tedesco (Austria)
+it-IT sort: #1 €1 aalborg ähre ångström apfel Apfel Äpfel ärger Århus čaj cena chata co-op coop g ğ hodina i I İ ı llama luz ñandú nube ohne öl østers resume Resume résumé ss ß z_1 z-1 z1 z10 z9 żaba zebra Zebra zebro źle е ё ж я ا ب 가 나 あ ア か 中 字 文
+it-IT sort2: €1 #1 aalborg ähre ångström apfel Äpfel Apfel ärger Århus čaj cena chata co-op coop ğ g hodina i İ I ı llama luz ñandú nube ohne öl østers résumé resume Resume ss ß z-1 z_1 z1 z9 z10 żaba zebra Zebra zebro źle ё е ж я ا ب 가 나 あ ア か 中 字 文
+pt-BR language/long: inglês|inglês (Reino Unido)|inglês (Estados Unidos)|chinês tradicional|chinês (simplificado, China)|sérvio (latim)|alemão (Áustria)|português (Brasil)|espanhol (América Latina)|flamengo|hindi (latim, Índia)|catalão (Espanha, valenciano)|cantonês|xx (YY)
+pt-BR language/short: inglês|inglês (Reino Unido)|inglês (EUA)|chinês tradicional|chinês (simplificado, China)|sérvio (latim)|alemão (Áustria)|português (Brasil)|espanhol (América Latina)|flamengo|hindi (latim, Índia)|catalão (Espanha, valenciano)|cantonês|xx (YY)
+pt-BR region/long: Estados Unidos|Reino Unido|Alemanha|Tchéquia|Hong Kong, RAE da China|Territórios palestinos|Mundo|América Latina|União Europeia|Região desconhecida
+pt-BR region/short: EUA|Reino Unido|Alemanha|Tchéquia|Hong Kong|Palestina|Mundo|América Latina|União Europeia|Região desconhecida
+pt-BR script/long: latim|cirílico|simplificado|tailandês|Qaaa
+pt-BR script/short: latim|cirílico|simplificado|tailandês|Qaaa
+pt-BR calendar/long: Calendário Gregoriano|Calendário Budista|Calendário Hegírico (Umm al‑Qura)
+pt-BR calendar/short: Calendário Gregoriano|Calendário Budista|Calendário Hegírico (Umm al‑Qura)
+pt-BR standard: inglês (Reino Unido)|chinês (tradicional)|alemão (Áustria)
+pt-BR sort: #1 €1 aalborg ähre ångström apfel Apfel Äpfel ärger Århus čaj cena chata co-op coop g ğ hodina i I İ ı llama luz ñandú nube ohne öl østers resume Resume résumé ss ß z_1 z-1 z1 z10 z9 żaba zebra Zebra zebro źle е ё ж я ا ب 가 나 あ ア か 中 字 文
+pt-BR sort2: €1 #1 aalborg ähre ångström apfel Äpfel Apfel ärger Århus čaj cena chata co-op coop ğ g hodina i İ I ı llama luz ñandú nube ohne öl østers résumé resume Resume ss ß z-1 z_1 z1 z9 z10 żaba zebra Zebra zebro źle ё е ж я ا ب 가 나 あ ア か 中 字 文
+pt-PT language/long: inglês|inglês britânico|inglês americano|chinês tradicional|chinês (simplificado, China)|sérvio (latim)|alemão austríaco|português do Brasil|espanhol latino-americano|flamengo|hindi (latim, Índia)|catalão (Espanha, valenciano)|cantonês|xx (YY)
+pt-PT language/short: inglês|inglês (RU)|inglês (EUA)|chinês tradicional|chinês (simplificado, China)|sérvio (latim)|alemão austríaco|português do Brasil|espanhol latino-americano|flamengo|hindi (latim, Índia)|catalão (Espanha, valenciano)|cantonês|xx (YY)
+pt-PT region/long: Estados Unidos|Reino Unido|Alemanha|Chéquia|Hong Kong, RAE da China|Territórios palestinianos|Mundo|América Latina|União Europeia|Região desconhecida
+pt-PT region/short: EUA|GB|Alemanha|Chéquia|Hong Kong|Palestina|Mundo|América Latina|União Europeia|Região desconhecida
+pt-PT script/long: latim|cirílico|simplificado|tailandês|Qaaa
+pt-PT script/short: latim|cirílico|simplificado|tailandês|Qaaa
+pt-PT calendar/long: Calendário gregoriano|Calendário budista|Calendário hegírico (Umm al-Qura)
+pt-PT calendar/short: Calendário gregoriano|Calendário budista|Calendário hegírico (Umm al-Qura)
+pt-PT standard: inglês (Reino Unido)|chinês (tradicional)|alemão (Áustria)
+pt-PT sort: #1 €1 aalborg ähre ångström apfel Apfel Äpfel ärger Århus čaj cena chata co-op coop g ğ hodina i I İ ı llama luz ñandú nube ohne öl østers resume Resume résumé ss ß z_1 z-1 z1 z10 z9 żaba zebra Zebra zebro źle е ё ж я ا ب 가 나 あ ア か 中 字 文
+pt-PT sort2: €1 #1 aalborg ähre ångström apfel Äpfel Apfel ärger Århus čaj cena chata co-op coop ğ g hodina i İ I ı llama luz ñandú nube ohne öl østers résumé resume Resume ss ß z-1 z_1 z1 z9 z10 żaba zebra Zebra zebro źle ё е ж я ا ب 가 나 あ ア か 中 字 文
+nl-NL language/long: Engels|Engels (Verenigd Koninkrijk)|Engels (Verenigde Staten)|Chinees (traditioneel)|Chinees (vereenvoudigd, China)|Servisch (Latijns)|Duits (Oostenrijk)|Portugees (Brazilië)|Spaans (Latijns-Amerika)|Vlaams|Hindi (Latijns, India)|Catalaans (Spanje, Valenciaans)|Kantonees|xx (YY)
+nl-NL language/short: Engels|Engels (VK)|Engels (VS)|Chinees (traditioneel)|Chinees (vereenvoudigd, China)|Servisch (Latijns)|Duits (Oostenrijk)|Portugees (Brazilië)|Spaans (Latijns-Amerika)|Vlaams|Hindi (Latijns, India)|Catalaans (Spanje, Valenciaans)|Kantonees|xx (YY)
+nl-NL region/long: Verenigde Staten|Verenigd Koninkrijk|Duitsland|Tsjechië|Hongkong SAR van China|Palestijnse gebieden|wereld|Latijns-Amerika|Europese Unie|onbekend gebied
+nl-NL region/short: VS|VK|Duitsland|Tsjechië|Hongkong|Palestina|wereld|Latijns-Amerika|Europese Unie|onbekend gebied
+nl-NL script/long: Latijns|Cyrillisch|vereenvoudigd|Thai|Qaaa
+nl-NL script/short: Latijns|Cyrillisch|vereenvoudigd|Thai|Qaaa
+nl-NL calendar/long: Gregoriaanse kalender|Boeddhistische kalender|Islamitische kalender (Umm al-Qura)
+nl-NL calendar/short: Gregoriaanse kalender|Boeddhistische kalender|Islamitische kalender (Umm al-Qura)
+nl-NL standard: Engels (Verenigd Koninkrijk)|Chinees (traditioneel)|Duits (Oostenrijk)
+nl-NL sort: #1 €1 aalborg ähre ångström apfel Apfel Äpfel ärger Århus čaj cena chata co-op coop g ğ hodina i I İ ı llama luz ñandú nube ohne öl østers resume Resume résumé ss ß z_1 z-1 z1 z10 z9 żaba zebra Zebra zebro źle е ё ж я ا ب 가 나 あ ア か 中 字 文
+nl-NL sort2: €1 #1 aalborg ähre ångström apfel Äpfel Apfel ärger Århus čaj cena chata co-op coop ğ g hodina i İ I ı llama luz ñandú nube ohne öl østers résumé resume Resume ss ß z-1 z_1 z1 z9 z10 żaba zebra Zebra zebro źle ё е ж я ا ب 가 나 あ ア か 中 字 文
+sv-SE language/long: engelska|brittisk engelska|amerikansk engelska|traditionell kinesiska|kinesiska (förenklad, Kina)|serbiska (latinska)|österrikisk tyska|brasiliansk portugisiska|latinamerikansk spanska|flamländska|hindi (latinska, Indien)|katalanska (Spanien, valensisk dialekt)|kantonesiska|xx (YY)
+sv-SE language/short: engelska|brittisk engelska|amerikansk engelska|traditionell kinesiska|kinesiska (förenklad, Kina)|serbiska (latinska)|österrikisk tyska|brasiliansk portugisiska|latinamerikansk spanska|flamländska|hindi (latinska, Indien)|katalanska (Spanien, valensisk dialekt)|kantonesiska|xx (YY)
+sv-SE region/long: USA|Storbritannien|Tyskland|Tjeckien|Hongkong SAR|Palestinska territorierna|världen|Latinamerika|Europeiska unionen|okänd region
+sv-SE region/short: USA|Storbritannien|Tyskland|Tjeckien|Hongkong|Palestina|världen|Latinamerika|Europeiska unionen|okänd region
+sv-SE script/long: latinska|kyrilliska|förenklad|thailändska|Qaaa
+sv-SE script/short: latinska|kyrilliska|förenklad|thailändska|Qaaa
+sv-SE calendar/long: gregoriansk kalender|buddistisk kalender|islamisk kalender, Umm al-Qura
+sv-SE calendar/short: gregoriansk kalender|buddistisk kalender|islamisk kalender, Umm al-Qura
+sv-SE standard: engelska (Storbritannien)|kinesiska (traditionell)|tyska (Österrike)
+sv-SE sort: #1 €1 aalborg apfel Apfel čaj cena chata co-op coop g ğ hodina i I İ ı llama luz ñandú nube ohne resume Resume résumé ss ß z_1 z-1 z1 z10 z9 żaba zebra Zebra zebro źle ångström Århus ähre Äpfel ärger öl østers е ё ж я ا ب 가 나 あ ア か 中 字 文
+sv-SE sort2: €1 #1 aalborg apfel Apfel čaj cena chata co-op coop ğ g hodina i İ I ı llama luz ñandú nube ohne résumé resume Resume ss ß z-1 z_1 z1 z9 z10 żaba zebra Zebra zebro źle ångström Århus ähre Äpfel ärger öl østers ё е ж я ا ب 가 나 あ ア か 中 字 文
+da-DK language/long: engelsk|britisk engelsk|amerikansk engelsk|traditionelt kinesisk|kinesisk (forenklet, Kina)|serbisk (latinsk)|østrigsk tysk|brasiliansk portugisisk|latinamerikansk spansk|flamsk|hindi (latinsk, Indien)|catalansk (Spanien, valenciansk)|kantonesisk|xx (YY)
+da-DK language/short: engelsk|britisk engelsk|amerikansk engelsk|traditionelt kinesisk|kinesisk (forenklet, Kina)|serbisk (latinsk)|østrigsk tysk|brasiliansk portugisisk|latinamerikansk spansk|flamsk|hindi (latinsk, Indien)|catalansk (Spanien, valenciansk)|kantonesisk|xx (YY)
+da-DK region/long: USA|Storbritannien|Tyskland|Tjekkiet|SAR Hongkong|De palæstinensiske områder|Verden|Latinamerika|Den Europæiske Union|Ukendt område
+da-DK region/short: USA|Storbritannien|Tyskland|Tjekkiet|Hongkong|Palæstina|Verden|Latinamerika|Den Europæiske Union|Ukendt område
+da-DK script/long: latinsk|kyrillisk|forenklet|thailandsk|Qaaa
+da-DK script/short: latinsk|kyrillisk|forenklet|thailandsk|Qaaa
+da-DK calendar/long: gregoriansk kalender|buddhistisk kalender|hijri-kalender (Umm al-Qura)
+da-DK calendar/short: gregoriansk kalender|buddhistisk kalender|hijri-kalender (Umm al-Qura)
+da-DK standard: engelsk (Storbritannien)|kinesisk (traditionelt)|tysk (Østrig)
+da-DK sort: #1 €1 Apfel apfel čaj cena chata co-op coop g ğ hodina I i İ ı llama luz ñandú nube ohne Resume resume résumé ss ß z_1 z-1 z1 z10 z9 żaba Zebra zebra zebro źle ähre Äpfel ärger öl østers aalborg ångström Århus е ё ж я ا ب 가 나 あ ア か 中 字 文
+da-DK sort2: €1 #1 apfel Apfel čaj cena chata co-op coop ğ g hodina i İ I ı llama luz ñandú nube ohne résumé resume Resume ss ß z-1 z_1 z1 z9 z10 żaba zebra Zebra zebro źle ähre Äpfel ärger öl østers aalborg ångström Århus ё е ж я ا ب 가 나 あ ア か 中 字 文
+nb-NO language/long: engelsk|engelsk (Storbritannia)|engelsk (USA)|tradisjonell kinesisk|kinesisk (forenklet, Kina)|serbisk (latinsk)|tysk (Østerrike)|portugisisk (Brasil)|spansk (Latin-Amerika)|flamsk|hindi (latinsk, India)|katalansk (Spania, valensiansk)|kantonesisk|xx (YY)
+nb-NO language/short: engelsk|engelsk (Storbritannia)|engelsk (USA)|tradisjonell kinesisk|kinesisk (forenklet, Kina)|serbisk (latinsk)|tysk (Østerrike)|portugisisk (Brasil)|spansk (Latin-Amerika)|flamsk|hindi (latinsk, India)|katalansk (Spania, valensiansk)|kantonesisk|xx (YY)
+nb-NO region/long: USA|Storbritannia|Tyskland|Tsjekkia|Hongkong SAR Kina|Det palestinske området|verden|Latin-Amerika|Den europeiske union|ukjent område
+nb-NO region/short: USA|Storbritannia|Tyskland|Tsjekkia|Hongkong|Palestina|verden|Latin-Amerika|Den europeiske union|ukjent område
+nb-NO script/long: latinsk|kyrillisk|forenklet|thai|Qaaa
+nb-NO script/short: latinsk|kyrillisk|forenklet|thai|Qaaa
+nb-NO calendar/long: gregoriansk kalender|buddhistisk kalender|hijrikalender (Umm al-Qura)
+nb-NO calendar/short: gregoriansk kalender|buddhistisk kalender|hijrikalender (Umm al-Qura)
+nb-NO standard: engelsk (Storbritannia)|kinesisk (tradisjonell)|tysk (Østerrike)
+nb-NO sort: #1 €1 apfel Apfel čaj cena chata co-op coop g ğ hodina i I İ ı llama luz ñandú nube ohne resume Resume résumé ss ß z_1 z-1 z1 z10 z9 żaba zebra Zebra zebro źle ähre Äpfel ärger öl østers aalborg ångström Århus е ё ж я ا ب 가 나 あ ア か 中 字 文
+nb-NO sort2: €1 #1 apfel Apfel čaj cena chata co-op coop ğ g hodina i İ I ı llama luz ñandú nube ohne résumé resume Resume ss ß z-1 z_1 z1 z9 z10 żaba zebra Zebra zebro źle ähre Äpfel ärger öl østers aalborg ångström Århus ё е ж я ا ب 가 나 あ ア か 中 字 文
+fi-FI language/long: englanti|britannianenglanti|amerikanenglanti|kiina (perinteinen)|kiina (yksinkertaistettu, Kiina)|serbia (latinalainen)|itävallansaksa|brasilianportugali|amerikanespanja|flaami|hindi (latinalainen, Intia)|katalaani (Espanja, katalaanin valencian murre)|kantoninkiina|xx (YY)
+fi-FI language/short: englanti|englanti (Britannia)|englanti (USA)|kiina (perinteinen)|kiina (yksinkertaistettu, Kiina)|serbia (latinalainen)|itävallansaksa|brasilianportugali|amerikanespanja|flaami|hindi (latinalainen, Intia)|katalaani (Espanja, katalaanin valencian murre)|kantoninkiina|xx (YY)
+fi-FI region/long: Yhdysvallat|Iso-Britannia|Saksa|Tšekki|Hongkong – Kiinan erityishallintoalue|Palestiinalaisalue|maailma|Latinalainen Amerikka|Euroopan unioni|tuntematon alue
+fi-FI region/short: USA|Britannia|Saksa|Tšekki|Hongkong|Palestiina|maailma|Latinalainen Amerikka|Euroopan unioni|tuntematon alue
+fi-FI script/long: latinalainen|kyrillinen|yksinkertaistettu|thailainen|Qaaa
+fi-FI script/short: latinalainen|kyrillinen|yksinkertaistettu|thailainen|Qaaa
+fi-FI calendar/long: gregoriaaninen kalenteri|buddhalainen kalenteri|hidžra-kalenteri, Umm al-Qura
+fi-FI calendar/short: gregoriaaninen kalenteri|buddhalainen kalenteri|hidžra-kalenteri, Umm al-Qura
+fi-FI standard: englanti (Iso-Britannia)|kiina (perinteinen)|saksa (Itävalta)
+fi-FI sort: #1 €1 aalborg apfel Apfel čaj cena chata co-op coop g ğ hodina i I İ ı llama luz ñandú nube ohne resume Resume résumé ss ß z_1 z-1 z1 z10 z9 żaba zebra Zebra zebro źle ångström Århus ähre Äpfel ärger öl østers е ё ж я ا ب 가 나 あ ア か 中 字 文
+fi-FI sort2: €1 #1 aalborg apfel Apfel čaj cena chata co-op coop ğ g hodina i İ I ı llama luz ñandú nube ohne résumé resume Resume ss ß z-1 z_1 z1 z9 z10 żaba zebra Zebra zebro źle ångström Århus ähre Äpfel ärger öl østers ё е ж я ا ب 가 나 あ ア か 中 字 文
+pl-PL language/long: angielski|angielski brytyjski|angielski amerykański|chiński tradycyjny|chiński (uproszczone, Chiny)|serbski (łacińskie)|niemiecki austriacki|brazylijski portugalski|amerykański hiszpański|flamandzki|hindi (łacińskie, Indie)|kataloński (Hiszpania, walencki)|kantoński|xx (YY)
+pl-PL language/short: angielski|angielski (Wlk. Bryt.)|angielski (USA)|chiński tradycyjny|chiński (uproszczone, Chiny)|serbski (łacińskie)|niemiecki austriacki|brazylijski portugalski|amerykański hiszpański|flamandzki|hindi (łacińskie, Indie)|kataloński (Hiszpania, walencki)|kantoński|xx (YY)
+pl-PL region/long: Stany Zjednoczone|Wielka Brytania|Niemcy|Czechy|SRA Hongkong (Chiny)|Terytoria Palestyńskie|świat|Ameryka Łacińska|Unia Europejska|Nieznany region
+pl-PL region/short: USA|Wlk. Bryt.|Niemcy|Czechy|Hongkong|Palestyna|świat|Ameryka Łacińska|Unia Europejska|Nieznany region
+pl-PL script/long: łacińskie|cyrylica|uproszczone|tajskie|Qaaa
+pl-PL script/short: łacińskie|cyrylica|uproszczone|tajskie|Qaaa
+pl-PL calendar/long: kalendarz gregoriański|kalendarz buddyjski|kalendarz muzułmański (Umm al-Kura)
+pl-PL calendar/short: kalendarz gregoriański|kalendarz buddyjski|kalendarz muzułmański (Umm al-Kura)
+pl-PL standard: angielski (Wielka Brytania)|chiński (tradycyjne)|niemiecki (Austria)
+pl-PL sort: #1 €1 aalborg ähre ångström apfel Apfel Äpfel ärger Århus čaj cena chata co-op coop g ğ hodina i I İ ı llama luz ñandú nube ohne öl østers resume Resume résumé ss ß z_1 z-1 z1 z10 z9 zebra Zebra zebro źle żaba е ё ж я ا ب 가 나 あ ア か 中 字 文
+pl-PL sort2: €1 #1 aalborg ähre ångström apfel Äpfel Apfel ärger Århus čaj cena chata co-op coop ğ g hodina i İ I ı llama luz ñandú nube ohne öl østers résumé resume Resume ss ß z-1 z_1 z1 z9 z10 zebra Zebra zebro źle żaba ё е ж я ا ب 가 나 あ ア か 中 字 文
+cs-CZ language/long: angličtina|angličtina (Velká Británie)|angličtina (USA)|čínština (tradiční)|čínština (zjednodušené, Čína)|srbština (latinka)|němčina (Rakousko)|portugalština (Brazílie)|španělština (Latinská Amerika)|vlámština|hindština (latinka, Indie)|katalánština (Španělsko, VALENCIA)|kantonština|xx (YY)
+cs-CZ language/short: angličtina|angličtina (VB)|angličtina (USA)|čínština (tradiční)|čínština (zjednodušené, Čína)|srbština (latinka)|němčina (Rakousko)|portugalština (Brazílie)|španělština (Latinská Amerika)|vlámština|hindština (latinka, Indie)|katalánština (Španělsko, VALENCIA)|kantonština|xx (YY)
+cs-CZ region/long: Spojené státy|Spojené království|Německo|Česko|Hongkong – ZAO Číny|Palestinská území|svět|Latinská Amerika|Evropská unie|neznámá oblast
+cs-CZ region/short: USA|GB|Německo|Česko|Hongkong|Palestina|svět|Latinská Amerika|Evropská unie|neznámá oblast
+cs-CZ script/long: latinka|cyrilice|zjednodušené|thajské|Qaaa
+cs-CZ script/short: latinka|cyrilice|zjednodušené|thajské|Qaaa
+cs-CZ calendar/long: Gregoriánský kalendář|Buddhistický kalendář|Kalendář podle hidžry (Umm al-Qura)
+cs-CZ calendar/short: Gregoriánský kalendář|Buddhistický kalendář|Kalendář podle hidžry (Umm al-Qura)
+cs-CZ standard: angličtina (Spojené království)|čínština (tradiční)|němčina (Rakousko)
+cs-CZ sort: #1 €1 aalborg ähre ångström apfel Apfel Äpfel ärger Århus cena co-op coop čaj g ğ hodina chata i I İ ı llama luz ñandú nube ohne öl østers resume Resume résumé ss ß z_1 z-1 z1 z10 z9 żaba zebra Zebra zebro źle е ё ж я ا ب 가 나 あ ア か 中 字 文
+cs-CZ sort2: €1 #1 aalborg ähre ångström apfel Äpfel Apfel ärger Århus cena co-op coop čaj ğ g hodina chata i İ I ı llama luz ñandú nube ohne öl østers résumé resume Resume ss ß z-1 z_1 z1 z9 z10 żaba zebra Zebra zebro źle ё е ж я ا ب 가 나 あ ア か 中 字 文
+sk-SK language/long: angličtina|angličtina (britská)|angličtina (americká)|čínština (tradičná)|čínština (zjednodušené, Čína)|srbčina (latinka)|nemčina (rakúska)|portugalčina (brazílska)|španielčina (latinskoamerická)|flámčina|hindčina (latinka, India)|katalánčina (Španielsko, VALENCIA)|kantončina|xx (YY)
+sk-SK language/short: angličtina|angličtina (britská)|angličtina (americká)|čínština (tradičná)|čínština (zjednodušené, Čína)|srbčina (latinka)|nemčina (rakúska)|portugalčina (brazílska)|španielčina (latinskoamerická)|flámčina|hindčina (latinka, India)|katalánčina (Španielsko, VALENCIA)|kantončina|xx (YY)
+sk-SK region/long: Spojené štáty|Spojené kráľovstvo|Nemecko|Česko|Hongkong – OAO Číny|Palestínske územia|svet|Latinská Amerika|Európska únia|neznámy región
+sk-SK region/short: USA|UK|Nemecko|Česko|Hongkong|Palestínska samospráva|svet|Latinská Amerika|Európska únia|neznámy región
+sk-SK script/long: latinka|cyrilika|zjednodušené|thajské|Qaaa
+sk-SK script/short: latinka|cyrilika|zjednodušené|thajské|Qaaa
+sk-SK calendar/long: gregoriánsky kalendár|budhistický kalendár|kalendár podľa hidžry (Umm al-Qura)
+sk-SK calendar/short: gregoriánsky kalendár|budhistický kalendár|kalendár podľa hidžry (Umm al-Qura)
+sk-SK standard: angličtina (Spojené kráľovstvo)|čínština (tradičné)|nemčina (Rakúsko)
+sk-SK sort: #1 €1 aalborg ångström apfel Apfel Århus ähre Äpfel ärger cena co-op coop čaj g ğ hodina chata i I İ ı llama luz ñandú nube ohne öl østers resume Resume résumé ss ß z_1 z-1 z1 z10 z9 żaba zebra Zebra zebro źle е ё ж я ا ب 가 나 あ ア か 中 字 文
+sk-SK sort2: €1 #1 aalborg ångström apfel Apfel Århus ähre Äpfel ärger cena co-op coop čaj ğ g hodina chata i İ I ı llama luz ñandú nube ohne öl østers résumé resume Resume ss ß z-1 z_1 z1 z9 z10 żaba zebra Zebra zebro źle ё е ж я ا ب 가 나 あ ア か 中 字 文
+sl-SI language/long: angleščina|britanska angleščina|ameriška angleščina|tradicionalna kitajščina|kitajščina (poenostavljena pisava, Kitajska)|srbščina (latinica)|avstrijska nemščina|brazilska portugalščina|latinskoameriška španščina|flamščina|hindijščina (latinica, Indija)|katalonščina (Španija, valencijski pravopis)|kantonščina|xx (YY)
+sl-SI language/short: angleščina|angleščina (ZK)|angleščina (ZDA)|tradicionalna kitajščina|kitajščina (poenostavljena pisava, Kitajska)|srbščina (latinica)|avstrijska nemščina|brazilska portugalščina|latinskoameriška španščina|flamščina|hindijščina (latinica, Indija)|katalonščina (Španija, valencijski pravopis)|kantonščina|xx (YY)
+sl-SI region/long: Združene države Amerike|Združeno kraljestvo|Nemčija|Češka|Posebno upravno območje Ljudske republike Kitajske Hongkong|Palestinsko ozemlje|svet|Latinska Amerika|Evropska unija|Neznano ali neveljavno območje
+sl-SI region/short: ZDA|ZK|Nemčija|Češka|Hongkong|Palestina|svet|Latinska Amerika|Evropska unija|Neznano ali neveljavno območje
+sl-SI script/long: latinica|cirilica|poenostavljena pisava|tajski|Qaaa
+sl-SI script/short: latinica|cirilica|poenostavljena pisava|tajski|Qaaa
+sl-SI calendar/long: gregorijanski koledar|budistični koledar|islamski koledar Umm al-Qura
+sl-SI calendar/short: gregorijanski koledar|budistični koledar|islamski koledar Umm al-Qura
+sl-SI standard: angleščina (Združeno kraljestvo)|kitajščina (tradicionalna pisava)|nemščina (Avstrija)
+sl-SI sort: #1 €1 aalborg ähre ångström apfel Apfel Äpfel ärger Århus cena chata co-op coop čaj g ğ hodina i I İ ı llama luz ñandú nube ohne öl østers resume Resume résumé ss ß z_1 z-1 z1 z10 z9 żaba zebra Zebra zebro źle е ё ж я ا ب 가 나 あ ア か 中 字 文
+sl-SI sort2: €1 #1 aalborg ähre ångström apfel Äpfel Apfel ärger Århus cena chata co-op coop čaj ğ g hodina i İ I ı llama luz ñandú nube ohne öl østers résumé resume Resume ss ß z-1 z_1 z1 z9 z10 żaba zebra Zebra zebro źle ё е ж я ا ب 가 나 あ ア か 中 字 文
+hr-HR language/long: engleski|britanski engleski|američki engleski|kineski (tradicionalni)|kineski (pojednostavljeno pismo, Kina)|srpski (latinica)|austrijski njemački|brazilski portugalski|latinoamerički španjolski|flamanski|hindski (latinica, Indija)|katalonski (Španjolska, valencijski)|kantonski|xx (YY)
+hr-HR language/short: engleski|engleski (UK)|engleski (SAD)|kineski (tradicionalni)|kineski (pojednostavljeno pismo, Kina)|srpski (latinica)|austrijski njemački|brazilski portugalski|latinoamerički španjolski|flamanski|hindski (latinica, Indija)|katalonski (Španjolska, valencijski)|kantonski|xx (YY)
+hr-HR region/long: Sjedinjene Američke Države|Ujedinjeno Kraljevstvo|Njemačka|Češka|PUP Hong Kong Kina|Palestinsko područje|Svijet|Latinska Amerika|Europska unija|nepoznato područje
+hr-HR region/short: SAD|UK|Njemačka|Češka|Hong Kong|Palestina|Svijet|Latinska Amerika|Europska unija|nepoznato područje
+hr-HR script/long: latinica|ćirilica|pojednostavljeno pismo|tajsko pismo|Qaaa
+hr-HR script/short: latinica|ćirilica|pojednostavljeno pismo|tajsko pismo|Qaaa
+hr-HR calendar/long: gregorijanski kalendar|budistički kalendar|hijri kalendar (Umm al-Qura)
+hr-HR calendar/short: gregorijanski kalendar|budistički kalendar|hijri kalendar (Umm al-Qura)
+hr-HR standard: engleski (Ujedinjeno Kraljevstvo)|kineski (tradicionalno pismo)|njemački (Austrija)
+hr-HR sort: #1 €1 aalborg ähre ångström apfel Apfel Äpfel ärger Århus cena chata co-op coop čaj g ğ hodina i I İ ı llama luz ñandú nube ohne öl østers resume Resume résumé ss ß z_1 z-1 z1 z10 z9 żaba zebra Zebra zebro źle е ё ж я ا ب 가 나 あ ア か 中 字 文
+hr-HR sort2: €1 #1 aalborg ähre ångström apfel Äpfel Apfel ärger Århus cena chata co-op coop čaj ğ g hodina i İ I ı llama luz ñandú nube ohne öl østers résumé resume Resume ss ß z-1 z_1 z1 z9 z10 żaba zebra Zebra zebro źle ё е ж я ا ب 가 나 あ ア か 中 字 文
+sr-RS language/long: енглески|енглески (Велика Британија)|енглески (Сједињене Америчке Државе)|традиционални кинески|кинески (поједностављено кинеско писмо, Кина)|српски (латиница)|аустријски немачки|бразилски португалски|латиноамерички шпански|фламански|хинди (латиница, Индија)|каталонски (Шпанија, Валенцијска)|кантонски|xx (YY)
+sr-RS language/short: енглески|енглески (УК)|енглески (САД)|традиционални кинески|кинески (поједностављено кинеско писмо, Кина)|српски (латиница)|аустријски немачки|бразилски португалски|латиноамерички шпански|фламански|хинди (латиница, Индија)|каталонски (Шпанија, Валенцијска)|кантонски|xx (YY)
+sr-RS region/long: Сједињене Државе|Уједињено Краљевство|Немачка|Чешка|САР Хонгконг (Кина)|Палестинске територије|свет|Латинска Америка|Европска унија|непознат регион
+sr-RS region/short: САД|УК|Немачка|Чешка|Хонгконг|Палестина|свет|Латинска Америка|Европска унија|непознат регион
+sr-RS script/long: латиница|ћирилица|поједностављено кинеско писмо|тајландско писмо|Qaaa
+sr-RS script/short: латиница|ћирилица|поједностављено кинеско писмо|тајландско писмо|Qaaa
+sr-RS calendar/long: грегоријански календар|будистички календар|исламски календар (Umm al-Qura)
+sr-RS calendar/short: грегоријански календар|будистички календар|исламски календар (Umm al-Qura)
+sr-RS standard: енглески (Уједињено Краљевство)|кинески (традиционално кинеско писмо)|немачки (Аустрија)
+sr-RS sort: #1 €1 е ё ж я aalborg ähre ångström apfel Apfel Äpfel ärger Århus čaj cena chata co-op coop g ğ hodina i I İ ı llama luz ñandú nube ohne öl østers resume Resume résumé ss ß z_1 z-1 z1 z10 z9 żaba zebra Zebra zebro źle ا ب 가 나 あ ア か 中 字 文
+sr-RS sort2: €1 #1 ё е ж я aalborg ähre ångström apfel Äpfel Apfel ärger Århus čaj cena chata co-op coop ğ g hodina i İ I ı llama luz ñandú nube ohne öl østers résumé resume Resume ss ß z-1 z_1 z1 z9 z10 żaba zebra Zebra zebro źle ا ب 가 나 あ ア か 中 字 文
+hu-HU language/long: angol|brit angol|amerikai angol|hagyományos kínai|kínai (Egyszerűsített, Kína)|szerb (Latin)|osztrák német|brazíliai portugál|latin-amerikai spanyol|flamand|hindi (Latin, India)|katalán (Spanyolország, Valencia)|kantoni|xx (YY)
+hu-HU language/short: angol|angol (UK)|angol (USA)|hagyományos kínai|kínai (Egyszerűsített, Kína)|szerb (Latin)|osztrák német|brazíliai portugál|latin-amerikai spanyol|flamand|hindi (Latin, India)|katalán (Spanyolország, Valencia)|kantoni|xx (YY)
+hu-HU region/long: Egyesült Államok|Egyesült Királyság|Németország|Csehország|Hongkong KKT|Palesztin Autonómia|Világ|Latin-Amerika|Európai Unió|Ismeretlen körzet
+hu-HU region/short: USA|UK|Németország|Csehország|Hongkong|Palesztina|Világ|Latin-Amerika|Európai Unió|Ismeretlen körzet
+hu-HU script/long: Latin|Cirill|Egyszerűsített|Thai|Qaaa
+hu-HU script/short: Latin|Cirill|Egyszerűsített|Thai|Qaaa
+hu-HU calendar/long: Gergely-naptár|Buddhista naptár|Hidzsra naptár (Umm al-Qura)
+hu-HU calendar/short: Gergely-naptár|Buddhista naptár|Hidzsra naptár (Umm al-Qura)
+hu-HU standard: angol (Egyesült Királyság)|kínai (Hagyományos)|német (Ausztria)
+hu-HU sort: #1 €1 aalborg ähre ångström apfel Apfel Äpfel ärger Århus čaj cena chata co-op coop g ğ hodina i I İ ı llama luz ñandú nube ohne østers öl resume Resume résumé ss ß z_1 z-1 z1 z10 z9 żaba zebra Zebra zebro źle е ё ж я ا ب 가 나 あ ア か 中 字 文
+hu-HU sort2: €1 #1 aalborg ähre ångström apfel Äpfel Apfel ärger Århus čaj cena chata co-op coop ğ g hodina i İ I ı llama luz ñandú nube ohne østers öl résumé resume Resume ss ß z-1 z_1 z1 z9 z10 żaba zebra Zebra zebro źle ё е ж я ا ب 가 나 あ ア か 中 字 文
+ro-RO language/long: engleză|engleză (Regatul Unit)|engleză (Statele Unite ale Americii)|chineză tradițională|chineză (simplificată, China)|sârbă (latină)|germană (Austria)|portugheză (Brazilia)|spaniolă (America Latină)|flamandă|hindi (latină, India)|catalană (Spania, valenciană)|cantoneză|xx (YY)
+ro-RO language/short: engleză|engleză (UK)|engleză (S.U.A.)|chineză tradițională|chineză (simplificată, China)|sârbă (latină)|germană (Austria)|portugheză (Brazilia)|spaniolă (America Latină)|flamandă|hindi (latină, India)|catalană (Spania, valenciană)|cantoneză|xx (YY)
+ro-RO region/long: Statele Unite ale Americii|Regatul Unit|Germania|Cehia|R.A.S. Hong Kong, China|Teritoriile Palestiniene|Lume|America Latină|Uniunea Europeană|Regiune necunoscută
+ro-RO region/short: S.U.A.|Regatul Unit|Germania|Cehia|Hong Kong|Palestina|Lume|America Latină|Uniunea Europeană|Regiune necunoscută
+ro-RO script/long: latină|chirilică|simplificată|thailandeză|Qaaa
+ro-RO script/short: latină|chirilică|simplificată|thailandeză|Qaaa
+ro-RO calendar/long: calendar gregorian|calendar budist|calendarul hegirei (Umm al-Qura)
+ro-RO calendar/short: calendar gregorian|calendar budist|calendarul hegirei (Umm al-Qura)
+ro-RO standard: engleză (Regatul Unit)|chineză (tradițională)|germană (Austria)
+ro-RO sort: #1 €1 aalborg ähre ångström apfel Apfel Äpfel ärger Århus čaj cena chata co-op coop g ğ hodina i I İ ı llama luz ñandú nube ohne öl østers resume Resume résumé ss ß z_1 z-1 z1 z10 z9 żaba zebra Zebra zebro źle е ё ж я ا ب 가 나 あ ア か 中 字 文
+ro-RO sort2: €1 #1 aalborg ähre ångström apfel Äpfel Apfel ärger Århus čaj cena chata co-op coop ğ g hodina i İ I ı llama luz ñandú nube ohne öl østers résumé resume Resume ss ß z-1 z_1 z1 z9 z10 żaba zebra Zebra zebro źle ё е ж я ا ب 가 나 あ ア か 中 字 文
+bg-BG language/long: английски|британски английски|американски английски|китайски (традиционен)|китайски (опростена, Китай)|сръбски (латиница)|немски (Австрия)|португалски (Бразилия)|испански (Латинска Америка)|фламандски|хинди (латиница, Индия)|каталонски (Испания, Валенсиански)|кантонски|xx (YY)
+bg-BG language/short: английски|английски (UK)|английски (US)|китайски (традиционен)|китайски (опростена, Китай)|сръбски (латиница)|немски (Австрия)|португалски (Бразилия)|испански (Латинска Америка)|фламандски|хинди (латиница, Индия)|каталонски (Испания, Валенсиански)|кантонски|xx (YY)
+bg-BG region/long: Съединени щати|Обединеното кралство|Германия|Чехия|Хонконг, САР на Китай|Палестински територии|свят|Латинска Америка|Европейски съюз|непознат регион
+bg-BG region/short: САЩ|Обединеното кралство|Германия|Чехия|Хонконг|Палестина|свят|Латинска Америка|Европейски съюз|непознат регион
+bg-BG script/long: латиница|кирилица|опростена|тайска|Qaaa
+bg-BG script/short: латиница|кирилица|опростена|тайска|Qaaa
+bg-BG calendar/long: григориански календар|будистки календар|ислямски календар Хиджра (Ум ал-Кура)
+bg-BG calendar/short: григориански календар|будистки календар|ислямски календар Хиджра (Ум ал-Кура)
+bg-BG standard: английски (Обединеното кралство)|китайски (традиционна)|немски (Австрия)
+bg-BG sort: #1 €1 е ё ж я aalborg ähre ångström apfel Apfel Äpfel ärger Århus čaj cena chata co-op coop g ğ hodina i I İ ı llama luz ñandú nube ohne öl østers resume Resume résumé ss ß z_1 z-1 z1 z10 z9 żaba zebra Zebra zebro źle ا ب 가 나 あ ア か 中 字 文
+bg-BG sort2: €1 #1 ё е ж я aalborg ähre ångström apfel Äpfel Apfel ärger Århus čaj cena chata co-op coop ğ g hodina i İ I ı llama luz ñandú nube ohne öl østers résumé resume Resume ss ß z-1 z_1 z1 z9 z10 żaba zebra Zebra zebro źle ا ب 가 나 あ ア か 中 字 文
+el-GR language/long: Αγγλικά|Αγγλικά Βρετανίας|Αγγλικά Αμερικής|Παραδοσιακά Κινεζικά|Κινεζικά (Απλοποιημένο, Κίνα)|Σερβικά (Λατινικό)|Γερμανικά Αυστρίας|Πορτογαλικά Βραζιλίας|Ισπανικά Λατινικής Αμερικής|Φλαμανδικά|Χίντι (Λατινικό, Ινδία)|Καταλανικά (Ισπανία, Βαλενθιανά)|Καντονέζικα|xx (YY)
+el-GR language/short: Αγγλικά|Αγγλικά ΗΒ|Αγγλικά ΗΠΑ|Παραδοσιακά Κινεζικά|Κινεζικά (Απλοποιημένο, Κίνα)|Σερβικά (Λατινικό)|Γερμανικά Αυστρίας|Πορτογαλικά Βραζιλίας|Ισπανικά Λατινικής Αμερικής|Φλαμανδικά|Χίντι (Λατινικό, Ινδία)|Καταλανικά (Ισπανία, Βαλενθιανά)|Καντονέζικα|xx (YY)
+el-GR region/long: Ηνωμένες Πολιτείες|Ηνωμένο Βασίλειο|Γερμανία|Τσεχία|Χονγκ Κονγκ ΕΔΠ Κίνας|Παλαιστινιακά Εδάφη|Κόσμος|Λατινική Αμερική|Ευρωπαϊκή Ένωση|Άγνωστη περιοχή
+el-GR region/short: ΗΠΑ|ΗΒ|Γερμανία|Τσεχία|Χονγκ Κονγκ|Παλαιστίνη|Κόσμος|Λατινική Αμερική|Ευρωπαϊκή Ένωση|Άγνωστη περιοχή
+el-GR script/long: Λατινικό|Κυριλλικό|Απλοποιημένο|Ταϊλανδικό|Qaaa
+el-GR script/short: Λατινικό|Κυριλλικό|Απλοποιημένο|Ταϊλανδικό|Qaaa
+el-GR calendar/long: Γρηγοριανό ημερολόγιο|Βουδιστικό ημερολόγιο|Ημερολόγιο Εγίρας (Umm al-Qura)
+el-GR calendar/short: Γρηγοριανό ημερολόγιο|Βουδιστικό ημερολόγιο|Ημερολόγιο Εγίρας (Umm al-Qura)
+el-GR standard: Αγγλικά (Ηνωμένο Βασίλειο)|Κινεζικά (Παραδοσιακό)|Γερμανικά (Αυστρία)
+el-GR sort: #1 €1 aalborg ähre ångström apfel Apfel Äpfel ärger Århus čaj cena chata co-op coop g ğ hodina i I İ ı llama luz ñandú nube ohne öl østers resume Resume résumé ss ß z_1 z-1 z1 z10 z9 żaba zebra Zebra zebro źle е ё ж я ا ب 가 나 あ ア か 中 字 文
+el-GR sort2: €1 #1 aalborg ähre ångström apfel Äpfel Apfel ärger Århus čaj cena chata co-op coop ğ g hodina i İ I ı llama luz ñandú nube ohne öl østers résumé resume Resume ss ß z-1 z_1 z1 z9 z10 żaba zebra Zebra zebro źle ё е ж я ا ب 가 나 あ ア か 中 字 文
+tr-TR language/long: İngilizce|İngiliz İngilizcesi|Amerikan İngilizcesi|Geleneksel Çince|Çince (Basitleştirilmiş, Çin)|Sırpça (Latin)|Avusturya Almancası|Brezilya Portekizcesi|Latin Amerika İspanyolcası|Flamanca|Hintçe (Latin, Hindistan)|Katalanca (İspanya, Valensiyaca)|Kantonca|xx (YY)
+tr-TR language/short: İngilizce|Birleşik Krallık İngilizcesi|ABD İngilizcesi|Geleneksel Çince|Çince (Basitleştirilmiş, Çin)|Sırpça (Latin)|Avusturya Almancası|Brezilya Portekizcesi|Latin Amerika İspanyolcası|Flamanca|Hintçe (Latin, Hindistan)|Katalanca (İspanya, Valensiyaca)|Kantonca|xx (YY)
+tr-TR region/long: Amerika Birleşik Devletleri|Birleşik Krallık|Almanya|Çekya|Çin Hong Kong ÖİB|Filistin Bölgeleri|Dünya|Latin Amerika|Avrupa Birliği|Bilinmeyen Bölge
+tr-TR region/short: ABD|BK|Almanya|Çekya|Hong Kong|Filistin|Dünya|Latin Amerika|Avrupa Birliği|Bilinmeyen Bölge
+tr-TR script/long: Latin|Kiril|Basitleştirilmiş|Tay|Qaaa
+tr-TR script/short: Latin|Kiril|Basitleştirilmiş|Tay|Qaaa
+tr-TR calendar/long: Miladi Takvim|Budist Takvimi|Hicri Takvim (Ümmü-l Kurra Takvimi)
+tr-TR calendar/short: Miladi Takvim|Budist Takvimi|Hicri Takvim (Ümmü-l Kurra Takvimi)
+tr-TR standard: İngilizce (Birleşik Krallık)|Çince (Geleneksel)|Almanca (Avusturya)
+tr-TR sort: #1 €1 aalborg ähre ångström apfel Apfel Äpfel ärger Århus čaj cena chata co-op coop g ğ hodina ı I i İ llama luz ñandú nube ohne østers öl resume Resume résumé ss ß z_1 z-1 z1 z10 z9 żaba zebra Zebra zebro źle е ё ж я ا ب 가 나 あ ア か 中 字 文
+tr-TR sort2: €1 #1 aalborg ähre ångström apfel Äpfel Apfel ärger Århus čaj cena chata co-op coop g ğ hodina ı I i İ llama luz ñandú nube ohne østers öl résumé resume Resume ss ß z-1 z_1 z1 z9 z10 żaba zebra Zebra zebro źle ё е ж я ا ب 가 나 あ ア か 中 字 文
+ru-RU language/long: английский|британский английский|американский английский|китайский, традиционное письмо|китайский (упрощенная, Китай)|сербский (латиница)|австрийский немецкий|бразильский португальский|латиноамериканский испанский|фламандский|хинди (латиница, Индия)|каталанский (Испания, Валенсийский)|кантонский|xx (YY)
+ru-RU language/short: английский|британский английский|американский английский|китайский, традиционное письмо|китайский (упрощенная, Китай)|сербский (латиница)|австрийский немецкий|бразильский португальский|латиноамериканский испанский|фламандский|хинди (латиница, Индия)|каталанский (Испания, Валенсийский)|кантонский|xx (YY)
+ru-RU region/long: Соединенные Штаты|Великобритания|Германия|Чехия|Гонконг (САР)|Палестинские территории|весь мир|Латинская Америка|Европейский союз|неизвестный регион
+ru-RU region/short: США|Британия|Германия|Чехия|Гонконг|Палестина|весь мир|Латинская Америка|Европейский союз|неизвестный регион
+ru-RU script/long: латиница|кириллица|упрощенная|тайская|Qaaa
+ru-RU script/short: латиница|кириллица|упрощенная|тайская|Qaaa
+ru-RU calendar/long: григорианский календарь|буддийский календарь|календарь хиджры (Умм аль-Кура)
+ru-RU calendar/short: григорианский календарь|буддийский календарь|календарь хиджры (Умм аль-Кура)
+ru-RU standard: английский (Великобритания)|китайский (традиционная)|немецкий (Австрия)
+ru-RU sort: #1 €1 е ё ж я aalborg ähre ångström apfel Apfel Äpfel ärger Århus čaj cena chata co-op coop g ğ hodina i I İ ı llama luz ñandú nube ohne öl østers resume Resume résumé ss ß z_1 z-1 z1 z10 z9 żaba zebra Zebra zebro źle ا ب 가 나 あ ア か 中 字 文
+ru-RU sort2: €1 #1 ё е ж я aalborg ähre ångström apfel Äpfel Apfel ärger Århus čaj cena chata co-op coop ğ g hodina i İ I ı llama luz ñandú nube ohne öl østers résumé resume Resume ss ß z-1 z_1 z1 z9 z10 żaba zebra Zebra zebro źle ا ب 가 나 あ ア か 中 字 文
+uk-UA language/long: англійська|англійська (Велика Британія)|англійська (Сполучені Штати)|китайська (традиційне письмо)|китайська (спрощена, Китай)|сербська (латиниця)|німецька (Австрія)|португальська (Бразилія)|іспанська (Латинська Америка)|фламандська|гінді (латиниця, Індія)|каталонська (Іспанія, Валенсійська)|кантонська|xx (YY)
+uk-UA language/short: англійська|англійська (Брит.)|англійська (США)|китайська (традиційне письмо)|китайська (спрощена, Китай)|сербська (латиниця)|німецька (Австрія)|португальська (Бразилія)|іспанська (Латинська Америка)|фламандська|гінді (латиниця, Індія)|каталонська (Іспанія, Валенсійська)|кантонська|xx (YY)
+uk-UA region/long: Сполучені Штати|Велика Британія|Німеччина|Чехія|Гонконг, ОАР Китаю|Палестинські території|Світ|Латинська Америка|Європейський Союз|Невідомий регіон
+uk-UA region/short: США|Велика Британія|Німеччина|Чехія|Гонконг|Палестина|Світ|Латинська Америка|Європейський Союз|Невідомий регіон
+uk-UA script/long: латиниця|кирилиця|спрощена|тайська|Qaaa
+uk-UA script/short: латиниця|кирилиця|спрощена|тайська|Qaaa
+uk-UA calendar/long: григоріанський календар|буддійський календар|календар Хіджра (Умм аль-Кура)
+uk-UA calendar/short: григоріанський календар|буддійський календар|календар Хіджра (Умм аль-Кура)
+uk-UA standard: англійська (Велика Британія)|китайська (традиційна)|німецька (Австрія)
+uk-UA sort: #1 €1 е ё ж я aalborg ähre ångström apfel Apfel Äpfel ärger Århus čaj cena chata co-op coop g ğ hodina i I İ ı llama luz ñandú nube ohne öl østers resume Resume résumé ss ß z_1 z-1 z1 z10 z9 żaba zebra Zebra zebro źle ا ب 가 나 あ ア か 中 字 文
+uk-UA sort2: €1 #1 ё е ж я aalborg ähre ångström apfel Äpfel Apfel ärger Århus čaj cena chata co-op coop ğ g hodina i İ I ı llama luz ñandú nube ohne öl østers résumé resume Resume ss ß z-1 z_1 z1 z9 z10 żaba zebra Zebra zebro źle ا ب 가 나 あ ア か 中 字 文
+et-EE language/long: inglise|Briti inglise|Ameerika inglise|traditsiooniline hiina|hiina (lihtsustatud, Hiina)|serbia (ladina)|Austria saksa|Brasiilia portugali|Ladina-Ameerika hispaania|flaami|hindi (ladina, India)|katalaani (Hispaania, valentsia)|kantoni|xx (YY)
+et-EE language/short: inglise|Briti inglise|USA inglise|traditsiooniline hiina|hiina (lihtsustatud, Hiina)|serbia (ladina)|Austria saksa|Brasiilia portugali|Ladina-Ameerika hispaania|flaami|hindi (ladina, India)|katalaani (Hispaania, valentsia)|kantoni|xx (YY)
+et-EE region/long: Ameerika Ühendriigid|Ühendkuningriik|Saksamaa|Tšehhi|Hongkongi erihalduspiirkond|Palestiina alad|maailm|Ladina-Ameerika|Euroopa Liit|tundmatu piirkond
+et-EE region/short: USA|ÜK|Saksamaa|Tšehhi|Hongkong|Palestiina|maailm|Ladina-Ameerika|Euroopa Liit|tundmatu piirkond
+et-EE script/long: ladina|kirillitsa|lihtsustatud|tai|Qaaa
+et-EE script/short: ladina|kirillitsa|lihtsustatud|tai|Qaaa
+et-EE calendar/long: Gregoriuse kalender|budistlik kalender|hidžra kalender (Umm al-Qurá)
+et-EE calendar/short: Gregoriuse kalender|budistlik kalender|hidžra kalender (Umm al-Qurá)
+et-EE standard: inglise (Ühendkuningriik)|hiina (traditsiooniline)|saksa (Austria)
+et-EE sort: #1 €1 aalborg ångström apfel Apfel Århus čaj cena chata co-op coop g ğ hodina i I İ ı llama luz ñandú nube ohne østers resume Resume résumé ss ß z_1 z-1 z1 z10 z9 żaba zebra Zebra zebro źle ähre Äpfel ärger öl е ё ж я ا ب 가 나 あ ア か 中 字 文
+et-EE sort2: €1 #1 aalborg ångström apfel Apfel Århus čaj cena chata co-op coop ğ g hodina i İ I ı llama luz ñandú nube ohne østers résumé resume Resume ss ß z-1 z_1 z1 z9 z10 żaba zebra Zebra zebro źle ähre Äpfel ärger öl ё е ж я ا ب 가 나 あ ア か 中 字 文
+lv-LV language/long: angļu|angļu (Lielbritānija)|angļu (Amerikas Savienotās Valstis)|ķīniešu tradicionālā|ķīniešu (vienkāršotā, Ķīna)|serbu (latīņu)|vācu (Austrija)|portugāļu (Brazīlija)|spāņu (Latīņamerika)|flāmu|hindi (latīņu, Indija)|katalāņu (Spānija, valensiešu)|kantoniešu|xx (YY)
+lv-LV language/short: angļu|angļu (Lielbritānija)|angļu (ASV)|ķīniešu tradicionālā|ķīniešu (vienkāršotā, Ķīna)|serbu (latīņu)|vācu (Austrija)|portugāļu (Brazīlija)|spāņu (Latīņamerika)|flāmu|hindi (latīņu, Indija)|katalāņu (Spānija, valensiešu)|kantoniešu|xx (YY)
+lv-LV region/long: Amerikas Savienotās Valstis|Apvienotā Karaliste|Vācija|Čehija|Ķīnas īpašās pārvaldes apgabals Honkonga|Palestīnas teritorijas|pasaule|Latīņamerika|Eiropas Savienība|nezināms reģions
+lv-LV region/short: ASV|Apvienotā Karaliste|Vācija|Čehija|Honkonga|Palestīna|pasaule|Latīņamerika|Eiropas Savienība|nezināms reģions
+lv-LV script/long: latīņu|kirilica|vienkāršotā|taju|Qaaa
+lv-LV script/short: latīņu|kirilica|vienkāršotā|taju|Qaaa
+lv-LV calendar/long: Gregora kalendārs|budistu kalendārs|Hidžrī kalendārs (Umm al-kura)
+lv-LV calendar/short: Gregora kalendārs|budistu kalendārs|Hidžrī kalendārs (Umm al-kura)
+lv-LV standard: angļu (Apvienotā Karaliste)|ķīniešu (tradicionālā)|vācu (Austrija)
+lv-LV sort: #1 €1 aalborg ähre ångström apfel Apfel Äpfel ärger Århus cena chata co-op coop čaj g ğ hodina i I İ ı llama luz ñandú nube ohne öl østers resume Resume résumé ss ß z_1 z-1 z1 z10 z9 żaba zebra Zebra zebro źle е ё ж я ا ب 가 나 あ ア か 中 字 文
+lv-LV sort2: €1 #1 aalborg ähre ångström apfel Äpfel Apfel ärger Århus cena chata co-op coop čaj ğ g hodina i İ I ı llama luz ñandú nube ohne öl østers résumé resume Resume ss ß z-1 z_1 z1 z9 z10 żaba zebra Zebra zebro źle ё е ж я ا ب 가 나 あ ア か 中 字 文
+lt-LT language/long: anglų|Didžiosios Britanijos anglų|Jungtinių Valstijų anglų|tradicinė kinų|kinų (supaprastinti, Kinija)|serbų (lotynų)|Austrijos vokiečių|portugalų (Brazilija)|ispanų (Lotynų Amerika)|flamandų|hindi (lotynų, Indija)|katalonų (Ispanija, Valenciečiai)|kinų kalbos Kantono tarmė|xx (YY)
+lt-LT language/short: anglų|anglų (JK)|anglų (JAV)|tradicinė kinų|kinų (supaprastinti, Kinija)|serbų (lotynų)|Austrijos vokiečių|portugalų (Brazilija)|ispanų (Lotynų Amerika)|flamandų|hindi (lotynų, Indija)|katalonų (Ispanija, Valenciečiai)|kinų kalbos Kantono tarmė|xx (YY)
+lt-LT region/long: Jungtinės Valstijos|Jungtinė Karalystė|Vokietija|Čekija|Ypatingasis Administracinis Kinijos Regionas Honkongas|Palestinos teritorija|pasaulis|Lotynų Amerika|Europos Sąjunga|nežinoma sritis
+lt-LT region/short: JAV|JK|Vokietija|Čekija|Honkongas|Palestina|pasaulis|Lotynų Amerika|Europos Sąjunga|nežinoma sritis
+lt-LT script/long: lotynų|kirilica|supaprastinti|tajų|Qaaa
+lt-LT script/short: lotynų|kirilica|supaprastinti|tajų|Qaaa
+lt-LT calendar/long: Grigaliaus kalendorius|budistų kalendorius|musulmonų kalendorius (Umm al-Qura)
+lt-LT calendar/short: Grigaliaus kalendorius|budistų kalendorius|musulmonų kalendorius (Umm al-Qura)
+lt-LT standard: anglų (Jungtinė Karalystė)|kinų (tradiciniai)|vokiečių (Austrija)
+lt-LT sort: #1 €1 aalborg ähre ångström apfel Apfel Äpfel ärger Århus cena chata co-op coop čaj g ğ hodina i I İ ı llama luz ñandú nube ohne öl østers resume Resume résumé ss ß z_1 z-1 z1 z10 z9 żaba zebra Zebra zebro źle е ё ж я ا ب 가 나 あ ア か 中 字 文
+lt-LT sort2: €1 #1 aalborg ähre ångström apfel Äpfel Apfel ärger Århus cena chata co-op coop čaj ğ g hodina i İ I ı llama luz ñandú nube ohne öl østers résumé resume Resume ss ß z-1 z_1 z1 z9 z10 żaba zebra Zebra zebro źle ё е ж я ا ب 가 나 あ ア か 中 字 文
+ja-JP language/long: 英語|イギリス英語|アメリカ英語|繁体中国語|中国語 (簡体字、中国)|セルビア語 (ラテン文字)|ドイツ語 (オーストリア)|ポルトガル語 (ブラジル)|スペイン語 (ラテンアメリカ)|フラマン語|ヒンディー語 (ラテン文字、インド)|カタロニア語 (スペイン、バレンシア方言)|広東語|xx (YY)
+ja-JP language/short: 英語|英語(英国)|英語(米国)|繁体中国語|中国語 (簡体字、中国)|セルビア語 (ラテン文字)|ドイツ語 (オーストリア)|ポルトガル語 (ブラジル)|スペイン語 (ラテンアメリカ)|フラマン語|ヒンディー語 (ラテン文字、インド)|カタロニア語 (スペイン、バレンシア方言)|広東語|xx (YY)
+ja-JP region/long: アメリカ合衆国|イギリス|ドイツ|チェコ|中華人民共和国香港特別行政区|パレスチナ自治区|世界|ラテンアメリカ|欧州連合|不明な地域
+ja-JP region/short: アメリカ|英国|ドイツ|チェコ|香港|パレスチナ|世界|ラテンアメリカ|欧州連合|不明な地域
+ja-JP script/long: ラテン文字|キリル文字|簡体字|タイ文字|Qaaa
+ja-JP script/short: ラテン文字|キリル文字|簡体字|タイ文字|Qaaa
+ja-JP calendar/long: 西暦(グレゴリオ暦)|仏暦|イスラム暦(ウンム・アルクラー)
+ja-JP calendar/short: 西暦(グレゴリオ暦)|仏暦|イスラム暦(ウンム・アルクラー)
+ja-JP standard: 英語 (イギリス)|中国語 (繁体字)|ドイツ語 (オーストリア)
+ja-JP sort: #1 €1 aalborg ähre ångström apfel Apfel Äpfel ärger Århus čaj cena chata co-op coop g ğ hodina i I İ ı llama luz ñandú nube ohne öl østers resume Resume résumé ss ß z_1 z-1 z1 z10 z9 żaba zebra Zebra zebro źle あ ア か 字 中 文 е ё ж я ا ب 가 나
+ja-JP sort2: €1 #1 aalborg ähre ångström apfel Äpfel Apfel ärger Århus čaj cena chata co-op coop ğ g hodina i İ I ı llama luz ñandú nube ohne öl østers résumé resume Resume ss ß z-1 z_1 z1 z9 z10 żaba zebra Zebra zebro źle あ ア か 字 中 文 ё е ж я ا ب 가 나
+ko-KR language/long: 영어|영어(영국)|영어(미국)|중국어(번체)|중국어(간체, 중국)|세르비아어(로마자)|독일어(오스트리아)|포르투갈어(브라질)|스페인어(라틴 아메리카)|플라망어|힌디어(로마자, 인도)|카탈로니아어(스페인, VALENCIA)|광둥어|xx(YY)
+ko-KR language/short: 영어|영어(영국)|영어(미국)|중국어(번체)|중국어(간체, 중국)|세르비아어(로마자)|독일어(오스트리아)|포르투갈어(브라질)|스페인어(라틴 아메리카)|플라망어|힌디어(로마자, 인도)|카탈로니아어(스페인, VALENCIA)|광둥어|xx(YY)
+ko-KR region/long: 미국|영국|독일|체코|홍콩(중국 특별행정구)|팔레스타인 지구|세계|라틴 아메리카|유럽 연합|알려지지 않은 지역
+ko-KR region/short: 미국|영국|독일|체코|홍콩|팔레스타인|세계|라틴 아메리카|유럽 연합|알려지지 않은 지역
+ko-KR script/long: 로마자|키릴 문자|간체|타이 문자|Qaaa
+ko-KR script/short: 로마자|키릴 문자|간체|타이 문자|Qaaa
+ko-KR calendar/long: 양력|불교력|히즈라력(움 알 쿠라)
+ko-KR calendar/short: 양력|불교력|히즈라력(움 알 쿠라)
+ko-KR standard: 영어(영국)|중국어(번체)|독일어(오스트리아)
+ko-KR sort: #1 €1 가 나 文 字 中 aalborg ähre ångström apfel Apfel Äpfel ärger Århus čaj cena chata co-op coop g ğ hodina i I İ ı llama luz ñandú nube ohne öl østers resume Resume résumé ss ß z_1 z-1 z1 z10 z9 żaba zebra Zebra zebro źle е ё ж я ا ب あ ア か
+ko-KR sort2: €1 #1 가 나 文 字 中 aalborg ähre ångström apfel Äpfel Apfel ärger Århus čaj cena chata co-op coop ğ g hodina i İ I ı llama luz ñandú nube ohne öl østers résumé resume Resume ss ß z-1 z_1 z1 z9 z10 żaba zebra Zebra zebro źle ё е ж я ا ب あ ア か
+zh-CN language/long: 英语|英国英语|美国英语|繁体中文|中文（简体，中国）|塞尔维亚语（拉丁文）|奥地利德语|巴西葡萄牙语|拉丁美洲西班牙语|弗拉芒语|印地语（拉丁文，印度）|加泰罗尼亚语（西班牙，巴伦西亚文）|粤语|xx（YY）
+zh-CN language/short: 英语|英式英语|美式英语|繁体中文|中文（简体，中国）|塞尔维亚语（拉丁文）|奥地利德语|巴西葡萄牙语|拉丁美洲西班牙语|弗拉芒语|印地语（拉丁文，印度）|加泰罗尼亚语（西班牙，巴伦西亚文）|粤语|xx（YY）
+zh-CN region/long: 美国|英国|德国|捷克|中国香港特别行政区|巴勒斯坦领土|世界|拉丁美洲|欧盟|未知地区
+zh-CN region/short: 美国|英国|德国|捷克|香港|巴勒斯坦|世界|拉丁美洲|欧盟|未知地区
+zh-CN script/long: 拉丁文|西里尔文|简体|泰文|Qaaa
+zh-CN script/short: 拉丁文|西里尔文|简体|泰文|Qaaa
+zh-CN calendar/long: 公历|佛历|伊斯兰历（乌姆库拉）
+zh-CN calendar/short: 公历|佛历|伊斯兰历（乌姆库拉）
+zh-CN standard: 英语（英国）|中文（繁体）|德语（奥地利）
+zh-CN sort: #1 €1 文 中 字 aalborg ähre ångström apfel Apfel Äpfel ärger Århus čaj cena chata co-op coop g ğ hodina i I İ ı llama luz ñandú nube ohne öl østers résumé resume Resume ss ß z_1 z-1 z1 z10 z9 żaba zebra Zebra zebro źle е ё ж я ا ب 가 나 あ ア か
+zh-CN sort2: €1 #1 文 中 字 aalborg ähre ångström apfel Äpfel Apfel ärger Århus čaj cena chata co-op coop ğ g hodina i İ I ı llama luz ñandú nube ohne öl østers résumé resume Resume ss ß z-1 z_1 z1 z9 z10 żaba zebra Zebra zebro źle ё е ж я ا ب 가 나 あ ア か
+zh-TW language/long: 英文|英文（英國）|英文（美國）|繁體中文|中文（簡體，中國）|塞爾維亞文（拉丁字母）|德文（奧地利）|葡萄牙文（巴西）|西班牙文（拉丁美洲）|法蘭德斯文|印地文（拉丁字母，印度）|加泰蘭文（西班牙，瓦倫西亞文）|粵語|xx（YY）
+zh-TW language/short: 英文|英文（英國）|英文（美國）|繁體中文|中文（簡體，中國）|塞爾維亞文（拉丁字母）|德文（奧地利）|葡萄牙文（巴西）|西班牙文（拉丁美洲）|法蘭德斯文|印地文（拉丁字母，印度）|加泰蘭文（西班牙，瓦倫西亞文）|粵語|xx（YY）
+zh-TW region/long: 美國|英國|德國|捷克|中國香港特別行政區|巴勒斯坦自治區|世界|拉丁美洲|歐盟|未知區域
+zh-TW region/short: 美國|英國|德國|捷克|香港|巴勒斯坦|世界|拉丁美洲|歐盟|未知區域
+zh-TW script/long: 拉丁字母|西里爾文字|簡體|泰文|Qaaa
+zh-TW script/short: 拉丁字母|西里爾文字|簡體|泰文|Qaaa
+zh-TW calendar/long: 公曆|佛曆|伊斯蘭曆（烏姆庫拉）
+zh-TW calendar/short: 公曆|佛曆|伊斯蘭曆（烏姆庫拉）
+zh-TW standard: 英文（英國）|中文（繁體）|德文（奧地利）
+zh-TW sort: #1 €1 中 文 字 aalborg ähre ångström apfel Apfel Äpfel ärger Århus čaj cena chata co-op coop g ğ hodina i I İ ı llama luz ñandú nube ohne öl østers résumé resume Resume ss ß z_1 z-1 z1 z10 z9 żaba zebra Zebra zebro źle е ё ж я ا ب 가 나 あ ア か
+zh-TW sort2: €1 #1 中 文 字 aalborg ähre ångström apfel Äpfel Apfel ärger Århus čaj cena chata co-op coop ğ g hodina i İ I ı llama luz ñandú nube ohne öl østers résumé resume Resume ss ß z-1 z_1 z1 z9 z10 żaba zebra Zebra zebro źle ё е ж я ا ب 가 나 あ ア か
+zh-HK language/long: 英文|英國英文|美國英文|繁體中文|中文（簡體字，中國）|塞爾維亞文（拉丁字母）|奧地利德文|巴西葡萄牙文|拉丁美洲西班牙文|比利時荷蘭文|印地文（拉丁字母，印度）|加泰隆尼亞文（西班牙，瓦倫西亞文）|廣東話|xx（YY）
+zh-HK language/short: 英文|英式英文|美式英文|繁體中文|中文（簡體字，中國）|塞爾維亞文（拉丁字母）|奧地利德文|巴西葡萄牙文|拉丁美洲西班牙文|比利時荷蘭文|印地文（拉丁字母，印度）|加泰隆尼亞文（西班牙，瓦倫西亞文）|廣東話|xx（YY）
+zh-HK region/long: 美國|英國|德國|捷克|中國香港特別行政區|巴勒斯坦領土|世界|拉丁美洲|歐盟|未知區域
+zh-HK region/short: 美國|英國|德國|捷克|香港|巴勒斯坦|世界|拉丁美洲|歐盟|未知區域
+zh-HK script/long: 拉丁字母|西里爾文字|簡體字|泰文|Qaaa
+zh-HK script/short: 拉丁字母|西里爾文字|簡體字|泰文|Qaaa
+zh-HK calendar/long: 公曆|佛曆|伊斯蘭曆（烏姆庫拉）
+zh-HK calendar/short: 公曆|佛曆|伊斯蘭曆（烏姆庫拉）
+zh-HK standard: 英文（英國）|中文（繁體字）|德文（奧地利）
+zh-HK sort: #1 €1 中 文 字 aalborg ähre ångström apfel Apfel Äpfel ärger Århus čaj cena chata co-op coop g ğ hodina i I İ ı llama luz ñandú nube ohne öl østers résumé resume Resume ss ß z_1 z-1 z1 z10 z9 żaba zebra Zebra zebro źle е ё ж я ا ب 가 나 あ ア か
+zh-HK sort2: €1 #1 中 文 字 aalborg ähre ångström apfel Äpfel Apfel ärger Århus čaj cena chata co-op coop ğ g hodina i İ I ı llama luz ñandú nube ohne öl østers résumé resume Resume ss ß z-1 z_1 z1 z9 z10 żaba zebra Zebra zebro źle ё е ж я ا ب 가 나 あ ア か
+ar-EG language/long: الإنجليزية|الإنجليزية (المملكة المتحدة)|الإنجليزية (الولايات المتحدة)|الصينية التقليدية|الصينية (المبسطة، الصين)|الصربية (اللاتينية)|الألمانية النمساوية|البرتغالية البرازيلية|الإسبانية أمريكا اللاتينية|الهولندية (بلجيكا)|الهندية (اللاتينية، الهند)|الكتالانية (إسبانيا، بلنسية)|الكَنْتُونية|xx (YY)
+ar-EG language/short: الإنجليزية|الإنجليزية المملكة المتحدة|الإنجليزية الولايات المتحدة|الصينية التقليدية|الصينية (المبسطة، الصين)|الصربية (اللاتينية)|الألمانية النمساوية|البرتغالية البرازيلية|الإسبانية أمريكا اللاتينية|الهولندية (بلجيكا)|الهندية (اللاتينية، الهند)|الكتالانية (إسبانيا، بلنسية)|الكَنْتُونية|xx (YY)
+ar-EG region/long: الولايات المتحدة|المملكة المتحدة|ألمانيا|التشيك|هونغ كونغ الصينية (منطقة إدارية خاصة)|الأراضي الفلسطينية|العالم|أمريكا اللاتينية|الاتحاد الأوروبي|منطقة غير معروفة
+ar-EG region/short: الولايات المتحدة|المملكة المتحدة|ألمانيا|التشيك|هونغ كونغ|فلسطين|العالم|أمريكا اللاتينية|الاتحاد الأوروبي|منطقة غير معروفة
+ar-EG script/long: اللاتينية|السيريلية|المبسطة|التايلاندية|Qaaa
+ar-EG script/short: اللاتينية|السيريلية|المبسطة|التايلاندية|Qaaa
+ar-EG calendar/long: التقويم الميلادي|التقويم البوذي|التقويم الهجري (أم القرى)
+ar-EG calendar/short: التقويم الميلادي|التقويم البوذي|التقويم الهجري (أم القرى)
+ar-EG standard: الإنجليزية (المملكة المتحدة)|الصينية (التقليدية)|الألمانية (النمسا)
+ar-EG sort: #1 €1 ا ب aalborg ähre ångström apfel Apfel Äpfel ärger Århus čaj cena chata co-op coop g ğ hodina i I İ ı llama luz ñandú nube ohne öl østers resume Resume résumé ss ß z_1 z-1 z1 z10 z9 żaba zebra Zebra zebro źle е ё ж я 가 나 あ ア か 中 字 文
+ar-EG sort2: €1 #1 ا ب aalborg ähre ångström apfel Äpfel Apfel ärger Århus čaj cena chata co-op coop ğ g hodina i İ I ı llama luz ñandú nube ohne öl østers résumé resume Resume ss ß z-1 z_1 z1 z9 z10 żaba zebra Zebra zebro źle ё е ж я 가 나 あ ア か 中 字 文
+ar-SA language/long: الإنجليزية|الإنجليزية (المملكة المتحدة)|الإنجليزية (الولايات المتحدة)|الصينية التقليدية|الصينية (المبسطة، الصين)|الصربية (اللاتينية)|الألمانية النمساوية|البرتغالية البرازيلية|الإسبانية أمريكا اللاتينية|الهولندية (بلجيكا)|الهندية (اللاتينية، الهند)|الكتالانية (إسبانيا، بلنسية)|الكَنْتُونية|xx (YY)
+ar-SA language/short: الإنجليزية|الإنجليزية المملكة المتحدة|الإنجليزية الولايات المتحدة|الصينية التقليدية|الصينية (المبسطة، الصين)|الصربية (اللاتينية)|الألمانية النمساوية|البرتغالية البرازيلية|الإسبانية أمريكا اللاتينية|الهولندية (بلجيكا)|الهندية (اللاتينية، الهند)|الكتالانية (إسبانيا، بلنسية)|الكَنْتُونية|xx (YY)
+ar-SA region/long: الولايات المتحدة|المملكة المتحدة|ألمانيا|التشيك|هونغ كونغ الصينية (منطقة إدارية خاصة)|الأراضي الفلسطينية|العالم|أمريكا اللاتينية|الاتحاد الأوروبي|منطقة غير معروفة
+ar-SA region/short: الولايات المتحدة|المملكة المتحدة|ألمانيا|التشيك|هونغ كونغ|فلسطين|العالم|أمريكا اللاتينية|الاتحاد الأوروبي|منطقة غير معروفة
+ar-SA script/long: اللاتينية|السيريلية|المبسطة|التايلاندية|Qaaa
+ar-SA script/short: اللاتينية|السيريلية|المبسطة|التايلاندية|Qaaa
+ar-SA calendar/long: التقويم الميلادي|التقويم البوذي|التقويم الهجري (أم القرى)
+ar-SA calendar/short: التقويم الميلادي|التقويم البوذي|التقويم الهجري (أم القرى)
+ar-SA standard: الإنجليزية (المملكة المتحدة)|الصينية (التقليدية)|الألمانية (النمسا)
+ar-SA sort: #1 €1 ا ب aalborg ähre ångström apfel Apfel Äpfel ärger Århus čaj cena chata co-op coop g ğ hodina i I İ ı llama luz ñandú nube ohne öl østers resume Resume résumé ss ß z_1 z-1 z1 z10 z9 żaba zebra Zebra zebro źle е ё ж я 가 나 あ ア か 中 字 文
+ar-SA sort2: €1 #1 ا ب aalborg ähre ångström apfel Äpfel Apfel ärger Århus čaj cena chata co-op coop ğ g hodina i İ I ı llama luz ñandú nube ohne öl østers résumé resume Resume ss ß z-1 z_1 z1 z9 z10 żaba zebra Zebra zebro źle ё е ж я 가 나 あ ア か 中 字 文
+ar-AE language/long: الإنجليزية|الإنجليزية (المملكة المتحدة)|الإنجليزية (الولايات المتحدة)|الصينية التقليدية|الصينية (المبسطة، الصين)|الصربية (اللاتينية)|الألمانية النمساوية|البرتغالية البرازيلية|الإسبانية أمريكا اللاتينية|الهولندية (بلجيكا)|الهندية (اللاتينية، الهند)|الكتالانية (إسبانيا، بلنسية)|الكَنْتُونية|xx (YY)
+ar-AE language/short: الإنجليزية|الإنجليزية المملكة المتحدة|الإنجليزية الولايات المتحدة|الصينية التقليدية|الصينية (المبسطة، الصين)|الصربية (اللاتينية)|الألمانية النمساوية|البرتغالية البرازيلية|الإسبانية أمريكا اللاتينية|الهولندية (بلجيكا)|الهندية (اللاتينية، الهند)|الكتالانية (إسبانيا، بلنسية)|الكَنْتُونية|xx (YY)
+ar-AE region/long: الولايات المتحدة|المملكة المتحدة|ألمانيا|التشيك|هونغ كونغ الصينية (منطقة إدارية خاصة)|الأراضي الفلسطينية|العالم|أمريكا اللاتينية|الاتحاد الأوروبي|منطقة غير معروفة
+ar-AE region/short: الولايات المتحدة|المملكة المتحدة|ألمانيا|التشيك|هونغ كونغ|فلسطين|العالم|أمريكا اللاتينية|الاتحاد الأوروبي|منطقة غير معروفة
+ar-AE script/long: اللاتينية|السيريلية|المبسطة|التايلاندية|Qaaa
+ar-AE script/short: اللاتينية|السيريلية|المبسطة|التايلاندية|Qaaa
+ar-AE calendar/long: التقويم الميلادي|التقويم البوذي|التقويم الهجري (أم القرى)
+ar-AE calendar/short: التقويم الميلادي|التقويم البوذي|التقويم الهجري (أم القرى)
+ar-AE standard: الإنجليزية (المملكة المتحدة)|الصينية (التقليدية)|الألمانية (النمسا)
+ar-AE sort: #1 €1 ا ب aalborg ähre ångström apfel Apfel Äpfel ärger Århus čaj cena chata co-op coop g ğ hodina i I İ ı llama luz ñandú nube ohne öl østers resume Resume résumé ss ß z_1 z-1 z1 z10 z9 żaba zebra Zebra zebro źle е ё ж я 가 나 あ ア か 中 字 文
+ar-AE sort2: €1 #1 ا ب aalborg ähre ångström apfel Äpfel Apfel ärger Århus čaj cena chata co-op coop ğ g hodina i İ I ı llama luz ñandú nube ohne öl østers résumé resume Resume ss ß z-1 z_1 z1 z9 z10 żaba zebra Zebra zebro źle ё е ж я 가 나 あ ア か 中 字 文
+he-IL language/long: אנגלית|אנגלית (בריטניה)|אנגלית (ארצות הברית)|סינית מסורתית|סינית (פשוט, סין)|סרבית (לטיני)|גרמנית (אוסטריה)|פורטוגזית (ברזיל)|ספרדית (אמריקה הלטינית)|הולנדית (פלמית)|הינדי (לטיני, הודו)|קטלאנית (ספרד, ולנסיה)|קנטונזית|xx (YY)
+he-IL language/short: אנגלית|אנגלית (בריטניה)|אנגלית (ארה״ב)|סינית מסורתית|סינית (פשוט, סין)|סרבית (לטיני)|גרמנית (אוסטריה)|פורטוגזית (ברזיל)|ספרדית (אמריקה הלטינית)|הולנדית (פלמית)|הינדי (לטיני, הודו)|קטלאנית (ספרד, ולנסיה)|קנטונזית|xx (YY)
+he-IL region/long: ארצות הברית|בריטניה|גרמניה|צ׳כיה|הונג קונג (אזור מנהלי מיוחד של סין)|השטחים הפלסטיניים|העולם|אמריקה הלטינית|האיחוד האירופי|אזור לא ידוע
+he-IL region/short: ארה״ב|בריטניה|גרמניה|צ׳כיה|הונג קונג|פלסטין|העולם|אמריקה הלטינית|האיחוד האירופי|אזור לא ידוע
+he-IL script/long: לטיני|קירילי|פשוט|תאי|Qaaa
+he-IL script/short: לטיני|קירילי|פשוט|תאי|Qaaa
+he-IL calendar/long: לוח השנה הגרגוריאני|לוח השנה הבודהיסטי|לוח השנה המוסלמי אום אל-קורא
+he-IL calendar/short: לוח השנה הגרגוריאני|לוח השנה הבודהיסטי|לוח השנה המוסלמי אום אל-קורא
+he-IL standard: אנגלית (בריטניה)|סינית (מסורתי)|גרמנית (אוסטריה)
+he-IL sort: #1 €1 aalborg ähre ångström apfel Apfel Äpfel ärger Århus čaj cena chata co-op coop g ğ hodina i I İ ı llama luz ñandú nube ohne öl østers resume Resume résumé ss ß z_1 z-1 z1 z10 z9 żaba zebra Zebra zebro źle е ё ж я ا ب 가 나 あ ア か 中 字 文
+he-IL sort2: €1 #1 aalborg ähre ångström apfel Äpfel Apfel ärger Århus čaj cena chata co-op coop ğ g hodina i İ I ı llama luz ñandú nube ohne öl østers résumé resume Resume ss ß z-1 z_1 z1 z9 z10 żaba zebra Zebra zebro źle ё е ж я ا ب 가 나 あ ア か 中 字 文
+fa-IR language/long: انگلیسی|انگلیسی بریتانیا|انگلیسی آمریکا|چینی سنتی|چینی (ساده‌شده، چین)|صربی (لاتین)|آلمانی اتریش|پرتغالی برزیل|اسپانیایی امریکای لاتین|فلمنگی|هندی (لاتین، هند)|کاتالان (اسپانیا، VALENCIA)|کانتونی|xx (YY)
+fa-IR language/short: انگلیسی|انگلیسی بریتانیا|انگلیسی آمریکا|چینی سنتی|چینی (ساده‌شده، چین)|صربی (لاتین)|آلمانی اتریش|پرتغالی برزیل|اسپانیایی امریکای لاتین|فلمنگی|هندی (لاتین، هند)|کاتالان (اسپانیا، VALENCIA)|کانتونی|xx (YY)
+fa-IR region/long: ایالات متحده|بریتانیا|آلمان|چک|هنگ‌کنگ، منطقهٔ ویژهٔ اداری چین|سرزمین‌های فلسطینی|جهان|امریکای لاتین|اتحادیهٔ اروپا|ناحیهٔ نامشخص
+fa-IR region/short: ایالات متحده|بریتانیا|آلمان|چک|هنگ‌کنگ|فلسطین|جهان|امریکای لاتین|اتحادیهٔ اروپا|ناحیهٔ نامشخص
+fa-IR script/long: لاتین|سیریلی|ساده‌شده|تایلندی|Qaaa
+fa-IR script/short: لاتین|سیریلی|ساده‌شده|تایلندی|Qaaa
+fa-IR calendar/long: تقویم میلادی|تقویم بودایی|تقویم هجری قمری ام‌القری
+fa-IR calendar/short: تقویم میلادی|تقویم بودایی|تقویم هجری قمری ام‌القری
+fa-IR standard: انگلیسی (بریتانیا)|چینی (سنتی)|آلمانی (اتریش)
+fa-IR sort: #1 €1 ا ب aalborg ähre ångström apfel Apfel Äpfel ärger Århus čaj cena chata co-op coop g ğ hodina i I İ ı llama luz ñandú nube ohne öl østers resume Resume résumé ss ß z_1 z-1 z1 z10 z9 żaba zebra Zebra zebro źle е ё ж я 가 나 あ ア か 中 字 文
+fa-IR sort2: €1 #1 ا ب aalborg ähre ångström apfel Äpfel Apfel ärger Århus čaj cena chata co-op coop ğ g hodina i İ I ı llama luz ñandú nube ohne öl østers résumé resume Resume ss ß z-1 z_1 z1 z9 z10 żaba zebra Zebra zebro źle ё е ж я 가 나 あ ア か 中 字 文
+ur-PK language/long: انگریزی|برطانوی انگریزی|امریکی انگریزی|روایتی چینی|چینی (آسان،چین)|سربین (لاطینی)|آسٹریائی جرمن|برازیلی پرتگالی|لاطینی امریکی ہسپانوی|فلیمِش|ہندی (لاطینی،بھارت)|کیٹالان (ہسپانیہ،VALENCIA)|کینٹونیز|xx (YY)
+ur-PK language/short: انگریزی|انگریزی (یو کے)|امریکی انگریزی|روایتی چینی|چینی (آسان،چین)|سربین (لاطینی)|آسٹریائی جرمن|برازیلی پرتگالی|لاطینی امریکی ہسپانوی|فلیمِش|ہندی (لاطینی،بھارت)|کیٹالان (ہسپانیہ،VALENCIA)|کینٹونیز|xx (YY)
+ur-PK region/long: ریاست ہائے متحدہ امریکہ|سلطنت متحدہ|جرمنی|چیکیا|ہانگ کانگ SAR چین|فلسطینی خطے|دنیا|لاطینی امریکہ|یوروپی یونین|نامعلوم علاقہ
+ur-PK region/short: امریکا|یو کے|جرمنی|چیکیا|ہانگ کانگ|فلسطین|دنیا|لاطینی امریکہ|یوروپی یونین|نامعلوم علاقہ
+ur-PK script/long: لاطینی|سیریلک|آسان|تھائی|Qaaa
+ur-PK script/short: لاطینی|سیریلک|آسان|تھائی|Qaaa
+ur-PK calendar/long: گریگورین کیلنڈر|بودھ کلینڈر|ہجری کیلنڈر (ام القریٰ)
+ur-PK calendar/short: گریگورین کیلنڈر|بودھ کلینڈر|ہجری کیلنڈر (ام القریٰ)
+ur-PK standard: انگریزی (سلطنت متحدہ)|چینی (روایتی)|جرمن (آسٹریا)
+ur-PK sort: #1 €1 ا ب aalborg ähre ångström apfel Apfel Äpfel ärger Århus čaj cena chata co-op coop g ğ hodina i I İ ı llama luz ñandú nube ohne öl østers resume Resume résumé ss ß z_1 z-1 z1 z10 z9 żaba zebra Zebra zebro źle е ё ж я 가 나 あ ア か 中 字 文
+ur-PK sort2: €1 #1 ا ب aalborg ähre ångström apfel Äpfel Apfel ärger Århus čaj cena chata co-op coop ğ g hodina i İ I ı llama luz ñandú nube ohne öl østers résumé resume Resume ss ß z-1 z_1 z1 z9 z10 żaba zebra Zebra zebro źle ё е ж я 가 나 あ ア か 中 字 文
+hi-IN language/long: अंग्रेज़ी|ब्रिटिश अंग्रेज़ी|अमेरिकी अंग्रेज़ी|पारंपरिक चीनी|चीनी (सरलीकृत, चीन)|सर्बियाई (लैटिन)|ऑस्ट्रियाई जर्मन|ब्राज़ीली पुर्तगाली|लैटिन अमेरिकी स्पेनिश|फ़्लेमिश|हिन्दी (लैटिन, भारत)|कातालान (स्पेन, VALENCIA)|कैंटोनीज़|xx (YY)
+hi-IN language/short: अंग्रेज़ी|यू॰के॰ अंग्रेज़ी|अमेरिकी अंग्रेज़ी|पारंपरिक चीनी|चीनी (सरलीकृत, चीन)|सर्बियाई (लैटिन)|ऑस्ट्रियाई जर्मन|ब्राज़ीली पुर्तगाली|लैटिन अमेरिकी स्पेनिश|फ़्लेमिश|हिन्दी (लैटिन, भारत)|कातालान (स्पेन, VALENCIA)|कैंटोनीज़|xx (YY)
+hi-IN region/long: संयुक्त राज्य|यूनाइटेड किंगडम|जर्मनी|चेकिया|हाँग काँग (चीन विशेष प्रशासनिक क्षेत्र)|फ़िलिस्तीनी क्षेत्र|विश्व|लैटिन अमेरिका|यूरोपीय संघ|अज्ञात क्षेत्र
+hi-IN region/short: अमेरिका|यू॰के॰|जर्मनी|चेकिया|हाँग काँग|फ़िलिस्तीन|विश्व|लैटिन अमेरिका|यूरोपीय संघ|अज्ञात क्षेत्र
+hi-IN script/long: लैटिन|सिरिलिक|सरलीकृत|थाई|Qaaa
+hi-IN script/short: लैटिन|सिरिलिक|सरलीकृत|थाई|Qaaa
+hi-IN calendar/long: ग्रेगोरियन कैलेंडर|बौद्ध पंचांग|हिजरी कैलेंडर (उम्म अल-क़ुरा)
+hi-IN calendar/short: ग्रेगोरियन कैलेंडर|बौद्ध पंचांग|हिजरी कैलेंडर (उम्म अल-क़ुरा)
+hi-IN standard: अंग्रेज़ी (यूनाइटेड किंगडम)|चीनी (पारंपरिक)|जर्मन (ऑस्ट्रिया)
+hi-IN sort: #1 €1 aalborg ähre ångström apfel Apfel Äpfel ärger Århus čaj cena chata co-op coop g ğ hodina i I İ ı llama luz ñandú nube ohne öl østers resume Resume résumé ss ß z_1 z-1 z1 z10 z9 żaba zebra Zebra zebro źle е ё ж я ا ب 가 나 あ ア か 中 字 文
+hi-IN sort2: €1 #1 aalborg ähre ångström apfel Äpfel Apfel ärger Århus čaj cena chata co-op coop ğ g hodina i İ I ı llama luz ñandú nube ohne öl østers résumé resume Resume ss ß z-1 z_1 z1 z9 z10 żaba zebra Zebra zebro źle ё е ж я ا ب 가 나 あ ア か 中 字 文
+bn-BD language/long: ইংরেজি|ইংরেজি (যুক্তরাজ্য)|ইংরেজি (মার্কিন যুক্তরাষ্ট্র)|চীনা (ঐতিহ্যবাহী)|চীনা (সরলীকৃত, চীন)|সার্বীয় (ল্যাটিন)|জার্মান (অস্ট্রিয়া)|পর্তুগিজ (ব্রাজিল)|স্প্যানিশ (লাতিন আমেরিকা)|ফ্লেমিশ|হিন্দি (ল্যাটিন, ভারত)|কাতালান (স্পেন, VALENCIA)|ক্যান্টোনিজ|xx (YY)
+bn-BD language/short: ইংরেজি|ইংরেজি (যুক্তরাজ্য)|ইংরেজি (মার্কিন যুক্তরাষ্ট্র)|চীনা (ঐতিহ্যবাহী)|চীনা (সরলীকৃত, চীন)|সার্বীয় (ল্যাটিন)|জার্মান (অস্ট্রিয়া)|পর্তুগিজ (ব্রাজিল)|স্প্যানিশ (লাতিন আমেরিকা)|ফ্লেমিশ|হিন্দি (ল্যাটিন, ভারত)|কাতালান (স্পেন, VALENCIA)|ক্যান্টোনিজ|xx (YY)
+bn-BD region/long: মার্কিন যুক্তরাষ্ট্র|যুক্তরাজ্য|জার্মানি|চেকিয়া|হংকং এসএআর চীনা|প্যালেস্টাইন ভূখণ্ড|পৃথিবী|লাতিন আমেরিকা|ইউরোপীয় ইউনিয়ন|অজানা অঞ্চল
+bn-BD region/short: ইউ এস|ইউ কে|জার্মানি|চেকিয়া|হংকং|ফিলিস্তিন|পৃথিবী|লাতিন আমেরিকা|ইউরোপীয় ইউনিয়ন|অজানা অঞ্চল
+bn-BD script/long: ল্যাটিন|সিরিলিক|সরলীকৃত|থাই|Qaaa
+bn-BD script/short: ল্যাটিন|সিরিলিক|সরলীকৃত|থাই|Qaaa
+bn-BD calendar/long: গ্রিগোরিয়ান ক্যালেন্ডার|বৌদ্ধ ক্যালেন্ডার|ইসলামিক বর্ষপঞ্জী (উম্মা আল-কুরআ)
+bn-BD calendar/short: গ্রিগোরিয়ান ক্যালেন্ডার|বৌদ্ধ ক্যালেন্ডার|ইসলামিক বর্ষপঞ্জী (উম্মা আল-কুরআ)
+bn-BD standard: ইংরেজি (যুক্তরাজ্য)|চীনা (ঐতিহ্যবাহী)|জার্মান (অস্ট্রিয়া)
+bn-BD sort: #1 €1 aalborg ähre ångström apfel Apfel Äpfel ärger Århus čaj cena chata co-op coop g ğ hodina i I İ ı llama luz ñandú nube ohne öl østers resume Resume résumé ss ß z_1 z-1 z1 z10 z9 żaba zebra Zebra zebro źle е ё ж я ا ب 가 나 あ ア か 中 字 文
+bn-BD sort2: €1 #1 aalborg ähre ångström apfel Äpfel Apfel ärger Århus čaj cena chata co-op coop ğ g hodina i İ I ı llama luz ñandú nube ohne öl østers résumé resume Resume ss ß z-1 z_1 z1 z9 z10 żaba zebra Zebra zebro źle ё е ж я ا ب 가 나 あ ア か 中 字 文
+ta-IN language/long: ஆங்கிலம்|பிரிட்டிஷ் ஆங்கிலம்|அமெரிக்க ஆங்கிலம்|பாரம்பரிய சீனம்|சீனம் (எளிதாக்கப்பட்டது, சீனா)|செர்பியன் (லத்தின்)|ஆஸ்திரிய ஜெர்மன்|பிரேசிலிய போர்ச்சுகீஸ்|லத்தின் அமெரிக்க ஸ்பானிஷ்|ஃப்லெமிஷ்|இந்தி (லத்தின், இந்தியா)|கேட்டலான் (ஸ்பெயின், VALENCIA)|காண்டோனீஸ்|xx (YY)
+ta-IN language/short: ஆங்கிலம்|ஆங்கிலம் (யூகே)|ஆங்கிலம் (யூஎஸ்)|பாரம்பரிய சீனம்|சீனம் (எளிதாக்கப்பட்டது, சீனா)|செர்பியன் (லத்தின்)|ஆஸ்திரிய ஜெர்மன்|பிரேசிலிய போர்ச்சுகீஸ்|லத்தின் அமெரிக்க ஸ்பானிஷ்|ஃப்லெமிஷ்|இந்தி (லத்தின், இந்தியா)|கேட்டலான் (ஸ்பெயின், VALENCIA)|காண்டோனீஸ்|xx (YY)
+ta-IN region/long: அமெரிக்கா|யுனைடெட் கிங்டம்|ஜெர்மனி|செசியா|ஹாங்காங் எஸ்ஏஆர் சீனா|பாலஸ்தீனிய பிரதேசங்கள்|உலகம்|லத்தீன் அமெரிக்கா|ஐரோப்பிய யூனியன்|அறியப்படாத பிரதேசம்
+ta-IN region/short: யூஎஸ்|யூகே|ஜெர்மனி|செசியா|ஹாங்காங்|பாலஸ்தீனம்|உலகம்|லத்தீன் அமெரிக்கா|ஐரோப்பிய யூனியன்|அறியப்படாத பிரதேசம்
+ta-IN script/long: லத்தின்|சிரிலிக்|எளிதாக்கப்பட்டது|தாய்|Qaaa
+ta-IN script/short: லத்தின்|சிரிலிக்|எளிதாக்கப்பட்டது|தாய்|Qaaa
+ta-IN calendar/long: கிரிகோரியன் நாள்காட்டி|புத்த நாள்காட்டி|இஸ்லாமிய நாள்காட்டி (உம்-அல்-குரா)
+ta-IN calendar/short: கிரிகோரியன் நாள்காட்டி|புத்த நாள்காட்டி|இஸ்லாமிய நாள்காட்டி (உம்-அல்-குரா)
+ta-IN standard: ஆங்கிலம் (யுனைடெட் கிங்டம்)|சீனம் (பாரம்பரியம்)|ஜெர்மன் (ஆஸ்திரியா)
+ta-IN sort: #1 €1 aalborg ähre ångström apfel Apfel Äpfel ärger Århus čaj cena chata co-op coop g ğ hodina i I İ ı llama luz ñandú nube ohne öl østers resume Resume résumé ss ß z_1 z-1 z1 z10 z9 żaba zebra Zebra zebro źle е ё ж я ا ب 가 나 あ ア か 中 字 文
+ta-IN sort2: €1 #1 aalborg ähre ångström apfel Äpfel Apfel ärger Århus čaj cena chata co-op coop ğ g hodina i İ I ı llama luz ñandú nube ohne öl østers résumé resume Resume ss ß z-1 z_1 z1 z9 z10 żaba zebra Zebra zebro źle ё е ж я ا ب 가 나 あ ア か 中 字 文
+te-IN language/long: ఇంగ్లీష్|బ్రిటిష్ ఇంగ్లీష్|అమెరికన్ ఇంగ్లీష్|సాంప్రదాయక చైనీస్|చైనీస్ (సరళీకృతం, చైనా)|సెర్బియన్ (లాటిన్)|ఆస్ట్రియన్ జర్మన్|బ్రెజీలియన్ పోర్చుగీస్|లాటిన్ అమెరికన్ స్పానిష్|ఫ్లెమిష్|హిందీ (లాటిన్, భారతదేశం)|కాటలాన్ (స్పెయిన్, VALENCIA)|కాంటనీస్|xx (YY)
+te-IN language/short: ఇంగ్లీష్|యు.కె. ఇంగ్లీష్|యు.ఎస్. ఇంగ్లీష్|సాంప్రదాయక చైనీస్|చైనీస్ (సరళీకృతం, చైనా)|సెర్బియన్ (లాటిన్)|ఆస్ట్రియన్ జర్మన్|బ్రెజీలియన్ పోర్చుగీస్|లాటిన్ అమెరికన్ స్పానిష్|ఫ్లెమిష్|హిందీ (లాటిన్, భారతదేశం)|కాటలాన్ (స్పెయిన్, VALENCIA)|కాంటనీస్|xx (YY)
+te-IN region/long: యునైటెడ్ స్టేట్స్|యునైటెడ్ కింగ్‌డమ్|జర్మనీ|చెకియా|హాంకాంగ్ SAR చైనా|పాలస్తీనియన్ ప్రాంతాలు|ప్రపంచం|లాటిన్ అమెరికా|యూరోపియన్ యూనియన్|తెలియని ప్రాంతం
+te-IN region/short: యు.ఎస్.|UK|జర్మనీ|చెకియా|హాంకాంగ్|పాలస్తీనా|ప్రపంచం|లాటిన్ అమెరికా|యూరోపియన్ యూనియన్|తెలియని ప్రాంతం
+te-IN script/long: లాటిన్|సిరిలిక్|సరళీకృతం|థాయ్|Qaaa
+te-IN script/short: లాటిన్|సిరిలిక్|సరళీకృతం|థాయ్|Qaaa
+te-IN calendar/long: గ్రేగోరియన్ క్యాలెండర్|బుద్ధుల క్యాలెండర్‌|ఇస్లామిక్ క్యాలెండర్ (ఉమ్ అల్-ఖురా)
+te-IN calendar/short: గ్రేగోరియన్ క్యాలెండర్|బుద్ధుల క్యాలెండర్‌|ఇస్లామిక్ క్యాలెండర్ (ఉమ్ అల్-ఖురా)
+te-IN standard: ఇంగ్లీష్ (యునైటెడ్ కింగ్‌డమ్)|చైనీస్ (సాంప్రదాయక)|జర్మన్ (ఆస్ట్రియా)
+te-IN sort: #1 €1 aalborg ähre ångström apfel Apfel Äpfel ärger Århus čaj cena chata co-op coop g ğ hodina i I İ ı llama luz ñandú nube ohne öl østers resume Resume résumé ss ß z_1 z-1 z1 z10 z9 żaba zebra Zebra zebro źle е ё ж я ا ب 가 나 あ ア か 中 字 文
+te-IN sort2: €1 #1 aalborg ähre ångström apfel Äpfel Apfel ärger Århus čaj cena chata co-op coop ğ g hodina i İ I ı llama luz ñandú nube ohne öl østers résumé resume Resume ss ß z-1 z_1 z1 z9 z10 żaba zebra Zebra zebro źle ё е ж я ا ب 가 나 あ ア か 中 字 文
+mr-IN language/long: इंग्रजी|ब्रिटिश इंग्रजी|अमेरिकन इंग्रजी|पारंपारिक चीनी|चीनी (सरलीकृत, चीन)|सर्बियन (लॅटिन)|ऑस्ट्रियन जर्मन|ब्राझिलियन पोर्तुगीज|लॅटिन अमेरिकन स्पॅनिश|फ्लेमिश|हिंदी (लॅटिन, भारत)|कातालान (स्पेन, VALENCIA)|कँटोनीज|xx (YY)
+mr-IN language/short: इंग्रजी|यू.के. इंग्रजी|यू.एस. इंग्रजी|पारंपारिक चीनी|चीनी (सरलीकृत, चीन)|सर्बियन (लॅटिन)|ऑस्ट्रियन जर्मन|ब्राझिलियन पोर्तुगीज|लॅटिन अमेरिकन स्पॅनिश|फ्लेमिश|हिंदी (लॅटिन, भारत)|कातालान (स्पेन, VALENCIA)|कँटोनीज|xx (YY)
+mr-IN region/long: युनायटेड स्टेट्स|युनायटेड किंगडम|जर्मनी|झेकिया|हाँगकाँग एसएआर चीन|पॅलेस्टिनियन प्रदेश|जग|लॅटिन अमेरिका|युरोपीय संघ|अज्ञात प्रदेश
+mr-IN region/short: यू.एस.|यू.के.|जर्मनी|झेकिया|हाँगकाँग|पॅलेस्टाईन|जग|लॅटिन अमेरिका|युरोपीय संघ|अज्ञात प्रदेश
+mr-IN script/long: लॅटिन|सीरिलिक|सरलीकृत|थाई|Qaaa
+mr-IN script/short: लॅटिन|सीरिलिक|सरलीकृत|थाई|Qaaa
+mr-IN calendar/long: ग्रेगोरियन दिनदर्शिका|बौद्ध दिनदर्शिका|हिजरी दिनदर्शिका (उम-अल-कुरा)
+mr-IN calendar/short: ग्रेगोरियन दिनदर्शिका|बौद्ध दिनदर्शिका|हिजरी दिनदर्शिका (उम-अल-कुरा)
+mr-IN standard: इंग्रजी (युनायटेड किंगडम)|चीनी (पारंपारिक)|जर्मन (ऑस्ट्रिया)
+mr-IN sort: #1 €1 aalborg ähre ångström apfel Apfel Äpfel ärger Århus čaj cena chata co-op coop g ğ hodina i I İ ı llama luz ñandú nube ohne öl østers resume Resume résumé ss ß z_1 z-1 z1 z10 z9 żaba zebra Zebra zebro źle е ё ж я ا ب 가 나 あ ア か 中 字 文
+mr-IN sort2: €1 #1 aalborg ähre ångström apfel Äpfel Apfel ärger Århus čaj cena chata co-op coop ğ g hodina i İ I ı llama luz ñandú nube ohne öl østers résumé resume Resume ss ß z-1 z_1 z1 z9 z10 żaba zebra Zebra zebro źle ё е ж я ا ب 가 나 あ ア か 中 字 文
+gu-IN language/long: અંગ્રેજી|બ્રિટિશ અંગ્રેજી|અમેરિકન અંગ્રેજી|પારંપરિક ચાઇનીઝ|ચાઇનીઝ (સરળીકૃત, ચીન)|સર્બિયન (લેટિન)|ઓસ્ટ્રિઅન જર્મન|બ્રાઝિલીયન પોર્ટુગીઝ|લેટિન અમેરિકન સ્પેનિશ|ફ્લેમિશ|હિન્દી (લેટિન, ભારત)|કતલાન (સ્પેન, VALENCIA)|કેંટોનીઝ|xx (YY)
+gu-IN language/short: અંગ્રેજી|યુ.કે. અંગ્રેજી|અમેરિકન અંગ્રેજી|પારંપરિક ચાઇનીઝ|ચાઇનીઝ (સરળીકૃત, ચીન)|સર્બિયન (લેટિન)|ઓસ્ટ્રિઅન જર્મન|બ્રાઝિલીયન પોર્ટુગીઝ|લેટિન અમેરિકન સ્પેનિશ|ફ્લેમિશ|હિન્દી (લેટિન, ભારત)|કતલાન (સ્પેન, VALENCIA)|કેંટોનીઝ|xx (YY)
+gu-IN region/long: યુનાઇટેડ સ્ટેટ્સ|યુનાઇટેડ કિંગડમ|જર્મની|ચેકીયા|હોંગકોંગ SAR ચીન|પેલેસ્ટિનિયન ટેરિટરી|વિશ્વ|લેટિન અમેરિકા|યુરોપિયન સંઘ|અજ્ઞાત પ્રદેશ
+gu-IN region/short: યુ.એસ.|યુ.કે.|જર્મની|ચેકીયા|હોંગકોંગ|પેલેસ્ટાઇન|વિશ્વ|લેટિન અમેરિકા|યુરોપિયન સંઘ|અજ્ઞાત પ્રદેશ
+gu-IN script/long: લેટિન|સિરિલિક|સરળીકૃત|થાઇ|Qaaa
+gu-IN script/short: લેટિન|સિરિલિક|સરળીકૃત|થાઇ|Qaaa
+gu-IN calendar/long: ગ્રેગોરિઅન કેલેન્ડર|બુદ્ધિસ્ટ કેલેન્ડર|હિજરી કેલેન્ડર (ઉમ અલ-કુરા)
+gu-IN calendar/short: ગ્રેગોરિઅન કેલેન્ડર|બુદ્ધિસ્ટ કેલેન્ડર|હિજરી કેલેન્ડર (ઉમ અલ-કુરા)
+gu-IN standard: અંગ્રેજી (યુનાઇટેડ કિંગડમ)|ચાઇનીઝ (પરંપરાગત)|જર્મન (ઑસ્ટ્રિયા)
+gu-IN sort: #1 €1 aalborg ähre ångström apfel Apfel Äpfel ärger Århus čaj cena chata co-op coop g ğ hodina i I İ ı llama luz ñandú nube ohne öl østers resume Resume résumé ss ß z_1 z-1 z1 z10 z9 żaba zebra Zebra zebro źle е ё ж я ا ب 가 나 あ ア か 中 字 文
+gu-IN sort2: €1 #1 aalborg ähre ångström apfel Äpfel Apfel ärger Århus čaj cena chata co-op coop ğ g hodina i İ I ı llama luz ñandú nube ohne öl østers résumé resume Resume ss ß z-1 z_1 z1 z9 z10 żaba zebra Zebra zebro źle ё е ж я ا ب 가 나 あ ア か 中 字 文
+th-TH language/long: อังกฤษ|อังกฤษ - สหราชอาณาจักร|อังกฤษ - สหรัฐอเมริกา|จีนตัวเต็ม|จีน (ตัวย่อ, จีน)|เซอร์เบีย (ละติน)|เยอรมัน - ออสเตรีย|โปรตุเกส - บราซิล|สเปน - ละตินอเมริกา|เฟลมิช|ฮินดี (ละติน, อินเดีย)|คาตาลัน (สเปน, วาเลนเซีย)|กวางตุ้ง|xx (YY)
+th-TH language/short: อังกฤษ|อังกฤษ - อังกฤษ|อังกฤษ - สหรัฐฯ|จีนตัวเต็ม|จีน (ตัวย่อ, จีน)|เซอร์เบีย (ละติน)|เยอรมัน - ออสเตรีย|โปรตุเกส - บราซิล|สเปน - ละตินอเมริกา|เฟลมิช|ฮินดี (ละติน, อินเดีย)|คาตาลัน (สเปน, วาเลนเซีย)|กวางตุ้ง|xx (YY)
+th-TH region/long: สหรัฐอเมริกา|สหราชอาณาจักร|เยอรมนี|เช็ก|เขตปกครองพิเศษฮ่องกงแห่งสาธารณรัฐประชาชนจีน|ดินแดนปาเลสไตน์|โลก|ละตินอเมริกา|สหภาพยุโรป|ภูมิภาคที่ไม่รู้จัก
+th-TH region/short: สหรัฐฯ|สหราชอาณาจักร|เยอรมนี|เช็ก|ฮ่องกง|ปาเลสไตน์|โลก|ละตินอเมริกา|สหภาพยุโรป|ภูมิภาคที่ไม่รู้จัก
+th-TH script/long: ละติน|ซีริลลิก|ตัวย่อ|ไทย|Qaaa
+th-TH script/short: ละติน|ซีริลลิก|ตัวย่อ|ไทย|Qaaa
+th-TH calendar/long: ปฏิทินเกรกอเรียน|ปฏิทินพุทธ|ปฏิทินอิสลาม (อุมม์อัลกุรา)
+th-TH calendar/short: ปฏิทินเกรกอเรียน|ปฏิทินพุทธ|ปฏิทินอิสลาม (อุมม์อัลกุรา)
+th-TH standard: อังกฤษ (สหราชอาณาจักร)|จีน (ตัวเต็ม)|เยอรมัน (ออสเตรีย)
+th-TH sort: €1 #1 aalborg ähre ångström apfel Apfel Äpfel ärger Århus čaj cena chata co-op coop g ğ hodina i I İ ı llama luz ñandú nube ohne öl østers resume Resume résumé ss ß z-1 z_1 z1 z10 z9 żaba zebra Zebra zebro źle е ё ж я ا ب 가 나 あ ア か 中 字 文
+th-TH sort2: €1 #1 aalborg ähre ångström apfel Äpfel Apfel ärger Århus čaj cena chata co-op coop ğ g hodina i İ I ı llama luz ñandú nube ohne öl østers résumé resume Resume ss ß z-1 z_1 z1 z9 z10 żaba zebra Zebra zebro źle ё е ж я ا ب 가 나 あ ア か 中 字 文
+vi-VN language/long: Tiếng Anh|Tiếng Anh (Anh)|Tiếng Anh (Mỹ)|Tiếng Trung (Phồn thể)|Tiếng Trung (Giản thể, Trung Quốc)|Tiếng Serbia (Chữ La tinh)|Tiếng Đức (Áo)|Tiếng Bồ Đào Nha (Brazil)|Tiếng Tây Ban Nha (Mỹ La tinh)|Tiếng Hà Lan (Bỉ)|Tiếng Hindi (Chữ La tinh, Ấn Độ)|Tiếng Catalan (Tây Ban Nha, Tiếng Valencia)|Tiếng Quảng Đông|xx (YY)
+vi-VN language/short: Tiếng Anh|Tiếng Anh (Anh)|Tiếng Anh (Mỹ)|Tiếng Trung (Phồn thể)|Tiếng Trung (Giản thể, Trung Quốc)|Tiếng Serbia (Chữ La tinh)|Tiếng Đức (Áo)|Tiếng Bồ Đào Nha (Brazil)|Tiếng Tây Ban Nha (Mỹ La tinh)|Tiếng Hà Lan (Bỉ)|Tiếng Hindi (Chữ La tinh, Ấn Độ)|Tiếng Catalan (Tây Ban Nha, Tiếng Valencia)|Tiếng Quảng Đông|xx (YY)
+vi-VN region/long: Hoa Kỳ|Vương quốc Anh|Đức|Séc|Đặc khu Hành chính Hồng Kông, Trung Quốc|Lãnh thổ Palestine|Thế giới|Châu Mỹ La-tinh|Liên Minh Châu Âu|Vùng không xác định
+vi-VN region/short: Mỹ|Vương quốc Anh|Đức|Séc|Hồng Kông|Palestine|Thế giới|Châu Mỹ La-tinh|Liên Minh Châu Âu|Vùng không xác định
+vi-VN script/long: Chữ La tinh|Chữ Kirin|Giản thể|Chữ Thái|Qaaa
+vi-VN script/short: Chữ La tinh|Chữ Kirin|Giản thể|Chữ Thái|Qaaa
+vi-VN calendar/long: Lịch Gregory|Lịch Phật Giáo|Lịch Hồi Giáo (Umm al-Qura)
+vi-VN calendar/short: Lịch Gregory|Lịch Phật Giáo|Lịch Hồi Giáo (Umm al-Qura)
+vi-VN standard: Tiếng Anh (Vương quốc Anh)|Tiếng Trung (Phồn thể)|Tiếng Đức (Áo)
+vi-VN sort: #1 €1 aalborg ähre ångström apfel Apfel Äpfel ärger Århus čaj cena chata co-op coop g ğ hodina i I İ ı llama luz ñandú nube ohne öl østers resume Resume résumé ss ß z_1 z-1 z1 z10 z9 żaba zebra Zebra zebro źle е ё ж я ا ب 가 나 あ ア か 中 字 文
+vi-VN sort2: €1 #1 aalborg ähre ångström apfel Äpfel Apfel ärger Århus čaj cena chata co-op coop ğ g hodina i İ I ı llama luz ñandú nube ohne öl østers résumé resume Resume ss ß z-1 z_1 z1 z9 z10 żaba zebra Zebra zebro źle ё е ж я ا ب 가 나 あ ア か 中 字 文
+id-ID language/long: Inggris|Inggris (Britania)|Inggris (Amerika Serikat)|Tionghoa (Tradisional)|Tionghoa (Sederhana, Tiongkok)|Serbia (Latin)|Jerman (Austria)|Portugis (Brasil)|Spanyol (Amerika Latin)|Belanda (Belgia)|Hindi (Latin, India)|Katalan (Spanyol, Valencia)|Kanton|xx (YY)
+id-ID language/short: Inggris|Inggris (UK)|Inggris (AS)|Tionghoa (Tradisional)|Tionghoa (Sederhana, Tiongkok)|Serbia (Latin)|Jerman (Austria)|Portugis (Brasil)|Spanyol (Amerika Latin)|Belanda (Belgia)|Hindi (Latin, India)|Katalan (Spanyol, Valencia)|Kanton|xx (YY)
+id-ID region/long: Amerika Serikat|Inggris Raya|Jerman|Ceko|Hong Kong DAK Tiongkok|Wilayah Palestina|Dunia|Amerika Latin|Uni Eropa|Wilayah Tidak Dikenal
+id-ID region/short: AS|UK|Jerman|Ceko|Hong Kong|Palestina|Dunia|Amerika Latin|Uni Eropa|Wilayah Tidak Dikenal
+id-ID script/long: Latin|Sirilik|Sederhana|Thai|Qaaa
+id-ID script/short: Latin|Sirilik|Sederhana|Thai|Qaaa
+id-ID calendar/long: Kalender Gregorian|Kalender Buddha|Kalender Islam (Umm al-Qura)
+id-ID calendar/short: Kalender Gregorian|Kalender Buddha|Kalender Islam (Umm al-Qura)
+id-ID standard: Inggris (Inggris Raya)|Tionghoa (Tradisional)|Jerman (Austria)
+id-ID sort: #1 €1 aalborg ähre ångström apfel Apfel Äpfel ärger Århus čaj cena chata co-op coop g ğ hodina i I İ ı llama luz ñandú nube ohne öl østers resume Resume résumé ss ß z_1 z-1 z1 z10 z9 żaba zebra Zebra zebro źle е ё ж я ا ب 가 나 あ ア か 中 字 文
+id-ID sort2: €1 #1 aalborg ähre ångström apfel Äpfel Apfel ärger Århus čaj cena chata co-op coop ğ g hodina i İ I ı llama luz ñandú nube ohne öl østers résumé resume Resume ss ß z-1 z_1 z1 z9 z10 żaba zebra Zebra zebro źle ё е ж я ا ب 가 나 あ ア か 中 字 文
+ms-MY language/long: Inggeris|Inggeris British|Inggeris AS|Cina Tradisional|Cina (Ringkas, China)|Serbia (Latin)|Jerman Austria|Portugis Brazil|Sepanyol Amerika Latin|Flemish|Hindi (Latin, India)|Catalonia (Sepanyol, Valencia)|Kantonis|xx (YY)
+ms-MY language/short: Inggeris|Inggeris U.K.|Inggeris A.S.|Cina Tradisional|Cina (Ringkas, China)|Serbia (Latin)|Jerman Austria|Portugis Brazil|Sepanyol Amerika Latin|Flemish|Hindi (Latin, India)|Catalonia (Sepanyol, Valencia)|Kantonis|xx (YY)
+ms-MY region/long: Amerika Syarikat|United Kingdom|Jerman|Czechia|Hong Kong SAR China|Wilayah Palestin|Dunia|Amerika Latin|Kesatuan Eropah|Wilayah Tidak Diketahui
+ms-MY region/short: A.S|UK|Jerman|Czechia|Hong Kong|Palestin|Dunia|Amerika Latin|Kesatuan Eropah|Wilayah Tidak Diketahui
+ms-MY script/long: Latin|Cyril|Ringkas|Thai|Qaaa
+ms-MY script/short: Latin|Cyril|Ringkas|Thai|Qaaa
+ms-MY calendar/long: Kalendar Gregory|Kalendar Buddha|Kalendar Islam (Umm Al-Quran)
+ms-MY calendar/short: Kalendar Gregory|Kalendar Buddha|Kalendar Islam (Umm Al-Quran)
+ms-MY standard: Inggeris (United Kingdom)|Cina (Tradisional)|Jerman (Austria)
+ms-MY sort: #1 €1 aalborg ähre ångström apfel Apfel Äpfel ärger Århus čaj cena chata co-op coop g ğ hodina i I İ ı llama luz ñandú nube ohne öl østers resume Resume résumé ss ß z_1 z-1 z1 z10 z9 żaba zebra Zebra zebro źle е ё ж я ا ب 가 나 あ ア か 中 字 文
+ms-MY sort2: €1 #1 aalborg ähre ångström apfel Äpfel Apfel ärger Århus čaj cena chata co-op coop ğ g hodina i İ I ı llama luz ñandú nube ohne öl østers résumé resume Resume ss ß z-1 z_1 z1 z9 z10 żaba zebra Zebra zebro źle ё е ж я ا ب 가 나 あ ア か 中 字 文
+fil-PH language/long: Ingles|Ingles (United Kingdom)|Ingles (American)|Tradisyonal na Chinese|Chinese (Pinasimple, China)|Serbian (Latin)|German (Austria)|Portuguese (Brazil)|Latin American na Espanyol|Flemish|Hindi (Latin, India)|Catalan (Spain, VALENCIA)|Cantonese|xx (YY)
+fil-PH language/short: Ingles|Ingles sa UK|Ingles sa US|Tradisyonal na Chinese|Chinese (Pinasimple, China)|Serbian (Latin)|German (Austria)|Portuguese (Brazil)|Latin American na Espanyol|Flemish|Hindi (Latin, India)|Catalan (Spain, VALENCIA)|Cantonese|xx (YY)
+fil-PH region/long: Estados Unidos|United Kingdom|Germany|Czechia|Hong Kong SAR China|Palestinian Territories|mundo|Latin America|European Union|Hindi Kilalang Rehiyon
+fil-PH region/short: U.S.|UK|Germany|Czechia|Hong Kong|Palestine|mundo|Latin America|European Union|Hindi Kilalang Rehiyon
+fil-PH script/long: Latin|Cyrillic|Pinasimple|Thai|Qaaa
+fil-PH script/short: Latin|Cyrillic|Pinasimple|Thai|Qaaa
+fil-PH calendar/long: Gregorian na Kalendaryo|Kalendaryo ng Buddhist|Kalendaryong Hijri (Umm al-Qura)
+fil-PH calendar/short: Gregorian na Kalendaryo|Kalendaryo ng Buddhist|Kalendaryong Hijri (Umm al-Qura)
+fil-PH standard: Ingles (United Kingdom)|Chinese (Tradisyonal)|German (Austria)
+fil-PH sort: #1 €1 aalborg ähre ångström apfel Apfel Äpfel ärger Århus čaj cena chata co-op coop g ğ hodina i I İ ı llama luz nube ñandú ohne öl østers resume Resume résumé ss ß z_1 z-1 z1 z10 z9 żaba zebra Zebra zebro źle е ё ж я ا ب 가 나 あ ア か 中 字 文
+fil-PH sort2: €1 #1 aalborg ähre ångström apfel Äpfel Apfel ärger Århus čaj cena chata co-op coop ğ g hodina i İ I ı llama luz nube ñandú ohne öl østers résumé resume Resume ss ß z-1 z_1 z1 z9 z10 żaba zebra Zebra zebro źle ё е ж я ا ب 가 나 あ ア か 中 字 文
+sw-KE language/long: Kiingereza|Kiingereza cha Uingereza|Kiingereza cha Marekani|Kichina cha Kawaida|Kichina (Kilichorahisishwa, Uchina)|Kiserbia (Kilatini)|Kijerumani cha Austria|Kireno cha Brazili|Kihispania cha Amerika Kusini|Kiflemi|Kihindi (Kilatini, India)|Kikatalani (Uhispania, VALENCIA)|Kikantoni|xx (YY)
+sw-KE language/short: Kiingereza|Kiingereza cha Uingereza|Kiingereza cha Marekani)|Kichina cha Kawaida|Kichina (Kilichorahisishwa, Uchina)|Kiserbia (Kilatini)|Kijerumani cha Austria|Kireno cha Brazili|Kihispania cha Amerika Kusini|Kiflemi|Kihindi (Kilatini, India)|Kikatalani (Uhispania, VALENCIA)|Kikantoni|xx (YY)
+sw-KE region/long: Marekani|Ufalme wa Muungano|Ujerumani|Chechia|Hong Kong SAR China|Himaya za Palestina|dunia|Amerika ya Kilatini|Umoja wa Ulaya|Eneo Lisilojulikana
+sw-KE region/short: Marekani|Ufalme wa Muungano|Ujerumani|Chechia|Hong Kong|Palestina|dunia|Amerika ya Kilatini|Umoja wa Ulaya|Eneo Lisilojulikana
+sw-KE script/long: Kilatini|Kikrili|Kilichorahisishwa|Kithai|Qaaa
+sw-KE script/short: Kilatini|Kikrili|Kilichorahisishwa|Kithai|Qaaa
+sw-KE calendar/long: Kalenda ya Kigregori|Kalenda ya Kibuddha|Kalenda ya Hijra (Umm ul-Qura)
+sw-KE calendar/short: Kalenda ya Kigregori|Kalenda ya Kibuddha|Kalenda ya Hijra (Umm ul-Qura)
+sw-KE standard: Kiingereza (Ufalme wa Muungano)|Kichina (Cha jadi)|Kijerumani (Austria)
+sw-KE sort: #1 €1 aalborg ähre ångström apfel Apfel Äpfel ärger Århus čaj cena chata co-op coop g ğ hodina i I İ ı llama luz ñandú nube ohne öl østers resume Resume résumé ss ß z_1 z-1 z1 z10 z9 żaba zebra Zebra zebro źle е ё ж я ا ب 가 나 あ ア か 中 字 文
+sw-KE sort2: €1 #1 aalborg ähre ångström apfel Äpfel Apfel ärger Århus čaj cena chata co-op coop ğ g hodina i İ I ı llama luz ñandú nube ohne öl østers résumé resume Resume ss ß z-1 z_1 z1 z9 z10 żaba zebra Zebra zebro źle ё е ж я ا ب 가 나 あ ア か 中 字 文
+af-ZA language/long: Engels|Engels (Verenigde Koninkryk)|Engels (Verenigde State van Amerika)|Chinees (Tradisioneel)|Chinees (Vereenvoudig, China)|Serwies (Latyn)|Duits (Oostenryk)|Portugees (Brasilië)|Spaans (Latyns-Amerika)|Vlaams|Hindi (Latyn, Indië)|Katalaans (Spanje, VALENCIA)|Kantonees|xx (YY)
+af-ZA language/short: Engels|Engels (VK)|Engels (VSA)|Chinees (Tradisioneel)|Chinees (Vereenvoudig, China)|Serwies (Latyn)|Duits (Oostenryk)|Portugees (Brasilië)|Spaans (Latyns-Amerika)|Vlaams|Hindi (Latyn, Indië)|Katalaans (Spanje, VALENCIA)|Kantonees|xx (YY)
+af-ZA region/long: Verenigde State van Amerika|Verenigde Koninkryk|Duitsland|Tsjeggië|Hongkong SAS China|Palestynse Grondgebiede|wêreld|Latyns-Amerika|Europese Unie|Onbekende gebied
+af-ZA region/short: VSA|VK|Duitsland|Tsjeggië|Hongkong|Palestina|wêreld|Latyns-Amerika|Europese Unie|Onbekende gebied
+af-ZA script/long: Latyn|Cyrillies|Vereenvoudig|Thai|Qaaa
+af-ZA script/short: Latyn|Cyrillies|Vereenvoudig|Thai|Qaaa
+af-ZA calendar/long: Gregoriaanse kalender|Boeddhistiese kalender|Islamitiese kalender (Umm al-Qura)
+af-ZA calendar/short: Gregoriaanse kalender|Boeddhistiese kalender|Islamitiese kalender (Umm al-Qura)
+af-ZA standard: Engels (Verenigde Koninkryk)|Chinees (Tradisioneel)|Duits (Oostenryk)
+af-ZA sort: #1 €1 aalborg ähre ångström apfel Apfel Äpfel ärger Århus čaj cena chata co-op coop g ğ hodina i I İ ı llama luz ñandú nube ohne öl østers resume Resume résumé ss ß z_1 z-1 z1 z10 z9 żaba zebra Zebra zebro źle е ё ж я ا ب 가 나 あ ア か 中 字 文
+af-ZA sort2: €1 #1 aalborg ähre ångström apfel Äpfel Apfel ärger Århus čaj cena chata co-op coop ğ g hodina i İ I ı llama luz ñandú nube ohne öl østers résumé resume Resume ss ß z-1 z_1 z1 z9 z10 żaba zebra Zebra zebro źle ё е ж я ا ب 가 나 あ ア か 中 字 文
+ca-ES language/long: anglès|anglès britànic|anglès americà|xinès tradicional|xinès (simplificat, Xina)|serbi (llatí)|alemany austríac|portuguès del Brasil|espanyol llatinoamericà|flamenc|hindi (llatí, Índia)|català (Espanya, valencià)|cantonès|xx (YY)
+ca-ES language/short: anglès|anglès (GB)|anglès (EUA)|xinès tradicional|xinès (simplificat, Xina)|serbi (llatí)|alemany austríac|portuguès del Brasil|espanyol llatinoamericà|flamenc|hindi (llatí, Índia)|català (Espanya, valencià)|cantonès|xx (YY)
+ca-ES region/long: Estats Units|Regne Unit|Alemanya|Txèquia|Hong Kong (RAE Xina)|Territoris palestins|Món|Amèrica Llatina|Unió Europea|regió desconeguda
+ca-ES region/short: EUA|RU|Alemanya|Txèquia|Hong Kong|Palestina|Món|Amèrica Llatina|Unió Europea|regió desconeguda
+ca-ES script/long: llatí|ciríl·lic|simplificat|tailandès|Qaaa
+ca-ES script/short: llatí|ciríl·lic|simplificat|tailandès|Qaaa
+ca-ES calendar/long: calendari gregorià|calendari budista|calendari islàmic (Umm al-Qura)
+ca-ES calendar/short: calendari gregorià|calendari budista|calendari islàmic (Umm al-Qura)
+ca-ES standard: anglès (Regne Unit)|xinès (tradicional)|alemany (Àustria)
+ca-ES sort: #1 €1 aalborg ähre ångström apfel Apfel Äpfel ärger Århus čaj cena chata co-op coop g ğ hodina i I İ ı llama luz ñandú nube ohne öl østers resume Resume résumé ss ß z_1 z-1 z1 z10 z9 żaba zebra Zebra zebro źle е ё ж я ا ب 가 나 あ ア か 中 字 文
+ca-ES sort2: €1 #1 aalborg ähre ångström apfel Äpfel Apfel ärger Århus čaj cena chata co-op coop ğ g hodina i İ I ı llama luz ñandú nube ohne öl østers résumé resume Resume ss ß z-1 z_1 z1 z9 z10 żaba zebra Zebra zebro źle ё е ж я ا ب 가 나 あ ア か 中 字 文
+eu-ES language/long: ingelesa|Britainia Handiko ingelesa|ingeles amerikarra|txinera tradizionala|txinera (sinplifikatua, Txina)|serbiera (latinoa)|Austriako alemana|Brasilgo portugesa|Latinoamerikako gaztelania|flandriera|hindia (latinoa, India)|katalana (Espainia, Valentziera)|kantonera|xx (YY)
+eu-ES language/short: ingelesa|Erresuma Batuko ingelesa|AEBko ingelesa|txinera tradizionala|txinera (sinplifikatua, Txina)|serbiera (latinoa)|Austriako alemana|Brasilgo portugesa|Latinoamerikako gaztelania|flandriera|hindia (latinoa, India)|katalana (Espainia, Valentziera)|kantonera|xx (YY)
+eu-ES region/long: Ameriketako Estatu Batuak|Erresuma Batua|Alemania|Txekia|Hong Kong Txinako AEB|Palestinar Lurralde Okupatuak|Mundua|Latinoamerika|Europar Batasuna|Eskualde ezezaguna
+eu-ES region/short: AEB|EB|Alemania|Txekia|Hong Kong|Palestina|Mundua|Latinoamerika|Europar Batasuna|Eskualde ezezaguna
+eu-ES script/long: latinoa|zirilikoa|sinplifikatua|thailandiarra|Qaaa
+eu-ES script/short: latinoa|zirilikoa|sinplifikatua|thailandiarra|Qaaa
+eu-ES calendar/long: Egutegi gregoriarra|Egutegi budista|Egutegi islamiarra (Umm al-Qura)
+eu-ES calendar/short: Egutegi gregoriarra|Egutegi budista|Egutegi islamiarra (Umm al-Qura)
+eu-ES standard: ingelesa (Erresuma Batua)|txinera (tradizionala)|alemana (Austria)
+eu-ES sort: #1 €1 aalborg ähre ångström apfel Apfel Äpfel ärger Århus čaj cena chata co-op coop g ğ hodina i I İ ı llama luz ñandú nube ohne öl østers resume Resume résumé ss ß z_1 z-1 z1 z10 z9 żaba zebra Zebra zebro źle е ё ж я ا ب 가 나 あ ア か 中 字 文
+eu-ES sort2: €1 #1 aalborg ähre ångström apfel Äpfel Apfel ärger Århus čaj cena chata co-op coop ğ g hodina i İ I ı llama luz ñandú nube ohne öl østers résumé resume Resume ss ß z-1 z_1 z1 z9 z10 żaba zebra Zebra zebro źle ё е ж я ا ب 가 나 あ ア か 中 字 文
+gl-ES language/long: inglés|inglés británico|inglés estadounidense|chinés tradicional|chinés (simplificado, China)|serbio (latino)|alemán austríaco|portugués do Brasil|español de América|flamengo|hindi (latino, India)|catalán (España, VALENCIA)|cantonés|xx (YY)
+gl-ES language/short: inglés|inglés (RU)|inglés (EUA)|chinés tradicional|chinés (simplificado, China)|serbio (latino)|alemán austríaco|portugués do Brasil|español de América|flamengo|hindi (latino, India)|catalán (España, VALENCIA)|cantonés|xx (YY)
+gl-ES region/long: Estados Unidos|Reino Unido|Alemaña|Chequia|Hong Kong RAE da China|Territorios Palestinos|Mundo|América Latina|Unión Europea|Rexión descoñecida
+gl-ES region/short: EUA|RU|Alemaña|Chequia|Hong Kong|Palestina|Mundo|América Latina|Unión Europea|Rexión descoñecida
+gl-ES script/long: latino|cirílico|simplificado|tailandés|Qaaa
+gl-ES script/short: latino|cirílico|simplificado|tailandés|Qaaa
+gl-ES calendar/long: calendario gregoriano|calendario budista|calendario da héxira (Umm al-Qura)
+gl-ES calendar/short: calendario gregoriano|calendario budista|calendario da héxira (Umm al-Qura)
+gl-ES standard: inglés (Reino Unido)|chinés (tradicional)|alemán (Austria)
+gl-ES sort: #1 €1 aalborg ähre ångström apfel Apfel Äpfel ärger Århus čaj cena chata co-op coop g ğ hodina i I İ ı llama luz nube ñandú ohne öl østers resume Resume résumé ss ß z_1 z-1 z1 z10 z9 żaba zebra Zebra zebro źle е ё ж я ا ب 가 나 あ ア か 中 字 文
+gl-ES sort2: €1 #1 aalborg ähre ångström apfel Äpfel Apfel ärger Århus čaj cena chata co-op coop ğ g hodina i İ I ı llama luz nube ñandú ohne öl østers résumé resume Resume ss ß z-1 z_1 z1 z9 z10 żaba zebra Zebra zebro źle ё е ж я ا ب 가 나 あ ア か 中 字 文
+is-IS language/long: enska|bresk enska|bandarísk enska|kínverska (hefðbundin)|kínverska (einfaldað, Kína)|serbneska (latneskt)|austurrísk þýska|brasílísk portúgalska|rómönsk-amerísk spænska|flæmska|hindí (latneskt, Indland)|katalónska (Spánn, VALENCIA)|kantónska|xx (YY)
+is-IS language/short: enska|enska (bresk)|enska (BNA)|kínverska (hefðbundin)|kínverska (einfaldað, Kína)|serbneska (latneskt)|austurrísk þýska|brasílísk portúgalska|rómönsk-amerísk spænska|flæmska|hindí (latneskt, Indland)|katalónska (Spánn, VALENCIA)|kantónska|xx (YY)
+is-IS region/long: Bandaríkin|Bretland|Þýskaland|Tékkland|sérstjórnarsvæðið Hong Kong|Heimastjórnarsvæði Palestínumanna|Heimurinn|Rómanska Ameríka|Evrópusambandið|Óþekkt svæði
+is-IS region/short: BNA|Bretland|Þýskaland|Tékkland|Hong Kong|Palestína|Heimurinn|Rómanska Ameríka|Evrópusambandið|Óþekkt svæði
+is-IS script/long: latneskt|kyrillískt|einfaldað|taílenskt|Qaaa
+is-IS script/short: latneskt|kyrillískt|einfaldað|taílenskt|Qaaa
+is-IS calendar/long: Gregorískt tímatal|Búddískt tímatal|Íslamskt dagatal (Umm al-Qura)
+is-IS calendar/short: Gregorískt tímatal|Búddískt tímatal|Íslamskt dagatal (Umm al-Qura)
+is-IS standard: enska (Bretland)|kínverska (hefðbundið)|þýska (Austurríki)
+is-IS sort: #1 €1 aalborg apfel Apfel čaj cena chata co-op coop g ğ hodina i I İ ı llama luz ñandú nube ohne resume Resume résumé ss ß z_1 z-1 z1 z10 z9 żaba zebra Zebra zebro źle ähre Äpfel ärger öl østers ångström Århus е ё ж я ا ب 가 나 あ ア か 中 字 文
+is-IS sort2: €1 #1 aalborg apfel Apfel čaj cena chata co-op coop ğ g hodina i İ I ı llama luz ñandú nube ohne resume Resume résumé ss ß z-1 z_1 z1 z9 z10 żaba zebra Zebra zebro źle ähre Äpfel ärger öl østers ångström Århus ё е ж я ا ب 가 나 あ ア か 中 字 文
+ga-IE language/long: Béarla|Béarla na Breataine|Béarla Mheiriceá|Sínis Thraidisiúnta|Sínis (Simplithe, an tSín)|Seirbis (Laidineach)|Gearmáinis na hOstaire|Portaingéilis Bhrasaíleach|Spáinnis Mheiriceá Laidinigh|Pléimeannais|Hiondúis (Laidineach, an India)|Catalóinis (an Spáinn, Vaileinsis)|Cantainis|xx (YY)
+ga-IE language/short: Béarla|Béarla na R.A.|Béarla S.A.M.|Sínis Thraidisiúnta|Sínis (Simplithe, an tSín)|Seirbis (Laidineach)|Gearmáinis na hOstaire|Portaingéilis Bhrasaíleach|Spáinnis Mheiriceá Laidinigh|Pléimeannais|Hiondúis (Laidineach, an India)|Catalóinis (an Spáinn, Vaileinsis)|Cantainis|xx (YY)
+ga-IE region/long: Stáit Aontaithe Mheiriceá|an Ríocht Aontaithe|an Ghearmáin|an tSeicia|Sainréigiún Riaracháin Hong Cong, Daonphoblacht na Síne|na Críocha Palaistíneacha|an Domhan|Meiriceá Laidineach|an tAontas Eorpach|Réigiún Anaithnid
+ga-IE region/short: SAM|RA|an Ghearmáin|an tSeicia|Hong Cong|an Phalaistín|an Domhan|Meiriceá Laidineach|an tAontas Eorpach|Réigiún Anaithnid
+ga-IE script/long: Laidineach|Coireallach|Simplithe|Téalannach|Qaaa
+ga-IE script/short: Laidineach|Coireallach|Simplithe|Téalannach|Qaaa
+ga-IE calendar/long: Féilire Ghréagóra|Féilire Búdaíoch|Féilire na Moslamach (Umm al-Qura)
+ga-IE calendar/short: Féilire Ghréagóra|Féilire Búdaíoch|Féilire na Moslamach (Umm al-Qura)
+ga-IE standard: Béarla (an Ríocht Aontaithe)|Sínis (Traidisiúnta)|Gearmáinis (an Ostair)
+ga-IE sort: #1 €1 aalborg ähre ångström apfel Apfel Äpfel ärger Århus čaj cena chata co-op coop g ğ hodina i I İ ı llama luz ñandú nube ohne öl østers resume Resume résumé ss ß z_1 z-1 z1 z10 z9 żaba zebra Zebra zebro źle е ё ж я ا ب 가 나 あ ア か 中 字 文
+ga-IE sort2: €1 #1 aalborg ähre ångström apfel Äpfel Apfel ärger Århus čaj cena chata co-op coop ğ g hodina i İ I ı llama luz ñandú nube ohne öl østers résumé resume Resume ss ß z-1 z_1 z1 z9 z10 żaba zebra Zebra zebro źle ё е ж я ا ب 가 나 あ ア か 中 字 文
+cy-GB language/long: Saesneg|Saesneg Prydain|Saesneg America|Tsieinëeg Traddodiadol|Tsieinëeg (Symledig, Tsieina)|Serbeg (Lladin)|Almaeneg Awstria|Portiwgaleg Brasil|Sbaeneg America Ladin|Fflemeg|Hindi (Lladin, India)|Catalaneg (Sbaen, VALENCIA)|Cantoneeg|xx (YY)
+cy-GB language/short: Saesneg|Saesneg (DU)|Saesneg (UDA)|Tsieinëeg Traddodiadol|Tsieinëeg (Symledig, Tsieina)|Serbeg (Lladin)|Almaeneg Awstria|Portiwgaleg Brasil|Sbaeneg America Ladin|Fflemeg|Hindi (Lladin, India)|Catalaneg (Sbaen, VALENCIA)|Cantoneeg|xx (YY)
+cy-GB region/long: Yr Unol Daleithiau|Y Deyrnas Unedig|Yr Almaen|Tsiecia|Hong Kong SAR Tsieina|Tiriogaethau Palesteinaidd|Y Byd|America Ladin|Yr Undeb Ewropeaidd|Rhanbarth Anhysbys
+cy-GB region/short: UDA|DU|Yr Almaen|Tsiecia|Hong Kong|Palesteina|Y Byd|America Ladin|Yr Undeb Ewropeaidd|Rhanbarth Anhysbys
+cy-GB script/long: Lladin|Cyrilig|Symledig|Tai|Qaaa
+cy-GB script/short: Lladin|Cyrilig|Symledig|Tai|Qaaa
+cy-GB calendar/long: Calendr Gregori|Calendr Bwdaidd|Calendr Hijri (Umm al-Qura)
+cy-GB calendar/short: Calendr Gregori|Calendr Bwdaidd|Calendr Hijri (Umm al-Qura)
+cy-GB standard: Saesneg (Y Deyrnas Unedig)|Tsieinëeg (Traddodiadol)|Almaeneg (Awstria)
+cy-GB sort: #1 €1 aalborg ångström ähre apfel Apfel Äpfel ärger Århus čaj cena co-op coop chata g ğ hodina i I İ ı luz llama ñandú nube ohne öl østers resume Resume résumé ss ß z_1 z-1 z1 z10 z9 żaba zebra Zebra zebro źle е ё ж я ا ب 가 나 あ ア か 中 字 文
+cy-GB sort2: €1 #1 aalborg ångström ähre apfel Äpfel Apfel ärger Århus čaj cena co-op coop chata ğ g hodina i İ I ı luz llama ñandú nube ohne öl østers résumé resume Resume ss ß z-1 z_1 z1 z9 z10 żaba zebra Zebra zebro źle ё е ж я ا ب 가 나 あ ア か 中 字 文
+ka-GE language/long: ინგლისური|ბრიტანული ინგლისური|ამერიკული ინგლისური|ტრადიციული ჩინური|ჩინური (გამარტივებული, ჩინეთი)|სერბული (ლათინური)|ავსტრიული გერმანული|ბრაზილიური პორტუგალიური|ლათინურ ამერიკული ესპანური|ფლამანდიური|ჰინდი (ლათინური, ინდოეთი)|კატალანური (ესპანეთი, VALENCIA)|კანტონური|xx (YY)
+ka-GE language/short: ინგლისური|ინგლისური (გაერთიანებული სამეფო)|აშშ ინგლისური|ტრადიციული ჩინური|ჩინური (გამარტივებული, ჩინეთი)|სერბული (ლათინური)|ავსტრიული გერმანული|ბრაზილიური პორტუგალიური|ლათინურ ამერიკული ესპანური|ფლამანდიური|ჰინდი (ლათინური, ინდოეთი)|კატალანური (ესპანეთი, VALENCIA)|კანტონური|xx (YY)
+ka-GE region/long: ამერიკის შეერთებული შტატები|გაერთიანებული სამეფო|გერმანია|ჩეხეთი|ჰონკონგის სპეციალური ადმინისტრაციული რეგიონი, ჩინეთი|პალესტინის ტერიტორიები|მსოფლიო|ლათინური ამერიკა|ევროკავშირი|უცნობი რეგიონი
+ka-GE region/short: აშშ|გაერთ.სამ.|გერმანია|ჩეხეთი|ჰონკონგი|პალესტინა|მსოფლიო|ლათინური ამერიკა|ევროკავშირი|უცნობი რეგიონი
+ka-GE script/long: ლათინური|კირილიცა|გამარტივებული|ტაილანდური|Qaaa
+ka-GE script/short: ლათინური|კირილიცა|გამარტივებული|ტაილანდური|Qaaa
+ka-GE calendar/long: გრიგორიანული კალენდარი|ბუდისტური კალენდარი|ჰიჯრის კალენდარი (უმ-ალ-ქურა)
+ka-GE calendar/short: გრიგორიანული კალენდარი|ბუდისტური კალენდარი|ჰიჯრის კალენდარი (უმ-ალ-ქურა)
+ka-GE standard: ინგლისური (გაერთიანებული სამეფო)|ჩინური (ტრადიციული)|გერმანული (ავსტრია)
+ka-GE sort: #1 €1 aalborg ähre ångström apfel Apfel Äpfel ärger Århus čaj cena chata co-op coop g ğ hodina i I İ ı llama luz ñandú nube ohne öl østers resume Resume résumé ss ß z_1 z-1 z1 z10 z9 żaba zebra Zebra zebro źle е ё ж я ا ب 가 나 あ ア か 中 字 文
+ka-GE sort2: €1 #1 aalborg ähre ångström apfel Äpfel Apfel ärger Århus čaj cena chata co-op coop ğ g hodina i İ I ı llama luz ñandú nube ohne öl østers résumé resume Resume ss ß z-1 z_1 z1 z9 z10 żaba zebra Zebra zebro źle ё е ж я ا ب 가 나 あ ア か 中 字 文
+hy-AM language/long: անգլերեն|բրիտանական անգլերեն|ամերիկյան անգլերեն|ավանդական չինարեն|չինարեն (պարզեցված, Չինաստան)|սերբերեն (լատինական)|ավստրիական գերմաներեն|բրազիլական պորտուգալերեն|լատինամերիկյան իսպաներեն|ֆլամանդերեն|հինդի (լատինական, Հնդկաստան)|կատալաներեն (Իսպանիա, VALENCIA)|կանտոներեն|xx (YY)
+hy-AM language/short: անգլերեն|բրիտանական անգլերեն|ամերիկյան անգլերեն|ավանդական չինարեն|չինարեն (պարզեցված, Չինաստան)|սերբերեն (լատինական)|ավստրիական գերմաներեն|բրազիլական պորտուգալերեն|լատինամերիկյան իսպաներեն|ֆլամանդերեն|հինդի (լատինական, Հնդկաստան)|կատալաներեն (Իսպանիա, VALENCIA)|կանտոներեն|xx (YY)
+hy-AM region/long: Միացյալ Նահանգներ|Միացյալ Թագավորություն|Գերմանիա|Չեխիա|Հոնկոնգի ՀՎՇ|Պաղեստինյան տարածքներ|Աշխարհ|Լատինական Ամերիկա|Եվրոպական Միություն|Անհայտ տարածաշրջան
+hy-AM region/short: ԱՄՆ|ՄԹ|Գերմանիա|Չեխիա|Հոնկոնգ|Պաղեստին|Աշխարհ|Լատինական Ամերիկա|Եվրոպական Միություն|Անհայտ տարածաշրջան
+hy-AM script/long: լատինական|կյուրեղագիր|պարզեցված|թայական|Qaaa
+hy-AM script/short: լատինական|կյուրեղագիր|պարզեցված|թայական|Qaaa
+hy-AM calendar/long: գրիգորյան օրացույց|բուդդայական օրացույց|հիջրայի օրացույց (Ում ալ Քուրա)
+hy-AM calendar/short: գրիգորյան օրացույց|բուդդայական օրացույց|հիջրայի օրացույց (Ում ալ Քուրա)
+hy-AM standard: անգլերեն (Միացյալ Թագավորություն)|չինարեն (ավանդական)|գերմաներեն (Ավստրիա)
+hy-AM sort: #1 €1 aalborg ähre ångström apfel Apfel Äpfel ärger Århus čaj cena chata co-op coop g ğ hodina i I İ ı llama luz ñandú nube ohne öl østers resume Resume résumé ss ß z_1 z-1 z1 z10 z9 żaba zebra Zebra zebro źle е ё ж я ا ب 가 나 あ ア か 中 字 文
+hy-AM sort2: €1 #1 aalborg ähre ångström apfel Äpfel Apfel ärger Århus čaj cena chata co-op coop ğ g hodina i İ I ı llama luz ñandú nube ohne öl østers résumé resume Resume ss ß z-1 z_1 z1 z9 z10 żaba zebra Zebra zebro źle ё е ж я ا ب 가 나 あ ア か 中 字 文
+az-AZ language/long: ingilis|Britaniya ingiliscəsi|Amerika ingiliscəsi|ənənəvi çin|çin (sadələşmiş, Çin)|serb (latın)|Avstriya almancası|Braziliya portuqalcası|Latın Amerikası ispancası|flamand|hind (latın, Hindistan)|katalan (İspaniya, VALENCIA)|kanton|xx (YY)
+az-AZ language/short: ingilis|ingilis (BK)|ingilis (ABŞ)|ənənəvi çin|çin (sadələşmiş, Çin)|serb (latın)|Avstriya almancası|Braziliya portuqalcası|Latın Amerikası ispancası|flamand|hind (latın, Hindistan)|katalan (İspaniya, VALENCIA)|kanton|xx (YY)
+az-AZ region/long: Amerika Birləşmiş Ştatları|Birləşmiş Krallıq|Almaniya|Çexiya|Honq Konq Xüsusi İnzibati Rayonu Çin|Fələstin Əraziləri|Dünya|Latın Amerikası|Avropa Birliyi|Naməlum Region
+az-AZ region/short: ABŞ|BK|Almaniya|Çexiya|Honq Konq|Fələstin|Dünya|Latın Amerikası|Avropa Birliyi|Naməlum Region
+az-AZ script/long: latın|kiril|sadələşmiş|tay|Qaaa
+az-AZ script/short: latın|kiril|sadələşmiş|tay|Qaaa
+az-AZ calendar/long: Qriqori təqvimi|Buddist təqvimi|Hicri təqvim (Umm əl-Qura)
+az-AZ calendar/short: Qriqori təqvimi|Buddist təqvimi|Hicri təqvim (Umm əl-Qura)
+az-AZ standard: ingilis (Birləşmiş Krallıq)|çin (ənənəvi)|alman (Avstriya)
+az-AZ sort: #1 €1 aalborg ähre ångström apfel Apfel Äpfel ärger Århus čaj cena chata co-op coop g ğ hodina ı I i İ llama luz ñandú nube ohne østers öl resume Resume résumé ss ß z_1 z-1 z1 z10 z9 żaba zebra Zebra zebro źle е ё ж я ا ب 가 나 あ ア か 中 字 文
+az-AZ sort2: €1 #1 aalborg ähre ångström apfel Äpfel Apfel ärger Århus čaj cena chata co-op coop g ğ hodina ı I i İ llama luz ñandú nube ohne østers öl résumé resume Resume ss ß z-1 z_1 z1 z9 z10 żaba zebra Zebra zebro źle ё е ж я ا ب 가 나 あ ア か 中 字 文
+kk-KZ language/long: ағылшын тілі|ағылшын тілі (Ұлыбритания)|ағылшын тілі (Америка Құрама Штаттары)|дәстүрлі қытай тілі|қытай тілі (жеңілдетілген жазу, Қытай)|серб тілі (латын жазуы)|неміс тілі (Аустрия)|бразилиялық португал тілі|испан тілі (Латын Америкасы)|фламанд тілі|хинди тілі (латын жазуы, Үндістан)|каталан тілі (Испания, Валенсия)|кантон тілі|xx (YY)
+kk-KZ language/short: ағылшын тілі|ағылшын тілі (Біріккен Корольдік)|ағылшын тілі (АҚШ)|дәстүрлі қытай тілі|қытай тілі (жеңілдетілген жазу, Қытай)|серб тілі (латын жазуы)|неміс тілі (Аустрия)|бразилиялық португал тілі|испан тілі (Латын Америкасы)|фламанд тілі|хинди тілі (латын жазуы, Үндістан)|каталан тілі (Испания, Валенсия)|кантон тілі|xx (YY)
+kk-KZ region/long: Америка Құрама Штаттары|Ұлыбритания|Германия|Чехия|Сянган АӘА|Палестина аймақтары|әлем|Латын Америкасы|Еуропалық Одақ|Белгісіз аймақ
+kk-KZ region/short: АҚШ|Ұлыбритания|Германия|Чехия|Сянган|Палестина|әлем|Латын Америкасы|Еуропалық Одақ|Белгісіз аймақ
+kk-KZ script/long: латын жазуы|кирилл жазуы|жеңілдетілген жазу|тай жазуы|Qaaa
+kk-KZ script/short: латын жазуы|кирилл жазуы|жеңілдетілген жазу|тай жазуы|Qaaa
+kk-KZ calendar/long: Грегориандық күнтізбе|Будда күнтізбесі|Ислам күнтізбесі (Умм аль-Кура)
+kk-KZ calendar/short: Грегориандық күнтізбе|Будда күнтізбесі|Ислам күнтізбесі (Умм аль-Кура)
+kk-KZ standard: ағылшын тілі (Ұлыбритания)|қытай тілі (дәстүрлі жазу)|неміс тілі (Аустрия)
+kk-KZ sort: #1 €1 е ё ж я aalborg ähre ångström apfel Apfel Äpfel ärger Århus čaj cena chata co-op coop g ğ hodina i I İ ı llama luz ñandú nube ohne öl østers resume Resume résumé ss ß z_1 z-1 z1 z10 z9 żaba zebra Zebra zebro źle ا ب 가 나 あ ア か 中 字 文
+kk-KZ sort2: €1 #1 е ё ж я aalborg ähre ångström apfel Äpfel Apfel ärger Århus čaj cena chata co-op coop ğ g hodina i İ I ı llama luz ñandú nube ohne öl østers résumé resume Resume ss ß z-1 z_1 z1 z9 z10 żaba zebra Zebra zebro źle ا ب 가 나 あ ア か 中 字 文
+uz-UZ language/long: inglizcha|ingliz (Britaniya)|ingliz (Amerika)|xitoy (an’anaviy)|xitoy (soddalashgan, Xitoy)|serbcha (lotin)|nemis (Avstriya)|portugal (Braziliya)|ispan (Lotin Amerikasi)|flamand|hind (lotin, Hindiston)|katalan (Ispaniya, VALENCIA)|kanton|xx (YY)
+uz-UZ language/short: inglizcha|ingliz (Buyuk Britaniya)|ingliz (AQSH)|xitoy (an’anaviy)|xitoy (soddalashgan, Xitoy)|serbcha (lotin)|nemis (Avstriya)|portugal (Braziliya)|ispan (Lotin Amerikasi)|flamand|hind (lotin, Hindiston)|katalan (Ispaniya, VALENCIA)|kanton|xx (YY)
+uz-UZ region/long: Amerika Qo‘shma Shtatlari|Buyuk Britaniya|Germaniya|Chexiya|Gonkong (Xitoy MMH)|Falastin hududlari|Dunyo|Lotin Amerikasi|Yevropa Ittifoqi|Noma’lum mintaqa
+uz-UZ region/short: AQSH|Britaniya|Germaniya|Chexiya|Gonkong|Falastin|Dunyo|Lotin Amerikasi|Yevropa Ittifoqi|Noma’lum mintaqa
+uz-UZ script/long: lotin|kirill|soddalashgan|tay|Qaaa
+uz-UZ script/short: lotin|kirill|soddalashgan|tay|Qaaa
+uz-UZ calendar/long: grigorian taqvimi|buddizm taqvimi|hijriy taqvim (Ummul Quro)
+uz-UZ calendar/short: grigorian taqvimi|buddizm taqvimi|hijriy taqvim (Ummul Quro)
+uz-UZ standard: inglizcha (Buyuk Britaniya)|xitoy (anʼanaviy)|nemischa (Avstriya)
+uz-UZ sort: #1 €1 aalborg ähre ångström apfel Apfel Äpfel ärger Århus čaj cena co-op coop g ğ hodina i I İ ı llama luz ñandú nube ohne öl østers resume Resume résumé ss ß z_1 z-1 z1 z10 z9 żaba zebra Zebra zebro źle chata е ё ж я ا ب 가 나 あ ア か 中 字 文
+uz-UZ sort2: €1 #1 aalborg ähre ångström apfel Äpfel Apfel ärger Århus čaj cena co-op coop ğ g hodina i İ I ı llama luz ñandú nube ohne öl østers résumé resume Resume ss ß z-1 z_1 z1 z9 z10 żaba zebra Zebra zebro źle chata ё е ж я ا ب 가 나 あ ア か 中 字 文
+mn-MN language/long: англи|британи-англи|америк-англи|уламжлалт хятад|хятад (хялбаршуулсан, Хятад)|серб (латин)|герман (Австри)|португал хэл (Бразил)|испани хэл (Латин Америк)|фламанд|хинди (латин, Энэтхэг)|каталан (Испани, VALENCIA)|кантон|xx (YY)
+mn-MN language/short: англи|британи-англи|америк-англи|уламжлалт хятад|хятад (хялбаршуулсан, Хятад)|серб (латин)|герман (Австри)|португал хэл (Бразил)|испани хэл (Латин Америк)|фламанд|хинди (латин, Энэтхэг)|каталан (Испани, VALENCIA)|кантон|xx (YY)
+mn-MN region/long: Америкийн Нэгдсэн Улс|Их Британи|Герман|Чех|БНХАУ-ын Тусгай захиргааны бүс Хонг-Конг|Палестины нутаг дэвсгэр|Дэлхий|Латин Америк|Европын Холбоо|Тодорхойгүй бүс
+mn-MN region/short: АНУ|ИБ|Герман|Чех|Хонг Конг|Палестин|Дэлхий|Латин Америк|Европын Холбоо|Тодорхойгүй бүс
+mn-MN script/long: латин|кирилл|хялбаршуулсан|тай|Qaaa
+mn-MN script/short: латин|кирилл|хялбаршуулсан|тай|Qaaa
+mn-MN calendar/long: грегорийн цаглавар|буддын цаглавар|исламын цаглавар (Umm al-Qura)
+mn-MN calendar/short: грегорийн цаглавар|буддын цаглавар|исламын цаглавар (Umm al-Qura)
+mn-MN standard: англи (Их Британи)|хятад (уламжлалт)|герман (Австри)
+mn-MN sort: #1 €1 е ё ж я aalborg ähre ångström apfel Apfel Äpfel ärger Århus čaj cena chata co-op coop g ğ hodina i I İ ı llama luz ñandú nube ohne öl østers resume Resume résumé ss ß z_1 z-1 z1 z10 z9 żaba zebra Zebra zebro źle ا ب 가 나 あ ア か 中 字 文
+mn-MN sort2: €1 #1 ё е ж я aalborg ähre ångström apfel Äpfel Apfel ärger Århus čaj cena chata co-op coop ğ g hodina i İ I ı llama luz ñandú nube ohne öl østers résumé resume Resume ss ß z-1 z_1 z1 z9 z10 żaba zebra Zebra zebro źle ا ب 가 나 あ ア か 中 字 文
+ne-NP language/long: अङ्ग्रेजी|बेलायती अङ्ग्रेजी|अमेरिकी अङ्ग्रेजी|परम्परागत चिनियाँ|चिनियाँ (सरलिकृत चिनियाँ, चीन)|सर्बियाली (ल्याटिन)|अस्ट्रिएन जर्मन|ब्राजिली पोर्तुगी|ल्याटिन अमेरिकी स्पेनी|फ्लेमिस|हिन्दी (ल्याटिन, भारत)|क्याटालन (स्पेन, VALENCIA)|क्यान्टोनिज|xx (YY)
+ne-NP language/short: अङ्ग्रेजी|संयुक्त अधिराज्य अङ्ग्रेजी|युएस अङ्ग्रेजी|परम्परागत चिनियाँ|चिनियाँ (सरलिकृत चिनियाँ, चीन)|सर्बियाली (ल्याटिन)|अस्ट्रिएन जर्मन|ब्राजिली पोर्तुगी|ल्याटिन अमेरिकी स्पेनी|फ्लेमिस|हिन्दी (ल्याटिन, भारत)|क्याटालन (स्पेन, VALENCIA)|क्यान्टोनिज|xx (YY)
+ne-NP region/long: संयुक्त राज्य|संयुक्त अधिराज्य|जर्मनी|चेकिया|हङकङ चिनियाँ विशेष प्रशासनिक क्षेत्र|प्यालेस्टिनी भू-भागहरू|विश्व|ल्याटिन अमेरिका|युरोपियन युनियन|अज्ञात क्षेत्र
+ne-NP region/short: अमेरिका|युके|जर्मनी|चेकिया|हङकङ|प्‍यालेस्टाइन|विश्व|ल्याटिन अमेरिका|युरोपियन युनियन|अज्ञात क्षेत्र
+ne-NP script/long: ल्याटिन|सिरिलिक|सरलिकृत चिनियाँ|थाई|Qaaa
+ne-NP script/short: ल्याटिन|सिरिलिक|सरलिकृत चिनियाँ|थाई|Qaaa
+ne-NP calendar/long: ग्रेगोरियन पात्रो|बुद्धिष्ट पात्रो|इस्लामी पात्रो
+ne-NP calendar/short: ग्रेगोरियन पात्रो|बुद्धिष्ट पात्रो|इस्लामी पात्रो
+ne-NP standard: अङ्ग्रेजी (संयुक्त अधिराज्य)|चिनियाँ (परम्परागत)|जर्मन (अष्ट्रिया)
+ne-NP sort: #1 €1 aalborg ähre ångström apfel Apfel Äpfel ärger Århus čaj cena chata co-op coop g ğ hodina i I İ ı llama luz ñandú nube ohne öl østers resume Resume résumé ss ß z_1 z-1 z1 z10 z9 żaba zebra Zebra zebro źle е ё ж я ا ب 가 나 あ ア か 中 字 文
+ne-NP sort2: €1 #1 aalborg ähre ångström apfel Äpfel Apfel ärger Århus čaj cena chata co-op coop ğ g hodina i İ I ı llama luz ñandú nube ohne öl østers résumé resume Resume ss ß z-1 z_1 z1 z9 z10 żaba zebra Zebra zebro źle ё е ж я ا ب 가 나 あ ア か 中 字 文
+si-LK language/long: ඉංග්‍රීසි|බ්‍රිතාන්‍ය ඉංග්‍රීසි|ඇමෙරිකානු ඉංග්‍රීසි|සාම්ප්‍රදායික චීන|චීන (සුළුකළ, චීනය)|සර්බියානු (ලතින්)|ඔස්ට්‍රියානු ජර්මන්|බ්‍රසීල පෘතුගීසි|ලතින් ඇමරිකානු ස්පාඤ්ඤ|ෆ්ලෙමිශ්|හින්දි (ලතින්, ඉන්දියාව)|කැටලන් (ස්පාඤ්ඤය, VALENCIA)|කැන්ටොනීස්|xx (YY)
+si-LK language/short: ඉංග්‍රීසි|එ.රා ඉංග්‍රීසි|එ.ජ ඉංග්‍රීසි|සාම්ප්‍රදායික චීන|චීන (සුළුකළ, චීනය)|සර්බියානු (ලතින්)|ඔස්ට්‍රියානු ජර්මන්|බ්‍රසීල පෘතුගීසි|ලතින් ඇමරිකානු ස්පාඤ්ඤ|ෆ්ලෙමිශ්|හින්දි (ලතින්, ඉන්දියාව)|කැටලන් (ස්පාඤ්ඤය, VALENCIA)|කැන්ටොනීස්|xx (YY)
+si-LK region/long: එක්සත් ජනපදය|එක්සත් රාජධානිය|ජර්මනිය|චෙචියාව|හොංකොං විශේෂ පරිපාලන කලාපය චීනය|පලස්තීන රාජ්‍යය|ලෝකය|ලතින් ඇමෙරිකාව|යුරෝපා සංගමය|හඳුනා නොගත් කළාපය
+si-LK region/short: එ.ජ|එ.රා|ජර්මනිය|චෙචියාව|හොංකොං|පලස්තීනය|ලෝකය|ලතින් ඇමෙරිකාව|යුරෝපා සංගමය|හඳුනා නොගත් කළාපය
+si-LK script/long: ලතින්|සිරිලික්|සුළුකළ|තායි|Qaaa
+si-LK script/short: ලතින්|සිරිලික්|සුළුකළ|තායි|Qaaa
+si-LK calendar/long: ග්‍රෙගරියානු දින දසුන|බෞද්ධ දින දසුන|හිජ්රි දින දසුන (උම් අල් කුරා)
+si-LK calendar/short: ග්‍රෙගරියානු දින දසුන|බෞද්ධ දින දසුන|හිජ්රි දින දසුන (උම් අල් කුරා)
+si-LK standard: ඉංග්‍රීසි (එක්සත් රාජධානිය)|චීන (සාම්ප්‍රදායික)|ජර්මන් (ඔස්ට්‍රියාව)
+si-LK sort: #1 €1 aalborg ähre ångström apfel Apfel Äpfel ärger Århus čaj cena chata co-op coop g ğ hodina i I İ ı llama luz ñandú nube ohne öl østers resume Resume résumé ss ß z_1 z-1 z1 z10 z9 żaba zebra Zebra zebro źle е ё ж я ا ب 가 나 あ ア か 中 字 文
+si-LK sort2: €1 #1 aalborg ähre ångström apfel Äpfel Apfel ärger Århus čaj cena chata co-op coop ğ g hodina i İ I ı llama luz ñandú nube ohne öl østers résumé resume Resume ss ß z-1 z_1 z1 z9 z10 żaba zebra Zebra zebro źle ё е ж я ا ب 가 나 あ ア か 中 字 文
+km-KH language/long: អង់គ្លេស|អង់គ្លេស (ចក្រភព​អង់គ្លេស)|អង់គ្លេស (សហរដ្ឋអាមេរិក)|ចិន​អក្សរ​ពេញ|ចិន (អក្សរ​ចិន​កាត់, ចិន)|ស៊ែប (ឡាតាំង)|អាល្លឺម៉ង់ (អូទ្រីស)|ព័រទុយហ្កាល់ (ប្រេស៊ីល)|អេស្ប៉ាញ (អាមេរិក​ឡាទីន)|ផ្លាមីស|ហិណ្ឌី (ឡាតាំង, ឥណ្ឌា)|កាតាឡាន (អេស្ប៉ាញ, VALENCIA)|កាតាំង|xx (YY)
+km-KH language/short: អង់គ្លេស|អង់គ្លេស (ច.អ.)|អង់គ្លេស (ស.រ.អ.)|ចិន​អក្សរ​ពេញ|ចិន (អក្សរ​ចិន​កាត់, ចិន)|ស៊ែប (ឡាតាំង)|អាល្លឺម៉ង់ (អូទ្រីស)|ព័រទុយហ្កាល់ (ប្រេស៊ីល)|អេស្ប៉ាញ (អាមេរិក​ឡាទីន)|ផ្លាមីស|ហិណ្ឌី (ឡាតាំង, ឥណ្ឌា)|កាតាឡាន (អេស្ប៉ាញ, VALENCIA)|កាតាំង|xx (YY)
+km-KH region/long: សហរដ្ឋអាមេរិក|ចក្រភព​អង់គ្លេស|អាល្លឺម៉ង់|ឆែក|ហុងកុង តំបន់រដ្ឋបាលពិសេសចិន|ដែនដីប៉ាឡេស្ទីន|ពិភពលោក|អាមេរិក​ឡាទីន|សហភាព​អឺរ៉ុប|តំបន់មិនស្គាល់
+km-KH region/short: ស.រ.អ|ច.អ.|អាល្លឺម៉ង់|ឆែក|ហុងកុង|ប៉ាឡេស្ទីន|ពិភពលោក|អាមេរិក​ឡាទីន|សហភាព​អឺរ៉ុប|តំបន់មិនស្គាល់
+km-KH script/long: ឡាតាំង|ស៊ីរីលីក|អក្សរ​ចិន​កាត់|ថៃ|Qaaa
+km-KH script/short: ឡាតាំង|ស៊ីរីលីក|អក្សរ​ចិន​កាត់|ថៃ|Qaaa
+km-KH calendar/long: ប្រតិទិនហ្គ្រីហ្គររៀន|ប្រតិទិនពុទ្ធសាសនា|ប្រតិទិនអ៊ិស្លាម (អ៊ុំអាល់គូរ៉ា)
+km-KH calendar/short: ប្រតិទិនហ្គ្រីហ្គររៀន|ប្រតិទិនពុទ្ធសាសនា|ប្រតិទិនអ៊ិស្លាម (អ៊ុំអាល់គូរ៉ា)
+km-KH standard: អង់គ្លេស (ចក្រភព​អង់គ្លេស)|ចិន (អក្សរ​ចិន​ពេញ)|អាល្លឺម៉ង់ (អូទ្រីស)
+km-KH sort: #1 €1 aalborg ähre ångström apfel Apfel Äpfel ärger Århus čaj cena chata co-op coop g ğ hodina i I İ ı llama luz ñandú nube ohne öl østers resume Resume résumé ss ß z_1 z-1 z1 z10 z9 żaba zebra Zebra zebro źle е ё ж я ا ب 가 나 あ ア か 中 字 文
+km-KH sort2: €1 #1 aalborg ähre ångström apfel Äpfel Apfel ärger Århus čaj cena chata co-op coop ğ g hodina i İ I ı llama luz ñandú nube ohne öl østers résumé resume Resume ss ß z-1 z_1 z1 z9 z10 żaba zebra Zebra zebro źle ё е ж я ا ب 가 나 あ ア か 中 字 文
+lo-LA language/long: ອັງກິດ|ອັງກິດ (ບຣິດທິຊ)|ອັງກິດ (ອາເມລິກັນ)|ຈີນແບບດັ້ງເດີມ|ຈີນ (ແບບຮຽບງ່າຍ, ຈີນ)|ເຊີບຽນ (ລາຕິນ)|ເຢຍລະມັນ (ໂອສຕຣິດ)|ປອກຕຸຍກິສ (ບຣາຊິວ)|ລາຕິນ ອາເມຣິກັນ ສະແປນນິຊ|ຟລີມິຊ|ຮິນດິ (ລາຕິນ, ອິນເດຍ)|ຄາຕາລານ (ສະເປນ, ວາເລັນເຊຍ)|ກວາງຕຸ້ງ|xx (YY)
+lo-LA language/short: ອັງກິດ|ອັງກິດ (ສະຫະລາດຊະອານາຈັກ)|ອັງກິດ (ສະຫະລັດອາເມລິກາ)|ຈີນແບບດັ້ງເດີມ|ຈີນ (ແບບຮຽບງ່າຍ, ຈີນ)|ເຊີບຽນ (ລາຕິນ)|ເຢຍລະມັນ (ໂອສຕຣິດ)|ປອກຕຸຍກິສ (ບຣາຊິວ)|ລາຕິນ ອາເມຣິກັນ ສະແປນນິຊ|ຟລີມິຊ|ຮິນດິ (ລາຕິນ, ອິນເດຍ)|ຄາຕາລານ (ສະເປນ, ວາເລັນເຊຍ)|ກວາງຕຸ້ງ|xx (YY)
+lo-LA region/long: ສະຫະລັດ|ສະຫະລາດຊະອະນາຈັກ|ເຢຍລະມັນ|ເຊັກເຊຍ|ຮົງກົງ ເຂດປົກຄອງພິເສດ ຈີນ|ດິນແດນປາເລດສະຕິນ|ໂລກ|ລາຕິນ ອາເມລິກາ|ສະຫະພາບຢູໂຣບ|ຂົງເຂດທີ່ບໍ່ຮູ້ຈັກ
+lo-LA region/short: ສະຫະລັດ|ສະຫະລາຊະອານາຈັກ|ເຢຍລະມັນ|ເຊັກເຊຍ|ຮົງກົງ|ປາເລດສະຕິນ|ໂລກ|ລາຕິນ ອາເມລິກາ|ສະຫະພາບຢູໂຣບ|ຂົງເຂດທີ່ບໍ່ຮູ້ຈັກ
+lo-LA script/long: ລາຕິນ|ຊີຣິວລິກ|ແບບຮຽບງ່າຍ|ໄທ|Qaaa
+lo-LA script/short: ລາຕິນ|ຊີຣິວລິກ|ແບບຮຽບງ່າຍ|ໄທ|Qaaa
+lo-LA calendar/long: ປະຕິທິນເກຣໂກຣຽນ|ປະຕິທິນ ພຸດທະສັງກາດ|ປະຕິທິນອິດສະລາມ (ອຳອາວຄິວຣາ)
+lo-LA calendar/short: ປະຕິທິນເກຣໂກຣຽນ|ປະຕິທິນ ພຸດທະສັງກາດ|ປະຕິທິນອິດສະລາມ (ອຳອາວຄິວຣາ)
+lo-LA standard: ອັງກິດ (ສະຫະລາດຊະອະນາຈັກ)|ຈີນ (ແບບດັ້ງເດີມ)|ເຢຍລະມັນ (ອອສເທຣຍ)
+lo-LA sort: #1 €1 aalborg ähre ångström apfel Apfel Äpfel ärger Århus čaj cena chata co-op coop g ğ hodina i I İ ı llama luz ñandú nube ohne öl østers resume Resume résumé ss ß z_1 z-1 z1 z10 z9 żaba zebra Zebra zebro źle е ё ж я ا ب 가 나 あ ア か 中 字 文
+lo-LA sort2: €1 #1 aalborg ähre ångström apfel Äpfel Apfel ärger Århus čaj cena chata co-op coop ğ g hodina i İ I ı llama luz ñandú nube ohne öl østers résumé resume Resume ss ß z-1 z_1 z1 z9 z10 żaba zebra Zebra zebro źle ё е ж я ا ب 가 나 あ ア か 中 字 文
+my-MM language/long: အင်္ဂလိပ်|ဗြိတိသျှ အင်္ဂလိပ်|အမေရိကန် အင်္ဂလိပ်|တရုတ် (ရိုးရာ)|တရုတ် (ရိုးရှင်း/ တရုတ်)|ဆားဘီးယား (လက်တင်)|ဩစတြီးယား ဂျာမန်|ဘရာဇီး ပေါ်တူဂီ|စပိန် (လက်တင်အမေရိက)|ဖလီမစ်ရှ်|ဟိန္ဒီ (လက်တင်/ အိန္ဒိယ)|ကတ်တလန် (စပိန်/ VALENCIA)|ကွမ်းတုံ|xx (YY)
+my-MM language/short: အင်္ဂလိပ်|ယူကေ အင်္ဂလိပ်|ယူအက်စ် အင်္ဂလိပ်|တရုတ် (ရိုးရာ)|တရုတ် (ရိုးရှင်း/ တရုတ်)|ဆားဘီးယား (လက်တင်)|ဩစတြီးယား ဂျာမန်|ဘရာဇီး ပေါ်တူဂီ|စပိန် (လက်တင်အမေရိက)|ဖလီမစ်ရှ်|ဟိန္ဒီ (လက်တင်/ အိန္ဒိယ)|ကတ်တလန် (စပိန်/ VALENCIA)|ကွမ်းတုံ|xx (YY)
+my-MM region/long: အမေရိကန် ပြည်ထောင်စု|ယူနိုက်တက်ကင်းဒမ်း|ဂျာမနီ|ချက်ကီယား|ဟောင်ကောင် (တရုတ်ပြည်)|ပါလက်စတိုင်း ပိုင်နက်|ကမ္ဘာ|လက်တင်အမေရိက|ဥရောပသမဂ္ဂ|မသိ (သို့) မရှိသော ဒေသ
+my-MM region/short: ယူအက်စ်|ယူကေ|ဂျာမနီ|ချက်ကီယား|ဟောင်ကောင်|ပါလက်စတိုင်း|ကမ္ဘာ|လက်တင်အမေရိက|ဥရောပသမဂ္ဂ|မသိ (သို့) မရှိသော ဒေသ
+my-MM script/long: လက်တင်|စစ်ရိလစ်|ရိုးရှင်း|ထိုင်း|Qaaa
+my-MM script/short: လက်တင်|စစ်ရိလစ်|ရိုးရှင်း|ထိုင်း|Qaaa
+my-MM calendar/long: နိုင်ငံတကာသုံး ပြက္ခဒိန်|ဗုဒ္ဓ ပြက္ခဒိန်|အယ်လ်ကူရာ အစ္စလာမ်မစ် ပြက္ခဒိန်
+my-MM calendar/short: နိုင်ငံတကာသုံး ပြက္ခဒိန်|ဗုဒ္ဓ ပြက္ခဒိန်|အယ်လ်ကူရာ အစ္စလာမ်မစ် ပြက္ခဒိန်
+my-MM standard: အင်္ဂလိပ် (ယူနိုက်တက်ကင်းဒမ်း)|တရုတ် (ရိုးရာ)|ဂျာမန် (ဩစတြီးယား)
+my-MM sort: #1 €1 aalborg ähre ångström apfel Apfel Äpfel ärger Århus čaj cena chata co-op coop g ğ hodina i I İ ı llama luz ñandú nube ohne öl østers resume Resume résumé ss ß z_1 z-1 z1 z10 z9 żaba zebra Zebra zebro źle е ё ж я ا ب 가 나 あ ア か 中 字 文
+my-MM sort2: €1 #1 aalborg ähre ångström apfel Äpfel Apfel ärger Århus čaj cena chata co-op coop ğ g hodina i İ I ı llama luz ñandú nube ohne öl østers résumé resume Resume ss ß z-1 z_1 z1 z9 z10 żaba zebra Zebra zebro źle ё е ж я ا ب 가 나 あ ア か 中 字 文
+am-ET language/long: እንግሊዝኛ|የብሪቲሽ እንግሊዝኛ|የአሜሪካ እንግሊዝኛ|ባህላዊ ቻይንኛ|ቻይንኛ (ቀለል ያለ፣ ቻይና)|ሰርብያኛ (ላቲን)|የኦስትሪያ ጀርመንኛ|የብራዚል ፖርቹጋልኛ|የላቲን አሜሪካ ስፓኒሽ|ፍሌሚሽ|ሕንድኛ (ላቲን፣ ህንድ)|ካታላንኛ (ስፔን፣ VALENCIA)|ካንቶኒዝ|xx (YY)
+am-ET language/short: እንግሊዝኛ|የዩናይትድ ኪንግደም እንግሊዝኛ|የዩ ኤስ እንግሊዝኛ|ባህላዊ ቻይንኛ|ቻይንኛ (ቀለል ያለ፣ ቻይና)|ሰርብያኛ (ላቲን)|የኦስትሪያ ጀርመንኛ|የብራዚል ፖርቹጋልኛ|የላቲን አሜሪካ ስፓኒሽ|ፍሌሚሽ|ሕንድኛ (ላቲን፣ ህንድ)|ካታላንኛ (ስፔን፣ VALENCIA)|ካንቶኒዝ|xx (YY)
+am-ET region/long: ዩናይትድ ስቴትስ|ዩናይትድ ኪንግደም|ጀርመን|ቼቺያ|ሆንግ ኮንግ ልዩ የአስተዳደር ክልል ቻይና|የፍልስጤም ግዛት|ዓለም|ላቲን አሜሪካ|የአውሮፓ ህብረት|ያልታወቀ ክልል
+am-ET region/short: ዩናይትድ ስቴትስ|ዩኬ|ጀርመን|ቼቺያ|ሆንግ ኮንግ|ፍልስጥኤም|ዓለም|ላቲን አሜሪካ|የአውሮፓ ህብረት|ያልታወቀ ክልል
+am-ET script/long: ላቲን|ሲይሪልክ|ቀለል ያለ|ታይ|Qaaa
+am-ET script/short: ላቲን|ሲይሪልክ|ቀለል ያለ|ታይ|Qaaa
+am-ET calendar/long: የግሪጎሪያን የቀን አቆጣጠር|የቡዲስት ቀን አቆጣጠር|የሂጅራ የቀን አቆጣጠር (ኡም አል-ቁራ)
+am-ET calendar/short: የግሪጎሪያን የቀን አቆጣጠር|የቡዲስት ቀን አቆጣጠር|የሂጅራ የቀን አቆጣጠር (ኡም አል-ቁራ)
+am-ET standard: እንግሊዝኛ (ዩናይትድ ኪንግደም)|ቻይንኛ (ባህላዊ)|ጀርመንኛ (ኦስትሪያ)
+am-ET sort: #1 €1 aalborg ähre ångström apfel Apfel Äpfel ärger Århus čaj cena chata co-op coop g ğ hodina i I İ ı llama luz ñandú nube ohne öl østers resume Resume résumé ss ß z_1 z-1 z1 z10 z9 żaba zebra Zebra zebro źle е ё ж я ا ب 가 나 あ ア か 中 字 文
+am-ET sort2: €1 #1 aalborg ähre ångström apfel Äpfel Apfel ärger Århus čaj cena chata co-op coop ğ g hodina i İ I ı llama luz ñandú nube ohne öl østers résumé resume Resume ss ß z-1 z_1 z1 z9 z10 żaba zebra Zebra zebro źle ё е ж я ا ب 가 나 あ ア か 中 字 文
+zu-ZA language/long: i-English|i-British English|i-American English|Isi-Chinese Sasendulo|isi-Chinese (enziwe lula, i-China)|isi-Serbian (isi-Latin)|isi-Austrian German|isi-Brazillian Portuguese|isi-Latin American Spanish|isi-Flemish|isi-Hindi (isi-Latin, i-India)|isi-Catalan (i-Spain, i-Valencian)|isi-Cantonese|xx (YY)
+zu-ZA language/short: i-English|i-UK English|i-English (US)|Isi-Chinese Sasendulo|isi-Chinese (enziwe lula, i-China)|isi-Serbian (isi-Latin)|isi-Austrian German|isi-Brazillian Portuguese|isi-Latin American Spanish|isi-Flemish|isi-Hindi (isi-Latin, i-India)|isi-Catalan (i-Spain, i-Valencian)|isi-Cantonese|xx (YY)
+zu-ZA region/long: i-United States|i-United Kingdom|i-Germany|i-Czechia|i-Hong Kong SAR China|i-Palestinian Territories|umhlaba|i-Latin America|i-European Union|iSifunda esingaziwa
+zu-ZA region/short: i-U.S|i-U.K.|i-Germany|i-Czechia|i-Hong Kong|i-Palestine|umhlaba|i-Latin America|i-European Union|iSifunda esingaziwa
+zu-ZA script/long: isi-Latin|isi-Cyrillic|enziwe lula|isi-Thai|Qaaa
+zu-ZA script/short: isi-Latin|isi-Cyrillic|enziwe lula|isi-Thai|Qaaa
+zu-ZA calendar/long: ikhalenda lesi-Gregorian|ikhalenda lesi-Buddhist|Ikhalenda lesiHijri (Umm al-Qura))
+zu-ZA calendar/short: ikhalenda lesi-Gregorian|ikhalenda lesi-Buddhist|Ikhalenda lesiHijri (Umm al-Qura))
+zu-ZA standard: i-English (i-United Kingdom)|isi-Chinese (okosiko)|isi-German (i-Austria)
+zu-ZA sort: #1 €1 aalborg ähre ångström apfel Apfel Äpfel ärger Århus čaj cena chata co-op coop g ğ hodina i I İ ı llama luz ñandú nube ohne öl østers resume Resume résumé ss ß z_1 z-1 z1 z10 z9 żaba zebra Zebra zebro źle е ё ж я ا ب 가 나 あ ア か 中 字 文
+zu-ZA sort2: €1 #1 aalborg ähre ångström apfel Äpfel Apfel ärger Århus čaj cena chata co-op coop ğ g hodina i İ I ı llama luz ñandú nube ohne öl østers résumé resume Resume ss ß z-1 z_1 z1 z9 z10 żaba zebra Zebra zebro źle ё е ж я ا ب 가 나 あ ア か 中 字 文
+de-u-co-phonebk sort: #1 €1 aalborg ähre Äpfel ärger ångström apfel Apfel Århus čaj cena chata co-op coop g ğ hodina i I İ ı llama luz ñandú nube öl ohne østers resume Resume résumé ss ß z_1 z-1 z1 z10 z9 żaba zebra Zebra zebro źle е ё ж я ا ب 가 나 あ ア か 中 字 文
+es-u-co-trad sort: #1 €1 aalborg ähre ångström apfel Apfel Äpfel ärger Århus čaj cena co-op coop chata g ğ hodina i I İ ı luz llama nube ñandú ohne öl østers resume Resume résumé ss ß z_1 z-1 z1 z10 z9 żaba zebra Zebra zebro źle е ё ж я ا ب 가 나 あ ア か 中 字 文
+zh-u-co-stroke sort: #1 €1 中 文 字 aalborg ähre ångström apfel Apfel Äpfel ärger Århus čaj cena chata co-op coop g ğ hodina i I İ ı llama luz ñandú nube ohne öl østers résumé resume Resume ss ß z_1 z-1 z1 z10 z9 żaba zebra Zebra zebro źle е ё ж я ا ب 가 나 あ ア か
+sv-u-co-trad sort: #1 €1 aalborg apfel Apfel čaj cena chata co-op coop g ğ hodina i I İ ı llama luz ñandú nube ohne resume Resume résumé ss ß z_1 z-1 z1 z10 z9 żaba zebra Zebra zebro źle ångström Århus ähre Äpfel ärger öl østers е ё ж я ا ب 가 나 あ ア か 中 字 文
+da-u-kf-lower sort: #1 €1 apfel Apfel čaj cena chata co-op coop g ğ hodina i I İ ı llama luz ñandú nube ohne resume Resume résumé ss ß z_1 z-1 z1 z10 z9 żaba zebra Zebra zebro źle ähre Äpfel ärger öl østers aalborg ångström Århus е ё ж я ا ب 가 나 あ ア か 中 字 文
+en grapheme: M|r|.| |S|m|i|t|h| |c|a|n|’|t| |p|a|y| |$|3|.|5|0|…| |"|W|h|y|?|"| |s|h|e| |a|s|k|e|d|.| |é| |👨‍👩‍👧|🇩🇪|🇫🇷|👍🏽| |a|.|b|@|e|x|a|m|p|l|e|.|c|o|m
+en word: Mr+|.| |Smith+| |can’t+| |pay+| |$|3.50+|…| |"|Why+|?|"| |she+| |asked+|.| |é+| |👨‍👩‍👧|🇩🇪|🇫🇷|👍🏽| |a.b+|@|example.com+
+en sentence: Mr. |Smith can’t pay $3.50… "Why?" |she asked. é 👨‍👩‍👧🇩🇪🇫🇷👍🏽 a.b@example.com
+fi grapheme: E|U|:|s|s|a| |o|n| |k|a|i|k|k|i|.| |E|U|:| |k|y|l|l|ä
+fi word: EU:ssa+| |on+| |kaikki+|.| |EU+|:| |kyllä+
+fi sentence: EU:ssa on kaikki. |EU: kyllä
+el grapheme: Τ|ι| |κ|ά|ν|ε|ι|ς|;| |Κ|α|λ|ά|.
+el word: Τι+| |κάνεις+|;| |Καλά+|.
+el sentence: Τι κάνεις; |Καλά.
+ja grapheme: 吾|輩|は|猫|で|あ|る|。|コ|ン|ピ|ュ|ー|タ|ー|プ|ロ|グ|ラ|ミ|ン|グ|を|勉|強|し|て|い|ま|す|！|が|ぎ
+ja word: 吾輩+|は+|猫+|で+|ある+|。|コンピューター+|プログラミング+|を+|勉強+|し+|てい+|ます+|！|が+|ぎ+
+ja sentence: 吾輩は猫である。|コンピュータープログラミングを勉強しています！|がぎ
+zh grapheme: 中|华|人|民|共|和|国|成|立|于|1|9|4|9|年|，|我|爱|北|京|天|安|门|。|𠮷|野|家
+zh word: 中华+|人民+|共和国+|成立+|于+|1949+|年+|，|我+|爱+|北京+|天安门+|。|𠮷+|野家+
+zh sentence: 中华人民共和国成立于1949年，我爱北京天安门。|𠮷野家
+th grapheme: ภ|า|ษ|า|ไ|ท|ย|เ|ป็|น|ภ|า|ษ|า|ที่|มี|ร|ะ|ดั|บ|เ|สี|ย|ง|ข|อ|ง|คำ|แ|น่|น|อ|น| |ผ|ม|ไ|ป|โ|ร|ง|เ|รี|ย|น|ทุ|ก|วั|น|จั|น|ท|ร์| |บ่|อ|ย|ๆ
+th word: ภาษา+|ไทย+|เป็น+|ภาษา+|ที่+|มี+|ระดับ+|เสียง+|ของ+|คำ+|แน่นอน+| |ผม+|ไป+|โรงเรียน+|ทุก+|วัน+|จันทร์+| |บ่อยๆ+
+th sentence: ภาษาไทยเป็นภาษาที่มีระดับเสียงของคำแน่นอน ผมไปโรงเรียนทุกวันจันทร์ บ่อยๆ
+lo grapheme: ພ|າ|ສ|າ|ລ|າ|ວ|ເ|ປັ|ນ|ພ|າ|ສ|າ| |ສ|ະ|ບ|າ|ຍ|ດີ|ຂ້|ອ|ຍ|ຊື່
+lo word: ພາສາ+|ລາວ+|ເປັນ+|ພາສາ+| |ສະບາຍດີ+|ຂ້ອຍ+|ຊື່+
+lo sentence: ພາສາລາວເປັນພາສາ ສະບາຍດີຂ້ອຍຊື່
+km grapheme: ភា|សា|ខ្មែ|រ|គឺ|ជា|ភា|សា| |សួ|ស្តី|ខ្ញុំ|ឈ្មោះ
+km word: ភាសាខ្មែរ+|គឺជា+|ភាសា+| |សួស្តី+|ខ្ញុំ+|ឈ្មោះ+
+km sentence: ភាសាខ្មែរគឺជាភាសា សួស្តីខ្ញុំឈ្មោះ
+my grapheme: မြ|န်|မ|ာ|ဘ|ာ|သ|ာ|စ|က|ာ|း| |မ|င်္ဂ|လ|ာ|ပ|ါ|ကျွ|န်|တေ|ာ်
+my word: မြန်မာဘာသာ+|စကား+| |မင်္ဂလာ+|ပါ+|ကျွန်တော်+
+my sentence: မြန်မာဘာသာစကား မင်္ဂလာပါကျွန်တော်
+ko grapheme: 안|녕|하|세|요| |세|계|!| |한|국|어|漢|字|입|니|다|.
+ko word: 안녕하세요+| |세계+|!| |한국어+|漢字+|입니다+|.
+ko sentence: 안녕하세요 세계! |한국어漢字입니다.
+hi grapheme: न|म|स्ते| |दु|नि|या|।| |क्ष|त्रि|य
+hi word: नमस्ते+| |दुनिया+|।| |क्षत्रिय+
+hi sentence: नमस्ते दुनिया। |क्षत्रिय

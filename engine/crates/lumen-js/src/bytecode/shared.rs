@@ -542,11 +542,7 @@ fn enter_general(
     let (strict, arrow) = (flags & FN_STRICT != 0, flags & FN_ARROW != 0);
     let construct = std::mem::take(&mut i.vm_shared.construct_next);
     if !construct && !i.class_info.is_empty() && i.class_info.contains_key(&fn_ptr) {
-        let name = match &fo.borrow().call {
-            crate::value::Callable::User(u) => u.func.name.clone().unwrap_or_default(),
-            _ => String::new(),
-        };
-        let msg = format!("Class constructor {name} cannot be invoked without 'new'");
+        let msg = crate::interpreter::uncallable_class(fo);
         return Err(i.throw("TypeError", &msg));
     }
     i.depth += 1;

@@ -748,6 +748,12 @@ pub enum Callable {
     /// Not callable: a lazy split result's source string and piece offsets (see
     /// [`Exotic::SplitView`]).
     SplitView(Rc<crate::split_view::SplitView>),
+    /// Not callable: the text of a Segments object (see `intl::segmenter`).
+    #[cfg(feature = "intl")]
+    Segments(Rc<crate::intl::segmenter::Segments>),
+    /// Not callable: the text of a Segment Iterator, and which segment is next.
+    #[cfg(feature = "intl")]
+    SegmentIterator(Rc<crate::intl::segmenter::Segments>, Cell<u32>),
 }
 
 /// Cold payloads boxed out of [`Callable`], so every non-callable ordinary object does not pay
@@ -789,6 +795,10 @@ impl Callable {
     /// Whether this is a function behavior (neither `None` nor a non-callable slot variant).
     #[inline]
     pub(crate) fn is_fn(&self) -> bool {
+        #[cfg(feature = "intl")]
+        if matches!(self, Callable::Segments(_) | Callable::SegmentIterator(..)) {
+            return false;
+        }
         !matches!(
             self,
             Callable::None | Callable::Promise(_) | Callable::SplitView(_)

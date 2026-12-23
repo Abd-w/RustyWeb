@@ -10506,6 +10506,46 @@ fn collator_three_level_compare() {
     );
 }
 
+/// The quick way for ASCII texts and the general one agree.
+#[cfg(feature = "intl")]
+#[test]
+fn ascii_texts_have_one_order() {
+    let orders = "const signs = Array.from({ length: 127 }, (_, n) => String.fromCharCode(n));
+        const texts = signs.concat(signs.map(c => 'a' + c), signs.map(c => c + 'B'), ['', 'ab', 'aB', 'Ab', 'abc', 'ABC']);
+        const general = new Intl.Collator('en', { caseFirst: 'lower' });
+        let wrong = 0;
+        for (const a of texts) for (const b of texts) {
+            if (a.localeCompare(b) !== general.compare(a, b) || a.localeCompare(b, 'de') !== general.compare(a, b)) wrong++;
+        }
+        wrong";
+    assert_eq!(run(orders), "0");
+}
+
+#[cfg(feature = "intl")]
+#[test]
+fn segments_of_a_text() {
+    let segments = "const text = 'one\\u{1F600} two', S = new Intl.Segmenter('en', { granularity: 'word' }).segment(text);
+        const all = [...S];
+        const at = n => S.containing(n)?.segment;";
+    assert_eq!(run(&format!("{segments} all.map(s => s.index + (s.isWordLike ? 'w' : '')).join()")), "0w,3,5,6w");
+    assert_eq!(run(&format!("{segments} [at(0), at(2), at(4), at(8), at(9), at(-1)].join()")), "one,one,\u{1F600},two,,");
+    let prototypes = "const I = S[Symbol.iterator](), P = Object.getPrototypeOf;
+        [Object.prototype.toString.call(I), P(P(I)) === P(P([][Symbol.iterator]())), Object.keys(S).length,
+        Object.hasOwn(P(S), 'containing')].join()";
+    assert_eq!(run(&format!("{segments} {prototypes}")), "[object Segmenter String Iterator],true,0,true");
+    // Each segment holds the whole text without a copy of it.
+    let long = "let n = 0; for (const s of new Intl.Segmenter('en').segment('ab'.repeat(1e5))) n += s.input.length; n";
+    assert_eq!(run(long), "40000000000");
+    let foreign = "try { Object.getPrototypeOf(S[Symbol.iterator]()).next.call(S) } catch (e) { e.name }";
+    assert_eq!(run(&format!("{segments} {foreign}")), "TypeError");
+}
+
+#[test]
+fn message_for_a_class_called_without_new() {
+    let message = "class Place {} try { Place() } catch (e) { e.message }";
+    assert_eq!(run(message), "Class constructor Place cannot be invoked without 'new'");
+}
+
 #[cfg(feature = "intl")]
 #[test]
 fn cldr_unit_patterns_correct_ids() {

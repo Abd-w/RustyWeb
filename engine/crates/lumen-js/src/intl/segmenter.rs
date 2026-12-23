@@ -1,4 +1,11 @@
-//! `Intl.Segmenter` (grapheme = per code point; word/sentence = coarse boundaries).
+//! `Intl.Segmenter`. The boundaries come from ICU4X.
+
+use std::cell::{Cell, OnceCell};
+use std::rc::Rc;
+
+use icu_locale_core::{LanguageIdentifier, Locale};
+use icu_segmenter::options::{SentenceBreakOptions, WordBreakOptions};
+use icu_segmenter::{GraphemeClusterSegmenter, SentenceSegmenter, WordSegmenter};
 
 use super::service::{
     brand_slot, get_option, install_supported_locales, instance_proto, read_locale_matcher,
@@ -8,7 +15,12 @@ use super::{
     ab, arg, canonicalize_locale_list, get_options_object as coerce_options, make_service,
 };
 use crate::interpreter::Interp;
-use crate::value::{set_builtin, set_data, Gc, Value};
+use crate::lstr::LStr;
+use crate::value::{set_builtin, set_data, Callable, Gc, Object, Property, Value};
+
+/// The prototypes of what `segment` gives, and of its iterators.
+const SEGMENTS: &str = "%IntlSegmentsPrototype%";
+const SEGMENT_ITERATOR: &str = "%IntlSegmentIteratorPrototype%";
 
 pub fn install(it: &mut Interp, ns: &Gc) {
     let (ctor, proto) = make_service(it, ns, "Segmenter", 0, construct);
@@ -17,6 +29,7 @@ pub fn install(it: &mut Interp, ns: &Gc) {
         segment(i, &this, &arg(a, 0))
     });
     it.def_method(&proto, "resolvedOptions", 0, resolved_options);
+    install_segments(it);
 }
 
 fn construct(i: &mut Interp, _t: Value, a: &[Value]) -> Result<Value, Value> {
@@ -45,360 +58,211 @@ fn construct(i: &mut Interp, _t: Value, a: &[Value]) -> Result<Value, Value> {
     Ok(Value::Obj(obj))
 }
 
-/// Boundaries (UTF-16 code-unit offsets) between segments of `s` at the given granularity.
-/// A UAX #29 Grapheme_Cluster_Break class (plus Extended_Pictographic for GB11).
-#[derive(Clone, Copy, PartialEq)]
-enum Gcb {
-    Other,
-    Cr,
-    Lf,
-    Control,
-    Extend,
-    Zwj,
-    Ri,
-    SpacingMark,
-    L,
-    V,
-    T,
-    Lv,
-    Lvt,
-    ExtPict,
+/// The text of a Segments object and of its iterators.
+pub(crate) struct Segments {
+    text: LStr,
+    granularity: Granularity,
+    /// The language whose rules apply.
+    language: LanguageIdentifier,
+    /// Where the segments end, found when a script first asks for one.
+    ends: OnceCell<Vec<End>>,
 }
 
-fn in_ranges(r: Option<&'static [(u32, u32)]>, cp: u32) -> bool {
-    match r {
-        Some(ranges) => ranges
-            .binary_search_by(|&(lo, hi)| {
-                if cp < lo {
-                    std::cmp::Ordering::Greater
-                } else if cp > hi {
-                    std::cmp::Ordering::Less
-                } else {
-                    std::cmp::Ordering::Equal
+#[derive(Clone, Copy, PartialEq)]
+enum Granularity {
+    Grapheme,
+    Word,
+    Sentence,
+}
+
+struct End {
+    /// The position in UTF-16 units, as scripts see it.
+    unit: u32,
+    /// The position in the text as the engine stores it.
+    byte: u32,
+    /// Whether the segment before it is a word or a number.
+    word_like: bool,
+}
+
+impl Segments {
+    fn ends(&self) -> &[End] {
+        self.ends.get_or_init(|| {
+            let units = crate::jstr::units(&self.text);
+            let mut from = 0;
+            let mut byte = 0;
+            let ends = boundaries(&units, self.granularity, &self.language);
+            let ends = ends.into_iter().filter(|(unit, _)| *unit != 0);
+            ends.map(|(unit, word_like)| {
+                byte += stored_len(&units[from..unit]);
+                from = unit;
+                End {
+                    unit: unit as u32,
+                    byte: byte as u32,
+                    word_like,
                 }
             })
-            .is_ok(),
-        None => false,
+            .collect()
+        })
+    }
+
+    /// The Segment Data object of the segment at `index` in [`Self::ends`].
+    fn data(&self, i: &mut Interp, index: usize) -> Option<Value> {
+        let ends = self.ends();
+        let end = ends.get(index)?;
+        let (unit, byte) = index
+            .checked_sub(1)
+            .map_or((0, 0), |before| (ends[before].unit, ends[before].byte));
+        let data = i.new_object();
+        let segment = self
+            .text
+            .sub(&self.text.as_str()[byte as usize..end.byte as usize]);
+        set_data(&data, "segment", Value::Str(segment));
+        set_data(&data, "index", Value::Num(unit as f64));
+        set_data(&data, "input", Value::Str(self.text.clone()));
+        if self.granularity == Granularity::Word {
+            set_data(&data, "isWordLike", Value::Bool(end.word_like));
+        }
+        Some(Value::Obj(data))
     }
 }
 
-fn gcb_class(cp: u32) -> Gcb {
-    use crate::unicode_props::lookup;
-    match cp {
-        0x0D => return Gcb::Cr,
-        0x0A => return Gcb::Lf,
-        0x200D => return Gcb::Zwj,
-        // Emoji modifiers (skin tones) have Grapheme_Cluster_Break=Extend (UAX #29, GB9).
-        0x1F3FB..=0x1F3FF => return Gcb::Extend,
-        // Hangul Jamo (fixed blocks) + conjoining Hangul syllables.
-        0x1100..=0x115F | 0xA960..=0xA97C => return Gcb::L,
-        0x1160..=0x11A7 | 0xD7B0..=0xD7C6 => return Gcb::V,
-        0x11A8..=0x11FF | 0xD7CB..=0xD7FB => return Gcb::T,
-        0xAC00..=0xD7A3 => {
-            return if (cp - 0xAC00).is_multiple_of(28) {
-                Gcb::Lv
-            } else {
-                Gcb::Lvt
-            };
-        }
-        _ => {}
-    }
-    if in_ranges(lookup("regionalindicator", None), cp) {
-        return Gcb::Ri;
-    }
-    if in_ranges(lookup("graphemeextend", None), cp) {
-        return Gcb::Extend;
-    }
-    if in_ranges(lookup("spacingmark", None), cp) {
-        return Gcb::SpacingMark;
-    }
-    if in_ranges(lookup("extendedpictographic", None), cp) {
-        return Gcb::ExtPict;
-    }
-    if in_ranges(lookup("gc", Some("cc")), cp)
-        || in_ranges(lookup("gc", Some("cf")), cp)
-        || in_ranges(lookup("gc", Some("zl")), cp)
-        || in_ranges(lookup("gc", Some("zp")), cp)
-    {
-        return Gcb::Control;
-    }
-    Gcb::Other
+/// How many bytes the engine stores `units` in. A lone surrogate takes the four of its stand-in.
+fn stored_len(units: &[u16]) -> usize {
+    char::decode_utf16(units.iter().copied())
+        .map(|c| c.map_or(4, char::len_utf8))
+        .sum()
 }
 
-/// UAX #29 grapheme-cluster boundaries as `(start_offset, false)` in UTF-16 code units.
-// The GB3-13 rules deliberately map to separate `else if` arms (several returning the same bool) so
-// each stays traceable to its spec rule; collapsing them would obscure that mapping.
-#[allow(clippy::if_same_then_else)]
-fn grapheme_boundaries(s: &[u16]) -> Vec<(usize, bool)> {
-    // Decode to (utf16 offset, code point), keeping surrogate pairs together.
-    let n = s.len();
-    let mut cps: Vec<(usize, u32)> = Vec::new();
-    let mut idx = 0;
-    while idx < n {
-        let hi = s[idx];
-        if (0xD800..=0xDBFF).contains(&hi) && idx + 1 < n && (0xDC00..=0xDFFF).contains(&s[idx + 1])
-        {
-            let cp = 0x10000 + (((hi as u32 - 0xD800) << 10) | (s[idx + 1] as u32 - 0xDC00));
-            cps.push((idx, cp));
-            idx += 2;
-        } else {
-            cps.push((idx, hi as u32));
-            idx += 1;
-        }
-    }
-    if cps.is_empty() {
-        return Vec::new();
-    }
-    let cls: Vec<Gcb> = cps.iter().map(|&(_, cp)| gcb_class(cp)).collect();
-    let mut out = vec![(0usize, false)];
-    // State over the prefix ending at k-1: RI run length and the GB11 "ExtPict Extend* ZWJ" tracker.
-    let mut ri_run: usize = if cls[0] == Gcb::Ri { 1 } else { 0 };
-    let mut pict_active = cls[0] == Gcb::ExtPict;
-    let mut zwj_seen = false;
-    for k in 1..cps.len() {
-        let a = cls[k - 1];
-        let b = cls[k];
-        let no_break = if a == Gcb::Cr && b == Gcb::Lf {
-            true // GB3
-        } else if matches!(a, Gcb::Control | Gcb::Cr | Gcb::Lf)
-            || matches!(b, Gcb::Control | Gcb::Cr | Gcb::Lf)
-        {
-            false // GB4 / GB5
-        } else if a == Gcb::L && matches!(b, Gcb::L | Gcb::V | Gcb::Lv | Gcb::Lvt) {
-            true // GB6
-        } else if matches!(a, Gcb::Lv | Gcb::V) && matches!(b, Gcb::V | Gcb::T) {
-            true // GB7
-        } else if matches!(a, Gcb::Lvt | Gcb::T) && b == Gcb::T {
-            true // GB8
-        } else if matches!(b, Gcb::Extend | Gcb::Zwj) {
-            true // GB9
-        } else if b == Gcb::SpacingMark {
-            true // GB9a
-        } else if pict_active && zwj_seen && b == Gcb::ExtPict {
-            true // GB11
-        } else {
-            a == Gcb::Ri && b == Gcb::Ri && ri_run % 2 == 1 // GB12/13
-        };
-        if !no_break {
-            out.push((cps[k].0, false));
-        }
-        // Fold cls[k] into the running state.
-        ri_run = if b == Gcb::Ri {
-            if no_break {
-                ri_run + 1
-            } else {
-                1
-            }
-        } else {
-            0
-        };
-        match b {
-            Gcb::ExtPict => {
-                pict_active = true;
-                zwj_seen = false;
-            }
-            Gcb::Extend => zwj_seen = false,
-            Gcb::Zwj => {
-                if pict_active {
-                    zwj_seen = true;
-                }
-            }
-            _ => {
-                pict_active = false;
-                zwj_seen = false;
-            }
-        }
-    }
-    out
-}
-
-fn boundaries(s: &[u16], granularity: &str) -> Vec<(usize, bool)> {
-    // Returns (start, isWordLike) for each segment.
-    let n = s.len();
-    if n == 0 {
-        return Vec::new();
-    }
+/// Where the segments of `text` end, and whether each is a word. The first can be 0.
+fn boundaries(
+    text: &[u16],
+    granularity: Granularity,
+    language: &LanguageIdentifier,
+) -> Vec<(usize, bool)> {
+    const DATA: &str = "the data of the program";
     match granularity {
-        "grapheme" => grapheme_boundaries(s),
-        "word" => {
-            // Decode to (offset, code point), pairing valid surrogates so an astral character is
-            // one word character; a lone surrogate stays as its own (non-word) unit.
-            let mut cps: Vec<(usize, u32)> = Vec::new();
-            let mut k = 0;
-            while k < n {
-                let u = s[k] as u32;
-                if (0xD800..0xDC00).contains(&u)
-                    && k + 1 < n
-                    && (0xDC00..0xE000).contains(&(s[k + 1] as u32))
-                {
-                    cps.push((
-                        k,
-                        0x10000 + ((u - 0xD800) << 10) + (s[k + 1] as u32 - 0xDC00),
-                    ));
-                    k += 2;
-                } else {
-                    cps.push((k, u));
-                    k += 1;
-                }
-            }
-            // Runs of "word" characters (letters/digits) vs. non-word, with UAX #29 infix handling:
-            // a MidNum/MidLetter/MidNumLet (e.g. "." or ",") between two word characters does not
-            // break, so "1.23" and "3,000" stay whole.
-            let m = cps.len();
-            let mut out = Vec::new();
-            let mut idx = 0;
-            while idx < m {
-                let start = idx;
-                let word = is_word_cp(cps[idx].1);
-                if word {
-                    idx += 1;
-                    while idx < m {
-                        if is_word_cp(cps[idx].1) {
-                            idx += 1;
-                        } else if idx + 1 < m
-                            && mid_joins(cps[idx - 1].1, cps[idx].1, cps[idx + 1].1)
-                        {
-                            idx += 2;
-                        } else {
-                            break;
-                        }
-                    }
-                } else {
-                    idx += 1;
-                    // WB3d: runs of spaces stay together; any other non-word character
-                    // (punctuation, lone surrogate, ...) is its own segment (WB999).
-                    if cps[start].1 == 0x20 {
-                        while idx < m && cps[idx].1 == 0x20 {
-                            idx += 1;
-                        }
-                    }
-                }
-                out.push((cps[start].0, word));
-            }
-            out
+        Granularity::Grapheme => GraphemeClusterSegmenter::new()
+            .segment_utf16(text)
+            .map(|at| (at, false))
+            .collect(),
+        Granularity::Word => {
+            let mut options = WordBreakOptions::default();
+            options.content_locale = Some(language);
+            let words = WordSegmenter::try_new_for_non_complex_scripts(options).expect(DATA);
+            let mut from = 0;
+            let ends = words
+                .as_borrowed()
+                .segment_utf16(text)
+                .iter_with_word_type()
+                .map(|(at, kind)| {
+                    // ICU4X goes by the last character, which is not the letter in "e\u{301}".
+                    let mut letters = char::decode_utf16(text[from..at].iter().copied()).flatten();
+                    from = at;
+                    (at, kind.is_word_like() || letters.any(char::is_alphabetic))
+                });
+            super::dictionary_words::split(text, ends.collect())
         }
-        _ => {
-            // sentence: split after a run ending in . ! ? followed by whitespace.
-            let mut out = vec![(0usize, false)];
-            let mut idx = 0;
-            while idx < n {
-                let c = s[idx];
-                if c == b'.' as u16 || c == b'!' as u16 || c == b'?' as u16 {
-                    // include trailing spaces in this sentence
-                    let mut j = idx + 1;
-                    while j < n && (s[j] == b' ' as u16 || s[j] == b'\n' as u16) {
-                        j += 1;
-                    }
-                    if j < n {
-                        out.push((j, false));
-                    }
-                    idx = j;
-                } else {
-                    idx += 1;
-                }
-            }
-            out
+        Granularity::Sentence => {
+            let mut options = SentenceBreakOptions::default();
+            options.content_locale = Some(language);
+            let sentences = SentenceSegmenter::try_new(options).expect(DATA);
+            let ends = sentences.as_borrowed().segment_utf16(text);
+            ends.map(|at| (at, false)).collect()
         }
     }
-}
-
-fn is_num_cp(c: u32) -> bool {
-    (0x30..=0x39).contains(&c)
-}
-fn is_alpha_cp(c: u32) -> bool {
-    matches!(c, 0x41..=0x5A | 0x61..=0x7A) || (c >= 0x80 && !(0xD800..0xE000).contains(&c))
-}
-
-/// Whether a MidNum/MidLetter/MidNumLet character `mid` joins its neighbours (UAX #29 WB6/7/11/12):
-/// MidNumLet (. ' ’ ⁄) joins two numbers or two letters; MidNum (, ;) only two numbers; MidLetter
-/// (: ·) only two letters.
-fn mid_joins(prev: u32, mid: u32, next: u32) -> bool {
-    let both_num = is_num_cp(prev) && is_num_cp(next);
-    let both_alpha = is_alpha_cp(prev) && is_alpha_cp(next);
-    match mid {
-        0x2E | 0x27 | 0x2019 | 0x2044 => both_num || both_alpha,
-        0x2C | 0x3B => both_num,
-        0x3A | 0x00B7 => both_alpha,
-        _ => false,
-    }
-}
-
-fn is_word_cp(c: u32) -> bool {
-    (0x30..=0x39).contains(&c)
-        || (0x41..=0x5A).contains(&c)
-        || (0x61..=0x7A).contains(&c)
-        || (c >= 0x80 && !(0xD800..0xE000).contains(&c))
-    // treat most non-ASCII as word-like (coarse); unpaired surrogates are not word characters
 }
 
 fn segment(i: &mut Interp, this: &Value, input: &Value) -> Result<Value, Value> {
     let o = brand_slot(i, this, "__sg")?;
-    let granularity = match o.borrow().props.get("__sg_granularity").map(|p| p.value()) {
-        Some(Value::Str(s)) => s.to_string(),
-        _ => "grapheme".to_string(),
+    let slot = |name: &str| match o.borrow().props.get(name).map(|p| p.value()) {
+        Some(Value::Str(text)) => text,
+        _ => LStr::from(""),
     };
-    let s = ab(i.to_string(input))?.to_string();
-    // jstr units: lone surrogates must round-trip (each is its own single-unit segment).
-    let units: Vec<u16> = crate::jstr::units(&s);
-    let bnds = boundaries(&units, &granularity);
-
-    // Build an array-like "Segments" object that is iterable and has a `containing` method. We
-    // pre-materialise the segment records.
-    let segments = i.new_object();
-    let mut records: Vec<Value> = Vec::new();
-    for (k, &(start, wordlike)) in bnds.iter().enumerate() {
-        let end = bnds.get(k + 1).map(|&(e, _)| e).unwrap_or(units.len());
-        let seg: String = crate::jstr::from_units(&units[start..end]);
-        let rec = i.new_object();
-        set_data(&rec, "segment", Value::from_string(seg));
-        set_data(&rec, "index", Value::Num(start as f64));
-        set_data(&rec, "input", Value::from_string(s.clone()));
-        if granularity == "word" {
-            set_data(&rec, "isWordLike", Value::Bool(wordlike));
-        }
-        records.push(Value::Obj(rec));
-    }
-    // Make `segments` iterable by giving it a @@iterator returning an array iterator over records.
-    let arr = i.make_array(records);
-    set_builtin(&segments, "__seg_records", arr.clone());
-    if let Some(sym) = i.iterator_sym.clone() {
-        let f = i.make_native("[Symbol.iterator]", 0, |i, this, _| {
-            let recs = ab(i.get_member(&this, "__seg_records"))?;
-            let itf = ab(i.get_member(&recs, "values"))?;
-            ab(i.call(itf, recs, &[]))
-        });
-        segments.borrow_mut().props.insert(
-            crate::interpreter::Interp::sym_key(&sym),
-            crate::value::Property::builtin(Value::Obj(f)),
-        );
-    }
-    it_containing(i, &segments);
-    Ok(Value::Obj(segments))
+    let granularity = match slot("__sg_granularity").as_str() {
+        "word" => Granularity::Word,
+        "sentence" => Granularity::Sentence,
+        _ => Granularity::Grapheme,
+    };
+    let locale = slot("__sg_locale").as_str().parse::<Locale>();
+    let language = locale.map_or(LanguageIdentifier::UNKNOWN, |locale| locale.id);
+    let text = ab(i.to_string(input))?;
+    let segments = Segments {
+        text,
+        granularity,
+        language,
+        ends: OnceCell::new(),
+    };
+    let object = Object::new(i.extra_protos.get(SEGMENTS).cloned());
+    object.borrow_mut().call = Callable::Segments(Rc::new(segments));
+    Ok(Value::Obj(object))
 }
 
-fn it_containing(i: &mut Interp, segments: &Gc) {
-    let f = i.make_native("containing", 1, |i, this, a| {
-        let idx = ab(i.to_number(&arg(a, 0)))? as i64;
-        let recs = ab(i.get_member(&this, "__seg_records"))?;
-        let len = ab(i.get_member(&recs, "length"))?;
-        let len = ab(i.to_number(&len))? as usize;
-        for k in 0..len {
-            let rec = ab(i.get_member(&recs, &k.to_string()))?;
-            let idxv = ab(i.get_member(&rec, "index"))?;
-            let start = ab(i.to_number(&idxv))? as i64;
-            let seg = ab(i.get_member(&rec, "segment"))?;
-            let slen = if let Value::Str(s) = &seg {
-                crate::jstr::unit_len(s) as i64
-            } else {
-                0
-            };
-            if idx >= start && idx < start + slen {
-                return Ok(rec);
-            }
+fn install_segments(it: &mut Interp) {
+    let segments = Object::new(Some(it.object_proto.clone()));
+    it.def_method(&segments, "containing", 1, containing);
+    if let Some(symbol) = it.iterator_sym.clone() {
+        let iterate = it.make_native("[Symbol.iterator]", 0, iterate);
+        let key = Interp::sym_key(&symbol);
+        segments
+            .borrow_mut()
+            .props
+            .insert(key, Property::builtin(Value::Obj(iterate)));
+    }
+    it.extra_protos.insert(SEGMENTS, segments);
+    let iterator = Object::new(it.extra_protos.get("%IteratorPrototype%").cloned());
+    it.def_method(&iterator, "next", 0, next);
+    crate::builtins::set_to_string_tag(it, &iterator, "Segmenter String Iterator");
+    it.extra_protos.insert(SEGMENT_ITERATOR, iterator);
+}
+
+fn segments_of(i: &mut Interp, this: &Value) -> Result<Rc<Segments>, Value> {
+    if let Some(object) = this.as_obj() {
+        if let Callable::Segments(segments) = &object.borrow().call {
+            return Ok(segments.clone());
         }
-        Ok(Value::Undefined)
-    });
-    set_builtin(segments, "containing", Value::Obj(f));
+    }
+    Err(i.make_error(
+        "TypeError",
+        "method called on an object that is not a Segments object",
+    ))
+}
+
+fn containing(i: &mut Interp, this: Value, a: &[Value]) -> Result<Value, Value> {
+    let segments = segments_of(i, &this)?;
+    let at = ab(i.to_number(&arg(a, 0)))?;
+    let at = if at.is_nan() { 0.0 } else { at.trunc() };
+    if at < 0.0 {
+        return Ok(Value::Undefined);
+    }
+    let index = segments.ends().partition_point(|end| end.unit as f64 <= at);
+    Ok(segments.data(i, index).unwrap_or(Value::Undefined))
+}
+
+fn iterate(i: &mut Interp, this: Value, _a: &[Value]) -> Result<Value, Value> {
+    let segments = segments_of(i, &this)?;
+    let iterator = Object::new(i.extra_protos.get(SEGMENT_ITERATOR).cloned());
+    iterator.borrow_mut().call = Callable::SegmentIterator(segments, Cell::new(0));
+    Ok(Value::Obj(iterator))
+}
+
+fn next(i: &mut Interp, this: Value, _a: &[Value]) -> Result<Value, Value> {
+    let step = this
+        .as_obj()
+        .and_then(|object| match &object.borrow().call {
+            Callable::SegmentIterator(segments, at) => {
+                Some((segments.clone(), at.replace(at.get().saturating_add(1))))
+            }
+            _ => None,
+        });
+    let Some((segments, at)) = step else {
+        return Err(i.make_error(
+            "TypeError",
+            "next called on an object that is not a Segment Iterator",
+        ));
+    };
+    let data = segments.data(i, at as usize);
+    let done = data.is_none();
+    Ok(i.iter_result_obj(data.unwrap_or(Value::Undefined), done))
 }
 
 fn resolved_options(i: &mut Interp, this: Value, _a: &[Value]) -> Result<Value, Value> {

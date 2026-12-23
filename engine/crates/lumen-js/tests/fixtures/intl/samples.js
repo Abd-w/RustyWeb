@@ -90,5 +90,51 @@
     add(locale, "relativeParts", parts(relative.formatToParts(-12, "minute")));
     add(locale, "listParts", parts(new Intl.ListFormat(locale).formatToParts(["x", "y", "z"])));
   }
+
+  const NAMES = {
+    language: "en en-GB en-US zh-Hant zh-Hans-CN sr-Latn de-AT pt-BR es-419 nl-BE hi-Latn-IN ca-ES-valencia yue xx-YY",
+    region: "US GB DE CZ HK PS 001 419 EU ZZ",
+    script: "Latn Cyrl Hans Thai Qaaa",
+    calendar: "gregory buddhist islamic-umalqura",
+  };
+  const WORDS = `zebra Zebra apfel Äpfel Apfel öl ohne ähre ärger ångström Århus aalborg østers cena čaj chata hodina
+    ñandú nube llama luz żaba zebro źle ğ g ı i İ I ss ß z10 z9 z-1 z_1 z1 #1 €1 я ё е ж 中 文 字 あ ア か 가 나 ا ب
+    co-op coop résumé resume Resume`.split(/\s+/);
+  for (const locale of COMMON) {
+    for (const [type, codes] of Object.entries(NAMES)) {
+      for (const style of ["long", "short"]) {
+        const names = new Intl.DisplayNames(locale, { type, style });
+        add(locale, `${type}/${style}`, codes.split(" ").map((code) => names.of(code)).join("|"));
+      }
+    }
+    const standard = new Intl.DisplayNames(locale, { type: "language", languageDisplay: "standard" });
+    add(locale, "standard", ["en-GB", "zh-Hant", "de-AT"].map((code) => standard.of(code)).join("|"));
+    add(locale, "sort", WORDS.slice().sort(new Intl.Collator(locale).compare).join(" "));
+    const numeric = new Intl.Collator(locale, { numeric: true, sensitivity: "base", ignorePunctuation: true });
+    add(locale, "sort2", WORDS.slice().sort(numeric.compare).join(" "));
+  }
+  for (const locale of ["de-u-co-phonebk", "es-u-co-trad", "zh-u-co-stroke", "sv-u-co-trad", "da-u-kf-lower"]) {
+    add(locale, "sort", WORDS.slice().sort(new Intl.Collator(locale).compare).join(" "));
+  }
+
+  const TEXTS = {
+    en: "Mr. Smith can’t pay $3.50… \"Why?\" she asked. e\u0301 👨‍👩‍👧🇩🇪🇫🇷👍🏽 a.b@example.com",
+    fi: "EU:ssa on kaikki. EU: kyllä",
+    el: "Τι κάνεις; Καλά.",
+    ja: "吾輩は猫である。コンピュータープログラミングを勉強しています！か\u3099ぎ",
+    zh: "中华人民共和国成立于1949年，我爱北京天安门。𠮷野家",
+    th: "ภาษาไทยเป็นภาษาที่มีระดับเสียงของคำแน่นอน ผมไปโรงเรียนทุกวันจันทร์ บ่อยๆ",
+    lo: "ພາສາລາວເປັນພາສາ ສະບາຍດີຂ້ອຍຊື່",
+    km: "ភាសាខ្មែរគឺជាភាសា សួស្តីខ្ញុំឈ្មោះ",
+    my: "မြန်မာဘာသာစကား မင်္ဂလာပါကျွန်တော်",
+    ko: "안녕하세요 세계! 한국어漢字입니다.",
+    hi: "नमस्ते दुनिया। क्षत्रिय",
+  };
+  for (const [locale, text] of Object.entries(TEXTS)) {
+    for (const granularity of ["grapheme", "word", "sentence"]) {
+      const segments = [...new Intl.Segmenter(locale, { granularity }).segment(text)];
+      add(locale, granularity, segments.map((s) => s.segment + (s.isWordLike ? "+" : "")).join("|"));
+    }
+  }
   return out.join("\n");
 })();

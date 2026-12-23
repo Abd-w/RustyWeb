@@ -7,3 +7,11 @@ members = ["mozjs_sys", "tests"]
 [patch.crates-io]
 mozjs_sys = { path = "mozjs_sys" }
 wasmtime = { path = "../vendor/wasmtime" }
+
+# More than thirty test programs link the engine and Wasmtime. With all of their debug information
+# these take over ten gigabytes, which is more than the machines of GitHub have.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false

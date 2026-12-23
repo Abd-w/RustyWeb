@@ -102,9 +102,10 @@ inherits = "release"
 lto = "thin"
 codegen-units = 1
 
-# Servo's own crates with Media Source Extensions added, and a VP9 decoder that uses several processor cores.
+# Servo's own crates, with Media Source Extensions and CSS masks added, and a VP9 decoder that uses several processor cores.
 [patch.crates-io]
 rusty_vp9 = { path = "vendor/rusty_vp9" }
+servo-layout = { path = "vendor/servo-layout" }
 servo-media-player = { path = "vendor/servo-media-player" }
 servo-script = { path = "vendor/servo-script" }
 servo-script-bindings = { path = "vendor/servo-script-bindings" }

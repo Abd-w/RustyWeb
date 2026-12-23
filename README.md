@@ -45,11 +45,14 @@ and import and export of bookmarks.
   animations do not play.
 - Bookmarks have no folders. Imported ones go into one list.
 - Find in page does not look into frames and form fields.
-- After a tab has slept, or after you left a page that was still loading, the back button works but forward does not.
-- A page that hangs does not stop the other tabs, but it keeps one processor core busy until RustyWeb closes.
+- A page that hangs does not stop other websites, but it keeps one processor core busy until you close its tab or leave
+  it. RustyWeb does not ask whether to stop it.
+- Masks that a page draws itself with `<mask>` are ignored.
 - Links for other programs, such as email addresses, only show where they lead.
 
 ## Video and sound
+
+Videos and sound play inside pages, and also when you open the address of a file.
 
 | | |
 |---|---|
@@ -99,7 +102,8 @@ compiles all of Servo, which takes 10 to 30 minutes and needs about 8 GB of free
 ## Test
 
 `cargo test --release --workspace` runs everything. `tests/media.rs` opens the pages in `media/tests/pages` in Servo,
-without a window. `PAGES="files.html?only=seek"` picks one of them. `tests/login_form.rs` does the same with login pages.
+without a window. `PAGES="files.html?only=seek"` picks one of them. `tests/login_form.rs`, `tests/masks.rs` and
+`tests/slow_pages.rs` do the same with login pages, CSS masks and slow pages.
 
 ## Build on Windows
 
@@ -125,7 +129,7 @@ workflow does the same on GitHub.
 | `src/instance.rs` | Passes an address to the browser that is already running |
 | `src/media/` | Connects Servo to the media player |
 | `media/` | The media player: files, decoders, sound output, streaming. It does not need Servo, so it builds in a minute |
-| `vendor/` | Crates with our changes: three of Servo, which add Media Source Extensions and keep logins from sandboxed pages, and a VP9 decoder that uses several processor cores for 4K |
+| `vendor/` | Crates with our changes. Four are from Servo: they add Media Source Extensions and CSS masks, show slow pages sooner, end pages that hang, and keep logins from sandboxed pages. The fifth is a VP9 decoder that uses several processor cores for 4K |
 
 The profile is in `~/.local/share/rustyweb` on Linux and `%LOCALAPPDATA%\RustyWeb` on Windows. Set `RUSTYWEB_PROFILE`
 to use another folder, for example for a test.

@@ -447,11 +447,13 @@ pub(crate) fn direct_closure(o: &crate::value::Gc) -> Option<&Closure<JsLang>> {
     };
     let w = u.direct.get() as usize;
     let c = if w != 0 {
-        // Bit 0: the chunk may be read through `f.arguments` (direct only while nothing can).
-        if w & 1 != 0 && super::reflect::enabled() {
+        let c = (w & !1) as *const Closure<JsLang>;
+        // Bit 0: the chunk may come to record its arguments for `f.arguments`, off this loop.
+        // SAFETY: as below.
+        if w & 1 != 0 && super::reflect::enabled() && unsafe { &*c }.proto.data.chunk().records_args.get() {
             return None;
         }
-        (w & !1) as *const Closure<JsLang>
+        c
     } else {
         resolve_direct_slow(u)?
     };
@@ -467,7 +469,7 @@ fn resolve_direct_slow(u: &crate::value::UserCallable) -> Option<*const Closure<
     let Some(Some(chunk)) = u.func.code.get() else {
         return None;
     };
-    if chunk.reflect_args && super::reflect::enabled() {
+    if chunk.records_args.get() {
         return None;
     }
     let c = chunk.shared.get()?.as_deref()? as *const Closure<JsLang>;

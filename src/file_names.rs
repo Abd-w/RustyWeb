@@ -3,7 +3,10 @@
 use std::path::{Path, PathBuf};
 
 use percent_encoding::percent_decode_str;
+use servo_media::SupportsMediaType;
 use url::Url;
+
+use crate::media::formats;
 
 /// Addresses that end like this are files to save. Servo could not show any of them, and the
 /// website can still answer with a page, see `fetch.rs`.
@@ -19,9 +22,8 @@ const FILES: &[&str] = &[
     "pdf", "doc", "docx", "docm", "dot", "dotx", "xls", "xlsx", "xlsm", "xlsb", "ppt", "pptx",
     "pptm", "pps", "ppsx", "odt", "ods", "odp", "rtf", "csv", "epub", "mobi", "azw3", "djvu",
     "vsdx", "accdb", "mdb", "one", "pub", "psd", "ai", "ics", "vcf",
-    // Sound and video: this browser has no player
-    "mp3", "m4a", "aac", "flac", "wav", "ogg", "oga", "opus", "wma", "mp4", "m4v", "mkv",
-    "webm", "mov", "avi", "wmv", "mpg", "mpeg", "ogv", "3gp",
+    // Sound and video that the player does not know
+    "wma", "avi", "wmv", "mpg", "mpeg", "ogv", "3gp",
     // Others
     "ttf", "otf", "torrent", "blend", "stl", "dwg", "dxf",
 ];
@@ -131,6 +133,7 @@ pub fn is_showable(content_type: &str) -> bool {
     match essence.split_once('/') {
         Some(("text", kind)) => !matches!(kind, "csv" | "calendar" | "x-vcard" | "vcard"),
         Some(("image", kind)) => kind != "vnd.adobe.photoshop",
+        Some(("audio" | "video", _)) => is_playable(&essence),
         Some(("application", kind)) => {
             matches!(kind, "json" | "xml" | "xhtml+xml" | "javascript")
                 || kind.ends_with("+json")
@@ -138,6 +141,11 @@ pub fn is_showable(content_type: &str) -> bool {
         }
         _ => false,
     }
+}
+
+/// Whether the player knows this type of sound or video.
+pub fn is_playable(content_type: &str) -> bool {
+    formats::can_play(content_type) != SupportsMediaType::No
 }
 
 pub fn is_program(name: &str) -> bool {
@@ -500,6 +508,27 @@ mod tests {
             name("attachment; filename*=nonsense; filename=b.txt").unwrap(),
             "b.txt"
         );
+    }
+
+    #[test]
+    fn what_the_player_knows_opens_in_a_tab() {
+        for shown in [
+            "video/mp4",
+            "audio/mpeg",
+            "video/webm; codecs=vp9",
+            "image/png",
+        ] {
+            assert!(is_showable(shown), "{shown}");
+        }
+        for saved in [
+            "video/x-msvideo",
+            "audio/x-ms-wma",
+            "application/octet-stream",
+        ] {
+            assert!(!is_showable(saved), "{saved}");
+        }
+        assert!(!is_file(&url("https://a.com/x.mp4")));
+        assert!(is_file(&url("https://a.com/x.avi")));
     }
 
     #[test]

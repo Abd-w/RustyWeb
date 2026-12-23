@@ -726,8 +726,7 @@ fn dispatch_loop<L: Lang>(
                         let (x, y) = (regs.add(b_of(w)) as *const L::Value, $y);
                         // The fast path leaves the arm directly: merging it with the slow path's
                         // exit costs the whole loop (worse register allocation).
-                        if let Some(v) = step::arith_fast::<L>($aop, &*x, &*y) {
-                            set!(a_of(w), v);
+                        if step::arith_to::<L>(regs.add(a_of(w)), $aop, x, y) {
                             continue;
                         }
                         tri!(step::arith_miss(lang, th, &mut regs, a_of(w), $aop, x, y, at!()));
@@ -864,7 +863,9 @@ fn dispatch_loop<L: Lang>(
                 // the already fetched word (including calls and all widths
                 // of arithmetic). A patched instruction always stops the run.
                 loop {
-                    if op >= EXT_BASE {
+                    if L::EXT_QUICK && op >= EXT_BASE && L::ext_quick(op, [a_of(w), b_of(w), c_of(w)], regs) {
+                        ip = ip.add(1);
+                    } else if op >= EXT_BASE {
                         let start = pc!() - 1;
                         let len = L::ext_len(op, w).max(1);
                         let insn = Insn {
@@ -945,7 +946,7 @@ fn dispatch_loop<L: Lang>(
                         }
                     }
                     Op::LoadBool => {
-                        set!(a_of(w), L::from_bool(b_of(w) != 0));
+                        L::put_bool(regs.add(a_of(w)), b_of(w) != 0);
                         ip = ip.add(c_of(w));
                     }
                     Op::LoadInt => set!(a_of(w), L::from_int(d_of(w) as i64)),
@@ -1069,7 +1070,7 @@ fn dispatch_loop<L: Lang>(
                     }
                     Op::Not => {
                         let t = truthy!(b_of(w));
-                        set!(a_of(w), L::from_bool(!t));
+                        L::put_bool(regs.add(a_of(w)), !t);
                     }
                     Op::Len => {
                         tri!(step::len(lang, th, &mut regs, a_of(w), b_of(w), at!()));
@@ -1255,7 +1256,7 @@ fn dispatch_loop<L: Lang>(
                         };
                         let n = i + step;
                         if if step > 0.0 { n <= lim } else { n >= lim } {
-                            set!(a + 2, L::from_num(n));
+                            L::put_num(regs.add(a + 2), n);
                             advance!();
                         }
                     }

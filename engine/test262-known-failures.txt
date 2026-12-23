@@ -38,7 +38,6 @@ built-ins/TypedArrayConstructors/internals/Set/immutable-buffer-key-is-canonical
 built-ins/TypedArrayConstructors/internals/Set/immutable-buffer-key-is-canonical-strict.js
 intl402/DateTimeFormat/constructor-options-calendar-islamic-fallback.js
 intl402/DateTimeFormat/constructor-options-calendar-islamic-rgsa-ignored.js
-intl402/DateTimeFormat/prototype/format/german-weekday-no-year.js
 intl402/Locale/prototype/getCollations/preferred-from-unicode-extension-true-empty.js
 intl402/Locale/prototype/getNumberingSystems/preferred-from-unicode-extension-true-empty.js
 intl402/Locale/prototype/getNumberingSystems/selected-outputs.js
@@ -48,10 +47,6 @@ intl402/Locale/prototype/getTextInfo/script-metadata-unlisted-language-script-is
 intl402/Locale/prototype/getTextInfo/script-subtag-missing.js
 intl402/Locale/prototype/getTextInfo/script-subtag-present.js
 intl402/Locale/prototype/getTextInfo/script-unregistered-or-privateuse.js
-intl402/NumberFormat/prototype/format/intl-mathematical-bounds.js
-intl402/PluralRules/prototype/select/bigint.js
-intl402/PluralRules/prototype/select/string-rounding-mode.js
-intl402/PluralRules/prototype/selectRange/bigint.js
 intl402/Temporal/PlainDate/from/calendar-invalid-era-case-sensitive.js
 intl402/Temporal/PlainDate/from/calendar-invalid-era-empty-string.js
 intl402/Temporal/PlainDate/prototype/toJSON/calendarname.js

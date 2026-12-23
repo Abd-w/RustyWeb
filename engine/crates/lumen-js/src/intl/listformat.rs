@@ -1,12 +1,12 @@
 //! `Intl.ListFormat`.
 
+use super::cldr::{Locale, Topic};
 use super::service::{
     brand_slot, get_option, install_supported_locales, instance_proto, read_locale_matcher,
     resolve_locale,
 };
 use super::{
-    ab, arg, canonicalize_locale_list, data, def_getter, get_options_object as coerce_options,
-    make_service,
+    ab, arg, canonicalize_locale_list, get_options_object as coerce_options, make_service,
 };
 use crate::interpreter::Interp;
 use crate::value::{set_builtin, set_data, Value};
@@ -22,7 +22,6 @@ pub fn install(it: &mut Interp, ns: &crate::value::Gc) {
         format(i, &this, &arg(a, 0), true)
     });
     it.def_method(&proto, "resolvedOptions", 0, resolved_options);
-    let _ = def_getter;
 }
 
 fn construct(i: &mut Interp, _t: Value, a: &[Value]) -> Result<Value, Value> {
@@ -85,30 +84,82 @@ fn string_list(i: &mut Interp, list: &Value) -> Result<Vec<String>, Value> {
     Ok(out)
 }
 
-/// The literal between `{0}` and `{1}` in a two-placeholder list pattern.
-fn pat_sep(pat: &str) -> &str {
-    pat.trim_start_matches("{0}").trim_end_matches("{1}")
+/// CreatePartsFromList: the elements (`true`) and the text between and around them.
+pub(super) fn join(
+    locale: Locale,
+    kind: &str,
+    style: &str,
+    elements: &[String],
+) -> Vec<(bool, String)> {
+    let letter = |text: &str| text.chars().next().unwrap_or(' ');
+    let key = format!("list/{}{}", letter(kind), letter(style));
+    let patterns = locale.list(Topic::Numbers, &key);
+    let mut segments: Vec<(bool, String)> = Vec::new();
+    for (at, element) in elements.iter().enumerate() {
+        let pattern = match at {
+            0 => "{0}{1}",
+            1 if elements.len() == 2 => patterns.first().copied().unwrap_or(""),
+            1 => patterns.get(1).copied().unwrap_or(""),
+            _ if at + 1 == elements.len() => patterns.get(3).copied().unwrap_or(""),
+            _ => patterns.get(2).copied().unwrap_or(""),
+        };
+        let pattern = before_sound(locale.language(), pattern, element);
+        let (before, rest) = pattern.split_once("{0}").unwrap_or(("", pattern));
+        let (between, after) = rest.split_once("{1}").unwrap_or((rest, ""));
+        let mut literal = |at: usize, text: &str| {
+            if text.is_empty() {
+                return;
+            }
+            let segments_at = if at == 0 { 0 } else { segments.len() };
+            segments.insert(segments_at, (false, text.to_string()));
+        };
+        literal(0, before);
+        literal(1, between);
+        segments.push((true, element.clone()));
+        if !after.is_empty() {
+            segments.push((false, after.to_string()));
+        }
+    }
+    segments.dedup_by(|next, last| {
+        let both = !next.0 && !last.0;
+        if both {
+            last.1.push_str(&next.1);
+        }
+        both
+    });
+    segments
 }
 
-/// CreatePartsFromList: alternating element/literal segments (`true` = element).
-fn assemble_segments(parts: &[String], pats: [&'static str; 4]) -> Vec<(bool, String)> {
-    let mut out = Vec::new();
-    let n = parts.len();
-    for (idx, p) in parts.iter().enumerate() {
-        if idx > 0 {
-            let sep = match (n, idx) {
-                (2, _) => pat_sep(pats[0]),               // pair
-                (_, 1) => pat_sep(pats[1]),               // start
-                (_, i) if i == n - 1 => pat_sep(pats[3]), // end
-                _ => pat_sep(pats[2]),                    // middle
-            };
-            if !sep.is_empty() {
-                out.push((false, sep.to_string()));
-            }
+/// Spanish and Hebrew write "and" and "or" in another way before some sounds, as ICU does.
+fn before_sound(language: &str, pattern: &'static str, next: &str) -> &'static str {
+    let next = next.to_lowercase();
+    match (language, pattern) {
+        ("es", "{0} y {1}")
+            if next.starts_with('i')
+                || next.starts_with("hi")
+                    && !next.starts_with("hia")
+                    && !next.starts_with("hie") =>
+        {
+            "{0} e {1}"
         }
-        out.push((true, p.clone()));
+        ("es", "{0} o {1}")
+            if next.starts_with(['o', '8'])
+                || next.starts_with("ho")
+                || next == "11"
+                || next.starts_with("11 ") =>
+        {
+            "{0} u {1}"
+        }
+        ("he", "{0} \u{5d5}{1}")
+            if next
+                .chars()
+                .next()
+                .is_some_and(|c| !matches!(c, '\u{591}'..='\u{5f4}' | '\u{fb1d}'..='\u{fb4f}')) =>
+        {
+            "{0} \u{5d5}-{1}"
+        }
+        _ => pattern,
     }
-    out
 }
 
 fn format(i: &mut Interp, this: &Value, list: &Value, to_parts: bool) -> Result<Value, Value> {
@@ -118,10 +169,8 @@ fn format(i: &mut Interp, this: &Value, list: &Value, to_parts: bool) -> Result<
         _ => String::new(),
     };
     let (locale, kind, style) = (get("__lf_locale"), get("__lf_type"), get("__lf_style"));
-    let lang = locale.split('-').next().unwrap_or("en");
     let parts = string_list(i, list)?;
-    let pats = data::list_patterns(lang, &kind, &style);
-    let segments = assemble_segments(&parts, pats);
+    let segments = join(Locale::new(&locale), &kind, &style, &parts);
     if !to_parts {
         return Ok(Value::from_string(
             segments.iter().map(|(_, s)| s.as_str()).collect::<String>(),

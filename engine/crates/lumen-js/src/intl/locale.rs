@@ -1,19 +1,9 @@
-//! `Intl.Locale` and the shared locale-support predicate.
+//! `Intl.Locale`.
 
 use super::{ab, coerce_options, data, def_getter, make_service};
 use crate::interpreter::Interp;
 use crate::intl::tags;
 use crate::value::{set_builtin, set_data, Gc, Value};
-
-/// Whether a canonical tag is serviced by our (minimal) locale data.
-#[allow(dead_code)]
-pub fn is_supported(tag: &str) -> bool {
-    let lang = tag.split('-').next().unwrap_or("");
-    matches!(
-        lang,
-        "en" | "de" | "fr" | "es" | "it" | "pt" | "nl" | "ja" | "zh" | "ko" | "ru" | "ar"
-    )
-}
 
 // ---- subtag validators (the option grammar) --------------------------------------------------
 
@@ -135,7 +125,13 @@ pub fn install(it: &mut Interp, ns: &Gc) {
         info_list(i, &this, "__locale_hc", &[data::hour_cycle(&lang, &region)])
     });
     it.def_method(&proto, "getNumberingSystems", 0, |i, this, _| {
-        info_list(i, &this, "__locale_nu", &["latn"])
+        let tag = slot(i, &this, "__locale_tag")?;
+        info_list(
+            i,
+            &this,
+            "__locale_nu",
+            &[super::cldr::Locale::new(&tag).numbering()],
+        )
     });
     it.def_method(&proto, "getTimeZones", 0, |i, this, _| {
         // Defined only for a locale with a region; otherwise `undefined`.
@@ -548,7 +544,11 @@ fn build_locale_object(i: &mut Interp, tag: &str) -> Result<Value, Value> {
 
 /// Add Likely Subtags (UTS #35): resolve the most likely (language, script, region) for a partial
 /// identifier, keeping any originally-present subtags. Returns None only if nothing matches at all.
-fn add_likely(lang: &str, script: &str, region: &str) -> Option<(String, String, String)> {
+pub(super) fn add_likely(
+    lang: &str,
+    script: &str,
+    region: &str,
+) -> Option<(String, String, String)> {
     use crate::cldr_likely::likely;
     // "und" behaves as an absent language for override purposes.
     let orig_lang = if lang == "und" { "" } else { lang };

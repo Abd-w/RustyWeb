@@ -1,84 +1,56 @@
 //! Shared machinery for the `Intl.*` formatting services: locale resolution, the `localeMatcher`
 //! option, `supportedLocalesOf`, and small option readers.
 
+use super::cldr::Locale;
 use super::{ab, arg, canonicalize_locale_list};
 use crate::interpreter::Interp;
 use crate::intl::tags;
 use crate::value::{Gc, Property, Value};
 
-/// The languages we ship formatting data for (plus common ones the conformance tests negotiate).
-/// Unknown languages resolve to `en`.
-pub fn supported_language(lang: &str) -> bool {
-    super::data::locale_selected(lang)
-        && matches!(
-            lang,
-            "en" | "de"
-                | "fr"
-                | "es"
-                | "it"
-                | "pt"
-                | "nl"
-                | "ja"
-                | "zh"
-                | "ko"
-                | "ru"
-                | "ar"
-                | "sr"
-                | "th"
-                | "gv"
-                | "sl"
-                | "pl"
-                | "si"
-                | "ln"
-                | "sv"
-                | "hi"
-        )
+/// Whether we have data for a language tag.
+fn supported(tag: &str) -> bool {
+    Locale::best(tag).is_some()
 }
 
 /// The result of ResolveLocale: the chosen locale's base name plus the Unicode `-u-` keywords it
 /// carried (only those relevant to the service are kept by the caller).
 pub struct ResolvedLocale {
     pub locale: String,
-    #[allow(dead_code)]
+    pub data: Locale,
     pub keywords: Vec<(String, String)>,
 }
 
-/// A minimal ResolveLocale (lookup matcher): the first requested locale whose language we service
-/// wins, preserving its script/region; otherwise `en`. Relevant `-u-` keywords are extracted.
+/// The locale to use when none of the requested ones is supported.
+const DEFAULT_LOCALE: &str = "en-US";
+
+/// ResolveLocale: the first requested locale that we have data for, without the parts that the data
+/// doesn't tell apart, and its relevant `-u-` keywords.
 pub fn resolve_locale(
     _i: &mut Interp,
     requested: &[String],
     relevant_keys: &[&str],
 ) -> ResolvedLocale {
     for tag in requested {
-        if let Some(parsed) = tags::parse(tag) {
-            if supported_language(&parsed.language) {
-                // base name (language-script-region-variants), no extensions.
-                let base = {
-                    let mut b = parsed.clone();
-                    b.unicode = None;
-                    b.transform = None;
-                    b.other_ext.clear();
-                    b.private.clear();
-                    tags::render(&b)
-                };
-                let mut keywords = Vec::new();
-                if let Some((_a, kws)) = &parsed.unicode {
-                    for (k, types) in kws {
-                        if relevant_keys.contains(&k.as_str()) {
-                            keywords.push((k.clone(), types.join("-")));
-                        }
-                    }
+        let Some(data) = Locale::best(tag) else {
+            continue;
+        };
+        let mut keywords = Vec::new();
+        if let Some((_, all)) = tags::parse(tag).and_then(|t| t.unicode) {
+            for (key, types) in all {
+                if relevant_keys.contains(&key.as_str()) {
+                    keywords.push((key, types.join("-")));
                 }
-                return ResolvedLocale {
-                    locale: base,
-                    keywords,
-                };
             }
         }
+        return ResolvedLocale {
+            locale: data.name.to_string(),
+            data,
+            keywords,
+        };
     }
     ResolvedLocale {
-        locale: "en".to_string(),
+        locale: DEFAULT_LOCALE.to_string(),
+        data: Locale::new(DEFAULT_LOCALE),
         keywords: Vec::new(),
     }
 }
@@ -93,41 +65,16 @@ pub fn is_supported_nu(n: &str) -> bool {
 /// `-u-nu-` addition is kept only when the value came from the requested locale's extension; an
 /// options value that differs from it drops the addition (per ResolveLocale steps for `nu`).
 pub fn resolve_locale_nu(requested: &[String], option: Option<&str>) -> (String, String) {
-    let mut base = "en".to_string();
-    let mut ext_value: Option<String> = None;
-    for tag in requested {
-        if let Some(parsed) = tags::parse(tag) {
-            if supported_language(&parsed.language) {
-                let mut b = parsed.clone();
-                b.unicode = None;
-                b.transform = None;
-                b.other_ext.clear();
-                b.private.clear();
-                base = tags::render(&b);
-                if let Some((_a, kws)) = &parsed.unicode {
-                    for (k, types) in kws {
-                        if k == "nu" {
-                            ext_value = Some(types.join("-"));
-                        }
-                    }
-                }
-                break;
-            }
-        }
-    }
-    // The locale's default numbering system (most are latn; Arabic uses arab, Persian arabext).
-    let default_nu = {
-        let lang = base.split('-').next().unwrap_or("");
-        let region = base
-            .split('-')
-            .find(|p| p.len() == 2 && p.bytes().all(|b| b.is_ascii_uppercase()))
-            .unwrap_or("");
-        match lang {
-            "ar" if !matches!(region, "DZ" | "MA" | "TN" | "LY" | "EH" | "MR") => "arab",
-            "fa" | "ps" => "arabext",
-            _ => "latn",
-        }
-    };
+    let tag = requested.iter().find(|tag| supported(tag));
+    let locale = Locale::new(tag.map_or(DEFAULT_LOCALE, |tag| tag));
+    let base = locale.name.to_string();
+    let ext_value = tag
+        .and_then(|tag| tags::parse(tag)?.unicode)
+        .and_then(|(_, keywords)| {
+            let found = keywords.into_iter().find(|(key, _)| key == "nu");
+            found.map(|(_, types)| types.join("-"))
+        });
+    let default_nu = locale.numbering();
     let mut value = default_nu.to_string();
     let mut addition: Option<String> = None;
     if let Some(ev) = &ext_value {
@@ -193,11 +140,7 @@ pub fn install_supported_locales(it: &mut Interp, ctor: &Gc) {
         }
         let out: Vec<Value> = requested
             .into_iter()
-            .filter(|t| {
-                tags::parse(t)
-                    .map(|p| supported_language(&p.language))
-                    .unwrap_or(false)
-            })
+            .filter(|tag| supported(tag))
             .map(Value::from_string)
             .collect();
         Ok(i.make_array(out))

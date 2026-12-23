@@ -18,7 +18,7 @@ pub(crate) mod collections;
 mod num_fmt;
 use collections::brand::{coll_ptr, coll_ptr_kind};
 pub(crate) mod dataview;
-mod date;
+pub(crate) mod date;
 #[cfg(feature = "embed")]
 pub(crate) use date::time_clip;
 mod disposable;

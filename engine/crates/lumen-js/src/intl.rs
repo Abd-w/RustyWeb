@@ -7,19 +7,26 @@ use crate::interpreter::Interp;
 use crate::value::{set_builtin, Gc, Object, Property, Value};
 use std::rc::Rc;
 
+mod cldr;
 pub(crate) mod collator;
 mod data;
+mod dateformat;
 mod datetimeformat;
 mod displaynames;
 mod durationformat;
+mod interval;
 mod listformat;
 mod locale;
 mod numberformat;
+mod numbers;
+mod patterns;
 mod pluralrules;
+mod plurals;
 mod relativetimeformat;
 mod segmenter;
 mod service;
 mod tags;
+mod zonenames;
 
 pub use tags::{canonicalize_language_tag, is_structurally_valid_tag};
 
@@ -221,7 +228,7 @@ fn supported_values_of(i: &mut Interp, key: &Value) -> Result<Value, Value> {
             "big5han", "compat", "dict", "emoji", "eor", "gb2312", "phonebk", "phonetic", "pinyin",
             "reformed", "searchjl", "stroke", "trad", "unihan", "zhuyin",
         ],
-        "currency" => &["USD", "EUR", "GBP", "JPY", "CNY"],
+        "currency" => &cldr::Locale::new("en").currencies(),
         "numberingSystem" => &[
             "adlm", "ahom", "arab", "arabext", "bali", "beng", "deva", "fullwide", "gujr", "guru",
             "hanidec", "khmr", "knda", "laoo", "latn", "mlym", "mymr", "orya", "tamldec", "telu",
@@ -420,28 +427,6 @@ pub(crate) fn def_getter(it: &mut Interp, proto: &Gc, name: &str, f: crate::valu
         name,
         Property::accessor_prop(Some(Value::Obj(g)), None, false, true),
     );
-}
-
-#[allow(dead_code)]
-pub(crate) fn install_service_common(it: &mut Interp, ctor: &Gc, proto: &Gc) {
-    // Intl.<Service>.supportedLocalesOf(locales, options).
-    let f = it.make_native("supportedLocalesOf", 1, |i, _t, a| {
-        let requested = canonicalize_locale_list(i, &arg(a, 0))?;
-        // A minimal (best-fit == lookup) matcher: `en` and any exactly-supported tag pass through.
-        let out: Vec<Value> = requested
-            .into_iter()
-            .filter(|t| locale::is_supported(t))
-            .map(Value::from_string)
-            .collect();
-        Ok(i.make_array(out))
-    });
-    ctor.borrow_mut()
-        .props
-        .insert("supportedLocalesOf", Property::builtin(Value::Obj(f)));
-
-    // resolvedOptions / the per-service format methods are attached by each service; here we just
-    // ensure `prototype` is non-configurable already (done in make_service).
-    let _ = proto;
 }
 
 #[allow(dead_code)]

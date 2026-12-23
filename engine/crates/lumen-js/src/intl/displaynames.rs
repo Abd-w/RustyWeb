@@ -1,5 +1,6 @@
-//! `Intl.DisplayNames` (English data subset).
+//! `Intl.DisplayNames`: currencies and date fields in all languages, the rest in English only.
 
+use super::cldr::{Locale, Topic};
 use super::service::{
     brand_slot, get_option, install_supported_locales, read_locale_matcher, resolve_locale,
 };
@@ -163,7 +164,15 @@ fn of(i: &mut Interp, this: &Value, code: &Value) -> Result<Value, Value> {
         }
         _ => s.clone(),
     };
-    let name = display_name(&kind, &canonical);
+    let get = |name: &str| match o.borrow().props.get(name).map(|p| p.value()) {
+        Some(Value::Str(s)) => s.to_string(),
+        _ => String::new(),
+    };
+    let name = match kind.as_str() {
+        "currency" => currency_name(&get("__dn_locale"), &canonical),
+        "dateTimeField" => field_name(&get("__dn_locale"), &get("__dn_style"), &canonical),
+        _ => display_name(&kind, &canonical),
+    };
     match name {
         Some(n) => Ok(Value::str(n)),
         None => {
@@ -174,6 +183,25 @@ fn of(i: &mut Interp, this: &Value, code: &Value) -> Result<Value, Value> {
             }
         }
     }
+}
+
+/// The name of a currency. As in V8, all styles give the full one.
+fn currency_name(locale: &str, code: &str) -> Option<&'static str> {
+    let entry = Locale::new(locale).list(Topic::Currencies, code);
+    entry.get(2).copied().filter(|name| !name.is_empty())
+}
+
+/// The name of a field of a date.
+fn field_name(locale: &str, style: &str, field: &str) -> Option<&'static str> {
+    let field = match field {
+        "weekOfYear" => "week",
+        "timeZoneName" => "zone",
+        "dayPeriod" => "dayperiod",
+        field => field,
+    };
+    let width = style.chars().next().unwrap_or('l');
+    let name = Locale::new(locale).text(Topic::Dates, &format!("{field}/{width}"));
+    (!name.is_empty()).then_some(name)
 }
 
 fn display_name(kind: &str, code: &str) -> Option<&'static str> {
@@ -241,14 +269,6 @@ fn display_name(kind: &str, code: &str) -> Option<&'static str> {
             "japanese" => "Japanese Calendar",
             "persian" => "Persian Calendar",
             "roc" => "Minguo Calendar",
-            _ => return None,
-        }),
-        "currency" => Some(match code {
-            "USD" => "US Dollar",
-            "EUR" => "Euro",
-            "GBP" => "British Pound",
-            "JPY" => "Japanese Yen",
-            "CNY" => "Chinese Yuan",
             _ => return None,
         }),
         _ => None,

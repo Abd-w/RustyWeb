@@ -10,6 +10,7 @@ mod devices;
 mod in_use;
 mod pattern;
 mod player;
+pub mod questions;
 mod queue;
 
 use std::any::Any;

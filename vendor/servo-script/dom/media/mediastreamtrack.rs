@@ -14,6 +14,7 @@ use script_bindings::domstring::TracedDOMString;
 use script_bindings::num::Finite;
 use script_bindings::reflector::reflect_dom_object;
 use rustyweb_media::call::Call;
+use rustyweb_media::live::questions;
 use servo_base::id::PipelineId;
 use servo_media::streams::capture::MediaTrackConstraintSet;
 use servo_media::streams::live::LiveStream;
@@ -42,8 +43,8 @@ use crate::dom::promise::{Promise, RootedPromise};
 /// a quick way back.
 #[derive(Default)]
 struct PageStreams {
-    /// How often the user left this page.
-    times_left: u32,
+    /// Since the user opened the page, or came back to it.
+    visit: questions::Visit,
     ids: Vec<MediaStreamId>,
     calls: Vec<Weak<Call>>,
     /// Whether the user let this page use a camera or a microphone.
@@ -53,10 +54,10 @@ struct PageStreams {
 static PAGES: LazyLock<Mutex<HashMap<PipelineId, PageStreams>>> = LazyLock::new(Mutex::default);
 
 /// Something of a page that asked for a device. It is no longer valid when the user left the page since.
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 pub(crate) struct Visit {
     page: PipelineId,
-    times_left: u32,
+    now: questions::Visit,
 }
 
 impl Visit {
@@ -64,15 +65,24 @@ impl Visit {
         let mut pages = PAGES.lock().unwrap();
         Self {
             page,
-            times_left: pages.entry(page).or_default().times_left,
+            now: pages.entry(page).or_default().visit.clone(),
         }
+    }
+
+    pub(crate) fn is_over(&self) -> bool {
+        self.now.is_over()
+    }
+
+    /// For the browser, which asks the user.
+    pub(crate) fn shared(&self) -> questions::Visit {
+        self.now.clone()
     }
 
     /// Stops the stream when the user leaves the page, or right now if that has already happened.
     pub(crate) fn add(&self, id: MediaStreamId) {
         let mut pages = PAGES.lock().unwrap();
         match pages.get_mut(&self.page) {
-            Some(page) if page.times_left == self.times_left => {
+            Some(page) if !self.is_over() => {
                 page.ids.push(id);
                 page.has_devices = true;
             },
@@ -130,12 +140,14 @@ pub(crate) fn stop_streams_of_page(page: PipelineId, is_gone: bool) {
     let Some(streams) = pages.get_mut(&page) else {
         return;
     };
-    streams.times_left += 1;
+    let visit = std::mem::take(&mut streams.visit);
     let ids = std::mem::take(&mut streams.ids);
     let calls = std::mem::take(&mut streams.calls);
     if is_gone {
         pages.remove(&page);
     }
+    // Before another thread can add a stream to it.
+    visit.end();
     drop(pages);
     ids.iter().for_each(stop);
     for call in calls.iter().filter_map(Weak::upgrade) {

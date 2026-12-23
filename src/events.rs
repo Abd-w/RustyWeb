@@ -4,6 +4,7 @@ use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
 
 use hyper::{Method, StatusCode};
+use rustyweb_media::live::questions::{self, Asker};
 use servo::{
     AllowOrDenyRequest, AuthenticationRequest, ConsoleLogLevel, CreateNewWebViewRequest, Cursor,
     EmbedderControl, EmbedderControlId, InputEventId, InputEventResult, JSValue, LoadStatus,
@@ -75,7 +76,7 @@ pub enum PageEvent {
     /// Whether the page loses nothing if the user leaves it.
     MayLeave(bool),
     SignIn(AuthenticationRequest),
-    AskPermission(PermissionRequest),
+    AskPermission(PermissionRequest, Asker),
     Notification {
         title: String,
         body: String,
@@ -341,15 +342,16 @@ impl WebViewDelegate for PageEvents {
     /// Servo has a switch for the others, and they are off: this build has nothing that could tell
     /// where the user is, or keep the screen on.
     fn request_permission(&self, page: WebView, request: PermissionRequest) {
-        if matches!(
-            request.feature(),
-            PermissionFeature::Notifications
+        let feature = request.feature();
+        let asker = questions::asker(page.id().to_string(), format!("{feature:?}"));
+        match (feature, asker) {
+            (
+                PermissionFeature::Notifications
                 | PermissionFeature::Camera
-                | PermissionFeature::Microphone
-        ) {
-            self.push(page, PageEvent::AskPermission(request));
-        } else {
-            request.deny();
+                | PermissionFeature::Microphone,
+                Some(asker),
+            ) => self.push(page, PageEvent::AskPermission(request, asker)),
+            _ => request.deny(),
         }
     }
 

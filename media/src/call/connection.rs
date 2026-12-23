@@ -648,11 +648,14 @@ impl Connection {
             return state_error("there is no offer to answer");
         };
         if let Some(offer) = offered.offer.take() {
-            let answer = self
-                .rtc
-                .sdp_api()
-                .accept_offer(offer)
-                .map_err(|error| CallError::Text(error.to_string()))?;
+            let answer = match self.rtc.sdp_api().accept_offer(offer) {
+                Ok(answer) => answer,
+                Err(error) => {
+                    // The library took the offer. The page can still take it back, or try again.
+                    offered.offer = SdpOffer::from_sdp_string(&offered.text.write()).ok();
+                    return Err(CallError::Text(error.to_string()));
+                }
+            };
             let mut answer = Text::parse(&answer.to_sdp_string());
             answer.take_candidates();
             answer.allow_trickle();
@@ -735,13 +738,35 @@ impl Connection {
     fn take_offer_back(&mut self) {
         self.is_offered = false;
         if let Some(made) = self.made.take() {
-            for line in &mut self.lines {
-                if made.mids.iter().any(|(id, _)| *id == line.id) {
-                    line.mid = None;
-                    line.described = None;
-                }
+            self.forget_lines(&made.mids);
+        }
+    }
+
+    fn forget_lines(&mut self, offered: &[(LineId, Mid)]) {
+        for line in &mut self.lines {
+            if offered.iter().any(|(id, _)| *id == line.id) {
+                line.mid = None;
+                line.described = None;
             }
         }
+    }
+
+    /// Finds what is wrong while our offer is still there, because the library takes it before it looks.
+    fn check_answer(&self, answer: &Text) -> Result<(), CallError> {
+        let made = self.made.as_ref().expect("there is one in this state");
+        let offer = &made.text;
+        answer
+            .check()
+            .and_then(|()| answer.check_lines(offer))
+            .map_err(|error| CallError::Text(error.into()))?;
+        // The other side can only look for a new way when this side does.
+        let had = self.remote.as_ref().and_then(|(_, text)| text.ufrag());
+        let own = self.local.as_ref().and_then(|(_, text)| text.ufrag());
+        if had.is_some() && had != answer.ufrag() && own == offer.ufrag() {
+            let text = "the answer starts anew, but the offer does not";
+            return Err(CallError::Text(text.into()));
+        }
+        Ok(())
     }
 
     fn set_remote(&mut self, description: Description) -> Result<Change, CallError> {
@@ -768,6 +793,8 @@ impl Connection {
                     return state_error("the last offer has no answer yet");
                 }
                 let candidates = text.take_candidates();
+                text.check()
+                    .map_err(|error| CallError::Text(error.into()))?;
                 let offer = SdpOffer::from_sdp_string(&text.write())
                     .map_err(|error| CallError::Text(error.to_string()))?;
                 self.take_offer_back();
@@ -788,14 +815,16 @@ impl Connection {
                     return state_error("there is no offer that this could answer");
                 }
                 let candidates = text.take_candidates();
+                self.check_answer(&text)?;
                 let answer = SdpAnswer::from_sdp_string(&text.write())
                     .map_err(|error| CallError::Text(error.to_string()))?;
                 let made = self.made.take().expect("there is one in this state");
                 self.is_offered = false;
-                self.rtc
-                    .sdp_api()
-                    .accept_answer(made.pending, answer)
-                    .map_err(|error| CallError::Text(error.to_string()))?;
+                if let Err(error) = self.rtc.sdp_api().accept_answer(made.pending, answer) {
+                    // The library took the offer, so only a new one can help.
+                    self.forget_lines(&made.mids);
+                    return Err(CallError::Text(error.to_string()));
+                }
                 for (id, inner) in made.channels {
                     if let Some(channel) = self.channels.get_mut(&id) {
                         channel.inner = Some(inner);
@@ -1010,13 +1039,18 @@ impl Connection {
             }
         }
         if !places.is_empty() {
-            self.is_finding = true;
-            self.gathering_until = Some(Instant::now() + SERVER_TIME);
             let sender = self.sender.clone();
-            std::thread::spawn(move || {
+            let find = move || {
                 let found = places.iter().flat_map(Place::find);
                 let _ = sender.send(Input::Servers(found.collect()));
-            });
+            };
+            match thread("call servers", find) {
+                Ok(()) => {
+                    self.is_finding = true;
+                    self.gathering_until = Some(Instant::now() + SERVER_TIME);
+                }
+                Err(error) => log::warn!("The servers of a call cannot be asked: {error}"),
+            }
         }
         self.check_gathering();
     }
@@ -1034,11 +1068,14 @@ impl Connection {
             heard: HashSet::new(),
         });
         let (sender, hears) = (self.sender.clone(), self.sender.clone());
-        std::thread::spawn(move || {
+        let open = move || {
             let hear = move |message| hears.send(Input::RelayMessage(id, message)).is_ok();
             let link = Link::open(&place, Box::new(hear));
             let _ = sender.send(Input::RelayFound(id, link));
-        });
+        };
+        if let Err(error) = thread("call relay", open) {
+            self.lose_relay(id, &error.to_string());
+        }
     }
 
     fn relay_found(&mut self, id: u64, link: std::io::Result<Link>) {
@@ -1115,9 +1152,9 @@ impl Connection {
         let candidate = Candidate::host(own, "udp")?;
         socket.set_read_timeout(Some(Duration::from_millis(500)))?;
         let (reader, sender, is_over) = (socket.clone(), self.sender.clone(), self.is_over.clone());
-        std::thread::Builder::new()
-            .name("call network".into())
-            .spawn(move || read_packets(&reader, own, &sender, &is_over))?;
+        thread("call network", move || {
+            read_packets(&reader, own, &sender, &is_over);
+        })?;
         self.sockets.push((own, socket));
         self.add_own_candidate(candidate);
         Ok(())
@@ -1282,6 +1319,10 @@ impl Connection {
         words[2] = "udp".into();
         // The error of the library has the address in it, which the page may not know.
         let candidate = Candidate::from_sdp_string(&words.join(" ")).map_err(|_| bad_address())?;
+        if !address::can_be_called(candidate.addr()) {
+            log::info!("A call does not use port {}.", candidate.addr().port());
+            return Ok(());
+        }
         if !is_named {
             self.written.insert(candidate.addr());
         }
@@ -1426,7 +1467,13 @@ impl Connection {
             let out = Arc::new(move |coded| {
                 let _ = sender.send(Input::Coded(id, coded));
             });
-            line.sending = Some(Sending::new(track, FIRST_RATE, line.sent.clone(), out));
+            match Sending::new(track, FIRST_RATE, line.sent.clone(), out) {
+                Ok(sending) => line.sending = Some(sending),
+                Err(error) => {
+                    log::warn!("A track of a call cannot be sent: {error}");
+                    continue;
+                }
+            }
             has_changed = true;
         }
         if has_changed {
@@ -1526,13 +1573,19 @@ impl Connection {
             _ => return,
         };
         line.codecs[1] = Some(name);
-        let pictures = line.pictures.get_or_insert_with(|| {
+        if line.pictures.is_none() {
             let (sender, id) = (self.sender.clone(), line.id);
             let ask = move || {
                 let _ = sender.send(Input::NeedsKeyframe(id));
             };
-            receive::Pictures::new(line.feed.clone(), line.received.clone(), ask)
-        });
+            match receive::Pictures::new(line.feed.clone(), line.received.clone(), ask) {
+                Ok(pictures) => line.pictures = Some(pictures),
+                Err(error) => log::warn!("The pictures of a call cannot be shown: {error}"),
+            }
+        }
+        let Some(pictures) = &line.pictures else {
+            return;
+        };
         pictures.push(receive::Coded {
             codec,
             is_key: data.is_keyframe(),

@@ -47,6 +47,10 @@ impl MediaStream for LiveStream {
         self.0.label().into()
     }
 
+    fn device_id(&self) -> String {
+        self.0.device_id().into()
+    }
+
     fn is_enabled(&self) -> bool {
         self.0.is_enabled()
     }

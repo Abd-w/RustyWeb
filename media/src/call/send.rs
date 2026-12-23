@@ -62,7 +62,7 @@ struct Control {
 }
 
 impl Sending {
-    pub fn new(track: &Track, rate: u32, counts: Arc<Counts>, out: Out) -> Self {
+    pub fn new(track: &Track, rate: u32, counts: Arc<Counts>, out: Out) -> std::io::Result<Self> {
         let control = Arc::new(Control {
             rate: AtomicU32::new(rate),
             needs_keyframe: AtomicBool::new(true),
@@ -73,10 +73,7 @@ impl Sending {
         let listening = match track.kind() {
             Kind::Picture => {
                 let own = control.clone();
-                std::thread::Builder::new()
-                    .name("call pictures".into())
-                    .spawn(move || own.send_pictures(&counts, &out))
-                    .expect("the system can start a thread");
+                super::thread("call pictures", move || own.send_pictures(&counts, &out))?;
                 let own = control.clone();
                 let show = move |picture: &Arc<Picture>| {
                     *lock(&own.picture) = Some(picture.clone());
@@ -101,10 +98,10 @@ impl Sending {
                 }))
             }
         };
-        Self {
+        Ok(Self {
             control,
             _listening: listening,
-        }
+        })
     }
 
     pub fn set_rate(&self, rate: u32) {

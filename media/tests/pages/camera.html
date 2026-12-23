@@ -73,8 +73,14 @@ const allowed = {
 
   async known(name) {
     const devices = await media.enumerateDevices();
-    const camera = devices.find((device) => device.kind === "videoinput");
-    check(name, camera.label === "Test camera", camera.label);
+    const [busy, camera] = devices.filter((device) => device.kind === "videoinput");
+    check(name, camera.label === "Test camera" && busy.label === camera.label, "two cameras with one name");
+    check(name, camera.deviceId !== busy.deviceId, "but not the same");
+    await refused(name, { video: { deviceId: { exact: busy.deviceId } } }, "NotReadableError");
+    const some = await media.getUserMedia({ video: true });
+    const taken = some.getVideoTracks()[0].getSettings().deviceId;
+    check(name, taken === camera.deviceId, "the browser says which one it took");
+    some.getTracks().forEach((track) => track.stop());
     const stream = await media.getUserMedia({ video: { deviceId: { exact: camera.deviceId } } });
     const [track] = stream.getVideoTracks();
     check(name, track.getSettings().deviceId === camera.deviceId, "the same device");

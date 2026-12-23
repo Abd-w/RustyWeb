@@ -13,9 +13,10 @@ mod relay;
 mod send;
 mod text;
 
-use std::fmt;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Sender, channel};
+use std::{fmt, io};
 
 use connection::{Command, Connection, Input};
 
@@ -240,6 +241,7 @@ pub struct Stat {
 /// Goes on until it is dropped.
 pub struct Call {
     sender: Sender<Input>,
+    is_closed: AtomicBool,
 }
 
 fn next_id() -> u64 {
@@ -247,15 +249,27 @@ fn next_id() -> u64 {
     NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
 }
 
+/// Fails when the system has too many threads.
+fn thread(name: &str, run: impl FnOnce() + Send + 'static) -> io::Result<()> {
+    let thread = std::thread::Builder::new().name(name.into());
+    thread.spawn(run).map(drop)
+}
+
 impl Call {
-    pub fn new(settings: Settings, listener: Listener) -> Self {
+    pub fn new(settings: Settings, listener: Listener) -> io::Result<Self> {
         let (sender, receiver) = channel();
         let own = sender.clone();
-        std::thread::Builder::new()
-            .name("call".into())
-            .spawn(move || Connection::new(settings, listener, own).run(&receiver))
-            .expect("the system can start a thread");
-        Self { sender }
+        thread("call", move || {
+            Connection::new(settings, listener, own).run(&receiver);
+        })?;
+        Ok(Self {
+            sender,
+            is_closed: AtomicBool::new(false),
+        })
+    }
+
+    pub fn is_closed(&self) -> bool {
+        self.is_closed.load(Ordering::Relaxed)
     }
 
     fn send(&self, command: Command) {
@@ -362,6 +376,7 @@ impl Call {
 
     /// Ends it now. Nothing is told after this.
     pub fn close(&self) {
+        self.is_closed.store(true, Ordering::Relaxed);
         self.send(Command::Close);
     }
 

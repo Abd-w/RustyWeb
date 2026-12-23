@@ -90,19 +90,32 @@ fn stop(id: &MediaStreamId) {
     }
 }
 
-/// Every call has a thread, so a page must not start them without end.
+/// Every call has threads, so pages must not start them without end. The first is for one page, the second for all.
 const MOST_CALLS: usize = 200;
+const MOST_CALLS_OF_ALL: usize = 400;
 
-/// Ends the call when the user leaves the page. Returns whether the page may have another one.
-pub(crate) fn add_call(page: PipelineId, call: &Arc<Call>) -> bool {
+/// Makes a call that ends when the user leaves the page, unless there are too many already.
+pub(crate) fn add_call(
+    page: PipelineId,
+    make: impl FnOnce() -> std::io::Result<Call>,
+) -> Result<Arc<Call>, String> {
+    let goes_on = |call: &Weak<Call>| call.upgrade().is_some_and(|call| !call.is_closed());
     let mut pages = PAGES.lock().unwrap();
-    let calls = &mut pages.entry(page).or_default().calls;
-    calls.retain(|call| call.strong_count() > 0);
-    if calls.len() >= MOST_CALLS {
-        return false;
+    for streams in pages.values_mut() {
+        streams.calls.retain(goes_on);
     }
-    calls.push(Arc::downgrade(call));
-    true
+    let all: usize = pages.values().map(|streams| streams.calls.len()).sum();
+    let calls = &mut pages.entry(page).or_default().calls;
+    if calls.len() >= MOST_CALLS {
+        return Err("This page has too many calls.".into());
+    }
+    if all >= MOST_CALLS_OF_ALL {
+        return Err("The browser has too many calls.".into());
+    }
+    let call = make().map_err(|error| format!("The system cannot start a call: {error}"))?;
+    let call = Arc::new(call);
+    calls.push(Arc::downgrade(&call));
+    Ok(call)
 }
 
 /// Whether the page has, or had, a camera or a microphone.

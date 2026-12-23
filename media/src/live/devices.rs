@@ -10,7 +10,7 @@ use super::clean::Cleaning;
 #[cfg(target_os = "linux")]
 use super::clean::{Cleaner, Played};
 use super::in_use::Use;
-use super::{Feed, Kind, Piece, Shared, Track, feed, lock, now, pattern};
+use super::{Feed, Kind, Piece, Shared, Track, feed_of, lock, now, pattern};
 use crate::audio::{self, Sound};
 
 /// What sound from microphones is like.
@@ -66,16 +66,19 @@ fn fakes() -> bool {
     USE_FAKES.load(Ordering::SeqCst)
 }
 
-fn fake(name: &str) -> Device {
+fn fake(id: &str, name: &str) -> Device {
     Device {
-        id: "fake".into(),
+        id: id.into(),
         name: name.into(),
     }
 }
 
+/// A pretended camera that another program uses all the time.
+const BUSY: &str = "busy";
+
 pub fn cameras() -> Vec<Device> {
     if fakes() {
-        return vec![fake("Test camera")];
+        return vec![fake(BUSY, "Test camera"), fake("fake", "Test camera")];
     }
     #[cfg(target_os = "linux")]
     return super::camera::list();
@@ -86,7 +89,7 @@ pub fn cameras() -> Vec<Device> {
 /// The first is the one that the user chose in the system's settings.
 pub fn microphones(app_name: &str) -> Vec<Device> {
     if fakes() {
-        return vec![fake("Test microphone")];
+        return vec![fake("fake", "Test microphone")];
     }
     #[cfg(target_os = "linux")]
     match audio::microphones(app_name) {
@@ -141,8 +144,11 @@ fn open_one_camera(device: &Device, wish: &CameraWish) -> Result<Track, DeviceEr
     {
         return Ok(Track::new(shared));
     }
-    let (feed, track) = feed(Kind::Picture, &device.name);
+    let (feed, track) = feed_of(Kind::Picture, device);
     if fakes() {
+        if device.id == BUSY {
+            return Err(DeviceError::Failed("another program uses it".into()));
+        }
         let (width, height) = (wish.width.unwrap_or(640), wish.height.unwrap_or(480));
         let size = (width.clamp(16, 1920) & !1, height.clamp(16, 1080) & !1);
         let rate = wish.rate.unwrap_or(30.0).clamp(1.0, 60.0);
@@ -206,7 +212,7 @@ pub fn open_microphone(
         None => devices.first(),
     };
     let device = device.ok_or(DeviceError::NotFound)?;
-    let (feed, track) = feed(Kind::Sound, &device.name);
+    let (feed, track) = feed_of(Kind::Sound, device);
     if fakes() {
         start("microphone", feed.clone(), pattern::beep)?;
     } else {

@@ -174,25 +174,41 @@ impl Place {
 
     /// Websites must not talk to other servers, such as those for mail, by calling them relays.
     pub fn is_allowed(&self) -> bool {
-        match self.port {
-            53 | 80 | 443 => true,
-            // From the list of the Fetch Standard.
-            1719
-            | 1720
-            | 1723
-            | 2049
-            | 3659
-            | 4045
-            | 4190
-            | 5060
-            | 5061
-            | 6000
-            | 6566
-            | 6665..=6669
-            | 6679
-            | 6697
-            | 10080 => false,
-            port => port >= 1024,
+        matches!(self.port, 53 | 80 | 443) || is_free(self.port)
+    }
+}
+
+/// From the list of the Fetch Standard. Those below 1024 are never free.
+const KNOWN_PORTS: [u16; 19] = [
+    1719, 1720, 1723, 2049, 3659, 4045, 4190, 5060, 5061, 6000, 6566, 6665, 6666, 6667, 6668, 6669,
+    6679, 6697, 10080,
+];
+
+/// Whether no well-known service uses this port, so that anybody can be there.
+fn is_free(port: u16) -> bool {
+    port >= 1024 && !KNOWN_PORTS.contains(&port)
+}
+
+/// Whether the other side of a call can be there. If not, a website may want to reach something else, such as a device
+/// in the network of the user. Servers on the internet can have the ports of websites, as in other browsers.
+pub fn can_be_called(address: SocketAddr) -> bool {
+    let is_web = matches!(address.port(), 80 | 443);
+    is_free(address.port()) || is_web && !is_private(address.ip())
+}
+
+fn is_private(address: IpAddr) -> bool {
+    match address.to_canonical() {
+        IpAddr::V4(ip) => {
+            let [first, second, ..] = ip.octets();
+            // What internet providers use between them and the user.
+            let is_shared = first == 100 && (64..128).contains(&second);
+            ip.is_private() || ip.is_loopback() || ip.is_link_local() || first == 0 || is_shared
+        }
+        IpAddr::V6(ip) => {
+            ip.is_loopback()
+                || ip.is_unspecified()
+                || ip.is_unique_local()
+                || ip.is_unicast_link_local()
         }
     }
 }
@@ -319,6 +335,31 @@ mod tests {
         assert!(is_allowed("turns:a.org:443"));
         assert!(!is_allowed("turn:a.org:25?transport=tcp"));
         assert!(!is_allowed("turn:a.org:5060"));
+    }
+
+    #[test]
+    fn calls_do_not_reach_other_services() {
+        let can = |address: &str| can_be_called(address.parse().unwrap());
+        for good in ["192.168.1.5:50000", "203.0.113.5:443", "[2001:db8::1]:80"] {
+            assert!(can(good), "{good}");
+        }
+        for bad in [
+            "192.168.1.5:123",
+            "203.0.113.5:53",
+            "203.0.113.5:5060",
+            "192.168.1.1:80",
+            "10.0.0.1:443",
+            "100.64.0.1:443",
+            "127.0.0.1:80",
+            "0.0.0.0:80",
+            "[::1]:443",
+            "[fd00::1]:443",
+            "[fe80::1]:80",
+            "[::ffff:192.168.1.1]:80",
+            "203.0.113.5:0",
+        ] {
+            assert!(!can(bad), "{bad}");
+        }
     }
 
     #[test]

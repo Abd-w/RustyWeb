@@ -331,18 +331,18 @@ impl RTCPeerConnection {
         let listener = move |event| {
             messenger.queue(move |cx, connection| connection.tell(cx, event));
         };
-        let call = Arc::new(Call::new(this.settings(), Box::new(listener)));
-        let may_go_on = add_call(window.pipeline_id(), &call);
-        if !may_go_on {
-            call.close();
-            this.is_closed.set(true);
-        }
-        let _ = this.call.set(call);
-        if may_go_on {
-            Ok(this)
-        } else {
-            let text = "This page has too many calls.".into();
-            Err(Error::Operation(Some(text)))
+        let settings = this.settings();
+        let make = move || Call::new(settings, Box::new(listener));
+        match add_call(window.pipeline_id(), make) {
+            Ok(call) => {
+                let _ = this.call.set(call);
+                Ok(this)
+            },
+            Err(text) => {
+                // The page never gets this object.
+                this.is_closed.set(true);
+                Err(Error::Operation(Some(text)))
+            },
         }
     }
 

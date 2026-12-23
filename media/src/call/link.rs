@@ -152,8 +152,7 @@ fn reach(address: SocketAddr) -> io::Result<Connected> {
 }
 
 fn start(run: impl FnOnce() + Send + 'static) -> io::Result<()> {
-    let thread = std::thread::Builder::new().name("call relay".into());
-    thread.spawn(run).map(drop)
+    super::thread("call relay", run)
 }
 
 /// The same certificates count as for websites.

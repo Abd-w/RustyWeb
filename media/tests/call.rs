@@ -67,7 +67,7 @@ impl End {
             let _ = sender.lock().unwrap().send(event);
         };
         Self {
-            call: Call::new(settings, Box::new(listener)),
+            call: Call::new(settings, Box::new(listener)).unwrap(),
             events,
             kept: RefCell::default(),
             told: RefCell::default(),
@@ -641,6 +641,80 @@ fn a_page_does_not_learn_the_address_behind_a_name() {
     std::thread::sleep(Duration::from_secs(1));
     let told = relay.peers.lock().unwrap().clone();
     assert_eq!(told, ["192.0.2.77:5000".parse().unwrap()]);
+}
+
+#[test]
+fn a_call_does_not_reach_other_services() {
+    // Low ports need rights that tests do not have everywhere, so this is one from the list of known ones.
+    let service = std::net::UdpSocket::bind("127.0.0.1:6697").unwrap();
+    let other = std::net::UdpSocket::bind("127.0.0.1:0").unwrap();
+    let (first, second) = (End::new(true), End::new(true));
+    first.call.open_channel(ChannelSettings::default());
+    let mut offer = first.offer();
+    // Addresses can come in the description or later.
+    offer.text += "a=candidate:1 1 udp 9 127.0.0.1 6697 typ host\r\n";
+    second.set_remote(offer);
+    second.answer();
+    second.set_local(DescriptionKind::Answer);
+    for socket in [&service, &other] {
+        let port = socket.local_addr().unwrap().port();
+        let candidate = format!("candidate:1 1 udp 1 127.0.0.1 {port} typ host");
+        wait(|done| second.call.add_candidate(candidate, done)).unwrap();
+        socket
+            .set_read_timeout(Some(Duration::from_secs(1)))
+            .unwrap();
+    }
+    let mut buffer = [0; 2000];
+    other.recv(&mut buffer).expect("a usual port is tried");
+    assert!(service.recv(&mut buffer).is_err());
+}
+
+#[test]
+fn a_wrong_description_leaves_room_for_the_right_one() {
+    let without = |text: &str, starts: &[&str]| {
+        let lines = text.split_inclusive("\r\n");
+        let is_kept = |line: &&str| !starts.iter().any(|start| line.starts_with(start));
+        lines.filter(is_kept).collect::<String>()
+    };
+    let spoil = |text: &str| {
+        [
+            without(text, &["a=ice-ufrag", "a=ice-pwd"]),
+            without(text, &["a=fingerprint"]),
+            without(text, &["a=mid"]),
+            without(text, &["a=sendrecv", "a=recvonly", "a=sendonly"]),
+            text[..text.find("m=").unwrap()].to_owned(),
+            String::new(),
+        ]
+    };
+    let (first, second) = (End::new(true), End::new(true));
+    let red = [110, 90, 190];
+    let track = Some(camera(red));
+    first
+        .call
+        .add_line(wish(Kind::Picture, Direction::SEND, track, "first"));
+    first.call.open_channel(ChannelSettings::default());
+    let offer = first.offer();
+    first.set_local(DescriptionKind::Offer);
+    for text in spoil(&offer.text) {
+        let kind = DescriptionKind::Offer;
+        let error = second.try_remote(Description { kind, text }).err();
+        assert!(matches!(error, Some(CallError::Text(_))), "{error:?}");
+    }
+    let change = second.set_remote(offer);
+    let answer = second.answer();
+    second.set_local(DescriptionKind::Answer);
+    let mut wrong = spoil(&answer.text).to_vec();
+    let start = answer.text.rfind("m=").unwrap();
+    wrong.push(answer.text[..start].to_owned());
+    wrong.push(answer.text.replace("a=mid:", "a=mid:x"));
+    for text in wrong {
+        let kind = DescriptionKind::Answer;
+        let error = first.try_remote(Description { kind, text }).err();
+        assert!(matches!(error, Some(CallError::Text(_))), "{error:?}");
+    }
+    assert_eq!(first.set_remote(answer).signaling, Signaling::Stable);
+    connect(&first, &second);
+    assert_picture(&change.new_lines[0].1, red);
 }
 
 #[test]

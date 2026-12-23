@@ -118,7 +118,7 @@ pub unsafe fn ToMaybeWrappedJSMicroTask(task: *const JS::GenericMicroTask) -> *m
     (*task).to_object()
 }
 
-/// The global of the realm that the job runs in, or null if that is gone.
+/// The global of the realm that the job runs in, or null if that is gone or the job does nothing.
 pub unsafe fn GetExecutionGlobalFromJSMicroTask(_job: *mut JS::JSMicroTask) -> *mut JSObject {
     let cx = Cx::current();
     let Some(job) = &tasks(cx.raw()).current else { return std::ptr::null_mut() };

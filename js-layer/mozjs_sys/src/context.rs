@@ -198,6 +198,13 @@ impl Cx {
         }
     }
 
+    /// Run `f`, which uses the engine many times, with the realm active that Servo entered: each
+    /// use would enter and leave it otherwise.
+    pub unsafe fn stay<R>(self, f: impl FnOnce() -> R) -> R {
+        let realm = self.realm();
+        self.with(|engine| self.native(engine, realm, f))
+    }
+
     /// Run `native` as a native function that the engine called with `engine`, in `realm`.
     pub unsafe fn native<R>(self, engine: &mut Ctx, realm: *mut RealmCell, native: impl FnOnce() -> R) -> R {
         let outer = std::mem::replace(&mut (*self.0).active, engine);

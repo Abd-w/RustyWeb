@@ -307,6 +307,10 @@ unsafe fn checkpoint(cx: &mut JSContext) {
         JS_DequeueNextMicroTask(cx, task.handle_mut());
         job.set(mozjs::jsapi::ToMaybeWrappedJSMicroTask(task.as_ptr()));
         rooted!(&in(cx) let global = mozjs::jsapi::GetExecutionGlobalFromJSMicroTask(job.get()));
+        // As in Servo: such a job has nothing to run, or its page is gone.
+        if global.is_null() {
+            continue;
+        }
         let mut realm = AutoRealm::new_from_handle(cx, global.handle());
         assert!(RunJSMicroTask(&mut realm, job.handle()));
     }

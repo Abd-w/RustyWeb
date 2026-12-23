@@ -286,6 +286,10 @@ unsafe fn library_function(cx: Cx, name: &str) -> Value {
 
 pub unsafe fn JS_DefineFunctions(cx: *mut JSContext, object: JS::Handle<*mut JSObject>, specs: *const JSFunctionSpec) -> bool {
     let cx = Cx::of(cx);
+    cx.stay(|| define_functions(cx, *object, specs))
+}
+
+unsafe fn define_functions(cx: Cx, object: *mut JSObject, specs: *const JSFunctionSpec) -> bool {
     let mut spec = specs;
     while !(*spec).is_zeroed() {
         let (key, name) = spec_key(cx, &(*spec).name);
@@ -296,7 +300,7 @@ pub unsafe fn JS_DefineFunctions(cx: *mut JSContext, object: JS::Handle<*mut JSO
         } else {
             library_function(cx, &text((*spec).selfHostedName))
         };
-        if !define(cx, *object, key, &data(value, attrs)) {
+        if !define(cx, object, key, &data(value, attrs)) {
             return false;
         }
         spec = spec.add(1);
@@ -306,6 +310,10 @@ pub unsafe fn JS_DefineFunctions(cx: *mut JSContext, object: JS::Handle<*mut JSO
 
 pub unsafe fn JS_DefineProperties(cx: *mut JSContext, object: JS::Handle<*mut JSObject>, specs: *const JSPropertySpec) -> bool {
     let cx = Cx::of(cx);
+    cx.stay(|| define_properties(cx, *object, specs))
+}
+
+unsafe fn define_properties(cx: Cx, object: *mut JSObject, specs: *const JSPropertySpec) -> bool {
     let mut spec = specs;
     while !(*spec).is_zeroed() {
         let (key, name) = spec_key(cx, &(*spec).name);
@@ -335,7 +343,7 @@ pub unsafe fn JS_DefineProperties(cx: *mut JSContext, object: JS::Handle<*mut JS
             }
             JSPropertySpec_Kind::SelfHostedAccessor => super::missing("accessors from SpiderMonkey's library"),
         };
-        if !define(cx, *object, key, &descriptor) {
+        if !define(cx, object, key, &descriptor) {
             return false;
         }
         spec = spec.add(1);

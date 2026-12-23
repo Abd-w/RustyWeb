@@ -625,3 +625,74 @@ out.join(' ')
         Completion::Throw { name, message } => panic!("{name}: {message}"),
     }
 }
+
+#[test]
+fn static_initializers_can_make_instances() {
+    let mut e = Engine::new();
+    let src = r###"
+var out = [], log = (...a) => out.push(a.join(" "));
+class A { static I = new A(); a = 1; b; c = {}; #p = 5; get p(){return this.#p} constructor(){ this.d = this.a + this.#p } }
+log(JSON.stringify(A.I), A.I.p, JSON.stringify(new A));
+class B { static { B.x = new B } static y = new B; z = 3; static w = B.x.z + B.y.z; #m(){return 7} q = this.#m(); }
+log(B.x.z, B.y.z, B.w, B.x.q);
+class C extends A { static I2 = new C; e = 2 } log(JSON.stringify(C.I2));
+function f(){ return class { static s = new this; k = 1 } } log(f().s.k);
+out.join("\n")
+"###;
+    match e.eval(src, false).expect("parse") {
+        Completion::Value(v) => assert_eq!(v, r###"{"a":1,"c":{},"d":6} 5 {"a":1,"c":{},"d":6}
+3 3 6 7
+{"a":1,"c":{},"d":6,"e":2}
+1"###),
+        Completion::Throw { name, message } => panic!("{name}: {message}"),
+    }
+}
+
+/// Reads of a `let` are only checked where its declaration may not have run; these are the
+/// places where it has not.
+#[test]
+fn reads_before_a_declaration_still_throw() {
+    let src = r#"
+        function early() { let r = 0; for (let i = 0; i < 3; i++) r += i; return r + x; let x = 1; }
+        function again(n) {
+            let out = "";
+            for (let k = 0; k < n; k++) {
+                switch (k) {
+                    case 0: let y = "a"; out += y; break;
+                    case 1: out += y;
+                }
+            }
+            return out;
+        }
+        function caught() {
+            let out = "";
+            for (let k = 0; k < 2; k++) {
+                try { if (k) out += z; let z = k; out += z; } catch (e) { out += e.name; }
+            }
+            return out;
+        }
+        function self() { let a = a + 1; return a; }
+        function update() { b++; let b = 0; }
+        function branch(t) { if (t) { let c = 1; return c; } return c; let c = 2; }
+        function fine() { let a = 1, b = 2; { let a = b; b = a + 1; } while (a < 5) a++; return a + b; }
+        let out = [];
+        for (const f of [early, () => again(1), () => again(2), caught, self, update, () => branch(1), () => branch(0), fine])
+            for (let k = 0; k < 3; k++) {
+                let r;
+                try { r = f(); } catch (e) { r = e.message.replace("Cannot access ", ""); }
+                if (k == 2) out.push(r);
+            }
+        out.join()
+    "#;
+    let mut e = Engine::new();
+    e.set_tier(crate::bytecode::Tier::Bytecode);
+    e.set_tier_threshold(0);
+    match e.eval(src, false).unwrap() {
+        Completion::Value(v) => assert_eq!(
+            v.to_string(),
+            "'x' before initialization,a,'y' before initialization,0ReferenceError,\
+             'a' before initialization,'b' before initialization,1,'c' before initialization,8"
+        ),
+        Completion::Throw { message, .. } => panic!("{message}"),
+    }
+}

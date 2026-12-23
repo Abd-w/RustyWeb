@@ -344,7 +344,7 @@ fn call_compiled_prepared(
 /// ordinary path records the arguments for it).
 #[inline(always)]
 fn compiled_ok(i: &Interp, c: &Compiled) -> bool {
-    i.depth < i.depth_limit && !i.foreign_env(&c.env) && !(c.chunk.reflect_args && reflect::enabled())
+    i.depth < i.depth_limit && !i.foreign_env(&c.env) && !c.chunk.records_args.get()
 }
 
 /// `Interp::call` → `call_dispatch` → `dispatch_native` for a [`Kind::Native`] callee.

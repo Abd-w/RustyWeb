@@ -148,11 +148,9 @@ pub(crate) use lumen_vm::value::push as push_value;
 /// `Bool` with them) instead of at their own alignment, byte 4. JIT code then addresses every
 /// payload at `VALUE_PAYLOAD` on both widths. Bytes 12..16 of a handle are padding: read a
 /// handle pointer-wide.
-#[derive(Default)]
 #[cfg_attr(target_pointer_width = "64", repr(u8))]
 #[cfg_attr(not(target_pointer_width = "64"), repr(C, u8))]
 pub enum Value {
-    #[default]
     Undefined = 0,
     /// The spec's EMPTY completion marker: produced only by *statement* evaluation (declarations
     /// and other value-less statements) so completion values thread per UpdateEmpty. Never a JS
@@ -167,6 +165,16 @@ pub enum Value {
     Str(crate::lstr::LStr) = 6,
     Sym(Rc<SymbolData>) = 7,
     Obj(Gc) = 8,
+}
+
+/// `Undefined`, as a store of the whole value: `take` and the interpreter's register clearing
+/// store it, and storing only its tag stalls the next read as in `clone` below.
+impl Default for Value {
+    #[inline(always)]
+    fn default() -> Value {
+        // SAFETY: tag 0 is `Undefined`, which has no payload.
+        unsafe { value_from_words(0, 0) }
+    }
 }
 
 /// Bump the payload's refcount, then copy the whole 16-byte value in one move. The derived

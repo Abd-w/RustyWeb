@@ -85,7 +85,7 @@ One check throws an error on purpose, so the test itself reports a failure. The 
 
 ## Known gaps
 
-- An error that is thrown outside of a call (`null.x`) reports the place of the last call, or line 0.
+- An error that is thrown outside of a call (`null.x`) reports where its function starts, not the exact place.
 - The place that `import` hands to Servo is always 1:1.
 - Weak maps keep their entries for as long as the map lives.
 - Structured clone cannot share memory between threads, and copies iterators and generators as plain objects.

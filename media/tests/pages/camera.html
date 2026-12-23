@@ -158,7 +158,32 @@ const left = {
   },
 };
 
-const tests = { "?deny": denied, "?keep": kept, "?leave": kept, "?left": left };
-if (location.search !== "?leave") run(tests[location.search] ?? allowed);
+/// The user allows both, leaves the page, and comes back. The test counts how often the page asked.
+const back = {
+  async back(name) {
+    const stream = await media.getUserMedia({ audio: true, video: true });
+    check(name, stream.active, "allowed");
+    await wait(300);
+    const shown = event(window, "pageshow");
+    location.search = "?away";
+    check(name, (await shown).persisted, "the page stayed in memory");
+    check(name, !stream.active, "the devices stopped");
+    const again = await media.getUserMedia({ audio: true, video: true });
+    check(name, again.active, "allowed again");
+    again.getTracks().forEach((track) => track.stop());
+  },
+};
+
+/// The user leaves the page without an answer. The test gives one when the page is back.
+const late = {
+  async late(name) {
+    setTimeout(() => { location.search = "?away"; }, 500);
+    await refused(name, { video: true }, "NotAllowedError");
+  },
+};
+
+const tests = { "?back": back, "?late": late, "?deny": denied, "?keep": kept, "?leave": kept, "?left": left };
+if (location.search === "?away") setTimeout(() => history.back(), 500);
+else if (location.search !== "?leave") run(tests[location.search] ?? allowed);
 else kept.kept("leave").catch((error) => check("leave", false, error));
 </script>

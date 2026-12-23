@@ -559,6 +559,10 @@ pub fn answers<R>(
     })
 }
 
+/// A page can choose when a question appears, and the user can be just clicking there. So answers do
+/// not count before the user could see the question.
+pub const UNSEEN: Duration = Duration::from_millis(500);
+
 const NOTICE_TIME: Duration = Duration::from_secs(6);
 
 /// A short message in the corner that goes away by itself.

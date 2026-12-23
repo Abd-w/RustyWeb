@@ -67,6 +67,10 @@ winit = "0.30.13"
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
 
+[target.'cfg(target_os = "linux")'.dependencies]
+# In Servo's clipboard anyway.
+wl-clipboard-rs = { version = "0.9.5", default-features = false }
+
 [target.'cfg(windows)'.dependencies]
 # Render through ANGLE (Direct3D), as Servo's own Windows shell does.
 servo = { version = "0.9.0", features = ["no-wgl"] }

@@ -60,15 +60,28 @@ pub enum VaultReport {
 
 impl VaultReport {
     /// Whether a master password was right, if this is about one.
-    fn is_right(&self) -> Option<bool> {
+    fn tried(&self) -> Option<Tried> {
         let error = match self {
             Self::Unlocked(result) => result.as_ref().err(),
             Self::MasterChanged(result) => result.as_ref().err(),
             Self::MayExport(result) => result.as_ref().err(),
             _ => return None,
         };
-        Some(error != Some(&Error::WrongPassword))
+        Some(match error {
+            None => Tried::Right,
+            Some(Error::WrongPassword) => Tried::Wrong,
+            Some(_) => Tried::Unknown,
+        })
     }
+}
+
+/// How it went with a master password.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum Tried {
+    Right,
+    Wrong,
+    /// Something else went wrong, such as too little memory to try it.
+    Unknown,
 }
 
 /// What the user wanted when the vault was still locked.
@@ -324,9 +337,15 @@ impl Passwords {
         self.wait();
     }
 
-    fn try_is_over(&mut self, is_right: bool) {
-        if is_right {
-            self.wrong_tries = 0;
+    fn try_is_over(&mut self, tried: Tried) {
+        let wrong_tries = match tried {
+            Tried::Right => 0,
+            Tried::Wrong => self.wrong_tries,
+            // As before this try, which `count_try` has counted already.
+            Tried::Unknown => self.wrong_tries.saturating_sub(1),
+        };
+        if wrong_tries != self.wrong_tries {
+            self.wrong_tries = wrong_tries;
             self.save_tries();
         }
         self.wait();
@@ -651,8 +670,8 @@ impl Browser {
     }
 
     pub(super) fn vault_report(&mut self, job: u64, report: VaultReport) {
-        if let Some(is_right) = report.is_right() {
-            self.passwords.try_is_over(is_right);
+        if let Some(tried) = report.tried() {
+            self.passwords.try_is_over(tried);
         }
         if job != self.passwords.job {
             // A panel that was opened since may still say that the user has to wait.
@@ -797,7 +816,7 @@ impl Browser {
                 let _ = std::fs::rename(journal(&passwords.path), journal(&old));
                 passwords.draft = None;
                 passwords.exists = false;
-                passwords.try_is_over(true);
+                passwords.try_is_over(Tried::Right);
                 passwords.never.clear();
                 passwords.asking.clear();
                 self.open_passwords();
@@ -893,12 +912,15 @@ impl Browser {
     fn copy_secret(&mut self, what: &str, text: Secret) {
         self.passwords.copied = None;
         self.clipboard.forget_paste();
-        clipboard::set(&mut self.egui.egui_winit, &text);
+        let is_private = clipboard::set(&mut self.egui.egui_winit, &text);
         self.passwords.copied = Some(Copied {
             text,
             until: Instant::now() + CLEAR_CLIPBOARD_AFTER,
         });
-        let text = format!("{what} copied. The clipboard is cleared in 30 seconds.");
+        let mut text = format!("{what} copied. The clipboard is cleared in 30 seconds.");
+        if !is_private {
+            text += " A program that lists what you copied can still keep it.";
+        }
         self.notice = Some(Notice::new(text));
     }
 
@@ -1246,9 +1268,43 @@ mod clipboard {
 
     use crate::vault::Secret;
 
-    /// On Wayland, only the clipboard of egui reaches every system, and it has no such mark.
     fn is_wayland() -> bool {
         cfg!(target_os = "linux") && std::env::var_os("WAYLAND_DISPLAY").is_some()
+    }
+
+    /// Some Wayland desktops let programs mark what they copy. On the others, only the clipboard of
+    /// egui works, and it has no such mark.
+    #[cfg(target_os = "linux")]
+    pub(super) mod wayland {
+        use std::io::Read;
+
+        use wl_clipboard_rs::{copy, paste};
+
+        use crate::vault::Secret;
+
+        pub fn set(text: &Secret) -> bool {
+            let mut options = copy::Options::new();
+            options.sensitive(true);
+            let bytes = text.as_str().as_bytes().into();
+            let copied = options.copy(copy::Source::Bytes(bytes), copy::MimeType::Text);
+            copied.is_ok()
+        }
+
+        /// Returns `None` where this does not work.
+        pub fn text() -> Option<Secret> {
+            let (clipboard, seat) = (paste::ClipboardType::Regular, paste::Seat::Unspecified);
+            match paste::get_contents(clipboard, seat, paste::MimeType::Text) {
+                Ok((mut pipe, _)) => {
+                    let mut text = Secret::new();
+                    pipe.read_to_string(text.as_mut()).ok()?;
+                    Some(text)
+                }
+                Err(
+                    paste::Error::ClipboardEmpty | paste::Error::NoMimeType | paste::Error::NoSeats,
+                ) => Some(Secret::new()),
+                Err(_) => None,
+            }
+        }
     }
 
     fn marked() -> Option<arboard::Clipboard> {
@@ -1258,7 +1314,12 @@ mod clipboard {
         arboard::Clipboard::new().ok()
     }
 
-    pub fn set(egui: &mut State, text: &Secret) {
+    /// Returns whether the mark is there.
+    pub fn set(egui: &mut State, text: &Secret) -> bool {
+        #[cfg(target_os = "linux")]
+        if is_wayland() && wayland::set(text) {
+            return true;
+        }
         if let Some(mut clipboard) = marked() {
             #[cfg(target_os = "linux")]
             let set = arboard::SetExtLinux::exclude_from_history(clipboard.set());
@@ -1274,13 +1335,21 @@ mod clipboard {
             #[cfg(not(any(target_os = "linux", windows)))]
             let set = clipboard.set();
             if set.text(text.as_str()).is_ok() {
-                return;
+                return true;
             }
         }
         egui.set_clipboard_text(text.as_str().to_owned());
+        false
     }
 
     pub fn holds(egui: &mut State, text: &Secret) -> bool {
+        // The one of egui only knows what was copied while the window was in front.
+        #[cfg(target_os = "linux")]
+        if is_wayland()
+            && let Some(held) = wayland::text()
+        {
+            return held == *text;
+        }
         egui.clipboard_text()
             .map(Secret::from)
             .is_some_and(|held| held == *text)
@@ -1372,6 +1441,23 @@ mod tests {
         assert_eq!(delays[69], 60);
     }
 
+    /// Needs a Wayland desktop that lets programs mark what they copy, such as Sway.
+    #[cfg(target_os = "linux")]
+    #[test]
+    #[ignore = "needs a certain desktop, and changes its clipboard"]
+    fn a_copied_password_is_marked_on_wayland() {
+        use wl_clipboard_rs::paste;
+
+        let text = Secret::from("correct horse");
+        assert!(clipboard::wayland::set(&text));
+        assert!(clipboard::wayland::text() == Some(text));
+        let (clipboard, seat) = (paste::ClipboardType::Regular, paste::Seat::Unspecified);
+        let types = paste::get_mime_types(clipboard, seat).unwrap();
+        assert!(types.contains("x-kde-passwordManagerHint"), "{types:?}");
+        assert!(clipboard::wayland::set(&Secret::new()));
+        assert!(clipboard::wayland::text() == Some(Secret::new()));
+    }
+
     #[test]
     fn a_try_counts_before_its_answer() {
         let mut passwords = Passwords::new(Path::new("nowhere"));
@@ -1382,10 +1468,15 @@ mod tests {
         // The user closes the panel before the answer, and has to wait all the same.
         passwords.close_panel();
         assert!(passwords.try_at.is_some_and(|time| time > Instant::now()));
-        passwords.try_is_over(false);
+        passwords.try_is_over(Tried::Wrong);
         assert_eq!(passwords.wrong_tries, FREE_TRIES);
         assert!(passwords.try_at.is_some());
-        passwords.try_is_over(true);
+        passwords.count_try();
+        let report = VaultReport::Unlocked(Err(Error::NoMemory));
+        passwords.try_is_over(report.tried().unwrap());
+        assert_eq!(passwords.wrong_tries, FREE_TRIES);
+        assert!(passwords.try_at.is_some());
+        passwords.try_is_over(Tried::Right);
         assert_eq!((passwords.wrong_tries, passwords.try_at), (0, None));
     }
 
@@ -1400,7 +1491,7 @@ mod tests {
         let mut passwords = Passwords::new(&folder);
         assert_eq!(passwords.wrong_tries, FREE_TRIES);
         assert!(passwords.try_at.is_some_and(|time| time > Instant::now()));
-        passwords.try_is_over(true);
+        passwords.try_is_over(Tried::Right);
         assert!(Passwords::new(&folder).try_at.is_none());
         std::fs::remove_dir_all(folder).unwrap();
     }

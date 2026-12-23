@@ -14,15 +14,12 @@ use servo::WebViewId;
 use crate::autofill::{Fit, Sent, shown_site};
 use crate::command::Command;
 use crate::icons::{self, Icon};
-use crate::panels::{answers, side_panel, window_panel};
+use crate::panels::{UNSEEN, answers, side_panel, window_panel};
 use crate::tab_strip::one_line;
 use crate::theme;
 use crate::vault::{Login, PASSWORD_LENGTHS, SHORTEST_MASTER, Secret, Vault, host};
 
 const ROW: f32 = 46.0;
-/// A page can choose when the question whether to save a login appears, but not that the user is just
-/// clicking there.
-const UNSEEN: Duration = Duration::from_millis(500);
 
 /// What the user can ask of the passwords.
 pub enum VaultCommand {
@@ -301,7 +298,7 @@ fn guard_copies(ctx: &Context, commands: &mut Vec<Command>) {
 }
 
 /// egui would keep earlier versions of the text to undo changes.
-fn forget_edits(ui: &mut Ui, edit: TextEdit) -> Response {
+pub fn forget_edits(ui: &mut Ui, edit: TextEdit) -> Response {
     let mut output = edit.show(ui);
     let response = output.response.response;
     output.state.clear_undoer();

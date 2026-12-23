@@ -15,7 +15,8 @@
         .join(' ').toLowerCase();
     // A button often turns the password into plain text.
     const isPassword = (field) => field.type === 'password'
-        || (field.type === 'text' && /passw|passphrase|pwd|\bpw\b/.test(hint(field)));
+        || (field.type === 'text' && /passw|passphrase|pwd|\bpw\b/.test(hint(field))
+            && !/hint|remind|question/.test(hint(field)));
     const isName = (field) => ['text', 'email', 'tel'].includes(field.type) && !isPassword(field);
     const isNamed = (field) => /user|login|mail|identifier|account/.test(hint(field));
     const isVisible = (field) => {
@@ -32,7 +33,8 @@
     // A page can have one form to sign in and one to sign up.
     const main = passwords.includes(focused)
         ? focused
-        : passwords.find((field) => field.form && field.form === focused?.form) ?? passwords[0];
+        : passwords.find((field) => field.form && field.form === focused?.form)
+            ?? passwords.find((field) => field.type === 'password') ?? passwords[0];
     const group = passwords.filter((field) => field.form === main.form);
 
     // The name is above the password. If the first step of a login asked for it, it can be hidden.
@@ -105,8 +107,11 @@
             return document.querySelector('iframe') ? 'frame' : 'none';
         }
         const isNew = (field) => /new-?_?pass/.test(hint(field));
+        // Everybody can read what is in a text field, so it gets the password only if there is no
+        // better one.
+        const hidden = group.filter((field) => field.type === 'password');
         const target = group.find((field) => /current-password/.test(hint(field)))
-            ?? group.find((field) => !isNew(field));
+            ?? (hidden.length ? hidden : group).find((field) => !isNew(field));
         if (!target) return 'new';
         const name = findName();
         if (name && open(name) && first) set(name, first);

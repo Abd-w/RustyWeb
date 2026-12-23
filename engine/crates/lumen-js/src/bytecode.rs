@@ -1166,6 +1166,14 @@ fn shared_closure(chunk: &Chunk) -> Option<&lumen_vm::bytecode::Closure<shared::
     shared::closure(chunk)
 }
 
+/// [`inline_callee`] for the call ops of this loop: a function that translates runs on the shared
+/// loop instead, which is faster, and so does all it calls.
+#[cfg(feature = "compiler")]
+#[inline]
+fn slow_inline_callee(i: &Interp, callee: &Value) -> Option<InlineCallee> {
+    inline_callee(i, callee).filter(|c| shared_closure(&c.chunk).is_none())
+}
+
 /// Drive the VM through throws: run to `Done`/`Await`, or on an uncaught op throw unwind to the
 /// innermost `try` handler (restore its stack depth, push the exception, jump to its catch) and
 /// keep going — propagating only when no handler remains. `pending_throw` injects a throw *before*
@@ -2092,7 +2100,7 @@ fn run_vm_frames<const ONE: bool>(
     macro_rules! try_inline_call {
         ($at:expr, $has_this:expr) => {
             if !ONE && !frames.is_null() {
-                if let Some(c) = inline_callee(i, &stack[$at - 1]) {
+                if let Some(c) = slow_inline_callee(i, &stack[$at - 1]) {
                     // Reserving may move the records (and with them the caller's `stack` and
                     // `pc` homes; the stack's buffer stays put).
                     stack.sync();
@@ -3129,7 +3137,7 @@ fn run_vm_frames<const ONE: bool>(
                 if !ONE
                     && !frames.is_null()
                     && is_native_fn(&stack[at - 1], crate::builtins::nf_function_call)
-                    && inline_callee(i, &stack[at - 2]).is_some()
+                    && slow_inline_callee(i, &stack[at - 2]).is_some()
                 {
                     stack.with_vec(|v| {
                         let this_arg = if argc > 0 { v.remove(at) } else { Value::Undefined };
@@ -3146,7 +3154,7 @@ fn run_vm_frames<const ONE: bool>(
                     && !frames.is_null()
                     && argc <= 2
                     && is_native_fn(&stack[at - 1], crate::builtins::nf_function_apply)
-                    && inline_callee(i, &stack[at - 2]).is_some()
+                    && slow_inline_callee(i, &stack[at - 2]).is_some()
                 {
                     let list_arg = if argc == 2 { stack[at + 1].clone() } else { Value::Undefined };
                     let list =
@@ -3189,6 +3197,7 @@ fn run_vm_frames<const ONE: bool>(
                 if !ONE && !frames.is_null() {
                     if let Some(c) = inline_ctor(i, &stack[at - 1])
                         .or_else(|| class_fields::inline_class_ctor(i, &stack[at - 1]))
+                        .filter(|c| shared_closure(&c.chunk).is_none())
                     {
                         stack.sync();
                         unsafe { (*frames).reserve_one(i) };

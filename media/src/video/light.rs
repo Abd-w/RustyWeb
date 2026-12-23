@@ -26,12 +26,14 @@ const TO_709: [[f32; 3]; 3] = [
 /// How finely the way back to 8 bits is tabled. The steps are even in the square root of the light, which is about how
 /// eyes see it.
 const STEPS: usize = 2048;
+/// The size of the table, which is a power of two so that no index is outside.
+const TABLE: usize = 2 * STEPS;
 
 pub(super) struct Tone {
     /// The light for each value, where 1 is white paper. For HLG, this is before the factor for the screen.
     light: [f32; 256],
     is_hlg: bool,
-    bytes: Vec<u8>,
+    bytes: Box<[u8; TABLE]>,
 }
 
 static PQ: LazyLock<Tone> = LazyLock::new(|| Tone::make(pq_nits, false));
@@ -48,8 +50,8 @@ impl Tone {
     }
 
     fn make(nits: impl Fn(f32) -> f32, is_hlg: bool) -> Self {
-        let bytes = (0..=STEPS).map(|step| {
-            let light = (step as f32 / STEPS as f32).powi(2);
+        let bytes = std::array::from_fn(|step| {
+            let light = (step.min(STEPS) as f32 / STEPS as f32).powi(2);
             let value = if light <= 0.003_130_8 {
                 light * 12.92
             } else {
@@ -60,33 +62,52 @@ impl Tone {
         Self {
             light: std::array::from_fn(|value| nits(value as f32 / 255.0) / WHITE),
             is_hlg,
-            bytes: bytes.collect(),
+            bytes: Box::new(bytes),
         }
     }
 
+    /// In several short loops, because the compiler can use wide registers only for those that look nothing up.
     #[inline(always)]
     pub(super) fn adapt(&self, bgra: &mut [u8]) {
-        for pixel in bgra.as_chunks_mut::<4>().0 {
-            let [blue, green, red, _] = *pixel;
-            let mut light = [red, green, blue].map(|value| self.light[usize::from(value)]);
-            if self.is_hlg {
-                // The screen makes bright scenes stand out more: the power 1.2 of the brightness.
-                let brightness = sum(light, BRIGHTNESS) * (WHITE / PEAK);
-                light = light.map(|light| light * brightness.sqrt().sqrt());
+        const COUNT: usize = 128;
+        let mut light = [[0.0f32; COUNT]; 3];
+        let mut steps = [[0i32; COUNT]; 3];
+        for pixels in bgra.as_chunks_mut::<4>().0.chunks_mut(COUNT) {
+            for (index, pixel) in pixels.iter().enumerate() {
+                light[0][index] = self.light[usize::from(pixel[2])];
+                light[1][index] = self.light[usize::from(pixel[1])];
+                light[2][index] = self.light[usize::from(pixel[0])];
             }
-            let top = light[0].max(light[1]).max(light[2]);
-            let squeeze = (1.0 + top * (WHITE / PEAK).powi(2)) / (1.0 + top);
-            let light = light.map(|light| light * squeeze);
-            let [red, green, blue] = TO_709.map(|row| self.byte(sum(light, row)));
-            *pixel = [blue, green, red, 255];
+            for index in 0..COUNT {
+                let mut colour = [light[0][index], light[1][index], light[2][index]];
+                if self.is_hlg {
+                    // The screen makes bright scenes stand out more: the power 1.2 of the brightness.
+                    let factor = fifth_root(sum(colour, BRIGHTNESS) * (WHITE / PEAK));
+                    colour = colour.map(|light| light * factor);
+                }
+                let top = colour[0].max(colour[1]).max(colour[2]);
+                let squeeze = (1.0 + top * ((WHITE / PEAK) * (WHITE / PEAK))) / (1.0 + top);
+                for (steps, row) in steps.iter_mut().zip(TO_709) {
+                    let light = (sum(colour, row) * squeeze).clamp(0.0, 1.0);
+                    steps[index] = (light.sqrt() * STEPS as f32 + 0.5) as i32;
+                }
+            }
+            for (index, pixel) in pixels.iter_mut().enumerate() {
+                let byte = |colour: usize| self.bytes[steps[colour][index] as usize & (TABLE - 1)];
+                *pixel = [byte(2), byte(1), byte(0), 255];
+            }
         }
     }
+}
 
-    #[inline(always)]
-    fn byte(&self, light: f32) -> u8 {
-        let step = light.clamp(0.0, 1.0).sqrt() * STEPS as f32 + 0.5;
-        self.bytes[(step as usize).min(STEPS)]
-    }
+/// Close enough to be seen as the same, and made of what processors do for many numbers at a time.
+#[inline(always)]
+fn fifth_root(value: f32) -> f32 {
+    let value = value + 1e-6;
+    let eighth = value.sqrt().sqrt().sqrt();
+    let guess = eighth * eighth.sqrt();
+    let square = guess * guess;
+    (4.0 * guess + value / (square * square)) * 0.2
 }
 
 #[inline(always)]
@@ -135,6 +156,14 @@ mod tests {
         assert!((pq_nits(1.0) - 10_000.0).abs() < 1.0);
         assert!((hlg_light(0.5) - 1.0 / 12.0).abs() < 1e-4);
         assert!((hlg_light(1.0) - 1.0).abs() < 1e-3);
+    }
+
+    #[test]
+    fn the_fifth_root_is_close() {
+        for value in [1e-4f32, 1e-3, 0.01, 0.1, 0.5, 1.0] {
+            let ratio = fifth_root(value) / value.powf(0.2);
+            assert!((0.97..1.03).contains(&ratio), "{value}: {ratio}");
+        }
     }
 
     #[test]

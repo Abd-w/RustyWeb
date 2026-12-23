@@ -7,11 +7,11 @@ use crate::audio::{self, AudioDecoder, Resampler};
 use crate::video::{self, Picture, VideoDecoder};
 use crate::{Micros, Packet};
 
-/// Decoded pictures wait here for their time. Some take three times as long to decode as others, so there have to be a
-/// few, but a picture in 4K takes 12 MB.
+/// Decoded pictures wait here for their time. Some take several times as long to decode as others, so there have to be a
+/// few. A picture in 4K takes 12 MB, and nine of them bridge the slowest ones.
 const MAX_PICTURES: usize = 10;
 const MIN_PICTURES: usize = 3;
-const MAX_PICTURE_BYTES: usize = 40 << 20;
+const MAX_PICTURE_BYTES: usize = 112 << 20;
 
 const MAX_SOUND: Micros = 500_000;
 

@@ -59,8 +59,8 @@ and import and export of bookmarks.
 | Streaming sites | Media Source Extensions with MP4 and WebM |
 
 Not there yet: H.265, protected (DRM) video, camera and microphone. HDR video is shown in the colours of a normal
-screen. Decoding uses the processor only: 4K needs four fast cores, and in H.264 it is too slow. Sound needs PulseAudio,
-or PipeWire with its PulseAudio service, which every common desktop has.
+screen. Decoding uses the processor only: 4K needs four fast cores and a graphics card, and in H.264 it is too slow. Sound
+needs PulseAudio, or PipeWire with its PulseAudio service, which every common desktop has.
 
 ## Keyboard shortcuts
 

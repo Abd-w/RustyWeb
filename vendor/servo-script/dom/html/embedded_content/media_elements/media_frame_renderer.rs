@@ -240,7 +240,8 @@ impl VideoFrameRenderer for MediaFrameRenderer {
             frame.get_width(),
             frame.get_height(),
             ImageFormat::BGRA8,
-            ImageDescriptorFlags::empty(),
+            // The player makes every pixel opaque. Blending large pictures takes long.
+            ImageDescriptorFlags::IS_OPAQUE,
         );
 
         match &mut self.current_frame {

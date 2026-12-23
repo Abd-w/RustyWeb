@@ -21,6 +21,7 @@ use webrender_api::{
     RadialGradient as WebRenderRadialGradient, units,
 };
 
+#[derive(Clone)]
 pub(super) enum WebRenderGradient {
     Linear(WebRenderLinearGradient),
     Radial(WebRenderRadialGradient),

@@ -52,6 +52,9 @@ const DISPLAY_LISTS_TO_KEEP_UNUSED_IMAGES: u64 = 16;
 /// resolution and scaled up by WebRender.
 const MAX_PAINTED_PIXELS: f32 = 2048.0 * 1024.0;
 
+/// How many times larger than the masked box a gradient can be to be painted as a whole.
+const MAX_TILE_SCALE: f32 = 16.0;
+
 /// Identifies a mask image by the bits of everything that went into it.
 type MaskImageCacheKey = Vec<u32>;
 
@@ -183,6 +186,7 @@ struct Coverage {
 }
 
 /// What a single layer of a mask is made of.
+#[derive(Clone)]
 enum LayerContent {
     /// The image wasn't loaded (yet), or it is empty. It counts as transparent black.
     Nothing,
@@ -339,6 +343,8 @@ impl DisplayListBuilder<'_> {
                 layer.luminance,
             )),
             ResolvedImage::Image { image, .. } => match image {
+                // The cache needs the key of an image to tell it from others.
+                CachedImage::Raster(image) if image.id.is_none() => LayerContent::Nothing,
                 CachedImage::Raster(image) => LayerContent::Image(image),
                 CachedImage::Vector(image) => {
                     let size = self.tile_size_in_device_pixels(&layer);
@@ -427,12 +433,42 @@ impl DisplayListBuilder<'_> {
             return Some((mask, layer.painting_area.intersection(&rect)?));
         }
 
+        // If there is only one tile, paint just that. This way, the image stays the same while
+        // the tile is moved in an animation.
+        if let [layer] = layers &&
+            let Some(tile) = layer.only_visible_tile() &&
+            tile.area() <= layer.painting_area.area() * MAX_TILE_SCALE
+        {
+            let visible_area = layer.painting_area.intersection(&tile)?;
+            let layer = MaskLayer {
+                content: layer.content.clone(),
+                painting_area: tile,
+                tiles: LayerTiles {
+                    bounds: tile,
+                    repeat: false,
+                    ..layer.tiles
+                },
+                ..*layer
+            };
+            let mask = self.paint_mask(&[layer], tile, is_rotated)?;
+            return Some((mask, visible_area));
+        }
+
         let area = layers
             .iter()
             .map(|layer| layer.painting_area)
             .reduce(|area, other| area.union(&other))
             .filter(|area| !area.is_empty())?;
+        Some((self.paint_mask(layers, area, is_rotated)?, area))
+    }
 
+    /// Paint all layers into one image for `area`.
+    fn paint_mask(
+        &mut self,
+        layers: &[MaskLayer],
+        area: LayoutRect,
+        is_rotated: bool,
+    ) -> Option<ImageMask> {
         let device_pixel_ratio = self.device_pixel_ratio.get();
         let device_pixels = area.width() * area.height() * device_pixel_ratio.powi(2);
         let scale = device_pixel_ratio * (MAX_PAINTED_PIXELS / device_pixels).sqrt().min(1.0);
@@ -457,14 +493,10 @@ impl DisplayListBuilder<'_> {
             layer.append_content_to_key(&mut key);
             layer.append_geometry_to_key(&area, &mut key);
         }
-        let mask = self.mask_image_cache.get_or_paint(
-            key,
-            area,
-            is_rotated,
-            &self.image_resolver,
-            || Some(paint_layers(layers, &area, size, scale)),
-        )?;
-        Some((mask, area))
+        self.mask_image_cache
+            .get_or_paint(key, area, is_rotated, &self.image_resolver, || {
+                Some(paint_layers(layers, &area, size, scale))
+            })
     }
 }
 

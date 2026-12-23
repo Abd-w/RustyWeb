@@ -78,9 +78,15 @@ impl Interp {
     /// Run a job. `is_last` says that no other task waits, neither here nor at the host: an async
     /// function may then continue at once behind an `await` instead of queueing a job for it.
     pub fn run_host_job(&mut self, job: HostJob, is_last: bool) {
+        self.lang.promise.host_waits.set(!is_last);
         self.lang.promise.drain_job.set(is_last);
         self.run_job(job.0);
         self.lang.promise.drain_job.set(false);
+    }
+
+    /// The host has queued a task, which comes before the jobs that are made from now on.
+    pub fn host_task_queued(&self) {
+        self.lang.promise.host_waits.set(true);
     }
 
     /// ClearKeptObjects, which ends a checkpoint, and queue the cleanup jobs that are due.

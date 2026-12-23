@@ -2,6 +2,7 @@
 //! `Rc<str>` keys, `length` / `prototype` as the memoized special keys, each key's shared string
 //! value), the per-heap shape table, prototype epochs, and common property keys.
 use lumen_vm::table::ShapeKeys;
+use std::mem::ManuallyDrop;
 use std::rc::Rc;
 
 pub(super) use lumen_vm::table::shapes::{OWNED_THRESHOLD, SHAPE_EMPTY};
@@ -66,7 +67,7 @@ impl ShapeKeys for JsKeys {
 pub(crate) type Shape = lumen_vm::table::Shape<JsKeys>;
 
 /// The property-creation epoch (see [`Props::proto_flag`]): bumped whenever a marked prototype
-/// mutates structurally, any `[[SetPrototypeOf]]` succeeds, or a `defineProperty` rewrites
+/// mutates structurally, its `[[SetPrototypeOf]]` succeeds, or a `defineProperty` rewrites its
 /// attributes — every event that could shadow a creation IC's "the chain has no setter /
 /// non-writable / own copy of this name" proof. Process-global and atomic, NOT thread-local:
 /// generator/async bodies run JS on pooled worker threads sharing the same `Interp` (one thread
@@ -229,15 +230,14 @@ pub(crate) fn shape_table_census() -> ShapeTableCensus {
 thread_local! {
     /// Interned key strings for small array indices — every dense array element key "0".."63"
     /// shares one allocation per thread instead of allocating per element.
-    static INDEX_KEYS: Vec<Rc<str>> = (0..64).map(|i| Rc::from(i.to_string().as_str())).collect();
+    ///
+    /// Never dropped: when the worker thread of a coroutine ends, its driver can be using them.
+    static INDEX_KEYS: ManuallyDrop<Vec<Rc<str>>> =
+        ManuallyDrop::new((0..64).map(|i| Rc::from(i.to_string().as_str())).collect());
     /// Interned keys for the properties every function object carries — closure creation in a
     /// hot loop would otherwise allocate each key string per closure.
-    static FN_KEYS: [Rc<str>; 4] = [
-        Rc::from("length"),
-        Rc::from("name"),
-        Rc::from("prototype"),
-        Rc::from("constructor"),
-    ];
+    static FN_KEYS: ManuallyDrop<[Rc<str>; 4]> =
+        ManuallyDrop::new(["length", "name", "prototype", "constructor"].map(Rc::from));
 }
 
 /// The property key for array index `n`, interned for small `n`.

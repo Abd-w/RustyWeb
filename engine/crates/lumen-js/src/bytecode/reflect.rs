@@ -332,10 +332,14 @@ pub(crate) fn read_caller(i: &mut Interp, this: &Value) -> Value {
             if fr.fn_ptr == 0 {
                 continue;
             }
+            let callee = fr.callee();
+            if matches!(&callee.borrow().call, Callable::User(user) if user.func.is_script_part()) {
+                continue;
+            }
             return if fr.strict {
                 Value::Null
             } else {
-                Value::Obj(fr.callee())
+                Value::Obj(callee)
             };
         }
     })

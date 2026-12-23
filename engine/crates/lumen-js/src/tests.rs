@@ -3076,6 +3076,21 @@ fn template_octal_escape() {
     assert_eq!(run("`hi ${1+1}`"), "hi 2");
     assert_eq!(run("`\\t`.length"), "1");
 }
+/// The iterated expression of a loop sees the loop's own names, which have no value yet.
+#[test]
+fn for_head_closures_see_the_names_of_the_loop() {
+    let source = "
+        const kind = f => { try { return f(); } catch (e) { return e.name; } };
+        function inner() { let x = 1, f; for (let x of (f = () => x, [])); return kind(f); }
+        function outer() { let y = 1, f; for (let x of (f = () => typeof x, [])); return kind(f); }
+        function names() { let x = 1, f; for (let x in (f = () => x, {})); return kind(f); }
+        function used() { let x = [1], sum = 0; for (let y of (f => f())(() => x)) sum += y; return sum; }
+        let x = 'outside', probe;
+        for (let x of (probe = () => x, []));
+        [inner(), outer(), names(), used(), kind(probe)].join()";
+    assert_eq!(run(source), "ReferenceError,ReferenceError,ReferenceError,1,ReferenceError");
+}
+
 #[test]
 fn for_of_member_target() {
     assert_eq!(run("var o={}; for (o.p of [1,2,3]); o.p"), "3");

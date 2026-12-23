@@ -121,7 +121,8 @@ impl Interp {
                 Exotic::SymWrap => return CloneBrand::Uncloneable("Symbol"),
                 Exotic::Error => return CloneBrand::Error,
                 Exotic::Array | Exotic::SplitView => return CloneBrand::Array,
-                Exotic::None | Exotic::Arguments => {}
+                Exotic::Arguments => return CloneBrand::Uncloneable("Arguments"),
+                Exotic::None | Exotic::HostNamed => {}
             }
         }
         if let Some(info) = self.typed_arrays.get(&pointer).copied() {
@@ -188,7 +189,18 @@ impl Interp {
         if self.is_weak_ref_or_registry(pointer) {
             return CloneBrand::Uncloneable("WeakRef");
         }
-        CloneBrand::Ordinary
+        if self.generators.contains_key(&pointer) || self.async_gens.contains(&pointer) {
+            return CloneBrand::Uncloneable("Generator");
+        }
+        // The built-in classes below keep their state in properties of these names, which are the
+        // first that their objects get.
+        let borrowed = object.borrow();
+        let state = borrowed.props.iter_named().next().filter(|(_, property)| !property.enumerable());
+        match state.and_then(|(name, _)| name.strip_prefix("__")?.split('_').next()) {
+            Some("ai" | "si" | "ci" | "rsi" | "ih" | "zip" | "cc" | "wrap") => CloneBrand::Uncloneable("Iterator"),
+            Some("nf" | "dtf" | "pr" | "locale" | "ds") => CloneBrand::Uncloneable("Object"),
+            _ => CloneBrand::Ordinary,
+        }
     }
 
     /// The entries of a Map (`[[MapData]]`) or Set (key twice), in insertion order, copied so

@@ -33,6 +33,13 @@ use mozjs::rust::{
 /// (module (func (export "add") (param i32 i32) (result i32) (i32.add (local.get 0) (local.get 1))))
 const MODULE: &[u8] = b"\0asm\x01\0\0\0\x01\x07\x01\x60\x02\x7f\x7f\x01\x7f\x03\x02\x01\0\x07\x07\x01\x03add\0\0\x0a\x09\x01\x07\0\x20\0\x20\x01\x6a\x0b";
 
+/// (module
+///   (import "wasm:js-string" "length" (func $length (param externref) (result i32)))
+///   (import "text" "hi" (global $hi externref))
+///   (func (export "size") (param externref) (result i32) (call $length (local.get 0)))
+///   (export "hi" (global $hi)))
+const STRINGS: &[u8] = b"\x00asm\x01\x00\x00\x00\x01\x06\x01`\x01o\x01\x7f\x02$\x02\x0ewasm:js-string\x06length\x00\x00\x04text\x02hi\x03o\x00\x03\x02\x01\x00\x07\x0d\x02\x04size\x00\x01\x02hi\x03\x00\x0a\x08\x01\x06\x00 \x00\x10\x00\x0b\x00\x17\x04name\x01\x09\x01\x00\x06length\x07\x05\x01\x00\x02hi";
+
 thread_local! {
     static LOG: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
     /// The streams that the engine reads, with whether they end well.
@@ -230,6 +237,18 @@ fn webassembly() {
             note(copy instanceof WebAssembly.Module && copy !== module);
             note(new WebAssembly.Instance(copy).exports.add(5, 6));");
         assert_eq!(seen, "true 11");
+
+        // Strings: the module keeps what it was compiled with.
+        let strings = format!("var strings = new Uint8Array({STRINGS:?});
+            var options = {{ builtins: ['js-string'], importedStringConstants: 'text' }};
+            WebAssembly.instantiate(strings, {{}}, options).then(({{ instance, module }}) => {{
+                note(instance.exports.size(instance.exports.hi.value));
+                note(WebAssembly.Module.imports(clone(module)).length);
+                note(new WebAssembly.Instance(clone(module)).exports.size('four'));
+            }});
+            note(WebAssembly.validate(strings) && WebAssembly.validate(strings, options));
+            WebAssembly.instantiate(strings).catch(error => note(error.name));");
+        assert_eq!(run(2, &strings), "true 2 0 4 TypeError");
 
         // The page's policy
         let seen = run(0, &format!("{{ {failed} forbidden = true;

@@ -14,7 +14,7 @@ use lumen_js::embed::{
     array_index, bigint_from_words, from_units, object_identity, units, CloneBrand, Descriptor, TaKind, Value,
 };
 
-use lumen_wasm::Compiled;
+use lumen_wasm::{Compiled, Options};
 
 use crate::cells::{class_of, default_class, from_js, object_value};
 use crate::context::Cx;
@@ -65,7 +65,8 @@ const BUFFER: u32 = 0xFFFF_0016;
 /// Its data is the kind of array. The offset, the length and the buffer follow.
 const TYPED_ARRAY: u32 = 0xFFFF_0017;
 const DATA_VIEW: u32 = 0xFFFF_0018;
-/// Its data is the process. The module's number there, the length and its bytes follow.
+/// Its data is the process. The module's number there, the length and its bytes follow, then how many
+/// sets of built-in functions it has and their names, and whether its strings have a name and that.
 const MODULE: u32 = 0xFFFF_0019;
 /// The first of Servo's tags.
 const USER: u32 = 0xFFFF_8000;
@@ -280,7 +281,7 @@ impl Writer {
                     }
                 }
             }
-            CloneBrand::Error => return Writer::error(this, object),
+            CloneBrand::Error if Writer::is_plain(cx, object) => return Writer::error(this, object),
             CloneBrand::ArrayBuffer { detached: true } => return Err(Stop::Error(JS_SCERR_TYPED_ARRAY_DETACHED)),
             CloneBrand::ArrayBuffer { .. } => {
                 let limit = cx.engine().array_buffer_limit(object);
@@ -318,12 +319,17 @@ impl Writer {
                 writer.word(module.share());
                 writer.word(module.bytes().len() as u64);
                 writer.out.extend_from_slice(module.bytes());
+                let options = module.options();
+                writer.word(options.builtins.len() as u64);
+                options.builtins.iter().for_each(|name| writer.string(name));
+                writer.word(options.string_constants.iter().len() as u64);
+                options.string_constants.iter().for_each(|name| writer.string(name));
             }
             CloneBrand::Ordinary if Writer::is_plain(cx, object) => {
                 writer.pair(OBJECT, 0);
                 return Writer::properties(this, object);
             }
-            CloneBrand::Ordinary | CloneBrand::Uncloneable(_) => return Writer::host_object(this, object),
+            CloneBrand::Ordinary | CloneBrand::Error | CloneBrand::Uncloneable(_) => return Writer::host_object(this, object),
         }
         Ok(())
     }
@@ -677,9 +683,17 @@ impl Reader {
             }
             MODULE => {
                 let (number, length) = (reader.word()?, reader.length()?);
-                let bytes = reader.take(length)?;
-                let known = Compiled::shared(number).filter(|module| data == std::process::id() && module.bytes() == bytes);
-                let module = known.map_or_else(|| Compiled::new(bytes), Ok).map_err(|_| Stop::Damaged)?;
+                let bytes = reader.take(length)?.to_vec();
+                let mut options = Options::default();
+                for _ in 0..reader.word()? {
+                    options.builtins.push(reader.text()?);
+                }
+                if reader.word()? != 0 {
+                    options.string_constants = Some(reader.text()?);
+                }
+                let known = Compiled::shared(number)
+                    .filter(|module| data == std::process::id() && module.bytes() == bytes && *module.options() == options);
+                let module = known.map_or_else(|| Compiled::new(&bytes, &options), Ok).map_err(|_| Stop::Damaged)?;
                 reader.begin(cx.with(|ctx| lumen_wasm::module_object(ctx, module)))
             }
             USER.. => {

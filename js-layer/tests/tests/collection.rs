@@ -6,7 +6,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use mozjs::jsapi::{
     GCContext, GCReason, JS_SetReservedSlot, JSClass, JSClassOps, JSObject, JSTracer, OnNewGlobalHookOption, JSCLASS_FOREGROUND_FINALIZE,
-    JSCLASS_RESERVED_SLOTS_SHIFT,
+    JSCLASS_RESERVED_SLOTS_SHIFT, JSPROP_ENUMERATE,
 };
 use mozjs::jsval::{ObjectValue, UndefinedValue};
 use mozjs::realm::AutoRealm;
@@ -88,6 +88,18 @@ fn collection() {
         JS_GC(cx, GCReason::API);
         assert_eq!(freed(), 0);
         assert_eq!(TRACED.load(Ordering::Relaxed), 2);
+
+        // A weak map has them as keys, and each entry's value refers back to its key.
+        for _ in 0..3 {
+            rooted!(&in(cx) let key = JS_NewObject(cx, &CLASS));
+            assert!(JS_DefineProperty3(cx, global.handle(), c"key".as_ptr(), key.handle(), JSPROP_ENUMERATE as u32));
+            run!("globalThis.map ??= new WeakMap(); map.set(key, { key }); globalThis.kept ??= key; delete globalThis.key");
+        }
+        JS_GC(cx, GCReason::API);
+        assert_eq!(freed(), 2);
+        run!("if (map.get(kept).key !== kept) throw 0; kept = null");
+        JS_GC(cx, GCReason::API);
+        assert_eq!(freed(), 1);
 
         // A script has them, and they refer to each other.
         assert!(JS_DefineProperty3(cx, global.handle(), c"node".as_ptr(), outer.handle(), 0));

@@ -5,8 +5,8 @@
 //! the actual child global and can install native host objects while that realm is active.
 
 use crate::fasthash::FastMap;
-use crate::interpreter::{Abrupt, Interp, RealmState};
-use crate::value::{Gc, Value};
+use crate::interpreter::{Abrupt, Interp, OwnWindow, RealmState};
+use crate::value::{Exotic, Gc, Value};
 use std::cell::RefCell;
 use std::fmt;
 use std::rc::Rc;
@@ -62,6 +62,8 @@ impl RealmHandle {
 /// `Reflect.get` / `Reflect.set` calls. A policy runs before the engine reads any target property.
 #[derive(Clone)]
 pub enum WindowProxyOperation {
+    /// A host proxy that is read by [`Interp::read_prototype_first`] gets an array index as a
+    /// number.
     Get {
         key: Value,
         receiver: Value,
@@ -198,6 +200,13 @@ pub trait HostProxy {
     /// The object that has the same own enumerable string keys as `object`, if there is one. The
     /// keys are then read from it, without asking about each property.
     fn enumerable_target(&self, _engine: &mut Interp, _object: &Value) -> Option<Value> {
+        None
+    }
+
+    /// The object with the properties that scripts gave the object of this
+    /// [`object_identity`](crate::embed::object_identity), once there is one. See
+    /// [`Interp::read_prototype_first`].
+    fn own_named(&self, _identity: usize) -> Option<Value> {
         None
     }
 }
@@ -618,6 +627,32 @@ impl Interp {
         }
     }
 
+    /// The realm whose `Object.prototype` or `Function.prototype` the prototypes of `value` lead
+    /// to. An object does not know the realm that made it, and this is as good as always the same.
+    pub fn object_host_realm(&mut self, value: &Value) -> Option<RealmHandle> {
+        let mut current = value.as_obj()?.clone();
+        for _ in 0..64 {
+            let next = current.borrow().proto.clone()?;
+            let is_of = |object: &Gc, function: &Gc| Gc::ptr_eq(&next, object) || Gc::ptr_eq(&next, function);
+            if is_of(&self.object_proto, &self.function_proto) {
+                return Some(self.current_host_realm());
+            }
+            let found = self.realms.iter().find(|(_, realm)| is_of(&realm.object_proto, &realm.function_proto));
+            if let Some(key) = found.map(|(key, _)| *key) {
+                return self.host_realm_for_key(key);
+            }
+            current = next;
+        }
+        None
+    }
+
+    /// The realm that made `value`, when that is a proxy made by a script while there were several
+    /// realms. The prototype and the realm of a function would be those of its target.
+    pub fn proxy_host_realm(&mut self, value: &Value) -> Option<RealmHandle> {
+        let global = *self.proxy_realms.get(&(Gc::as_ptr(value.as_obj()?) as usize))?;
+        self.host_realm_for_key(global)
+    }
+
     /// Create and register a fresh native-host realm in this interpreter.
     ///
     /// This uses the same realm initialization and intrinsic installation path as Lumen's
@@ -693,6 +728,11 @@ impl Interp {
         self.vm_shared.realms_changed(self.realms.len());
         self.restore_realm(&target);
         Ok(previous)
+    }
+
+    /// Whether `realm`, which belongs to this interpreter, is the active one.
+    pub fn is_active_host_realm(&self, realm: &RealmHandle) -> bool {
+        Gc::as_ptr(&self.global) as usize == realm.key
     }
 
     /// Run a native host callback with `realm`'s intrinsics and global installed as the
@@ -931,6 +971,54 @@ impl Interp {
             .insert(Gc::as_ptr(object) as usize, handler);
         self.gc_pin(object);
         value
+    }
+
+    /// Let the scripts of `realm` use its global object through `proxy`, a host proxy, without
+    /// asking the handler. This is for a window proxy that does nothing else with the keys that
+    /// are no array indices. The property `window` that cannot be changed, if the global object has
+    /// one, has to give `proxy`. This ends for `proxy` when it is called for another realm.
+    pub fn stand_for_global(&mut self, realm: &RealmHandle, proxy: &Value) {
+        let proxy = Gc::as_ptr(proxy.as_obj().expect("a host proxy")) as usize;
+        let global = realm.global();
+        let global = global.as_obj().expect("a global object").borrow();
+        let getter = global.props.get("window").and_then(|property| {
+            let getter = property.getter().filter(|_| property.accessor() && !property.configurable())?;
+            Some(Gc::as_ptr(getter.as_obj()?) as usize)
+        });
+        self.windows.retain(|window| window.proxy != proxy && window.global != realm.key);
+        self.windows.push(OwnWindow { proxy, global: realm.key, getter: getter.unwrap_or(0) });
+    }
+
+    /// Say that the handler of `proxy` answers [[Get]] of a key that is no array index with the
+    /// property that [`HostProxy::own_named`] has, or else with the one of its prototypes, and
+    /// that nothing else comes before those. The engine then looks there itself.
+    pub fn read_prototype_first(&mut self, proxy: &Value) {
+        proxy.as_obj().expect("a host proxy").borrow_mut().exotic = Exotic::HostNamed;
+    }
+
+    /// The object that `proxy`, a [`Exotic::HostNamed`], inherits `key` from, if it might.
+    pub(crate) fn host_named_prototype(&self, proxy: &Gc, key: &str) -> Option<Gc> {
+        if key.as_bytes().first().is_none_or(|b| b.is_ascii_digit()) {
+            return None;
+        }
+        let handler = self.host_proxy_handler(proxy)?;
+        if let Some(own) = handler.own_named(Gc::as_ptr(proxy) as usize) {
+            let own = own.as_obj()?.borrow();
+            if own.props.contains(key) || own.proto.is_some() {
+                return None;
+            }
+        }
+        proxy.borrow().proto.clone()
+    }
+
+    /// `proxy[index]`, without making a string of the index.
+    pub(crate) fn get_host_index(&mut self, proxy: &Gc, index: f64) -> Result<Value, Abrupt> {
+        let handler = self.host_proxy_handler(proxy).expect("a host proxy has a handler");
+        let operation = WindowProxyOperation::Get { key: Value::Num(index), receiver: Value::Obj(proxy.clone()) };
+        match self.host_proxy_operation(handler, Value::Obj(proxy.clone()), operation).map_err(Abrupt::Throw)? {
+            WindowProxyResult::Get(value) => Ok(value),
+            _ => unreachable!("the result is that of the operation"),
+        }
     }
 
     /// Change the prototype that a host proxy was created with.

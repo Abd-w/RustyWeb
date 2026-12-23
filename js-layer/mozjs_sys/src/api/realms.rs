@@ -169,6 +169,7 @@ pub(crate) unsafe fn provide_classes(cx: Cx, realm: *mut RealmCell) {
     }
     (*lists).pop();
     (*cx.0).rooting.realm_ = outer;
+    super::proxies::use_window_directly(cx, realm);
 }
 
 type Resolve = unsafe extern "C" fn(*mut JSContext, JS::HandleObject, JS::HandleId, *mut bool) -> bool;

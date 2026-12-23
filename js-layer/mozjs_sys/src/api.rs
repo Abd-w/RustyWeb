@@ -3,7 +3,6 @@
 
 #![allow(non_snake_case)]
 
-use std::io::Write;
 
 mod arrays;
 #[rustfmt::skip] // One line for each kind of typed array.
@@ -34,7 +33,5 @@ pub(crate) use {
 /// Called by the functions that have no implementation yet.
 #[cold]
 pub(crate) fn missing(name: &str) -> ! {
-    // Written directly, because the test harness keeps what `eprintln!` prints and then dies here.
-    let _ = writeln!(std::io::stderr(), "RustyWeb's JavaScript engine does not have {name} yet");
-    std::process::abort()
+    panic!("RustyWeb's JavaScript engine does not have {name} yet")
 }

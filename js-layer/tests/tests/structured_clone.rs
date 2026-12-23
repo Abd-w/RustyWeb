@@ -269,6 +269,13 @@ const SCRIPT: &str = r#"
     same(clone(Symbol()), 3, "symbol");
     same(clone(new Proxy({}, {})), 3, "proxy");
     same(clone(new WeakMap()), 3, "weak map");
+    const uncloneable = {
+        generator: (function* () {})(), asyncGenerator: (async function* () {})(), arguments: (function () { return arguments; })(),
+        array: [1].values(), string: ""[Symbol.iterator](), map: new Map().values(), set: new Set().values(),
+        matches: "a".matchAll(/a/g), helper: [1].values().map(x => x), format: new Intl.NumberFormat("en"),
+    };
+    for (const name in uncloneable) same(clone(uncloneable[name]), 3, name);
+    same(clone(Object.defineProperty({ a: 1 }, "__proto", { value: 1 })).a, 1, "a plain object with a similar name");
     same(clone({ get x() { throw 1; } }), -1, "a getter that throws");
     let deep = [];
     for (let i = 0; i < 100; i++) deep = [deep];
@@ -303,6 +310,6 @@ fn structured_clone() {
             let text = mozjs::rust::ToString(context, thrown.handle());
             panic!("{}", mozjs::conversions::jsstr_to_string(context, ptr::NonNull::new(text).unwrap()));
         }
-        assert_eq!(result.get().to_int32(), 69);
+        assert_eq!(result.get().to_int32(), 80);
     }
 }

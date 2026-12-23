@@ -12,10 +12,11 @@ nearly all of the web apps in Speedometer 3, which then take about twice as long
 - `mozjs_sys/src/generated/` holds the declarations that bindgen made from SpiderMonkey's headers, from
   [version 153.8.0-0](https://github.com/servo/mozjs/releases/tag/mozjs-sys-v153.8.0-0) of the original crate. The public
   modules (`glue`, `jsgc`, `jsid`, `jsval`, `trace`) and `jsimpls` are copies from it too, under the MPL 2.0 in
-  [LICENSE](mozjs_sys/LICENSE).
+  [LICENSE](mozjs_sys/LICENSE). One thing differs: the functions are declared `extern "C-unwind"`, so that a panic in the
+  engine reaches Servo, which then closes the page. With `extern "C"` it would end the whole browser.
 - `mozjs_sys/src/api/` holds our functions, as `pub unsafe fn` with the name they are declared by.
 - `mozjs_sys/build.rs` connects the two, using the declared types, so a function whose types differ does not compile. A
-  function without an implementation stops the program and says which one it is.
+  function without an implementation panics and says which one it is.
 
 Of about 1,350 declared names, Servo 0.9.0 and `mozjs` use at most 476.
 
@@ -75,8 +76,8 @@ cargo run --release --config 'patch.crates-io.mozjs_sys.path="js-layer/mozjs_sys
 ```
 
 `tests/pages/dom.html` checks what Servo asks of the engine: windows, events, frames, workers, messages, modules, custom
-elements and memory. `tests/pages/webassembly.html` does the same for WebAssembly. Serve the folder, then run a page on
-either engine:
+elements and memory. `tests/pages/webassembly.html` does the same for WebAssembly, and `tests/pages/objects.html` for the
+objects that the engine has shortcuts for: the window and collections. Serve the folder, then run a page on either engine:
 
 ```sh
 python3 -m http.server 8123 --directory tests/pages &
@@ -90,8 +91,7 @@ and no "FAIL".
 
 - An error that is thrown outside of a call (`null.x`) reports where its function starts, not the exact place.
 - The place that `import` hands to Servo is always 1:1.
-- Weak maps keep their entries for as long as the map lives.
-- Structured clone cannot share memory between threads, and copies iterators and generators as plain objects.
+- Structured clone cannot share memory between threads.
 - The `enumerate` and `className` traps are not asked, and `getOwnEnumerablePropertyKeys` is worked out from the other traps.
 - There is no `Debugger` object, which only Servo's developer tools use.
 - WebAssembly has no shared memory yet, and an instance lives as long as the page that made it.

@@ -5,7 +5,7 @@ use std::rc::Rc;
 
 use lumen_js::embed::{Ctx, Value};
 
-use crate::binary::Compiled;
+use crate::binary::{Compiled, Options};
 
 /// What to do with a result, in the realm that asked for it.
 pub type Done<T> = Box<dyn FnOnce(&mut Ctx, T)>;
@@ -30,11 +30,11 @@ pub trait Host {
 
     /// Compile `bytes` with [`Compiled::new`] while the script goes on, then give the result to
     /// `done`.
-    fn compile(&self, ctx: &mut Ctx, bytes: Vec<u8>, done: Done<Result<Compiled, String>>) {
+    fn compile(&self, ctx: &mut Ctx, bytes: Vec<u8>, options: Options, done: Done<Result<Compiled, String>>) {
         let done = Cell::new(Some(done));
         soon(ctx, move |ctx| {
             if let Some(done) = done.take() {
-                done(ctx, Compiled::new(&bytes));
+                done(ctx, Compiled::new(&bytes, &options));
             }
         });
     }

@@ -2,6 +2,7 @@
 # - no C: `helpers.c` looked for functions of another unwinder, `unwind.rs` now does that in Rust;
 # - `debug_index_in_store` of memories, tables, globals and tags without the feature `debug`, which
 #   brings a crate with C for Windows;
+# - `ArrayRef::copy_to_u16_slice` and `copy_from_u16_slice`: scripts read and write arrays of string units;
 # - `Func::identity`: scripts see one object for a function that many instances import.
 # Left out: the component model and the feature `debug-builtins`, which need files that are not here.
 [package]

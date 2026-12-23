@@ -6,7 +6,7 @@ use lumen_js::embed::{Ctx, Value};
 use wasmtime::{Extern, ExternType, Func, Global, Instance, Mutability, RefType, Table, Val, ValType};
 
 use crate::api::{GlobalObject, MemoryObject, TableObject, TagObject};
-use crate::binary::Compiled;
+use crate::binary::{Compiled, Source};
 use crate::machine::{function_of, set_function, Failure, Kind, Machine};
 use crate::values::{self, Held};
 
@@ -111,18 +111,26 @@ pub(crate) fn is_object(value: &Value) -> bool {
 
 /// "Read the imports": what the module gets, all checked before it starts.
 pub(crate) fn read_imports(ctx: &mut Ctx, machine: &Rc<Machine>, compiled: &Compiled, imports: &Value) -> Result<Vec<Extern>, Value> {
-    let wanted: Vec<(String, String, ExternType)> =
-        compiled.module.imports().map(|import| (values::name(import.module()), values::name(import.name()), import.ty())).collect();
-    if !wanted.is_empty() && !is_object(imports) {
+    let wanted: Vec<_> = compiled.imports().collect();
+    if wanted.iter().any(|(_, source)| matches!(source, Source::Script)) && !is_object(imports) {
         return Err(ctx.make_error("TypeError", "the module has imports, so the import object must be an object"));
     }
     let mut found = Vec::with_capacity(wanted.len());
-    for (module, name, ty) in wanted {
-        let namespace = ctx.member_get(imports, &module)?;
-        if !is_object(&namespace) {
-            return Err(ctx.make_error("TypeError", format!("import \"{module}\" is not an object")));
-        }
-        let value = ctx.member_get(&namespace, &name)?;
+    for ((module, name, ty), source) in wanted {
+        let value = match source {
+            Source::Script => {
+                let namespace = ctx.member_get(imports, &module)?;
+                if !is_object(&namespace) {
+                    return Err(ctx.make_error("TypeError", format!("import \"{module}\" is not an object")));
+                }
+                ctx.member_get(&namespace, &name)?
+            }
+            Source::Builtin => {
+                found.push(machine.string_function(&name).into());
+                continue;
+            }
+            Source::Constant => Value::str(&name),
+        };
         let wrong = |ctx: &Ctx, what: &str| Err(ctx.make_error("LinkError", format!("import \"{module}\" \"{name}\" {what}")));
         found.push(match ty {
             ExternType::Func(ty) => {

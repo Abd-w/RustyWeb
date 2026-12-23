@@ -4,10 +4,11 @@
 use std::collections::VecDeque;
 use std::sync::{Arc, Mutex};
 
-use wasmtime::Module;
+use wasmtime::{ExternType, FuncType, Module, Mutability};
 
 use crate::exceptions;
 use crate::machine::engine;
+use crate::strings;
 use crate::values;
 
 /// A compiled module. It can go to another thread, and copies share the code.
@@ -15,19 +16,83 @@ use crate::values;
 pub struct Compiled {
     pub(crate) module: Module,
     bytes: Arc<[u8]>,
+    options: Arc<Options>,
+}
+
+/// `WebAssemblyCompileOptions`: what a module gets without a script's import object. The names are
+/// in the engine's form.
+#[derive(Clone, Default, PartialEq)]
+pub struct Options {
+    /// The sets of functions: `js-string`, and names that we do not know, which count for nothing.
+    pub builtins: Vec<String>,
+    /// The name of the module whose globals are strings, each its own name.
+    pub string_constants: Option<String>,
+}
+
+/// An import: its module, its name and its type.
+pub(crate) type Import = (String, String, ExternType);
+
+/// Where an import comes from.
+pub(crate) enum Source {
+    Script,
+    /// A function of [`strings`].
+    Builtin,
+    /// The import's name.
+    Constant,
+}
+
+impl Options {
+    fn source(&self, (module, name, _): &Import) -> Source {
+        if self.string_constants.as_ref() == Some(module) {
+            Source::Constant
+        } else if module == strings::MODULE && self.builtins.iter().any(|set| set == strings::SET) && strings::signature(name).is_some() {
+            Source::Builtin
+        } else {
+            Source::Script
+        }
+    }
+
+    /// Check what the module wants of us.
+    fn check(&self, module: &Module) -> Result<(), String> {
+        if (1..self.builtins.len()).any(|at| self.builtins[..at].contains(&self.builtins[at])) {
+            return Err("a set of built-in functions is named twice".into());
+        }
+        for import in imports(module) {
+            let (module, name, ty) = &import;
+            let fits = match self.source(&import) {
+                Source::Script => true,
+                Source::Builtin => {
+                    let ours = strings::signature(name).expect("a built-in function");
+                    ty.func().is_some_and(|wanted| FuncType::eq(&ours, wanted))
+                }
+                Source::Constant => {
+                    ty.global().is_some_and(|ty| ty.mutability() == Mutability::Const && strings::constant().matches(ty.content()))
+                }
+            };
+            if !fits {
+                return Err(format!("the built-in import \"{module}\" \"{name}\" has another type"));
+            }
+        }
+        Ok(())
+    }
+}
+
+fn imports(module: &Module) -> impl Iterator<Item = Import> + '_ {
+    module.imports().map(|import| (values::name(import.module()), values::name(import.name()), import.ty()))
 }
 
 static SHARED: Mutex<VecDeque<(u64, Compiled)>> = Mutex::new(VecDeque::new());
 
 impl Compiled {
     /// Compile a module, or say what is wrong with it.
-    pub fn new(bytes: &[u8]) -> Result<Compiled, String> {
+    pub fn new(bytes: &[u8], options: &Options) -> Result<Compiled, String> {
         let module = Module::from_binary(engine(), bytes).or_else(|error| match modern(bytes, &error) {
             Some(modern) => Module::from_binary(engine(), &modern),
             None => Err(error),
         });
         let module = module.map_err(|error| format!("{error:#}"))?;
-        Ok(Compiled { module, bytes: bytes.into() })
+        options.check(&module)?;
+        Ok(Compiled { module, bytes: bytes.into(), options: options.clone().into() })
     }
 
     /// The module's own bytes.
@@ -35,11 +100,24 @@ impl Compiled {
         &self.bytes
     }
 
+    /// What it was compiled with.
+    pub fn options(&self) -> &Options {
+        &self.options
+    }
+
+    /// The imports, and where each comes from.
+    pub(crate) fn imports(&self) -> impl Iterator<Item = (Import, Source)> + '_ {
+        imports(&self.module).map(|import| {
+            let source = self.options.source(&import);
+            (import, source)
+        })
+    }
+
     /// Remember the module for [`Compiled::shared`], for a while. Another thread can then have it
     /// without compiling it again.
     pub fn share(&self) -> u64 {
         let mut shared = SHARED.lock().unwrap();
-        if let Some((number, _)) = shared.iter().find(|(_, module)| Module::same(&module.module, &self.module)) {
+        if let Some((number, _)) = shared.iter().find(|(_, module)| Module::same(&module.module, &self.module) && module.options == self.options) {
             return *number;
         }
         let number = shared.back().map_or(1, |(last, _)| last + 1);
@@ -55,7 +133,11 @@ impl Compiled {
         SHARED.lock().unwrap().iter().find(|(of, _)| *of == number).map(|(_, module)| module.clone())
     }
 
-    pub(crate) fn is_valid(bytes: &[u8]) -> bool {
+    pub(crate) fn is_valid(bytes: &[u8], options: &Options) -> bool {
+        if *options != Options::default() {
+            // Wasmtime does not tell the types of a module that it only checks.
+            return Compiled::new(bytes, options).is_ok();
+        }
         let valid = Module::validate(engine(), bytes);
         valid.or_else(|error| modern(bytes, &error).map_or(Err(error), |modern| Module::validate(engine(), &modern))).is_ok()
     }

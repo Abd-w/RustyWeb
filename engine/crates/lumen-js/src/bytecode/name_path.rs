@@ -1,8 +1,8 @@
 //! Hash-free lexical resolution through guarded scope paths, including fresh activations.
-use super::Chunk;
-use crate::interpreter::{Binding, BindingLayout, Env, Interp, Scope};
+use super::{Chunk, IcState, PROP_IC_WAYS};
+use crate::interpreter::{Abrupt, Binding, BindingLayout, Env, Interp, Scope};
 use crate::value::{Exotic, Gc, Value};
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::{Rc, Weak};
 
 const MAX_DEPTH: usize = 8;
@@ -53,6 +53,10 @@ enum Holder {
         shape: u32,
         slot: usize,
     },
+    /// The global scope lacks the name, and the global object or its prototypes have a getter
+    /// for it, or a data property that is not the object's own: `window` and `document` are such
+    /// names in a page. The site's caches for `global.<name>`.
+    Inherited([Cell<IcState>; PROP_IC_WAYS]),
 }
 
 pub(super) struct NamePath {
@@ -88,7 +92,7 @@ impl NamePath {
                 let layout = scope.vars.template_layout()?.clone();
                 scope.vars.layout_binding_mut(&layout, *slot)? as *mut Binding
             }
-            Holder::Global { .. } => return None,
+            Holder::Global { .. } | Holder::Inherited(_) => return None,
         };
         let bd = unsafe { &*b };
         (bd.initialized && !bd.import && (!write || bd.mutable)).then_some(b)
@@ -152,6 +156,7 @@ impl NamePath {
                 }
                 return global_value(interp, &interp.global, *shape, *slot);
             }
+            Holder::Inherited(_) => return None,
         };
         (binding.initialized && !binding.import).then(|| binding.value.clone())
     }
@@ -199,6 +204,45 @@ impl NamePath {
         }
         None
     }
+}
+
+/// Guards for the way from `env` to the global scope, if no scope on it has `name`.
+fn guards_to_global(interp: &Interp, env: &Env, name: &str) -> Option<Vec<ScopeGuard>> {
+    let mut guards = Vec::new();
+    let mut current = env.clone();
+    while guards.len() < MAX_DEPTH {
+        let scope = current.borrow();
+        if scope.with_obj().is_some() || scope.vars.contains_key(name) {
+            return None;
+        }
+        guards.push(ScopeGuard::new(&current, &scope));
+        if Rc::ptr_eq(&current, &interp.global_env) {
+            return Some(guards);
+        }
+        let parent = scope.parent.clone()?;
+        drop(scope);
+        current = parent;
+    }
+    None
+}
+
+/// Read `name` of the active global object through the caches `ways`, which `fill` lets grow.
+/// `None`: the caches do not know it.
+fn read_inherited(interp: &mut Interp, name: &str, ways: &[Cell<IcState>; PROP_IC_WAYS], fill: bool) -> Option<Result<Value, Abrupt>> {
+    let global = interp.global.clone();
+    let mut getter = interp.try_ic_getter(&global, name, &ways[0]);
+    if getter.is_none() {
+        if let Some(value) = interp.try_ic_get(&global, name, &ways[0]) {
+            // `undefined` can also mean that there is no such property, which is an error.
+            return (!matches!(value, Value::Undefined)).then_some(Ok(value));
+        }
+        if fill {
+            interp.ic_long_fill(&global, name, &ways[0], false);
+        }
+        getter = interp.try_ic_getter(&global, name, &ways[0]);
+    }
+    let (getter, this) = (getter?, interp.global_this.clone());
+    Some(if interp.is_window_getter(&getter) { Ok(this) } else { interp.call(getter, this, &[]) })
 }
 
 fn global_value(interp: &Interp, object: &Gc, shape: u32, slot: usize) -> Option<Value> {
@@ -301,6 +345,38 @@ impl Chunk {
             self.seed_static_global(interp, env, cache, shape, slot);
         }
         *self.name_paths[cache as usize].borrow_mut() = Some(path);
+        Some(value)
+    }
+
+    /// A free name that the global object has, though not as a data property of its own. `None`:
+    /// only the full lookup can tell.
+    pub(super) fn load_inherited(&self, interp: &mut Interp, env: &Env, name: u32, cache: u32) -> Option<Result<Value, Abrupt>> {
+        let (name, cache) = (&self.names[name as usize], cache as usize);
+        if interp.global_proxy.is_some() {
+            return None;
+        }
+        // The getter can run this code again: it finds the cache empty, and fills it itself.
+        let path = self.name_paths[cache].take();
+        if let Some(path) = path {
+            let Holder::Inherited(ways) = &path.holder else {
+                *self.name_paths[cache].borrow_mut() = Some(path);
+                return None;
+            };
+            if path.resolve(env).is_some_and(|scope| scope == Rc::as_ptr(&interp.global_env)) {
+                let value = read_inherited(interp, name, ways, false);
+                if value.is_some() {
+                    *self.name_paths[cache].borrow_mut() = Some(path);
+                    return value;
+                }
+            }
+        }
+        if interp.global.borrow().props.get(name).is_some_and(|property| !property.accessor()) {
+            return None;
+        }
+        let guards = guards_to_global(interp, env, name)?;
+        let ways: [_; PROP_IC_WAYS] = std::array::from_fn(|_| Cell::new(IcState::EMPTY));
+        let value = read_inherited(interp, name, &ways, true)?;
+        *self.name_paths[cache].borrow_mut() = Some(NamePath { guards, holder: Holder::Inherited(ways) });
         Some(value)
     }
 

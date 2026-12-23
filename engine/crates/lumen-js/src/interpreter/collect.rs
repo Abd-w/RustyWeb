@@ -599,6 +599,7 @@ impl CollectHost<Object> for JsCollect<'_> {
             data_views,
             regexps,
             proxies,
+            proxy_realms,
             temporal,
             array_buffers,
             ta_buffer,
@@ -858,6 +859,7 @@ impl Interp {
         shrink(&mut self.class_info);
         shrink(&mut self.map_data);
         shrink(&mut self.proxies);
+        shrink(&mut self.proxy_realms);
         shrink(&mut self.generators);
         shrink(&mut self.regexps);
         shrink(&mut self.temporal);
@@ -970,6 +972,7 @@ mod tests {
             typed_arrays,
             data_views,
             proxies,
+            proxy_realms,
             temporal,
             array_buffers,
             ta_buffer,

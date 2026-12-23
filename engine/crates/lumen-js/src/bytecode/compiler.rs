@@ -628,7 +628,6 @@ impl CaptureScan {
                 body,
                 ..
             } => {
-                self.expr(right)?;
                 let mut names = std::collections::HashSet::new();
                 match decl {
                     Some(
@@ -638,6 +637,17 @@ impl CaptureScan {
                     }
                     Some(DeclKind::Var) => {} // already in the hoisted set
                     None => {}
+                }
+                // `right` sees the names of the declaration, which have no value yet. A closure in
+                // it that uses one would need an environment for them: that is for the tree-walker.
+                let serial = self.next_serial;
+                self.push_scope(names.clone());
+                let r = self.expr(right);
+                self.scopes.pop();
+                r?;
+                let captured = |name| self.captured_serials.get(name).is_some_and(|serials| serials.contains(&serial));
+                if self.fn_depth == 0 && names.iter().any(captured) {
+                    return None;
                 }
                 self.loop_depth += 1;
                 self.push_scope(names);

@@ -771,6 +771,48 @@ impl ArrayRef {
         Ok(())
     }
 
+    /// Copy the elements of this `i16` array from index `start` on into `dst`.
+    ///
+    /// Returns an error if the array has other elements or ends too early.
+    pub fn copy_to_u16_slice(&self, mut store: impl AsContextMut, start: u32, dst: &mut [u16]) -> Result<()> {
+        let mut store = AutoAssertNoGc::new(store.as_context_mut().0);
+        let (arrayref, offset, size) = self.u16_elements(&store, start, dst.len())?;
+        let data = store.require_gc_store_mut()?.gc_object_data(arrayref.as_gc_ref())?;
+        for (bytes, unit) in data.slice(offset, size)?.chunks_exact(2).zip(dst) {
+            *unit = u16::from_le_bytes([bytes[0], bytes[1]]);
+        }
+        Ok(())
+    }
+
+    /// Copy `src` to the elements of this `i16` array from index `start` on.
+    ///
+    /// Returns an error if the array has other elements or ends too early.
+    pub fn copy_from_u16_slice(&self, mut store: impl AsContextMut, start: u32, src: &[u16]) -> Result<()> {
+        let mut store = AutoAssertNoGc::new(store.as_context_mut().0);
+        ensure!(self.field_ty(&store)?.mutability().is_var(), "array elements are not mutable");
+        let (arrayref, offset, size) = self.u16_elements(&store, start, src.len())?;
+        let data = store.require_gc_store_mut()?.gc_object_data_mut(arrayref.as_gc_ref())?;
+        for (bytes, unit) in data.slice_mut(offset, size)?.chunks_exact_mut(2).zip(src) {
+            bytes.copy_from_slice(&unit.to_le_bytes());
+        }
+        Ok(())
+    }
+
+    /// Where `count` elements from index `start` on are in the object, in bytes.
+    fn u16_elements(&self, store: &AutoAssertNoGc<'_>, start: u32, count: usize) -> Result<(VMArrayRef, u32, u32)> {
+        assert!(self.comes_from_same_store(store), "attempted to use an array with the wrong store");
+        ensure!(self.field_ty(store)?.element_type().is_i16(), "the array does not have elements of `i16`");
+        let layout = self.layout(store)?;
+        let arrayref = self.arrayref(store)?.unchecked_copy();
+        let count = u32::try_from(count)?;
+        ensure!(
+            start.checked_add(count).is_some_and(|end| arrayref.len(store).is_ok_and(|len| end <= len)),
+            "the array ends before the last element"
+        );
+        // The array fits into the heap, so these do not overflow.
+        Ok((arrayref, layout.base_size + 2 * start, 2 * count))
+    }
+
     #[inline]
     pub(crate) fn comes_from_same_store(&self, store: &StoreOpaque) -> bool {
         self.inner.comes_from_same_store(store)

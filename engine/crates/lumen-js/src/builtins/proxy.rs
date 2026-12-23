@@ -27,6 +27,9 @@ pub(crate) fn make_proxy(i: &mut Interp, target: Value, handler: Value) -> Resul
     i.inline_ic_safe.set(false);
     obj.borrow().ic_plain.set(false);
     i.proxies.insert(p, (target, handler));
+    if i.multi_realm() {
+        i.proxy_realms.insert(p, Gc::as_ptr(&i.global) as usize);
+    }
     Ok(Value::Obj(obj))
 }
 

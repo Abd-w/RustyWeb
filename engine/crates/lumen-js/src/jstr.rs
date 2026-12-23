@@ -41,8 +41,9 @@ thread_local! {
     /// Immutable one-code-unit ASCII strings are returned constantly by `charAt`, string
     /// indexing, and string iterators. Share their buffers instead of allocating the same 128
     /// values repeatedly.
-    static ASCII_UNITS: [crate::lstr::LStr; 128] =
-        std::array::from_fn(|unit| unit_str(unit as u16).into());
+    /// Never dropped: when the worker thread of a coroutine ends, its driver can be using them.
+    static ASCII_UNITS: std::mem::ManuallyDrop<[crate::lstr::LStr; 128]> =
+        std::mem::ManuallyDrop::new(std::array::from_fn(|unit| unit_str(unit as u16).into()));
 }
 
 /// The engine string for one UTF-16 code unit, interned for ASCII.

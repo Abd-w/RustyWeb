@@ -1593,7 +1593,7 @@ impl Interp {
         let res = match self.leaf_native(next).filter(|f| *f as usize == generator_next) {
             Some(f) => {
                 self.gen_step = GenStep::Wanted;
-                let r = self.call_native_fast(f, iter.clone(), &[]);
+                let r = self.call_native_fast(f, f as usize, iter.clone(), &[]);
                 let step = std::mem::take(&mut self.gen_step);
                 let r = r?;
                 match step {
@@ -1794,6 +1794,10 @@ impl Interp {
         self.flags.tco_ok = false;
         let result = self.exec_block(block, env);
         self.flags.tco_ok = saved_tco;
+        // Neither `catch` nor `finally` runs in a script that is being stopped.
+        if self.terminating {
+            return result;
+        }
         let after_catch = match result {
             Err(Abrupt::Throw(ex)) => {
                 if let Some((param, body)) = handler.as_deref() {
@@ -2084,7 +2088,8 @@ impl Interp {
         // full trap-aware [[HasProperty]]: the global's prototype may be (or contain) a proxy.
         let g = Value::Obj(self.name_global().clone());
         if self.js_has_property(&g, name)? {
-            return self.get_member(&g, name);
+            let this = if self.global_proxy.is_some() { g.clone() } else { self.global_this.clone() };
+            return self.get_member_recv(&g, name, this);
         }
         Err(self.throw("ReferenceError", format!("{name} is not defined")))
     }
@@ -2480,6 +2485,9 @@ impl Interp {
             Value::Obj(o) => o,
             _ => return Ok(false),
         };
+        if let Some(global) = self.window_behind(o, key) {
+            return self.js_has_property(&Value::Obj(global), key);
+        }
         #[cfg(feature = "embed")]
         if self.is_window_proxy(o) {
             let key_value = self

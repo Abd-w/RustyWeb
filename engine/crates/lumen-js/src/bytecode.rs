@@ -147,7 +147,16 @@ pub const IC_ARR_KEYCHK: u8 = 0x40;
 /// states (which want exact depths), ignore such states. Only meaningful while `depth < 0x80`.
 pub const IC_GETTER: u8 = 0x20;
 /// Deepest prototype hop the IC will record; hotter sites deeper than this stay on the slow path.
-pub const IC_MAX_DEPTH: u8 = 4;
+pub const IC_MAX_DEPTH: u8 = 3;
+/// `mid_ok` flag of a state for a chain that is too long to check each object on it (an element of
+/// a page has five or six prototypes, and most methods belong to the last ones): what the fill
+/// found holds as long as the receiver has the same shape and the same prototype, pinned as for
+/// [`IC_CREATE`], and [`crate::value::proto_epoch`] has not moved, as every object on the chain is
+/// marked. `holder_shape` and `mid2_shape` are the prototype's address, `mid_shape` is the epoch;
+/// `depth` and `slot` say where the entry is, or `depth` is [`IC_ABSENT`].
+pub const IC_LONG: u8 = 8;
+/// The longest chain of an [`IC_LONG`] state.
+pub const IC_LONG_DEPTH: u8 = 16;
 /// `IcState::depth` marker for a property-*creation* cache (constructor `this.x = v` on a fresh
 /// shape): `recv_shape` is the shape BEFORE the insert and `mid_shape` holds the
 /// [`crate::value::proto_epoch`] at fill. A hit requires the same shape, the same receiver
@@ -1255,6 +1264,12 @@ fn drive_vm(
             }
             // Unwind to the innermost `try` handler, leaving inline frames that have none.
             Err(Abrupt::Throw(e)) => {
+                if i.terminating {
+                    while frames.live > 0 {
+                        leave_inline(i, &mut frames);
+                    }
+                    break Err(Abrupt::Throw(e));
+                }
                 let mut unwinding = Unwinding {
                     i,
                     frames: &mut frames,
@@ -2137,7 +2152,7 @@ fn run_vm_frames<const ONE: bool>(
                 } else {
                     Value::Undefined
                 };
-                let v = i.call_native_fast(f, this, &stack[$at..])?;
+                let v = i.call_native_fast(f, f as usize, this, &stack[$at..])?;
                 stack.truncate($at - 1 - $has_this as usize);
                 stack.push(v);
                 continue;
@@ -4298,6 +4313,9 @@ impl Chunk {
     ) -> Result<Value, Abrupt> {
         if let Some(v) = self.name_ic_hit(i, env, c) {
             return Ok(v);
+        }
+        if let Some(value) = self.load_inherited(i, env, n, c) {
+            return value;
         }
         if let Some(v) = self.name_ic_fill(i, env, n, c) {
             return Ok(v);

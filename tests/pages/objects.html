@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>The window, collections and top-level code</title>
+<form id="form"><input name="length"><input name="second"><select id="select"><option>1</select></form>
+<img name="picture"><iframe name="frame"></iframe>
+<script>
+"use strict";
+// The engine keeps where it found a property, so each check looks more than once.
+const checks = [];
+function check(name, run) { checks.push([name, run]); }
+function same(got, wanted) {
+    const [a, b] = [got, wanted].map(value => JSON.stringify(value));
+    if (a !== b) throw new Error(`got ${a}, not ${b}`);
+}
+function always(read, wanted) { for (let i = 0; i < 4; i++) same(read(), wanted); }
+function fails(name, run) {
+    try { run(); } catch (e) { same(e.name, name); return e; }
+    throw new Error(`no ${name}`);
+}
+
+check("the window and its names", () => {
+    always(() => [window === self, window.window === window, this === window, globalThis === window], [true, true, true, true]);
+    const read = () => { try { return added; } catch (e) { return e.name; } };
+    always(read, "ReferenceError");
+    window.added = 5;
+    always(read, 5);
+    added = 6;
+    always(() => window.added, 6);
+    delete window.added;
+    always(read, "ReferenceError");
+    always(() => window.nothing, undefined);
+    always(() => ["document" in window, "nothing" in window], [true, false]);
+});
+check("accessors on the window", () => {
+    const seen = [];
+    Object.defineProperty(window, "own", { get() { return this; }, set(v) { seen.push(v, this === window); }, configurable: true });
+    always(() => [own === window, window.own === window], [true, true]);
+    for (let i = 0; i < 3; i++) window.own = i;
+    same(seen, [0, true, 1, true, 2, true]);
+    Object.defineProperty(window, "own", { value: 1, writable: false });
+    for (let i = 0; i < 3; i++) fails("TypeError", () => { window.own = 2; });
+    always(() => own, 1);
+});
+check("frames of the window", () => {
+    const element = document.querySelector("iframe"), inner = window[0];
+    always(() => [inner === frames.frame, inner === element.contentWindow, "0" in window, "1" in window, window.length], [true, true, true, false, 1]);
+    inner.eval("var value = 1; function get() { return [window === self, value + window.value + self.value]; }");
+    always(() => inner.get(), [true, 3]);
+    inner.value = 5;
+    always(() => inner.get(), [true, 15]);
+    same(inner.get.call(null)[0], true);
+    element.remove();
+    always(() => ["0" in window, window[0], window.length], [false, undefined, 0]);
+});
+check("setting a class of the window on an heir", () => {
+    const heir = Object.create(window);
+    for (const name of ["Location", "HTMLPreElement"]) {
+        heir[name] = 1;
+        same([heir[name], window[name] === 1, Object.keys(window).includes(name)], [1, false, false]);
+    }
+});
+check("collections", () => {
+    const list = document.querySelectorAll("input"), all = document.getElementsByTagName("input"), form = document.forms[0];
+    always(() => [list.length, all.length, form.length, all.second === all[1], form.second === all[1], list.nothing, all.nothing], [2, 2, 3, true, true, undefined, undefined]);
+    list.mine = 5;
+    always(() => [list.mine, list.length, list.item === NodeList.prototype.item], [5, 2, true]);
+    Object.defineProperty(list, "length", { value: 99 });
+    always(() => list.length, 99);
+    NodeList.prototype.extra = 7;
+    always(() => [list.extra, document.querySelectorAll("a").extra], [7, 7]);
+    NodeList.prototype.extra = 8;
+    always(() => list.extra, 8);
+    delete NodeList.prototype.extra;
+    always(() => list.extra, undefined);
+    Object.setPrototypeOf(list, null);
+    always(() => [list.item, list[0] === all[0]], [undefined, true]);
+    always(() => [[...all].length, Object.prototype.toString.call(all), Object.keys(all)], [2, "[object HTMLCollection]", ["0", "1"]]);
+});
+check("the document and other objects with names", () => {
+    always(() => [document.picture === document.images[0], document.nothing, document.nodeType], [true, undefined, 9]);
+    document.mine = 1;
+    always(() => [document.mine, document.nodeType], [1, 9]);
+    document.createElement = () => "mine";
+    always(() => document.createElement("a"), "mine");
+    delete document.createElement;
+    always(() => document.createElement("a").localName, "a");
+    const element = document.createElement("a"), style = element.style;
+    always(() => ["color", "length", "setProperty", "nothing"].map(name => typeof style[name]), ["string", "number", "function", "undefined"]);
+    style.color = "red";
+    always(() => [style.color, style.length, style[0]], ["red", 1, "color"]);
+    element.dataset.item = "x";
+    always(() => [element.dataset.item, typeof element.dataset.hasOwnProperty, element.dataset.nothing], ["x", "function", undefined]);
+    always(() => [location.href === document.URL, typeof location.assign, location.nothing], [true, "function", undefined]);
+});
+check("DOMException", () => {
+    const thrown = fails("NotFoundError", () => document.removeChild(document.createElement("a")));
+    for (const e of [thrown, new DOMException("text", "DataError")]) {
+        same([typeof e.stack, Error.isError(e), e instanceof Error], ["string", true, true]);
+        same(Object.prototype.toString.call(e), "[object DOMException]");
+    }
+});
+check("tasks of the page come before later awaits", async () => {
+    const log = [], element = document.createElement("a");
+    const observer = new MutationObserver(records => log.push(`observed ${records.length}`));
+    observer.observe(element, { childList: true });
+    for (let i = 0; i < 3; i++) {
+        element.textContent = "text";
+        await Promise.resolve();
+        log.push(i);
+    }
+    same(log, ["observed 1", 0, "observed 1", 1, "observed 1", 2]);
+});
+</script>
+<script>
+// Loops outside of functions. They are not checked in a function, where they would not be that.
+var log = [];
+for (var i = 0; i < 3; i++) log.push(() => i);
+log = log.map(f => f());
+for (let j = 0; j < 3; j++) log.push(() => j);
+log = log.map(f => typeof f == "function" ? f() : f);
+for (var key in { a: 1, b: 2 }) var last = key;
+outer: for (var a = 0; a < 3; a++) for (var b = 0; b < 3; b++) if (b == 1) continue outer;
+{ let count = 0; while (true) { if (count++ > 4) break; } var counted = count; }
+try { for (const n of [1, 2]) if (n == 2) throw new Error("stop"); } catch (e) { var stack = e.stack; }
+function caller() { return caller.caller; }
+for (var that of [this]) var called = caller();
+check("loops at the top level", () => {
+    same(log, [3, 3, 3, 0, 1, 2]);
+    same([window.i, window.key, last, a, b, counted, typeof count], [3, "b", "b", 3, 1, 6, "undefined"]);
+    same([that === window, called], [true, null]);
+    same(stack.trim().split("\n").filter(line => line.includes("objects.html")).length, 1);
+});
+
+window.onload = async () => {
+    for (const [name, run] of checks) {
+        try {
+            await run();
+            console.log(`ok ${name}`);
+        } catch (e) {
+            console.log(`FAIL ${name}: ${e.name}: ${e.message}`);
+        }
+    }
+    console.log("DONE");
+};
+</script>

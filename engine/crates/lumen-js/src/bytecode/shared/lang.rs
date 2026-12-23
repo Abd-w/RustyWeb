@@ -895,8 +895,8 @@ impl Lang for JsLang {
     }
 
     #[inline]
-    fn catchable(exc: &Value) -> bool {
-        !matches!(exc, Value::Empty)
+    fn catchable(&self, exc: &Value) -> bool {
+        !matches!(exc, Value::Empty) && !self.0.terminating
     }
 
     #[inline(always)]

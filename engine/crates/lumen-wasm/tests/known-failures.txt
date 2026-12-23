@@ -74,48 +74,6 @@ wasm/jsapi/global/type.tentative.any.js: i64, mutable
 wasm/jsapi/global/type.tentative.any.js: key ordering
 wasm/jsapi/idlharness.any.js: (script)
 wasm/jsapi/idlharness.any.js: idl_test setup
-wasm/jsapi/js-string/basic.any.js: (harness)
-wasm/jsapi/js-string/constants.any.js: 
-wasm/jsapi/js-string/constants.any.js:  1
-wasm/jsapi/js-string/constants.any.js:  10
-wasm/jsapi/js-string/constants.any.js:  11
-wasm/jsapi/js-string/constants.any.js:  12
-wasm/jsapi/js-string/constants.any.js:  13
-wasm/jsapi/js-string/constants.any.js:  14
-wasm/jsapi/js-string/constants.any.js:  15
-wasm/jsapi/js-string/constants.any.js:  16
-wasm/jsapi/js-string/constants.any.js:  17
-wasm/jsapi/js-string/constants.any.js:  18
-wasm/jsapi/js-string/constants.any.js:  19
-wasm/jsapi/js-string/constants.any.js:  2
-wasm/jsapi/js-string/constants.any.js:  20
-wasm/jsapi/js-string/constants.any.js:  21
-wasm/jsapi/js-string/constants.any.js:  22
-wasm/jsapi/js-string/constants.any.js:  23
-wasm/jsapi/js-string/constants.any.js:  24
-wasm/jsapi/js-string/constants.any.js:  25
-wasm/jsapi/js-string/constants.any.js:  26
-wasm/jsapi/js-string/constants.any.js:  27
-wasm/jsapi/js-string/constants.any.js:  28
-wasm/jsapi/js-string/constants.any.js:  29
-wasm/jsapi/js-string/constants.any.js:  3
-wasm/jsapi/js-string/constants.any.js:  30
-wasm/jsapi/js-string/constants.any.js:  31
-wasm/jsapi/js-string/constants.any.js:  32
-wasm/jsapi/js-string/constants.any.js:  33
-wasm/jsapi/js-string/constants.any.js:  34
-wasm/jsapi/js-string/constants.any.js:  35
-wasm/jsapi/js-string/constants.any.js:  36
-wasm/jsapi/js-string/constants.any.js:  37
-wasm/jsapi/js-string/constants.any.js:  38
-wasm/jsapi/js-string/constants.any.js:  39
-wasm/jsapi/js-string/constants.any.js:  4
-wasm/jsapi/js-string/constants.any.js:  5
-wasm/jsapi/js-string/constants.any.js:  6
-wasm/jsapi/js-string/constants.any.js:  7
-wasm/jsapi/js-string/constants.any.js:  8
-wasm/jsapi/js-string/constants.any.js:  9
-wasm/jsapi/js-string/imports.any.js: 
 wasm/jsapi/jspi/js-promise-integration.any.js: Always get a Promise
 wasm/jsapi/jspi/js-promise-integration.any.js: Catch rejected promise
 wasm/jsapi/jspi/js-promise-integration.any.js: Do suspend even if the import's return value is not a Promise by wrapping it with Promise.resolve

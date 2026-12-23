@@ -124,6 +124,8 @@ struct Yielder {
 
 thread_local! {
     static YIELDER: RefCell<Option<Yielder>> = const { RefCell::new(None) };
+    /// See [`driver_id`]; 0 before its first use.
+    static DRIVER: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
     /// Set on the coroutine thread when the body is an *async* generator, so `yield` knows to
     /// `Await` its operand (AsyncGeneratorYield) before suspending.
     static ASYNC_GEN: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
@@ -442,12 +444,14 @@ struct Job {
     views: std::sync::Arc<crate::lstr::ViewRegistry>,
     /// The driver's `Symbol.for` registry (see `interpreter::sym_for_enter`).
     syms: DriverTable,
+    /// The driver's window of typed arrays (see `typedarray::windows`).
+    windows: DriverTable,
     body: SendBody,
     resume_rx: Receiver<Handoff>,
     suspend_tx: Sender<WorkerMessage>,
 }
 
-/// A driver's thread-local table (the `Symbol.for` registry), used by the worker only while the
+/// A driver's thread-local table (the `Symbol.for` registry or the typed arrays), used by the worker only while the
 /// driver is parked.
 struct DriverTable(*const ());
 unsafe impl Send for DriverTable {}
@@ -457,8 +461,20 @@ unsafe impl Send for DriverTable {}
 /// near-zero (a worker only pushes itself back *after* handing its final value to the driver).
 const MAX_IDLE_WORKERS: usize = 8;
 
+/// A worker only ever works for one driver. What the engine remembers per thread (layouts by shape
+/// number, shared key strings) belongs to the heap of that driver, and its reference counts are not
+/// safe to use while the driver of another heap runs.
 struct IdlePool<T> {
-    entries: Vec<(std::sync::Arc<()>, Sender<T>)>,
+    entries: Vec<(u64, std::sync::Arc<()>, Sender<T>)>,
+}
+
+/// The number of the driver that this thread is or works for.
+fn driver_id() -> u64 {
+    static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+    if DRIVER.get() == 0 {
+        DRIVER.set(NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed));
+    }
+    DRIVER.get()
 }
 
 impl<T> IdlePool<T> {
@@ -468,15 +484,16 @@ impl<T> IdlePool<T> {
         }
     }
 
-    fn take(&mut self) -> Option<Sender<T>> {
-        self.entries.pop().map(|(_, sender)| sender)
+    fn take(&mut self, driver: u64) -> Option<Sender<T>> {
+        let index = self.entries.iter().rposition(|(of, ..)| *of == driver)?;
+        Some(self.entries.remove(index).2)
     }
 
-    fn offer(&mut self, identity: std::sync::Arc<()>, sender: Sender<T>) -> bool {
-        if self.entries.len() >= MAX_IDLE_WORKERS {
+    fn offer(&mut self, driver: u64, identity: std::sync::Arc<()>, sender: Sender<T>) -> bool {
+        if self.entries.iter().filter(|(of, ..)| *of == driver).count() >= MAX_IDLE_WORKERS {
             return false;
         }
-        self.entries.push((identity, sender));
+        self.entries.push((driver, identity, sender));
         true
     }
 
@@ -486,7 +503,7 @@ impl<T> IdlePool<T> {
         match self
             .entries
             .iter()
-            .position(|(entry, _)| std::sync::Arc::ptr_eq(entry, identity))
+            .position(|(_, entry, _)| std::sync::Arc::ptr_eq(entry, identity))
         {
             Some(index) => {
                 self.entries.swap_remove(index);
@@ -501,13 +518,14 @@ static IDLE: Mutex<IdlePool<Job>> = Mutex::new(IdlePool::new());
 
 /// Grab an idle worker, or start a new one. `Err` when the platform cannot spawn threads (wasm32).
 fn get_worker() -> std::io::Result<Sender<Job>> {
-    if let Some(tx) = IDLE.lock().unwrap().take() {
+    let driver = driver_id();
+    if let Some(tx) = IDLE.lock().unwrap().take(driver) {
         return Ok(tx);
     }
     let (job_tx, job_rx) = channel::<Job>();
     let self_tx = job_tx.clone();
     // Generous stack: execution recurses up to MAX_EVAL_DEPTH units (see its sizing).
-    crate::spawn_engine_thread("lumen-coroutine", 0, move || worker_loop(job_rx, self_tx))
+    crate::spawn_engine_thread("lumen-coroutine", 0, move || worker_loop(driver, job_rx, self_tx))
         .map_err(|error| std::io::Error::other(format!("{error:?}")))?;
     Ok(job_tx)
 }
@@ -515,7 +533,8 @@ fn get_worker() -> std::io::Result<Sender<Job>> {
 /// A pooled worker: run one coroutine to completion, return to the idle pool, repeat. A worker that
 /// parks forever (its `Engine` was torn down while it was suspended; see `park`) simply never comes
 /// back — the same leak-at-teardown as the pre-pool one-thread-per-coroutine design.
-fn worker_loop(job_rx: Receiver<Job>, self_tx: Sender<Job>) {
+fn worker_loop(driver: u64, job_rx: Receiver<Job>, self_tx: Sender<Job>) {
+    DRIVER.set(driver);
     let identity = std::sync::Arc::new(());
     while let Ok(job) = receive_after_quiet_trim(&job_rx, || IDLE.lock().unwrap().retire(&identity))
     {
@@ -523,7 +542,7 @@ fn worker_loop(job_rx: Receiver<Job>, self_tx: Sender<Job>) {
         if !IDLE
             .lock()
             .unwrap()
-            .offer(identity.clone(), self_tx.clone())
+            .offer(driver, identity.clone(), self_tx.clone())
         {
             return;
         }
@@ -552,11 +571,12 @@ fn receive_after_quiet_trim<T>(
     }
 }
 
-struct RestoreDriverTables(*const ());
+struct RestoreDriverTables(*const (), *const ());
 
 impl Drop for RestoreDriverTables {
     fn drop(&mut self) {
         crate::interpreter::sym_for_enter(self.0 as *const _);
+        crate::builtins::typedarray::enter_windows(self.1 as *const _);
     }
 }
 
@@ -598,13 +618,16 @@ fn run_job(job: Job) {
         templates,
         views,
         syms,
+        windows,
         body,
         resume_rx,
         suspend_tx,
     } = job;
-    // The body's `Symbol.for` lookups must see the driver's table, not this thread's.
-    let _restore_syms =
-        RestoreDriverTables(crate::interpreter::sym_for_enter(syms.0 as *const _) as *const ());
+    // The body must see the driver's `Symbol.for` registry and typed arrays, not this thread's.
+    let _restore_tables = RestoreDriverTables(
+        crate::interpreter::sym_for_enter(syms.0 as *const _) as *const (),
+        crate::builtins::typedarray::enter_windows(windows.0 as *const _) as *const (),
+    );
     let SendBody(body) = body;
     // Everything this job drops — the captured closure on an undriven job, the values a body
     // leaves behind — belongs to the driver's registry, so route it there until the job is done.
@@ -672,6 +695,7 @@ pub fn spawn_coroutine(interp: *mut Interp, body: SendBody) -> std::io::Result<C
         templates: crate::parser::template_sites_handle(),
         views: crate::lstr::view_registry_handle(),
         syms: DriverTable(crate::interpreter::sym_for_handle() as *const ()),
+        windows: DriverTable(crate::builtins::typedarray::windows() as *const ()),
         body,
         resume_rx,
         suspend_tx,
@@ -701,10 +725,16 @@ mod idle_tests {
         let mut pool = IdlePool::new();
         for _ in 0..MAX_IDLE_WORKERS {
             let (tx, _) = channel::<()>();
-            assert!(pool.offer(std::sync::Arc::new(()), tx));
+            assert!(pool.offer(1, std::sync::Arc::new(()), tx));
         }
         let (tx, _) = channel::<()>();
-        assert!(!pool.offer(std::sync::Arc::new(()), tx));
+        assert!(!pool.offer(1, std::sync::Arc::new(()), tx));
+        assert_eq!(pool.entries.len(), MAX_IDLE_WORKERS);
+        // Another driver has workers of its own.
+        assert!(pool.take(2).is_none());
+        let (tx, _) = channel::<()>();
+        assert!(pool.offer(2, std::sync::Arc::new(()), tx));
+        assert!(pool.take(2).is_some() && pool.take(2).is_none());
         assert_eq!(pool.entries.len(), MAX_IDLE_WORKERS);
     }
 
@@ -713,7 +743,7 @@ mod idle_tests {
         let pool = std::sync::Arc::new(Mutex::new(IdlePool::new()));
         let identity = std::sync::Arc::new(());
         let (tx, rx) = channel::<()>();
-        assert!(pool.lock().unwrap().offer(identity.clone(), tx.clone()));
+        assert!(pool.lock().unwrap().offer(1, identity.clone(), tx.clone()));
         let other = std::sync::Arc::new(());
         assert!(!pool.lock().unwrap().retire(&other));
         let owner = pool.clone();
@@ -721,7 +751,7 @@ mod idle_tests {
             receive_after_quiet_trim(&rx, || owner.lock().unwrap().retire(&identity)).is_err()
         });
         assert!(worker.join().unwrap());
-        assert!(pool.lock().unwrap().take().is_none());
+        assert!(pool.lock().unwrap().take(1).is_none());
         assert!(tx.send(()).is_err());
     }
 
@@ -730,8 +760,8 @@ mod idle_tests {
         let pool = std::sync::Arc::new(Mutex::new(IdlePool::new()));
         let identity = std::sync::Arc::new(());
         let (tx, rx) = channel::<u8>();
-        assert!(pool.lock().unwrap().offer(identity.clone(), tx));
-        let reservation = pool.lock().unwrap().take().unwrap();
+        assert!(pool.lock().unwrap().offer(1, identity.clone(), tx));
+        let reservation = pool.lock().unwrap().take(1).unwrap();
         let (timeout_tx, timeout_rx) = channel();
         let worker = std::thread::spawn(move || {
             receive_after_quiet_trim(&rx, || {
@@ -773,6 +803,37 @@ mod idle_tests {
             .eval("$262.gc(); suspended.next(8).value;", false)
             .unwrap();
         assert!(matches!(resumed, crate::Completion::Value(value) if value == "49"));
+    }
+
+    /// The views that a coroutine wrote to die in a collection that the driver runs, and new ones
+    /// take their places in memory. The coroutine then has to write to the new ones.
+    #[test]
+    fn coroutine_and_driver_agree_on_typed_arrays() {
+        let mut engine = crate::Engine::new();
+        let wrong = engine
+            .eval(
+                r#"
+            const write = (view, value) => { for (let i = 0; i < 8; i++) view[i] = value; };
+            const sum = view => { let sum = 0; for (let i = 0; i < 8; i++) sum += view[i]; return sum; };
+            let view = null, wrong = 0;
+            // `with` keeps the body out of the compiler, so it gets a thread of its own.
+            const writer = Function("write", "make", "view", `
+                return (function* () { with ({}) { for (;;) { write(make(), 1); yield; write(view(), 2); yield; } } })();
+            `)(write, () => new Uint8Array(8), () => view);
+            for (let round = 0; round < 500; round++) {
+                writer.next();
+                if (round % 20 === 0) $262.gc();
+                view = new Uint8Array(8);
+                writer.next();
+                if (sum(view) !== 16) wrong++;
+                view = null;
+            }
+            wrong;
+        "#,
+                false,
+            )
+            .unwrap();
+        assert!(matches!(wrong, crate::Completion::Value(ref value) if value == "0"), "wrong arrays");
     }
 
     #[test]

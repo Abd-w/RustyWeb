@@ -33,9 +33,19 @@ fn pages_play_files() {
     let port = serve();
     let context = Rc::new(SoftwareRenderingContext::new(PhysicalSize::new(640, 480)).unwrap());
     context.make_current().unwrap();
+    // The features that the browser switches on, see `preferences` in `src/browser.rs`.
     let preferences = Preferences {
         network_http_proxy_uri: String::new(),
         dom_webrtc_enabled: true,
+        dom_intersection_observer_enabled: true,
+        dom_indexeddb_enabled: true,
+        dom_adoptedstylesheet_enabled: true,
+        dom_fontface_enabled: true,
+        dom_visual_viewport_enabled: true,
+        dom_offscreen_canvas_enabled: true,
+        dom_async_clipboard_enabled: true,
+        dom_exec_command_enabled: true,
+        dom_webgl2_enabled: true,
         ..Preferences::default()
     };
     let servo = ServoBuilder::default().preferences(preferences).build();

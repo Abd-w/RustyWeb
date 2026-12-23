@@ -312,6 +312,7 @@ pub(super) fn install_errors(it: &mut Interp) {
 
 /// The constructor of an error class that a host adds to the realm, one that works as the built-in
 /// ones do. `construct` is [`construct_error`] of the same `name`.
+#[cfg(feature = "embed")]
 pub(crate) fn host_error_class(it: &mut Interp, name: &'static str, construct: NativeFn) -> Value {
     let proto = Object::new(Some(it.error_protos["Error"].clone()));
     set_builtin(&proto, "name", Value::str(name));
@@ -325,6 +326,7 @@ pub(crate) fn host_error_class(it: &mut Interp, name: &'static str, construct: N
 }
 
 /// What the constructor of error class `kind` does.
+#[cfg(feature = "embed")]
 pub(crate) fn construct_error(i: &mut Interp, kind: &str, args: &[Value]) -> Result<Value, Value> {
     make_err(i, kind, args)
 }

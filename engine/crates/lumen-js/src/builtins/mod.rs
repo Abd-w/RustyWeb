@@ -23,6 +23,7 @@ mod date;
 pub(crate) use date::time_clip;
 mod disposable;
 mod errors;
+#[cfg(feature = "embed")]
 pub(crate) use errors::{construct_error, host_error_class};
 pub(crate) mod function_proto;
 pub(crate) use function_proto::nf_function_call;
@@ -4530,9 +4531,11 @@ fn define_own_property_ordinary(
     #[cfg(feature = "embed")]
     crate::embed_convert::retain_identity_receiver(i, &Value::Obj(o.clone()));
     // A defineProperty can rewrite attributes (data → accessor, writable → false) without a
-    // structural change: conservatively invalidate the property-creation inline caches, whose
-    // fill-time chain walks assumed no such shadow could appear (the op is rare).
-    crate::value::bump_proto_epoch();
+    // structural change: invalidate what was proven of a prototype chain with this object in it.
+    // Every such proof marks the objects it is about.
+    if o.borrow().props.is_marked_proto() {
+        crate::value::bump_proto_epoch();
+    }
     // A split view becomes an ordinary Array before any define.
     i.materialize(o);
     let d = d.clone();
@@ -6703,10 +6706,12 @@ pub(crate) fn iter_result(i: &mut Interp, value: Value, done: bool) -> Value {
     // CreateIterResultObject: a fresh ordinary object with exactly `value` then `done` as plain
     // data properties — instantiated from one shared shape instead of two keyed inserts.
     thread_local! {
-        static TEMPLATE: (std::cell::OnceCell<crate::value::Props>, [Rc<str>; 2]) =
-            (std::cell::OnceCell::new(), [Rc::from("value"), Rc::from("done")]);
+        // Never dropped: when the worker thread of a coroutine ends, its driver can be using them.
+        static TEMPLATE: std::mem::ManuallyDrop<(std::cell::OnceCell<crate::value::Props>, [Rc<str>; 2])> =
+            std::mem::ManuallyDrop::new((std::cell::OnceCell::new(), [Rc::from("value"), Rc::from("done")]));
     }
-    TEMPLATE.with(|(tmpl, keys)| {
+    TEMPLATE.with(|template| {
+        let (tmpl, keys) = &**template;
         let map = tmpl.get_or_init(|| {
             let mut p = crate::value::Props::new();
             for k in keys {

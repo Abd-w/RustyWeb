@@ -248,7 +248,7 @@ pub mod root {
             target: *mut ::std::os::raw::c_void,
         ),
     >;
-    extern "C" {
+    extern "C-unwind" {
         pub static mut gWantToMeasure: root::WantToMeasure;
     }
     #[repr(C)]
@@ -679,25 +679,25 @@ pub mod root {
         ["Offset of field: RustEnvironmentPreparer::invokeScriptPreparerHook"]
             [::std::mem::offset_of!(RustEnvironmentPreparer, invokeScriptPreparerHook) - 8usize];
     };
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z33RegisterScriptEnvironmentPreparerP9JSContextPFvN2JS6HandleIP8JSObjectEERN2js25ScriptEnvironmentPreparer7ClosureEE"]
         pub fn RegisterScriptEnvironmentPreparer(
             cx: *mut root::JSContext,
             hook: root::InvokeScriptPreparerHook,
         );
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z35RunScriptEnvironmentPreparerClosureP9JSContextRN2js25ScriptEnvironmentPreparer7ClosureE"]
         pub fn RunScriptEnvironmentPreparerClosure(
             cx: *mut root::JSContext,
             closure: *mut root::js::ScriptEnvironmentPreparer_Closure,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_ZL17BaseHandlerFamily"]
         pub static mut BaseHandlerFamily: ::std::os::raw::c_int;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_ZL23ForwardingHandlerFamily"]
         pub static mut ForwardingHandlerFamily: ::std::os::raw::c_int;
     }
@@ -815,28 +815,28 @@ pub mod root {
         ["Offset of field: RustJSPrincipals::privateData"]
             [::std::mem::offset_of!(RustJSPrincipals, privateData) - 40usize];
     };
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_Z19ShouldMeasureObjectP8JSObjectPP11nsISupports"]
         pub fn ShouldMeasureObject(
             obj: *mut root::JSObject,
             iface: *mut *mut root::nsISupports,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn CreateRustJSPrincipals(
             callbacks: *const root::JSPrincipalsCallbacks,
             privateData: *mut ::std::os::raw::c_void,
         ) -> *mut root::JSPrincipals;
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn DestroyRustJSPrincipals(principals: *mut root::JSPrincipals);
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn GetRustJSPrincipalsPrivate(
             principals: *mut root::JSPrincipals,
         ) -> *mut ::std::os::raw::c_void;
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn InvokeGetOwnPropertyDescriptor(
             handler: *const ::std::os::raw::c_void,
             cx: *mut root::JSContext,
@@ -846,7 +846,7 @@ pub mod root {
             isNone: *mut bool,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn InvokeHasOwn(
             handler: *const ::std::os::raw::c_void,
             cx: *mut root::JSContext,
@@ -855,10 +855,10 @@ pub mod root {
             bp: *mut bool,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn RUST_FUNCTION_VALUE_TO_JITINFO(v: root::JS::Value) -> *const root::JSJitInfo;
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn CallJitGetterOp(
             info: *const root::JSJitInfo,
             cx: *mut root::JSContext,
@@ -868,7 +868,7 @@ pub mod root {
             vp: *mut root::JS::Value,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn CallJitSetterOp(
             info: *const root::JSJitInfo,
             cx: *mut root::JSContext,
@@ -878,7 +878,7 @@ pub mod root {
             vp: *mut root::JS::Value,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn CallJitMethodOp(
             info: *const root::JSJitInfo,
             cx: *mut root::JSContext,
@@ -888,49 +888,49 @@ pub mod root {
             vp: *mut root::JS::Value,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn CreateProxyHandler(
             aTraps: *const root::ProxyTraps,
             aExtra: *const ::std::os::raw::c_void,
         ) -> *const ::std::os::raw::c_void;
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn CreateForwardingProxyHandler(
             aTraps: *const root::ProxyTraps,
             aExtra: *const ::std::os::raw::c_void,
         ) -> *const ::std::os::raw::c_void;
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn CreateWrapperProxyHandler(
             aTraps: *const root::ProxyTraps,
         ) -> *const ::std::os::raw::c_void;
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn DeleteWrapperProxyHandler(handler: *const ::std::os::raw::c_void);
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn GetCrossCompartmentWrapper() -> *const ::std::os::raw::c_void;
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn GetSecurityWrapper() -> *const ::std::os::raw::c_void;
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn DeleteCompileOptions(aOpts: *mut root::JS::ReadOnlyCompileOptions);
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn NewCompileOptions(
             aCx: *mut root::JSContext,
             aFile: *const ::std::os::raw::c_char,
             aLine: ::std::os::raw::c_uint,
         ) -> *mut root::JS::ReadOnlyCompileOptions;
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn OwningCompileOptions_for_fc(
             fc: *mut root::JS::FrontendContext,
             rhs: *const root::JS::ReadOnlyCompileOptions,
         ) -> *mut root::JS::OwningCompileOptions;
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn CompileGlobalScriptToStencil_C(
             fc: *mut root::JS::FrontendContext,
             options: *const root::JS::ReadOnlyCompileOptions,
@@ -938,7 +938,7 @@ pub mod root {
             out_stencil: *mut root::already_AddRefed<root::JS::Stencil>,
         );
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn NewProxyObject(
             aCx: *mut root::JSContext,
             aHandler: *const ::std::os::raw::c_void,
@@ -948,7 +948,7 @@ pub mod root {
             aLazyProto: bool,
         ) -> *mut root::JSObject;
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn WrapperNew(
             aCx: *mut root::JSContext,
             aObj: root::JS::HandleObject,
@@ -956,260 +956,260 @@ pub mod root {
             aClass: *const root::JSClass,
         ) -> *mut root::JSObject;
     }
-    extern "C" {
+    extern "C-unwind" {
         #[link_name = "\u{1}_ZL16WindowProxyClass"]
         pub static WindowProxyClass: root::JSClass;
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn GetWindowProxyClass() -> *const root::JSClass;
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn NewWindowProxy(
             aCx: *mut root::JSContext,
             aObj: root::JS::HandleObject,
             aHandler: *const ::std::os::raw::c_void,
         ) -> *mut root::JSObject;
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn GetProxyReservedSlot(
             obj: *mut root::JSObject,
             slot: u32,
             dest: *mut root::JS::Value,
         );
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn GetProxyPrivate(obj: *mut root::JSObject, dest: *mut root::JS::Value);
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn SetProxyReservedSlot(
             obj: *mut root::JSObject,
             slot: u32,
             val: *const root::JS::Value,
         );
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn SetProxyPrivate(obj: *mut root::JSObject, expando: *const root::JS::Value);
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn RUST_JSID_IS_INT(id: root::JS::HandleId) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn int_to_jsid(i: i32, id: root::JS::MutableHandleId);
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn RUST_JSID_TO_INT(id: root::JS::HandleId) -> i32;
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn RUST_JSID_IS_STRING(id: root::JS::HandleId) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn RUST_JSID_TO_STRING(id: root::JS::HandleId) -> *mut root::JSString;
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn RUST_SYMBOL_TO_JSID(sym: *mut root::JS::Symbol, id: root::JS::MutableHandleId);
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn RUST_JSID_IS_VOID(id: root::JS::HandleId) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn SetBuildId(
             buildId: *mut root::JS::BuildIdCharVector,
             chars: *const ::std::os::raw::c_char,
             len: usize,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn RUST_SET_JITINFO(func: *mut root::JSFunction, info: *const root::JSJitInfo);
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn RUST_INTERNED_STRING_TO_JSID(
             cx: *mut root::JSContext,
             str_: *mut root::JSString,
             id: root::JS::MutableHandleId,
         );
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn RUST_js_GetErrorMessage(
             userRef: *mut ::std::os::raw::c_void,
             errorNumber: u32,
         ) -> *const root::JSErrorFormatString;
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn IsProxyHandlerFamily(obj: *mut root::JSObject) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn GetProxyHandlerFamily() -> *const ::std::os::raw::c_void;
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn GetProxyHandlerExtra(obj: *mut root::JSObject) -> *const ::std::os::raw::c_void;
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn GetProxyHandler(obj: *mut root::JSObject) -> *const ::std::os::raw::c_void;
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn ReportErrorASCII(aCx: *mut root::JSContext, aError: *const ::std::os::raw::c_char);
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn ReportErrorUTF8(aCx: *mut root::JSContext, aError: *const ::std::os::raw::c_char);
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn IsWrapper(obj: *mut root::JSObject) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn UnwrapObjectStatic(obj: *mut root::JSObject) -> *mut root::JSObject;
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn UnwrapObjectDynamic(
             obj: *mut root::JSObject,
             cx: *mut root::JSContext,
             stopAtWindowProxy: bool,
         ) -> *mut root::JSObject;
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn UncheckedUnwrapObject(
             obj: *mut root::JSObject,
             stopAtWindowProxy: bool,
         ) -> *mut root::JSObject;
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn CreateRootedIdVector(
             cx: *mut root::JSContext,
         ) -> *mut root::JS::PersistentRootedIdVector;
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn GetIdVectorAddress(
             v: *mut root::JS::PersistentRootedIdVector,
         ) -> *mut ::std::os::raw::c_void;
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn SliceRootedIdVector(
             v: *const root::JS::PersistentRootedIdVector,
             length: *mut usize,
         ) -> *const root::jsid;
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn AppendToIdVector(v: root::JS::MutableHandleIdVector, id: root::JS::HandleId)
             -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn DestroyRootedIdVector(v: *mut root::JS::PersistentRootedIdVector);
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn CreateRootedObjectVector(
             aCx: *mut root::JSContext,
         ) -> *mut root::JS::PersistentRootedObjectVector;
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn GetObjectVectorAddress(
             v: *mut root::JS::PersistentRootedObjectVector,
         ) -> *mut ::std::os::raw::c_void;
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn AppendToRootedObjectVector(
             v: *mut root::JS::PersistentRootedObjectVector,
             obj: *mut root::JSObject,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn DeleteRootedObjectVector(v: *mut root::JS::PersistentRootedObjectVector);
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn CollectServoSizes(
             cx: *mut root::JSContext,
             sizes: *mut root::JS::ServoSizes,
             gs: root::GetSize,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn InitializeMemoryReporter(wtm: root::WantToMeasure);
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn CallValueTracer(
             trc: *mut root::JSTracer,
             valuep: *mut root::JS::Heap<root::JS::Value>,
             name: *const ::std::os::raw::c_char,
         );
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn CallIdTracer(
             trc: *mut root::JSTracer,
             idp: *mut root::JS::Heap<root::jsid>,
             name: *const ::std::os::raw::c_char,
         );
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn CallObjectTracer(
             trc: *mut root::JSTracer,
             objp: *mut root::JS::Heap<*mut root::JSObject>,
             name: *const ::std::os::raw::c_char,
         );
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn CallStringTracer(
             trc: *mut root::JSTracer,
             strp: *mut root::JS::Heap<*mut root::JSString>,
             name: *const ::std::os::raw::c_char,
         );
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn CallSymbolTracer(
             trc: *mut root::JSTracer,
             bip: *mut root::JS::Heap<*mut root::JS::Symbol>,
             name: *const ::std::os::raw::c_char,
         );
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn CallBigIntTracer(
             trc: *mut root::JSTracer,
             bip: *mut root::JS::Heap<*mut root::JS::BigInt>,
             name: *const ::std::os::raw::c_char,
         );
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn CallScriptTracer(
             trc: *mut root::JSTracer,
             scriptp: *mut root::JS::Heap<*mut root::JSScript>,
             name: *const ::std::os::raw::c_char,
         );
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn CallFunctionTracer(
             trc: *mut root::JSTracer,
             funp: *mut root::JS::Heap<*mut root::JSFunction>,
             name: *const ::std::os::raw::c_char,
         );
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn CallUnbarrieredObjectTracer(
             trc: *mut root::JSTracer,
             objp: *mut *mut root::JSObject,
             name: *const ::std::os::raw::c_char,
         );
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn CallObjectRootTracer(
             trc: *mut root::JSTracer,
             objp: *mut *mut root::JSObject,
             name: *const ::std::os::raw::c_char,
         );
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn CallValueRootTracer(
             trc: *mut root::JSTracer,
             valp: *mut root::JS::Value,
             name: *const ::std::os::raw::c_char,
         );
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn CallPropertyDescriptorTracer(
             trc: *mut root::JSTracer,
             desc: *mut root::JS::PropertyDescriptor,
         );
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn IsDebugBuild() -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn GetInt8ArrayLengthAndData(
             obj: *mut root::JSObject,
             length: *mut usize,
@@ -1217,7 +1217,7 @@ pub mod root {
             data: *mut *mut i8,
         );
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn GetUint8ArrayLengthAndData(
             obj: *mut root::JSObject,
             length: *mut usize,
@@ -1225,7 +1225,7 @@ pub mod root {
             data: *mut *mut u8,
         );
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn GetUint8ClampedArrayLengthAndData(
             obj: *mut root::JSObject,
             length: *mut usize,
@@ -1233,7 +1233,7 @@ pub mod root {
             data: *mut *mut u8,
         );
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn GetInt16ArrayLengthAndData(
             obj: *mut root::JSObject,
             length: *mut usize,
@@ -1241,7 +1241,7 @@ pub mod root {
             data: *mut *mut i16,
         );
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn GetUint16ArrayLengthAndData(
             obj: *mut root::JSObject,
             length: *mut usize,
@@ -1249,7 +1249,7 @@ pub mod root {
             data: *mut *mut u16,
         );
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn GetInt32ArrayLengthAndData(
             obj: *mut root::JSObject,
             length: *mut usize,
@@ -1257,7 +1257,7 @@ pub mod root {
             data: *mut *mut i32,
         );
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn GetUint32ArrayLengthAndData(
             obj: *mut root::JSObject,
             length: *mut usize,
@@ -1265,7 +1265,7 @@ pub mod root {
             data: *mut *mut u32,
         );
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn GetFloat32ArrayLengthAndData(
             obj: *mut root::JSObject,
             length: *mut usize,
@@ -1273,7 +1273,7 @@ pub mod root {
             data: *mut *mut f32,
         );
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn GetFloat64ArrayLengthAndData(
             obj: *mut root::JSObject,
             length: *mut usize,
@@ -1281,94 +1281,94 @@ pub mod root {
             data: *mut *mut f64,
         );
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn NewJSAutoStructuredCloneBuffer(
             scope: root::JS::StructuredCloneScope,
             callbacks: *const root::JSStructuredCloneCallbacks,
         ) -> *mut root::JSAutoStructuredCloneBuffer;
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn DeleteJSAutoStructuredCloneBuffer(buf: *mut root::JSAutoStructuredCloneBuffer);
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn GetLengthOfJSStructuredCloneData(data: *mut root::JSStructuredCloneData) -> usize;
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn CopyJSStructuredCloneData(src: *mut root::JSStructuredCloneData, dest: *mut u8);
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn WriteBytesToJSStructuredCloneData(
             src: *const u8,
             len: usize,
             dest: *mut root::JSStructuredCloneData,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn JS_DequeueNextMicroTask(
             cx: *mut root::JSContext,
             task: root::JS::MutableHandle<root::JS::GenericMicroTask>,
         );
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn JS_GetPromiseResult(
             promise: root::JS::HandleObject,
             dest: root::JS::MutableHandleValue,
         );
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn JS_GetScriptPrivate(script: *mut root::JSScript, dest: root::JS::MutableHandleValue);
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn JS_GetModulePrivate(module: *mut root::JSObject, dest: root::JS::MutableHandleValue);
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn JS_GetScriptedCallerPrivate(
             cx: *mut root::JSContext,
             dest: root::JS::MutableHandleValue,
         );
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn JS_GetNaNValue(cx: *mut root::JSContext, dest: *mut root::JS::Value);
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn JS_GetPositiveInfinityValue(cx: *mut root::JSContext, dest: *mut root::JS::Value);
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn JS_GetEmptyStringValue(cx: *mut root::JSContext, dest: *mut root::JS::Value);
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn JS_GetReservedSlot(obj: *mut root::JSObject, index: u32, dest: *mut root::JS::Value);
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn JS_GetRegExpFlags(
             cx: *mut root::JSContext,
             obj: root::JS::HandleObject,
             flags: *mut root::JS::RegExpFlags,
         );
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn EncodeStringToUTF8(
             cx: *mut root::JSContext,
             str_: root::JS::HandleString,
             cb: root::EncodedStringCallback,
         );
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn JS_ForgetStringLinearness(str_: *mut root::JSLinearString) -> *mut root::JSString;
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn CreateJobQueue(aTraps: *const root::JobQueueTraps) -> *mut root::RustJobQueue;
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn DeleteJobQueue(queue: *mut root::RustJobQueue);
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn CreateJSExternalStringCallbacks(
             aTraps: *const root::JSExternalStringCallbacksTraps,
             privateData: *mut ::std::os::raw::c_void,
         ) -> *mut root::JSExternalStringCallbacks;
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn DeleteJSExternalStringCallbacks(callbacks: *mut root::JSExternalStringCallbacks);
     }
     #[repr(C)]
@@ -1406,13 +1406,13 @@ pub mod root {
         ["Offset of field: EventLoopCallbackData::closure"]
             [::std::mem::offset_of!(EventLoopCallbackData, closure) - 8usize];
     };
-    extern "C" {
+    extern "C-unwind" {
         pub fn DispatchToEventLoop(
             closure: *mut ::std::os::raw::c_void,
             dispatchable: *mut u64,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn SetUpEventLoopDispatch(
             cx: *mut root::JSContext,
             callback: root::RustDispatchToEventLoopCallback,
@@ -1421,34 +1421,34 @@ pub mod root {
             closure: *mut ::std::os::raw::c_void,
         );
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn DispatchableRun(
             cx: *mut root::JSContext,
             ptr: *mut root::DispatchablePointer,
             mb: root::JS::Dispatchable_MaybeShuttingDown,
         );
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn StreamConsumerConsumeChunk(
             sc: *mut root::JS::StreamConsumer,
             begin: *const u8,
             length: usize,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn StreamConsumerStreamEnd(sc: *mut root::JS::StreamConsumer);
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn StreamConsumerStreamError(sc: *mut root::JS::StreamConsumer, errorCode: usize);
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn StreamConsumerNoteResponseURLs(
             sc: *mut root::JS::StreamConsumer,
             maybeUrl: *const ::std::os::raw::c_char,
             maybeSourceMapUrl: *const ::std::os::raw::c_char,
         );
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn DescribeScriptedCaller(
             cx: *mut root::JSContext,
             callback: root::StringCallback,
@@ -1457,7 +1457,7 @@ pub mod root {
             col: *mut u32,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn PendingExceptionStackInfo(
             cx: *mut root::JSContext,
             callback: root::StringCallback,
@@ -1468,14 +1468,14 @@ pub mod root {
             dest: root::JS::MutableHandleValue,
         ) -> bool;
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn SetDataPropertyDescriptor(
             desc: root::JS::MutableHandle<root::JS::PropertyDescriptor>,
             value: root::JS::HandleValue,
             attrs: u32,
         );
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn SetAccessorPropertyDescriptor(
             desc: root::JS::MutableHandle<root::JS::PropertyDescriptor>,
             getter: root::JS::HandleObject,
@@ -1483,7 +1483,7 @@ pub mod root {
             attrs: u32,
         );
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn DumpJSStack(
             cx: *mut root::JSContext,
             showArgs: bool,
@@ -1491,21 +1491,21 @@ pub mod root {
             showThisProps: bool,
         );
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn StackGCVectorValueLength(
             vec: root::JS::Handle<
                 root::JS::StackGCVector<root::JS::Value, root::js::TempAllocPolicy>,
             >,
         ) -> u32;
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn StackGCVectorStringLength(
             vec: root::JS::Handle<
                 root::JS::StackGCVector<*mut root::JSString, root::js::TempAllocPolicy>,
             >,
         ) -> u32;
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn StackGCVectorValueAtIndex(
             vec: root::JS::Handle<
                 root::JS::StackGCVector<root::JS::Value, root::js::TempAllocPolicy>,
@@ -1513,7 +1513,7 @@ pub mod root {
             index: u32,
         ) -> *const root::JS::Value;
     }
-    extern "C" {
+    extern "C-unwind" {
         pub fn StackGCVectorStringAtIndex(
             vec: root::JS::Handle<
                 root::JS::StackGCVector<*mut root::JSString, root::js::TempAllocPolicy>,

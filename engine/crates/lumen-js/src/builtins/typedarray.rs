@@ -2337,7 +2337,7 @@ fn ta_from(i: &mut Interp, this: Value, args: &[Value]) -> Result<Value, Value> 
 // Element window: a small direct-mapped table of the TypedArrays read and written by index, so an
 // element access is a table hit and a bounds check instead of two hash lookups. Compiled code
 // reads the same table (`bytecode::shared::emit::layout`), so its layout is `repr(C)` and the
-// table lives at a fixed address per thread.
+// table lives at a fixed address per thread, which the workers of its coroutines share.
 //
 // An entry names the view (`obj`), the shared store of its buffer, the byte range the view needs
 // (`off..end`), its element count and kind. The store's own length, borrow state and lends are
@@ -2381,9 +2381,39 @@ impl TaWin {
     };
 }
 
+type Windows = std::cell::UnsafeCell<[TaWin; TA_WIN_SLOTS]>;
+
 thread_local! {
-    static TA_WIN: std::cell::UnsafeCell<[TaWin; TA_WIN_SLOTS]> =
-        const { std::cell::UnsafeCell::new([const { TaWin::EMPTY }; TA_WIN_SLOTS]) };
+    static OWN_TA_WIN: Windows = const { std::cell::UnsafeCell::new([const { TaWin::EMPTY }; TA_WIN_SLOTS]) };
+    /// The table that this thread uses: its own, or the driver's on the worker thread of a
+    /// coroutine. With one of its own, a worker would miss when the driver clears the table, and
+    /// take a new view for a dead one at the same address. Null until the first use.
+    static TA_WIN: std::cell::Cell<*const Windows> = const { std::cell::Cell::new(std::ptr::null()) };
+}
+
+/// The table that this thread uses, for a coroutine body it hands to a worker thread.
+#[inline(always)]
+pub(crate) fn windows() -> *const Windows {
+    let table = TA_WIN.get();
+    if table.is_null() {
+        own_windows()
+    } else {
+        table
+    }
+}
+
+#[cold]
+#[inline(never)]
+fn own_windows() -> *const Windows {
+    let own = OWN_TA_WIN.with(|own| own as *const Windows);
+    TA_WIN.set(own);
+    own
+}
+
+/// Make this (coroutine worker) thread use `table`, the [`windows`] of its driver, or its own
+/// again for null. Returns the previous setting.
+pub(crate) fn enter_windows(table: *const Windows) -> *const Windows {
+    TA_WIN.replace(table)
 }
 
 /// The entry an object pointer maps to.
@@ -2412,19 +2442,22 @@ pub(crate) fn win_code(kind: crate::value::TaKind) -> Option<u8> {
 /// The address of the first entry, for compiled code.
 #[cfg(feature = "jit")]
 pub(crate) fn win_addr() -> usize {
-    TA_WIN.with(|w| w.get() as usize)
+    windows() as usize
 }
 
 /// Empty the table (the owners of its entries are released).
 pub(crate) fn win_clear() {
-    let _ = TA_WIN.try_with(|w| {
-        // SAFETY: the table is only touched from this thread by the functions of this section,
-        // and none of them runs while another holds a reference into it.
-        let w = unsafe { &mut *w.get() };
-        for e in w.iter_mut() {
-            *e = TaWin::EMPTY;
-        }
-    });
+    // The thread can be ending, and its own table gone with it.
+    let table = TA_WIN.get();
+    if table.is_null() || OWN_TA_WIN.try_with(|_| ()).is_err() {
+        return;
+    }
+    // SAFETY: only the functions of this section touch the table, and none of them runs while
+    // another holds a reference into it. A driver waits while its worker runs, and outlives it.
+    let table = unsafe { &mut *(*table).get() };
+    for entry in table.iter_mut() {
+        *entry = TaWin::EMPTY;
+    }
 }
 
 /// Clears the table when the interpreter that owns it is created or dropped, so entries of a
@@ -2449,23 +2482,21 @@ impl Drop for WinGuard {
 #[inline]
 pub(crate) fn win_get(o: &Gc, idx: usize) -> Option<Value> {
     let p = Gc::as_ptr(o) as usize;
-    TA_WIN.with(|w| {
-        // SAFETY: see `win_clear`.
-        let e = unsafe { &(*w.get())[win_slot(p)] };
-        if e.obj != p || idx >= e.len {
-            return None;
-        }
-        // SAFETY: a live entry's `owner` keeps the store alive.
-        let st = unsafe { &*e.store };
-        if st.len() < e.end || !st.quiet_for_read() {
-            return None;
-        }
-        let es = e.kind.elsize();
-        // SAFETY: `idx < len` and `off + len * es == end <= st.len()`, so the element lies in the
-        // store's live bytes, which nothing writes while the slice is read.
-        let b = unsafe { std::slice::from_raw_parts(st.as_ptr_ro().add(e.off + idx * es), es) };
-        Some(Value::Num(e.kind.read(b)))
-    })
+    // SAFETY: see `win_clear`.
+    let e = unsafe { &(*(*windows()).get())[win_slot(p)] };
+    if e.obj != p || idx >= e.len {
+        return None;
+    }
+    // SAFETY: a live entry's `owner` keeps the store alive.
+    let st = unsafe { &*e.store };
+    if st.len() < e.end || !st.quiet_for_read() {
+        return None;
+    }
+    let es = e.kind.elsize();
+    // SAFETY: `idx < len` and `off + len * es == end <= st.len()`, so the element lies in the
+    // store's live bytes, which nothing writes while the slice is read.
+    let b = unsafe { std::slice::from_raw_parts(st.as_ptr_ro().add(e.off + idx * es), es) };
+    Some(Value::Num(e.kind.read(b)))
 }
 
 /// `o[idx] = n` for a cached view and an index below its length, converting `n` as the element
@@ -2474,26 +2505,24 @@ pub(crate) fn win_get(o: &Gc, idx: usize) -> Option<Value> {
 #[inline]
 pub(crate) fn win_set(o: &Gc, idx: usize, n: f64) -> bool {
     let p = Gc::as_ptr(o) as usize;
-    TA_WIN.with(|w| {
-        // SAFETY: see `win_clear`.
-        let e = unsafe { &(*w.get())[win_slot(p)] };
-        if e.obj != p || idx >= e.len {
-            return false;
-        }
-        // SAFETY: see `win_get`.
-        let st = unsafe { &*e.store };
-        if st.len() < e.end || !st.quiet_for_write() {
-            return false;
-        }
-        let es = e.kind.elsize();
-        // SAFETY: as in `win_get`, and `quiet_for_write` means no guard, lend or snapshot aliases
-        // the bytes; the pointer comes from a store marked as escaping (see `win_fill`).
-        let b = unsafe {
-            std::slice::from_raw_parts_mut(st.as_ptr_ro().cast_mut().add(e.off + idx * es), es)
-        };
-        e.kind.write(n, b);
-        true
-    })
+    // SAFETY: see `win_clear`.
+    let e = unsafe { &(*(*windows()).get())[win_slot(p)] };
+    if e.obj != p || idx >= e.len {
+        return false;
+    }
+    // SAFETY: see `win_get`.
+    let st = unsafe { &*e.store };
+    if st.len() < e.end || !st.quiet_for_write() {
+        return false;
+    }
+    let es = e.kind.elsize();
+    // SAFETY: as in `win_get`, and `quiet_for_write` means no guard, lend or snapshot aliases
+    // the bytes; the pointer comes from a store marked as escaping (see `win_fill`).
+    let b = unsafe {
+        std::slice::from_raw_parts_mut(st.as_ptr_ro().cast_mut().add(e.off + idx * es), es)
+    };
+    e.kind.write(n, b);
+    true
 }
 
 /// Enter the view `o` into the window when it qualifies (see the section comment); `true` when
@@ -2501,7 +2530,7 @@ pub(crate) fn win_set(o: &Gc, idx: usize, n: f64) -> bool {
 pub(crate) fn win_fill(i: &mut Interp, o: &Gc) -> bool {
     let p = Gc::as_ptr(o) as usize;
     // SAFETY: see `win_clear`.
-    if TA_WIN.with(|w| unsafe { (*w.get())[win_slot(p)].obj == p }) {
+    if unsafe { (&(*(*windows()).get()))[win_slot(p)].obj == p } {
         return true;
     }
     let Some(info) = i.typed_arrays.get(&p).copied() else {
@@ -2537,9 +2566,7 @@ pub(crate) fn win_fill(i: &mut Interp, o: &Gc) -> bool {
         kind: info.kind,
         owner: Some(rc),
     };
-    TA_WIN.with(|w| {
-        // SAFETY: see `win_clear`.
-        unsafe { (*w.get())[win_slot(p)] = entry };
-    });
+    // SAFETY: see `win_clear`.
+    unsafe { (&mut (*(*windows()).get()))[win_slot(p)] = entry };
     true
 }

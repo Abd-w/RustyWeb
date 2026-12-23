@@ -72,7 +72,14 @@ pub unsafe fn new_object(cx: Cx, class: *const JSClass, proto: Value) -> *mut JS
         });
         return object;
     }
-    let value = cx.with(|ctx| ctx.new_object_with_proto(&proto));
+    let is_error = crate::api::is_error_class(cx, class);
+    let value = cx.with(|ctx| {
+        let value = ctx.new_object_with_proto(&proto);
+        if is_error {
+            ctx.make_into_error(&value);
+        }
+        value
+    });
     (*cx.0).cells.new_object(&value, class, cx.realm() as *mut JS::Realm)
 }
 
@@ -115,16 +122,26 @@ unsafe fn call(
     };
     let result = cx.native(engine, realm, || {
         cx.safe_point();
-        let mut vp = Vec::with_capacity(args.len() + 3);
-        vp.push(crate::jsval::ObjectValue(callee));
-        vp.push(match new_target {
+        // Most calls have few arguments, and need no memory from the heap for them.
+        let (mut few, mut many) = ([UndefinedValue(); 8], Vec::new());
+        let count = args.len() + 3;
+        let vp = if count <= few.len() {
+            &mut few[..count]
+        } else {
+            many.resize(count, UndefinedValue());
+            &mut many[..]
+        };
+        vp[0] = crate::jsval::ObjectValue(callee);
+        vp[1] = match new_target {
             Some(_) => MagicValue(JSWhyMagic::JS_IS_CONSTRUCTING),
             None => cx.to_js(this),
-        });
-        for arg in args {
-            vp.push(cx.to_js(arg));
+        };
+        for (place, arg) in vp[2..].iter_mut().zip(args) {
+            *place = cx.to_js(arg);
         }
-        vp.push(new_target.as_ref().map_or(UndefinedValue(), |target| cx.to_js(target)));
+        if let Some(target) = &new_target {
+            vp[count - 1] = cx.to_js(target);
+        }
         (*cx.0).frames.push((vp.as_ptr(), vp.len()));
         let done = native(cx.raw(), args.len() as u32, vp.as_mut_ptr());
         (*cx.0).frames.pop();

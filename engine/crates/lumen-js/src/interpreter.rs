@@ -14,6 +14,8 @@ mod generator_body;
 mod heap_snapshot;
 pub(crate) mod name_cache;
 mod proxy_ops;
+#[cfg(feature = "compiler")]
+mod script_loops;
 pub(crate) mod ta_meta;
 mod this_binding;
 pub(crate) use bindings::BindingLayout;
@@ -1246,6 +1248,8 @@ pub struct Interp {
         crate::fasthash::FastMap<String, crate::fasthash::FastMap<String, Rc<crate::regex::Regex>>>,
     /// Proxy `(target, handler)` pairs, keyed by the proxy object's pointer.
     pub(crate) proxies: crate::fasthash::FastMap<usize, (Value, Value)>,
+    /// The global object of the realm that made each proxy, once there are several realms.
+    pub(crate) proxy_realms: crate::fasthash::FastMap<usize, usize>,
     /// The active `new.target` for the function currently executing (Undefined outside a `new`).
     pub(crate) new_target: Value,
     /// The `new.target` to install for the next constructor invocation (set by `construct`).
@@ -1384,6 +1388,11 @@ pub struct Interp {
     /// an intermediate built-in call, not an author call site, so it keeps the outer invocation
     /// caller instead of pushing the realm the native switched into.
     pub(crate) in_native_call: bool,
+    /// The window proxies whose target may be used without asking their handler (see
+    /// [`Interp::window_behind`]).
+    pub(crate) windows: Vec<OwnWindow>,
+    /// A script of the host's runs, and nothing looks at the values of its statements.
+    pub(crate) in_host_script: bool,
     /// A window proxy with an origin policy has existed: calls record the realm they come from.
     pub(crate) records_callers: bool,
     /// The call site the running code is at (a source position, or a [`frames::SITE_PC`]-tagged
@@ -1460,6 +1469,14 @@ pub struct Interp {
 /// Keeps a native call's stack-local frame alive while `native_top` points at it, and restores
 /// the caller's stack metadata during both ordinary return and Rust unwinding. The reference is
 /// the lifetime proof for the raw address stored in `Interp::native_top`.
+/// The addresses of a window proxy, of the global object that it stands for, and of the getter of
+/// that object's fixed property `window`, if it has one.
+pub(crate) struct OwnWindow {
+    pub(crate) proxy: usize,
+    pub(crate) global: usize,
+    pub(crate) getter: usize,
+}
+
 pub(crate) struct NativeFrameScope<'interp, 'frame> {
     interp: &'interp mut Interp,
     _frame: &'frame frames::NativeCtx,
@@ -2268,6 +2285,7 @@ impl Interp {
             regexps: Default::default(),
             regexp_programs: Default::default(),
             proxies: Default::default(),
+            proxy_realms: Default::default(),
             new_target: Value::Undefined,
             pending_new_target: Value::Undefined,
             native_super_return_overrides: Vec::new(),
@@ -2322,6 +2340,8 @@ impl Interp {
             native_top: 0,
             in_native_call: false,
             records_callers: false,
+            windows: Vec::new(),
+            in_host_script: false,
             cur_site: frames::NO_SITE,
             sources: Default::default(),
             module_async_seq: 0,
@@ -2782,6 +2802,11 @@ impl Interp {
         key: &Value,
         receiver: &Value,
     ) -> Result<Value, Value> {
+        if let (Value::Obj(object), Value::Str(key)) = (target, key) {
+            if let Some(getter) = self.plain_getter(object, key.as_str()) {
+                return self.call(getter, receiver.clone(), &[]).map_err(abrupt_value);
+            }
+        }
         crate::builtins::reflect::reflect_get(
             self,
             Value::Undefined,
@@ -2789,9 +2814,32 @@ impl Interp {
         )
     }
 
+    /// The getter that reading `object[key]` calls, when only ordinary objects are asked for it.
+    fn plain_getter(&self, object: &Gc, key: &str) -> Option<Value> {
+        if key.as_bytes().first().is_some_and(|b| b.is_ascii_digit()) || Gc::ptr_eq(object, &self.global) {
+            return None;
+        }
+        let mut current = Gc::as_ptr(object);
+        loop {
+            // SAFETY: `object` keeps the chain alive, and nothing runs during the walk.
+            let b = unsafe { (*current).try_borrow() }.ok()?;
+            // Functions make some of their properties when they are asked for them.
+            if !b.ic_plain.get() || !matches!(b.exotic, Exotic::None) || !matches!(b.call, Callable::None) {
+                return None;
+            }
+            if let Some(property) = b.props.get(key) {
+                return property.getter().filter(|getter| property.accessor() && getter.is_callable()).cloned();
+            }
+            current = Gc::as_ptr(b.proto.as_ref()?);
+        }
+    }
+
     /// Perform the intrinsic `Reflect.has(target, key)` operation without looking up the
     /// author-visible `Reflect` global.
     pub fn reflect_has(&mut self, target: &Value, key: &Value) -> Result<bool, Value> {
+        if let (Value::Obj(_), Value::Str(key)) = (target, key) {
+            return self.js_has_property(target, key.as_str()).map_err(abrupt_value);
+        }
         match crate::builtins::reflect::reflect_has(
             self,
             Value::Undefined,
@@ -4407,6 +4455,10 @@ impl Interp {
                     None => Value::Undefined,
                 });
             }
+            #[cfg(feature = "embed")]
+            if o.borrow().exotic == Exotic::HostNamed && crate::eval::array_index(*n).is_some() {
+                return self.get_host_index(o, *n);
+            }
         }
         let k = self.to_property_key(key)?;
         if let Value::Obj(o) = base {
@@ -4658,6 +4710,15 @@ impl Interp {
     ) -> Result<Value, Abrupt> {
         match base {
             Value::Obj(o) => {
+                if let Some(global) = self.window_behind(o, name) {
+                    return self.get_window_ic(&global, base, name, cache);
+                }
+                #[cfg(feature = "embed")]
+                if o.borrow().exotic == Exotic::HostNamed {
+                    if let Some(value) = self.get_host_named_ic(o, base, name, cache) {
+                        return value;
+                    }
+                }
                 if let Some(r) = self.proxy_get(o, name, base) {
                     return r;
                 }
@@ -4671,6 +4732,14 @@ impl Interp {
                 // A lazy function misses every IC until its `.prototype` exists.
                 if self.materialize_fn(o) {
                     if let Some(v) = self.try_ic_get(o, name, cache) {
+                        return Ok(v);
+                    }
+                }
+                if self.ic_long_fill(o, name, cache, false) {
+                    if let Some(g) = self.try_ic_getter(o, name, cache) {
+                        return self.call(g, base.clone(), &[]);
+                    }
+                    if let Some(v) = self.ic_shape_probe(Gc::as_ptr(o), name, cache.get(), false, false) {
                         return Ok(v);
                     }
                 }
@@ -4703,6 +4772,75 @@ impl Interp {
         self.get_member(base, name)
     }
 
+    /// The active realm's global object, if `o` is the window proxy that stands for it and `key`
+    /// is no array index. Every operation on such a key is then the global object's own: the
+    /// realm has the same origin as itself, and only the indices of a window mean its frames.
+    #[inline(always)]
+    pub(crate) fn window_behind(&self, o: &Gc, key: &str) -> Option<Gc> {
+        if o.borrow().ic_plain.get() {
+            return None;
+        }
+        self.active_window(o, key)
+    }
+
+    fn active_window(&self, o: &Gc, key: &str) -> Option<Gc> {
+        let (proxy, global) = (Gc::as_ptr(o) as usize, Gc::as_ptr(&self.global) as usize);
+        let named = !key.as_bytes().first().is_some_and(|b| b.is_ascii_digit());
+        let is_own = named && self.windows.iter().any(|window| window.proxy == proxy && window.global == global);
+        is_own.then(|| self.global.clone())
+    }
+
+    /// Whether `getter` only returns the window proxy of the active realm.
+    pub(crate) fn is_window_getter(&self, getter: &Value) -> bool {
+        let Value::Obj(getter) = getter else { return false };
+        let (getter, global) = (Gc::as_ptr(getter) as usize, Gc::as_ptr(&self.global) as usize);
+        self.windows.iter().any(|window| window.getter == getter && window.global == global)
+    }
+
+    /// [`get_prop_ic`](Self::get_prop_ic) of the window `base`, which stands for `global`.
+    fn get_window_ic(
+        &mut self,
+        global: &Gc,
+        base: &Value,
+        name: &str,
+        cache: &std::cell::Cell<crate::bytecode::IcState>,
+    ) -> Result<Value, Abrupt> {
+        if let Some(getter) = self.try_ic_getter(global, name, cache) {
+            return self.call(getter, base.clone(), &[]);
+        }
+        if let Some(value) = self.try_ic_get(global, name, cache) {
+            return Ok(value);
+        }
+        if self.ic_long_fill(global, name, cache, false) {
+            if let Some(getter) = self.try_ic_getter(global, name, cache) {
+                return self.call(getter, base.clone(), &[]);
+            }
+        }
+        self.get_member_recv(&Value::Obj(global.clone()), name, base.clone())
+    }
+
+    /// The same for an [`Exotic::HostNamed`] object. `None`: ask its handler.
+    #[cfg(feature = "embed")]
+    fn get_host_named_ic(
+        &mut self,
+        o: &Gc,
+        base: &Value,
+        name: &str,
+        cache: &std::cell::Cell<crate::bytecode::IcState>,
+    ) -> Option<Result<Value, Abrupt>> {
+        let proto = self.host_named_prototype(o, name)?;
+        let mut getter = self.try_ic_getter(&proto, name, cache);
+        if getter.is_none() {
+            if let Some(value) = self.try_ic_get(&proto, name, cache) {
+                // `undefined` can also mean that the prototypes do not have it.
+                return (!matches!(value, Value::Undefined)).then_some(Ok(value));
+            }
+            self.ic_long_fill(&proto, name, cache, false);
+            getter = self.try_ic_getter(&proto, name, cache);
+        }
+        Some(self.call(getter?, base.clone(), &[]))
+    }
+
     /// Whether object pointer `ptr` (holding `b`) reads like an ordinary object for IC purposes.
     /// `Exotic::Array` is allowed: array *named* reads are ordinary (`length` is a real stored
     /// property); everything else exotic (string wrappers, arguments, …) and anything in a side
@@ -4723,7 +4861,7 @@ impl Interp {
     /// nothing mutates the chain here, so the pointers stay valid — this removes a refcount
     /// bump+drop per hop on every property access.
     #[inline(always)]
-    fn try_ic_get(
+    pub(crate) fn try_ic_get(
         &self,
         o: &Gc,
         name: &str,
@@ -4828,6 +4966,9 @@ impl Interp {
                 _ => None,
             }
         };
+        if st.mid_ok & crate::bytecode::IC_LONG != 0 {
+            return self.ic_long_probe(head, st, getter, read);
+        }
         // Cached absence: re-walk the live chain, validating each level's shape (and the same
         // plainness/exotic gates a rederive would demand). All shapes matching proves the key
         // is still absent everywhere — the read is `undefined` with no entry scan at all.
@@ -4927,6 +5068,112 @@ impl Interp {
             }
         }
         None
+    }
+
+    /// [`Self::ic_shape_probe`] of an [`crate::bytecode::IC_LONG`] state.
+    fn ic_long_probe(
+        &self,
+        head: *const crate::value::ObjCell,
+        st: crate::bytecode::IcState,
+        getter: bool,
+        read: impl Fn(&crate::value::Property) -> Option<Value>,
+    ) -> Option<Value> {
+        use crate::bytecode::{IC_ABSENT, IC_GETTER};
+        let absent = st.depth == IC_ABSENT;
+        if getter != (!absent && st.depth & IC_GETTER != 0) {
+            return None;
+        }
+        // SAFETY: the caller has the receiver, which has the rest of the chain. No script runs.
+        unsafe {
+            let b = (*head).borrow();
+            let mut holder = Gc::as_ptr(b.proto.as_ref()?);
+            let same = holder as usize as u64 == u64::from(st.holder_shape) | u64::from(st.mid2_shape) << 32
+                && b.props.shape() == st.recv_shape
+                && st.mid_shape == crate::value::proto_epoch()
+                && matches!(b.exotic, Exotic::None)
+                && b.ic_plain.get();
+            if !same {
+                return None;
+            }
+            if absent {
+                return Some(Value::Undefined);
+            }
+            drop(b);
+            for _ in 1..st.depth & !IC_GETTER {
+                let next = Gc::as_ptr((*holder).borrow().proto.as_ref()?);
+                holder = next;
+            }
+            let holder = (*holder).borrow();
+            read(holder.props.entry_at(st.slot as usize)?)
+        }
+    }
+
+    /// Fill the site with an [`crate::bytecode::IC_LONG`] state for reading `o.<name>`, or with
+    /// `set` for a setter that writing it calls. `false`: there is nothing to keep.
+    pub(crate) fn ic_long_fill(&mut self, o: &Gc, name: &str, cache: &std::cell::Cell<crate::bytecode::IcState>, set: bool) -> bool {
+        use crate::bytecode::{IcState, IC_ABSENT, IC_GETTER, IC_LONG, IC_LONG_DEPTH};
+        let epoch = crate::value::proto_epoch();
+        if epoch == u32::MAX || name.as_bytes().first().is_some_and(|b| b.is_ascii_digit()) {
+            return false;
+        }
+        let Ok(receiver) = o.try_borrow() else { return false };
+        if !matches!(receiver.exotic, Exotic::None) || !receiver.ic_plain.get() || receiver.props.slot_of(name).is_some() {
+            return false;
+        }
+        let Some(proto) = receiver.proto.clone() else { return false };
+        let address = Gc::as_ptr(&proto) as usize;
+        // As for the caches of new properties: a program that makes prototypes all the time stops
+        // filling them.
+        if self.creation_pins.len() >= 65536 && !self.creation_pins.contains_key(&address) {
+            return false;
+        }
+        let recv_shape = receiver.props.shape();
+        drop(receiver);
+        let (mut next, mut depth) = (Some(proto.clone()), 0);
+        let (depth, slot) = loop {
+            let Some(object) = next else {
+                if set {
+                    return false;
+                }
+                break (IC_ABSENT, 0);
+            };
+            depth += 1;
+            let Ok(b) = object.try_borrow() else { return false };
+            if depth > IC_LONG_DEPTH || !matches!(b.exotic, Exotic::None) || !b.ic_plain.get() {
+                return false;
+            }
+            b.props.mark_proto();
+            if let Some(slot) = b.props.slot_of(name) {
+                let entry = b.props.entry_at(slot).expect("a slot");
+                let function = if set { entry.setter() } else { entry.getter() };
+                if entry.accessor() && function.is_some_and(|function| matches!(function, Value::Obj(_))) {
+                    break (depth | IC_GETTER, slot as u32);
+                }
+                if entry.accessor() || set {
+                    return false;
+                }
+                break (depth, slot as u32);
+            }
+            let up = b.proto.clone();
+            drop(b);
+            next = up;
+        };
+        // Native code reads the states of data properties that are this near, and expects shapes.
+        if depth <= 3 {
+            return false;
+        }
+        self.creation_pins.insert(address, Gc::downgrade(&proto));
+        let state = IcState {
+            depth,
+            slot,
+            recv_shape,
+            holder_shape: address as u64 as u32,
+            mid_ok: IC_LONG,
+            mid_shape: epoch,
+            mid2_shape: (address as u64 >> 32) as u32,
+        };
+        self.ic_insert(cache, state);
+        true
     }
 
     /// [`try_ic_get`]'s miss path: re-derive the resolution by a raw-pointer chain walk and
@@ -5094,12 +5341,17 @@ impl Interp {
         cache: &std::cell::Cell<crate::bytecode::IcState>,
     ) -> Result<(), Abrupt> {
         if let Value::Obj(o) = base {
+            // Through a window, the caches are those of the global object that it stands for.
+            let global = self.window_behind(o, name);
+            let o = global.as_ref().unwrap_or(o);
             if self.try_ic_set(o, name, &v, cache)
                 || (self.materialize_fn(o) && self.try_ic_set(o, name, &v, cache))
             {
                 return Ok(());
             }
-            if let Some(setter) = self.try_ic_setter(o, name, cache) {
+            let setter = self.try_ic_setter(o, name, cache);
+            let setter = setter.or_else(|| self.ic_long_fill(o, name, cache, true).then(|| self.known_ic_setter(o, name, cache)).flatten());
+            if let Some(setter) = setter {
                 self.call(setter, base.clone(), std::slice::from_ref(&v))?;
                 return Ok(());
             }
@@ -5586,6 +5838,16 @@ impl Interp {
     ) -> Result<Value, Abrupt> {
         #[cfg(feature = "embed")]
         if let Value::Obj(object) = base {
+          if let Some(global) = self.window_behind(object, key) {
+            return self.get_member_recv(&Value::Obj(global), key, receiver);
+          }
+          if object.borrow().exotic == Exotic::HostNamed {
+            if let Some(proto) = self.host_named_prototype(object, key) {
+                if Self::has_property_plain(&proto, key) == Some(true) {
+                    return self.get_member_recv(&Value::Obj(proto), key, receiver);
+                }
+            }
+          }
           if self.is_window_proxy(object) {
             let proxy_key = Gc::as_ptr(object) as usize;
             let key_value = self
@@ -6066,6 +6328,16 @@ impl Interp {
         crate::embed_convert::retain_identity_receiver(self, &receiver);
         #[cfg(feature = "embed")]
         if let Value::Obj(object) = base {
+          if let Some(global) = self.window_behind(object, key) {
+            // Writing a data property that the window has is all that happens to it. For other
+            // properties, the receiver matters.
+            let itself = matches!(&receiver, Value::Obj(r) if Gc::ptr_eq(r, object));
+            let owned = global.borrow().props.get(key).is_some_and(|p| !p.accessor() && p.writable());
+            if itself && owned {
+                let global = Value::Obj(global);
+                return self.set_member_recv(&global, key, value, global.clone());
+            }
+          }
           if self.is_window_proxy(object) {
             let proxy_key = Gc::as_ptr(object) as usize;
             let key_value = self
@@ -7124,7 +7396,11 @@ impl Interp {
     pub fn call(&mut self, callee: Value, this: Value, args: &[Value]) -> Result<Value, Abrupt> {
         if let Some(f) = self.leaf_native(&callee) {
             drop(callee);
-            return self.call_native_fast(f, this, args);
+            return self.call_native_fast(f, f as usize, this, args);
+        }
+        if let Some(data) = self.leaf_closure(&callee) {
+            // The callee is kept: its closure may refer to the function object.
+            return self.call_native_fast(|i, this, args| (data.func)(i, this, args), 0, this, args);
         }
         #[cfg(feature = "compiler")]
         if let Some(mut call) = crate::bytecode::shared::NestedCall::new(self, &callee, args.len()) {
@@ -7248,6 +7524,25 @@ impl Interp {
         }
     }
 
+    /// The same for a native function that is a closure of the host's.
+    #[inline(always)]
+    fn leaf_closure(&self, callee: &Value) -> Option<Rc<crate::value::NativeCallable>> {
+        let Value::Obj(o) = callee else {
+            return None;
+        };
+        let b = o.borrow();
+        match &b.call {
+            Callable::NativeData(data)
+                if b.ic_plain.get()
+                    && !self.records_callers
+                    && b.proto.as_ref().is_some_and(|p| Gc::ptr_eq(p, &self.function_proto)) =>
+            {
+                Some(data.clone())
+            }
+            _ => None,
+        }
+    }
+
     /// Run `f` as author code entered from outside `call_user`: it is a script call site, not
     /// an intermediate built-in call, so `in_native_call` is cleared and then restored.
     #[inline]
@@ -7265,7 +7560,8 @@ impl Interp {
     #[inline]
     pub(crate) fn call_native_fast(
         &mut self,
-        f: crate::value::NativeFn,
+        f: impl FnOnce(&mut Interp, Value, &[Value]) -> Result<Value, Value>,
+        id: usize,
         this: Value,
         args: &[Value],
     ) -> Result<Value, Abrupt> {
@@ -7291,7 +7587,7 @@ impl Interp {
             site,
             construct: false,
             hidden: std::cell::Cell::new(false),
-            id: f as usize,
+            id,
             recv_kind: frames::recv_kind(&this),
             this: frames::held_ptr(&held),
         };
@@ -9563,8 +9859,13 @@ impl Interp {
         self.declare_block_lexicals(body, &self.global_env.clone(), false);
         let env = self.global_env.clone();
         let mut last = Value::Undefined;
-        for stmt in body {
-            match self.exec_stmt(stmt, &env) {
+        for (at, stmt) in body.iter().enumerate() {
+            #[cfg(feature = "compiler")]
+            let compiled = self.run_script_loop(body, at, &env).map(|done| done.map(|()| Value::Empty));
+            #[cfg(not(feature = "compiler"))]
+            let compiled = None;
+            let _ = at;
+            match compiled.unwrap_or_else(|| self.exec_stmt(stmt, &env)) {
                 Ok(v) => {
                     if !matches!(v, Value::Empty) {
                         last = v;

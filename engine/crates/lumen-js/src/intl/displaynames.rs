@@ -1,4 +1,4 @@
-//! `Intl.DisplayNames`: currencies and date fields in all languages, the rest in English only.
+//! `Intl.DisplayNames`.
 
 use super::cldr::{Locale, Topic};
 use super::service::{
@@ -168,10 +168,24 @@ fn of(i: &mut Interp, this: &Value, code: &Value) -> Result<Value, Value> {
         Some(Value::Str(s)) => s.to_string(),
         _ => String::new(),
     };
+    let names = Names {
+        locale: Locale::new(&get("__dn_locale")),
+        short: get("__dn_style") != "long",
+    };
     let name = match kind.as_str() {
         "currency" => currency_name(&get("__dn_locale"), &canonical),
         "dateTimeField" => field_name(&get("__dn_locale"), &get("__dn_style"), &canonical),
-        _ => display_name(&kind, &canonical),
+        "region" => names.of('R', &canonical),
+        "script" => names.of('S', &canonical),
+        "calendar" => names.calendar(&canonical),
+        _ => {
+            let name = names.language(
+                &canonical,
+                get("__dn_langdisplay") == "dialect",
+                fallback == "code",
+            );
+            return Ok(name.map_or(Value::Undefined, Value::from_string));
+        }
     };
     match name {
         Some(n) => Ok(Value::str(n)),
@@ -204,75 +218,101 @@ fn field_name(locale: &str, style: &str, field: &str) -> Option<&'static str> {
     (!name.is_empty()).then_some(name)
 }
 
-fn display_name(kind: &str, code: &str) -> Option<&'static str> {
-    match kind {
-        "language" => Some(match code {
-            "en" => "English",
-            "en-GB" => "British English",
-            "en-US" => "American English",
-            "de" => "German",
-            "fr" => "French",
-            "es" => "Spanish",
-            "it" => "Italian",
-            "pt" => "Portuguese",
-            "nl" => "Dutch",
-            "ja" => "Japanese",
-            "zh" => "Chinese",
-            "ko" => "Korean",
-            "ru" => "Russian",
-            "ar" => "Arabic",
-            _ => return None,
-        }),
-        "region" => Some(match code {
-            "US" => "United States",
-            "GB" => "United Kingdom",
-            "DE" => "Germany",
-            "FR" => "France",
-            "ES" => "Spain",
-            "IT" => "Italy",
-            "PT" => "Portugal",
-            "NL" => "Netherlands",
-            "JP" => "Japan",
-            "CN" => "China",
-            "KR" => "South Korea",
-            "RU" => "Russia",
-            "BR" => "Brazil",
-            "419" => "Latin America",
-            _ => return None,
-        }),
-        "script" => Some(match code {
-            "Latn" => "Latin",
-            "Cyrl" => "Cyrillic",
-            "Hans" => "Simplified Han",
-            "Hant" => "Traditional Han",
-            "Arab" => "Arabic",
-            "Jpan" => "Japanese",
-            "Kore" => "Korean",
-            _ => return None,
-        }),
-        "calendar" => Some(match code {
-            "buddhist" => "Buddhist Calendar",
-            "chinese" => "Chinese Calendar",
-            "coptic" => "Coptic Calendar",
-            "dangi" => "Dangi Calendar",
-            "ethioaa" => "Ethiopic Amete Alem Calendar",
-            "ethiopic" => "Ethiopic Calendar",
-            "gregory" => "Gregorian Calendar",
-            "hebrew" => "Hebrew Calendar",
-            "indian" => "Indian National Calendar",
-            "islamic" => "Islamic Calendar",
-            "islamic-civil" => "Islamic Calendar (tabular, civil epoch)",
-            "islamic-rgsa" => "Islamic Calendar (Saudi Arabia, sighting)",
-            "islamic-tbla" => "Islamic Calendar (tabular, astronomical epoch)",
-            "islamic-umalqura" => "Islamic Calendar (Umm al-Qura)",
-            "iso8601" => "ISO-8601 Calendar",
-            "japanese" => "Japanese Calendar",
-            "persian" => "Persian Calendar",
-            "roc" => "Minguo Calendar",
-            _ => return None,
-        }),
-        _ => None,
+/// The names of one locale in one style.
+struct Names {
+    locale: Locale,
+    short: bool,
+}
+
+impl Names {
+    /// The name of a language (`L`), script (`S`), region (`R`), variant (`V`) or calendar (`C`).
+    fn of(&self, kind: char, code: &str) -> Option<&'static str> {
+        let name = |key: String| {
+            Some(self.locale.text(Topic::Names, &key)).filter(|name| !name.is_empty())
+        };
+        let short = if self.short {
+            name(format!("{kind}/{code}/short"))
+        } else {
+            None
+        };
+        short.or_else(|| name(format!("{kind}/{code}")))
     }
+
+    /// The name of a language with its script, region and variants, as ICU makes it: "British
+    /// English" if `dialect` and there is one, otherwise "English (United Kingdom)". With `codes`,
+    /// the code stands for a part without a name.
+    fn language(&self, tag: &str, dialect: bool, codes: bool) -> Option<String> {
+        let mut parts = tag.split('-').peekable();
+        let language = parts.next()?;
+        let mut script =
+            parts.next_if(|part| part.len() == 4 && part.as_bytes()[0].is_ascii_alphabetic());
+        let mut region = parts.next_if(|part| part.len() == 2 || part.len() == 3);
+        let variants = parts
+            .map(str::to_ascii_uppercase)
+            .collect::<Vec<_>>()
+            .join("_");
+        // The language with all of its script and region can have a name of its own.
+        let own = dialect.then(|| {
+            [Some(language), script, region]
+                .into_iter()
+                .flatten()
+                .collect::<Vec<_>>()
+                .join("-")
+        });
+        let own = own
+            .filter(|code| code != language)
+            .and_then(|code| self.of('L', &code));
+        if own.is_some() {
+            (script, region) = (None, None);
+        }
+        // ICU calls the language that is not known "root".
+        let name = own.or_else(|| self.of('L', language).filter(|_| language != "und"));
+        let name = name.or(codes.then_some(if language == "und" { "root" } else { language }))?;
+        let mut rest = String::new();
+        let pattern = self.locale.list(Topic::Names, "pattern");
+        let [with_rest, with_more] = pattern[..] else {
+            return Some(name.to_string());
+        };
+        let variants = Some(variants.as_str()).filter(|variants| !variants.is_empty());
+        for (kind, code) in [('S', script), ('R', region), ('V', variants)] {
+            let Some(code) = code else { continue };
+            let part = self.of(kind, code).or(codes.then_some(code))?;
+            let part = if with_rest.contains('（') {
+                part.replace('（', "［").replace('）', "］")
+            } else {
+                part.replace('(', "[").replace(')', "]")
+            };
+            rest = if rest.is_empty() {
+                part
+            } else {
+                fill(with_more, &rest, &part)
+            };
+        }
+        Some(if rest.is_empty() {
+            name.to_string()
+        } else {
+            fill(with_rest, name, &rest)
+        })
+    }
+
+    fn calendar(&self, code: &str) -> Option<&'static str> {
+        self.of(
+            'C',
+            match code {
+                "gregory" => "gregorian",
+                "ethioaa" => "ethiopic-amete-alem",
+                code => code,
+            },
+        )
+    }
+}
+
+/// A pattern with its two places filled in.
+fn fill(pattern: &str, first: &str, second: &str) -> String {
+    pattern
+        .replace("{0}", "\0")
+        .replace("{1}", second)
+        .replace('\0', first)
 }
 
 fn resolved_options(i: &mut Interp, this: Value, _a: &[Value]) -> Result<Value, Value> {

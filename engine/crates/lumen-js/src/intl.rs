@@ -12,6 +12,7 @@ pub(crate) mod collator;
 mod data;
 mod dateformat;
 mod datetimeformat;
+mod dictionary_words;
 mod displaynames;
 mod durationformat;
 mod interval;
@@ -23,7 +24,7 @@ mod patterns;
 mod pluralrules;
 mod plurals;
 mod relativetimeformat;
-mod segmenter;
+pub(crate) mod segmenter;
 mod service;
 mod tags;
 mod zonenames;
@@ -225,8 +226,8 @@ fn supported_values_of(i: &mut Interp, key: &Value) -> Result<Value, Value> {
         ],
         // Exactly the collations some locale's Collator resolves (see collator::supported_collation).
         "collation" => &[
-            "big5han", "compat", "dict", "emoji", "eor", "gb2312", "phonebk", "phonetic", "pinyin",
-            "reformed", "searchjl", "stroke", "trad", "unihan", "zhuyin",
+            "compat", "dict", "emoji", "eor", "phonebk", "phonetic", "pinyin", "searchjl", "stroke",
+            "trad", "unihan", "zhuyin",
         ],
         "currency" => &cldr::Locale::new("en").currencies(),
         "numberingSystem" => &[

@@ -33,6 +33,8 @@ pub enum Topic {
     Currencies = b'm',
     Units = b'u',
     TimeZones = b'z',
+    /// The names of languages, scripts, regions and calendars.
+    Names = b'l',
 }
 
 /// An unpacked block.

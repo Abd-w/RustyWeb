@@ -7922,6 +7922,10 @@ impl Interp {
             Callable::None | Callable::Promise(_) | Callable::SplitView(_) => {
                 Err(self.throw("TypeError", "value is not a function"))
             }
+            #[cfg(feature = "intl")]
+            Callable::Segments(_) | Callable::SegmentIterator(..) => {
+                Err(self.throw("TypeError", "value is not a function"))
+            }
             Callable::Native(_) | Callable::NativeData(_) => self
                 .dispatch_native(&call, this, args)
                 .map_err(Abrupt::Throw),
@@ -7932,10 +7936,7 @@ impl Interp {
                 if !self.class_info.is_empty()
                     && self.class_info.contains_key(&(Gc::as_ptr(&obj) as usize))
                 {
-                    let msg = format!(
-                        "Class constructor {} cannot be invoked without 'new'",
-                        user.func.name.as_deref().unwrap_or("")
-                    );
+                    let msg = uncallable_class(&obj);
                     Err(self.throw("TypeError", &msg))
                 } else {
                     self.call_user(&user.func, user.env.clone(), this, args, false, &obj)
@@ -9768,6 +9769,10 @@ impl Interp {
             | Callable::AccessorSet(_)
             | Callable::PropGet(_)
             | Callable::PropSet(_) => Err(self.throw("TypeError", "value is not a constructor")),
+            #[cfg(feature = "intl")]
+            Callable::Segments(_) | Callable::SegmentIterator(..) => {
+                Err(self.throw("TypeError", "value is not a constructor"))
+            }
         }
     }
 
@@ -10486,4 +10491,13 @@ impl Interp {
         }
         self.agent_park.clone()
     }
+}
+
+/// The message for a call of a class without `new`.
+pub(crate) fn uncallable_class(class: &Gc) -> String {
+    let name = match class.borrow().props.get("name").map(|p| p.value()) {
+        Some(Value::Str(name)) => name.to_string(),
+        _ => String::new(),
+    };
+    format!("Class constructor {name} cannot be invoked without 'new'")
 }

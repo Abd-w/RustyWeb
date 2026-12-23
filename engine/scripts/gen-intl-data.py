@@ -109,7 +109,8 @@ def supplemental(name):
     return load(f"core/supplemental/{name}.json")["supplemental"]
 
 
-for package in ["core", "numbers-full", "units-full", "misc-full", *{p for p, _ in CALENDARS.values()}]:
+for package in ["core", "localenames-full", "numbers-full", "units-full", "misc-full",
+                *{p for p, _ in CALENDARS.values()}]:
     version = load(f"{package}/package.json")["version"]
     assert version == CLDR_VERSION, f"{package} is version {version}, not {CLDR_VERSION}"
 
@@ -496,6 +497,38 @@ def zones(locale):
     return entries
 
 
+# ----- names of languages and regions -----------------------------------------------------------------------------------
+
+
+def names(locale):
+    """The names of languages, scripts, regions, variants and calendars, each kind with its letter in front."""
+    entries = {}
+
+    def add(kind, table, other_forms=()):
+        for code, name in table.items():
+            code, _, form = code.partition("-alt-")
+            # "ku-menu-core" and the like are parts for menus.
+            if "-menu-" not in code and form in ("", *other_forms):
+                entries[f"{kind}/{code}" + (form and "/" + form)] = name
+
+    def table(file):
+        # A locale without names of a kind has no file for it.
+        path = f"localenames-full/main/{locale}/{file}.json"
+        if not os.path.exists(os.path.join(root, path)):
+            return {}
+        return load(path)["main"][locale]["localeDisplayNames"]
+
+    add("L", table("languages").get("languages", {}), ["short"])
+    add("S", table("scripts").get("scripts", {}), ["short"])
+    add("R", table("territories").get("territories", {}), ["short"])
+    add("V", table("variants").get("variants", {}))
+    others = table("localeDisplayNames")
+    add("C", others.get("types", {}).get("calendar", {}))
+    patterns = others["localeDisplayPattern"]
+    entries["pattern"] = joined([patterns["localePattern"], patterns["localeSeparator"]])
+    return entries
+
+
 # ----- the locale file --------------------------------------------------------------------------------------------------
 
 
@@ -508,6 +541,7 @@ def write_locales():
         "m": currencies,
         "u": units,
         "z": zones,
+        "l": names,
     }
     languages = {"und": ["und"]}
     for locale in LOCALES:

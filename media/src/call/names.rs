@@ -15,6 +15,14 @@ pub fn random() -> u64 {
     RandomState::new().build_hasher().finish()
 }
 
+/// For questions to servers.
+pub fn random_id() -> [u8; 12] {
+    let mut id = [0; 12];
+    id[..8].copy_from_slice(&random().to_ne_bytes());
+    id[8..].copy_from_slice(&random().to_ne_bytes()[..4]);
+    id
+}
+
 /// A name that lasts until it is dropped.
 pub struct Name(String);
 

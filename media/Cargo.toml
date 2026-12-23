@@ -35,6 +35,14 @@ vp8-encoder = "0.1.3"
 opus-pure = "0.2.6"
 sonora = "0.3.0"
 
+# Relays for calls. TLS with only Rust below it, for relays that hide behind the port of websites.
+hmac = "0.13"
+md-5 = "0.11"
+sha1 = "0.11"
+rustls = { version = "0.23", default-features = false, features = ["std", "tls12"] }
+rustls-rustcrypto = "=0.1.0-pre.0"
+rustls-platform-verifier = "0.7"
+
 # Only the numbers and functions of the system, for cameras.
 [target.'cfg(target_os = "linux")'.dependencies]
 libc = "0.2"

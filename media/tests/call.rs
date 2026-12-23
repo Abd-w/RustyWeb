@@ -1,16 +1,19 @@
 //! Calls between two ends in this process, through the network of this computer.
 
+mod relay;
+
 use std::cell::RefCell;
 use std::collections::VecDeque;
 use std::sync::mpsc::{Receiver, channel};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use relay::{TestRelay, Way};
 use rustyweb_media::Look;
 use rustyweb_media::audio::Sound;
 use rustyweb_media::call::{
     Call, CallError, Change, ChannelSettings, Connected, Description, DescriptionKind, Direction,
-    Event, LineId, Settings, Signaling, Value, Wish,
+    Event, Gathering, LineId, Server, Settings, Signaling, Value, Wish,
 };
 use rustyweb_media::live::{self, Kind, Piece, Track};
 use rustyweb_media::video::{Matrix, Picture, Plane, Subsampling};
@@ -22,6 +25,8 @@ struct End {
     events: Receiver<Event>,
     /// They came while something else was waited for.
     kept: RefCell<VecDeque<Event>>,
+    /// The addresses that the other side got.
+    told: RefCell<Vec<String>>,
 }
 
 /// Runs until the answer is there.
@@ -35,12 +40,27 @@ fn wait<T: Send + 'static>(ask: impl FnOnce(Box<dyn FnOnce(T) + Send>)) -> T {
 
 impl End {
     fn new(shows_addresses: bool) -> Self {
-        let (sender, events) = channel();
-        let settings = Settings {
-            servers: Vec::new(),
+        Self::with(Settings {
             shows_addresses,
             ..Settings::default()
-        };
+        })
+    }
+
+    /// The other side learns nothing but the address of the relay.
+    fn behind(relay: &TestRelay, password: &str) -> Self {
+        Self::with(Settings {
+            servers: vec![Server {
+                url: relay.url.clone(),
+                user: relay::USER.into(),
+                password: password.into(),
+            }],
+            shows_addresses: true,
+            only_relays: true,
+        })
+    }
+
+    fn with(settings: Settings) -> Self {
+        let (sender, events) = channel();
         // A listener is called from one thread only, but the sender does not know it.
         let sender = Mutex::new(sender);
         let listener = move |event| {
@@ -50,6 +70,7 @@ impl End {
             call: Call::new(settings, Box::new(listener)),
             events,
             kept: RefCell::default(),
+            told: RefCell::default(),
         }
     }
 
@@ -86,6 +107,7 @@ impl End {
         while let Ok(event) = self.events.recv_timeout(Duration::from_millis(20)) {
             match event {
                 Event::Candidate { candidate, .. } => {
+                    self.told.borrow_mut().push(candidate.clone());
                     wait(|done| other.call.add_candidate(candidate, done)).unwrap();
                 }
                 Event::Connection(Connected::Connected) => is_connected = true,
@@ -505,4 +527,91 @@ fn nonsense_is_refused() {
     connect(&first, &second);
     let bad = wait(|done| first.call.add_candidate("candidate:1 2".into(), done));
     assert!(matches!(bad, Err(CallError::Text(_))));
+}
+
+fn talk_through(ways: [Way; 2]) {
+    let relays = ways.map(TestRelay::start);
+    let [first, second] = relays.each_ref().map(|r| End::behind(r, relay::PASSWORD));
+    let red = [110, 90, 190];
+    first.call.add_line(wish(
+        Kind::Picture,
+        Direction::SEND,
+        Some(camera(red)),
+        "first",
+    ));
+    first.call.add_line(wish(
+        Kind::Sound,
+        Direction::SEND,
+        Some(microphone(440.0)),
+        "first",
+    ));
+    let (_, change) = agree(&first, &second);
+    connect(&first, &second);
+    for (_, track) in &change.new_lines {
+        match track.kind() {
+            Kind::Picture => assert_picture(track, red),
+            Kind::Sound => assert_tone(track, 440.0),
+        }
+    }
+    assert_eq!(change.new_lines.len(), 2);
+    for (relay, end) in relays.iter().zip([&first, &second]) {
+        let passed = relay.passed.load(std::sync::atomic::Ordering::Relaxed);
+        assert!(passed > 50, "only {passed} packets went through a relay");
+        let told = end.told.borrow();
+        assert_eq!(told.len(), 1, "{told:?}");
+        assert!(told[0].contains("typ relay"), "{told:?}");
+    }
+}
+
+#[test]
+fn a_call_goes_through_relays_with_packets_and_streams() {
+    talk_through([Way::Udp, Way::Tcp]);
+}
+
+fn addresses_behind(relay: &TestRelay, password: &str) -> usize {
+    let end = End::behind(relay, password);
+    end.call.open_channel(ChannelSettings::default());
+    end.offer();
+    end.set_local(DescriptionKind::Offer);
+    let mut count = 0;
+    end.wait_for(|event| match event {
+        Event::Candidate { .. } => {
+            count += 1;
+            None
+        }
+        Event::Gathering(Gathering::Complete, _) => Some(()),
+        _ => None,
+    });
+    count
+}
+
+#[test]
+fn a_relay_needs_the_right_password() {
+    for way in [Way::Udp, Way::Tcp] {
+        let relay = TestRelay::start(way);
+        assert_eq!(addresses_behind(&relay, relay::PASSWORD), 1);
+        assert_eq!(addresses_behind(&relay, "wrong"), 0);
+    }
+}
+
+/// The system says which certificates count, so this test starts itself again with another list of them.
+#[test]
+fn a_call_goes_through_a_relay_with_tls() {
+    const LIST: &str = "SSL_CERT_FILE";
+    let own = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/relay/ca.pem");
+    if std::env::var_os(LIST).is_some_and(|list| list == own) {
+        return talk_through([Way::Tls, Way::Tls]);
+    }
+    let relay = TestRelay::start(Way::Tls);
+    assert_eq!(
+        addresses_behind(&relay, relay::PASSWORD),
+        0,
+        "nobody knows it"
+    );
+    let status = std::process::Command::new(std::env::current_exe().unwrap())
+        .args(["--exact", "a_call_goes_through_a_relay_with_tls"])
+        .env(LIST, own)
+        .env_remove("SSL_CERT_DIR")
+        .status();
+    assert!(status.unwrap().success());
 }

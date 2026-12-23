@@ -19,8 +19,8 @@ use js::rust::HandleObject;
 use js::rust::wrappers2::{MapSet, NewMapObject};
 use rustyweb_media::call::{
     Call, CallError, Change, ChannelId, ChannelSettings, Connected, Description, DescriptionKind,
-    Direction, Event as CallEvent, Gathering, LineId, Settings, Signaling, Stat, Value,
-    Wish,
+    Direction, Event as CallEvent, Gathering, LineId, Server as CallServer, Settings, Signaling,
+    Stat, Value, Wish,
 };
 use rustyweb_media::live::{Kind, Track};
 use script_bindings::cell::DomRefCell;
@@ -151,7 +151,6 @@ impl Server {
                         let text = "a relay needs a user name and a password";
                         return Err(Error::InvalidAccess(Some(text.into())));
                     }
-                    log::warn!("Relays for calls do not work yet: {url}");
                 },
                 _ => {
                     let text = format!("{url} is no server for calls");
@@ -372,9 +371,15 @@ impl RTCPeerConnection {
 
     fn settings(&self) -> Settings {
         let configuration = self.configuration.borrow();
-        let urls = configuration.servers.iter().flat_map(|server| &server.urls);
+        let servers = configuration.servers.iter().flat_map(|server| {
+            server.urls.iter().map(|url| CallServer {
+                url: url.clone(),
+                user: server.username.clone().unwrap_or_default(),
+                password: server.credential.clone().unwrap_or_default(),
+            })
+        });
         Settings {
-            servers: urls.cloned().collect(),
+            servers: servers.collect(),
             shows_addresses: has_devices(self.global().pipeline_id()),
             only_relays: configuration.ice_transport == RTCIceTransportPolicy::Relay,
         }

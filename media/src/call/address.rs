@@ -2,7 +2,7 @@
 
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr, ToSocketAddrs, UdpSocket};
 
-const MAGIC: [u8; 4] = [0x21, 0x12, 0xa4, 0x42];
+pub const MAGIC: [u8; 4] = [0x21, 0x12, 0xa4, 0x42];
 const MAPPED_ADDRESS: u16 = 0x0001;
 const XOR_MAPPED_ADDRESS: u16 = 0x0020;
 /// More would only make calls slow to start.
@@ -101,25 +101,98 @@ fn interfaces() -> Vec<IpAddr> {
     Vec::new()
 }
 
-/// Looks up a server such as `stun:stun.example.org:3478`. It can take long.
-pub fn find_server(url: &str) -> Vec<SocketAddr> {
-    let Some(place) = url.strip_prefix("stun:") else {
-        return Vec::new();
-    };
-    let place = place.split('?').next().unwrap_or_default();
-    let has_port = place
-        .rsplit_once(':')
-        .is_some_and(|(host, port)| port.parse::<u16>().is_ok() && !host.ends_with(':'));
-    let found = if has_port {
-        place.to_socket_addrs()
-    } else {
-        (place, 3478).to_socket_addrs()
-    };
-    match found {
-        Ok(found) => found.collect(),
-        Err(error) => {
-            log::warn!("The server {place} for calls was not found: {error}");
-            Vec::new()
+/// How to talk with a server.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Way {
+    Packets,
+    Stream,
+    /// A stream with TLS.
+    Secret,
+}
+
+/// Where a server for calls is (RFC 7064, RFC 7065).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Place {
+    /// Without the brackets of IPv6.
+    pub host: String,
+    pub port: u16,
+    pub way: Way,
+    pub is_relay: bool,
+}
+
+impl Place {
+    /// Reads an address such as `stun:stun.example.org` or `turns:[2001:db8::1]:443?transport=tcp`.
+    pub fn read(url: &str) -> Option<Self> {
+        let (scheme, rest) = url.split_once(':')?;
+        let (place, options) = rest.split_once('?').unwrap_or((rest, ""));
+        let transport = options
+            .split('&')
+            .find_map(|option| option.strip_prefix("transport="))
+            .map(str::to_ascii_lowercase);
+        let scheme = scheme.to_ascii_lowercase();
+        let (is_relay, way) = match (scheme.as_str(), transport.as_deref()) {
+            ("stun", None | Some("udp")) => (false, Way::Packets),
+            ("turn", None | Some("udp")) => (true, Way::Packets),
+            ("turn", Some("tcp")) => (true, Way::Stream),
+            ("turns", None | Some("tcp")) => (true, Way::Secret),
+            _ => return None,
+        };
+        let usual_port = if way == Way::Secret { 5349 } else { 3478 };
+        let (host, port) = match place.strip_prefix('[') {
+            Some(place) => {
+                let (host, port) = place.split_once(']')?;
+                (host, port.strip_prefix(':'))
+            }
+            None => match place.rsplit_once(':') {
+                Some((host, port)) => (host, Some(port)),
+                None => (place, None),
+            },
+        };
+        let port = match port {
+            Some(port) => port.parse().ok()?,
+            None => usual_port,
+        };
+        let place = Self {
+            host: host.into(),
+            port,
+            way,
+            is_relay,
+        };
+        (!host.is_empty()).then_some(place)
+    }
+
+    /// Looks the server up. It can take long.
+    pub fn find(&self) -> Vec<SocketAddr> {
+        match (self.host.as_str(), self.port).to_socket_addrs() {
+            Ok(found) => found.collect(),
+            Err(error) => {
+                log::warn!("The server {} for calls was not found: {error}", self.host);
+                Vec::new()
+            }
+        }
+    }
+
+    /// Websites must not talk to other servers, such as those for mail, by calling them relays.
+    pub fn is_allowed(&self) -> bool {
+        match self.port {
+            53 | 80 | 443 => true,
+            // From the list of the Fetch Standard.
+            1719
+            | 1720
+            | 1723
+            | 2049
+            | 3659
+            | 4045
+            | 4190
+            | 5060
+            | 5061
+            | 6000
+            | 6566
+            | 6665..=6669
+            | 6679
+            | 6697
+            | 10080 => false,
+            port => port >= 1024,
         }
     }
 }
@@ -157,7 +230,7 @@ pub fn read_answer(message: &[u8]) -> Option<SocketAddr> {
     plain
 }
 
-fn read_address(value: &[u8], mask: &[u8]) -> Option<SocketAddr> {
+pub fn read_address(value: &[u8], mask: &[u8]) -> Option<SocketAddr> {
     let (&[_, family, high, low], address) = value.split_first_chunk::<4>()?;
     let port = u16::from_be_bytes([high ^ mask[0], low ^ mask[1]]);
     let bytes: Vec<u8> = address
@@ -171,6 +244,18 @@ fn read_address(value: &[u8], mask: &[u8]) -> Option<SocketAddr> {
         _ => return None,
     };
     Some(SocketAddr::new(ip, port))
+}
+
+/// The same as `read_address` the other way round.
+pub fn write_address(address: SocketAddr, mask: &[u8; 16]) -> Vec<u8> {
+    let (family, ip) = match address.ip() {
+        IpAddr::V4(ip) => (1, ip.octets().to_vec()),
+        IpAddr::V6(ip) => (2, ip.octets().to_vec()),
+    };
+    let [high, low] = address.port().to_be_bytes();
+    let mut value = vec![0, family, high ^ mask[0], low ^ mask[1]];
+    value.extend(ip.iter().zip(mask).map(|(byte, mask)| byte ^ mask));
+    value
 }
 
 #[cfg(test)]
@@ -193,6 +278,58 @@ mod tests {
         assert_eq!(answered(&question(id)), None);
         for length in 0..answer.len() {
             read_answer(&answer[..length]);
+        }
+    }
+
+    #[test]
+    fn it_reads_where_servers_are() {
+        let read = |url: &str| {
+            let place = Place::read(url)?;
+            Some((place.host, place.port, place.way, place.is_relay))
+        };
+        let place = |host: &str, port, way, is_relay| Some((host.to_owned(), port, way, is_relay));
+        assert_eq!(
+            read("stun:a.org"),
+            place("a.org", 3478, Way::Packets, false)
+        );
+        assert_eq!(
+            read("turn:a.org:80"),
+            place("a.org", 80, Way::Packets, true)
+        );
+        assert_eq!(
+            read("turn:a.org?transport=tcp"),
+            place("a.org", 3478, Way::Stream, true)
+        );
+        assert_eq!(read("turns:a.org"), place("a.org", 5349, Way::Secret, true));
+        assert_eq!(
+            read("turns:[2001:db8::1]:443?transport=tcp"),
+            place("2001:db8::1", 443, Way::Secret, true)
+        );
+        for bad in [
+            "stuns:a.org",
+            "turns:a.org?transport=udp",
+            "turn:",
+            "turn:a.org:x",
+            "turn:[::1",
+            "http://a.org",
+        ] {
+            assert_eq!(read(bad), None, "{bad}");
+        }
+        let is_allowed = |url| Place::read(url).unwrap().is_allowed();
+        assert!(is_allowed("turns:a.org:443"));
+        assert!(!is_allowed("turn:a.org:25?transport=tcp"));
+        assert!(!is_allowed("turn:a.org:5060"));
+    }
+
+    #[test]
+    fn it_writes_addresses_that_it_reads() {
+        let mask = [7; 16];
+        for address in ["192.0.2.1:32853", "[2001:db8::1]:9"] {
+            let address = address.parse().unwrap();
+            assert_eq!(
+                read_address(&write_address(address, &mask), &mask),
+                Some(address)
+            );
         }
     }
 

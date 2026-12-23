@@ -66,7 +66,8 @@ calls, RustyWeb removes the echo of your speakers and background noise from the 
 
 Calls (WebRTC) work with pictures, sound and messages. They were tested with Chromium on one computer, also with a
 connection that loses packets, but not yet over the internet. This side always sends VP8 and plays VP8, VP9, H.264 and
-AV1. Calls that need a relay (TURN), as in some company networks, do not work yet.
+AV1. When a network allows no direct way, calls go through the relays (TURN) that the website offers, with packets, a
+stream or TLS.
 
 Not there yet: H.265 and protected (DRM) video. HDR video is shown in the colours of a normal
 screen. Decoding uses the processor only: 4K needs four fast cores and a graphics card, and in H.264 it is too slow. Sound

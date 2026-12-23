@@ -6,8 +6,10 @@
 
 mod address;
 mod connection;
+mod link;
 mod names;
 mod receive;
+mod relay;
 mod send;
 mod text;
 
@@ -111,13 +113,23 @@ impl fmt::Display for CallError {
 
 impl std::error::Error for CallError {}
 
-#[derive(Clone, Debug, Default)]
+/// Helps both sides to find each other.
+#[derive(Clone, Default)]
+pub struct Server {
+    /// `stun:stun.example.org:3478` tells under which address this network is seen. `turn:` and `turns:` are relays,
+    /// which pass everything on when there is no direct way.
+    pub url: String,
+    /// Only for relays.
+    pub user: String,
+    pub password: String,
+}
+
+#[derive(Clone, Default)]
 pub struct Settings {
-    /// Addresses such as `stun:stun.example.org:3478`, which tell under which address this network is seen.
-    pub servers: Vec<String>,
+    pub servers: Vec<Server>,
     /// Whether the page may learn the addresses of this computer in its own network. If not, it gets names instead.
     pub shows_addresses: bool,
-    /// Whether the other side must not learn any address of this side. Without relays, that means no connection.
+    /// Whether the other side must not learn any address of this side. Then everything goes through relays.
     pub only_relays: bool,
 }
 

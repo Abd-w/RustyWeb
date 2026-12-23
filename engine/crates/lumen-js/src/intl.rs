@@ -7,19 +7,24 @@ use crate::interpreter::Interp;
 use crate::value::{set_builtin, Gc, Object, Property, Value};
 use std::rc::Rc;
 
+mod cldr;
 pub(crate) mod collator;
 mod data;
+mod dateformat;
 mod datetimeformat;
 mod displaynames;
 mod durationformat;
+mod interval;
 mod listformat;
 mod locale;
 mod numberformat;
+mod patterns;
 mod pluralrules;
 mod relativetimeformat;
 mod segmenter;
 mod service;
 mod tags;
+mod zonenames;
 
 pub use tags::{canonicalize_language_tag, is_structurally_valid_tag};
 

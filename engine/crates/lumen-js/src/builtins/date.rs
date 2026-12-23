@@ -2,7 +2,7 @@
 
 use super::*;
 
-fn now_ms() -> f64 {
+pub(crate) fn now_ms() -> f64 {
     if let Some(ms) = crate::host_now_ms() {
         return ms.trunc();
     }

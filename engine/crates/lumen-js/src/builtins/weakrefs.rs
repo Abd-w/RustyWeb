@@ -186,7 +186,7 @@ pub(super) fn install_weak_refs(it: &mut Interp) {
         }
     });
     let wr_ctor = it.make_native("WeakRef", 1, |i, _t, a| {
-        if !i.constructing {
+        if !i.flags.constructing {
             return Err(i.make_error("TypeError", "WeakRef requires 'new'"));
         }
         let target = arg(a, 0);
@@ -280,7 +280,7 @@ pub(super) fn install_weak_refs(it: &mut Interp) {
         Ok(Value::Bool(removed))
     });
     let fr_ctor = it.make_native("FinalizationRegistry", 1, |i, _t, a| {
-        if !i.constructing {
+        if !i.flags.constructing {
             return Err(i.make_error("TypeError", "FinalizationRegistry requires 'new'"));
         }
         if !arg(a, 0).is_callable() {

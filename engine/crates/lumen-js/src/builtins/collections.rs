@@ -61,7 +61,7 @@ fn weakset_ctor(i: &mut Interp, _t: Value, a: &[Value]) -> Result<Value, Value> 
 }
 
 fn collection_ctor(i: &mut Interp, args: &[Value], kind: CollectionKind) -> Result<Value, Value> {
-    if !i.constructing {
+    if !i.flags.constructing {
         return Err(i.make_error("TypeError", "Constructor requires 'new'"));
     }
     let name = kind.name();

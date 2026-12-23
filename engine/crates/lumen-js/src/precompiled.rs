@@ -1920,10 +1920,10 @@ fn aot_load(interp: &mut Interp, _this: Value, args: &[Value]) -> Result<Value, 
     crate::modules::load_stats::add(&crate::modules::load_stats::PARSE, t_decode, data.ast.len());
     // The unit's own text starts after the wrapper header, on its first line.
     let src = interp.adopt_parsed_source(Some(&key), CJS_WRAPPER_HEAD.len() as u32);
-    let saved = interp.strict;
-    interp.strict = false;
+    let saved = interp.flags.strict;
+    interp.flags.strict = false;
     let result = interp.run_program(&body);
-    interp.strict = saved;
+    interp.flags.strict = saved;
     // The wrapper function: its frame is V8's `Object.<anonymous>`.
     if let (Some(src), Ok(Value::Obj(f))) = (&src, &result) {
         let ptr = crate::value::Gc::as_ptr(f) as usize;

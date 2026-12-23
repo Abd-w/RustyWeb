@@ -23,7 +23,7 @@ pub fn install(it: &mut Interp, ns: &crate::value::Gc) {
 }
 
 fn construct(i: &mut Interp, _t: Value, a: &[Value]) -> Result<Value, Value> {
-    if !i.constructing {
+    if !i.flags.constructing {
         return Err(i.make_error("TypeError", "Intl.PluralRules requires 'new'"));
     }
     let requested = canonicalize_locale_list(i, &arg(a, 0))?;

@@ -838,7 +838,7 @@ unsafe fn copy_small(dst: *mut u8, src: *const u8, n: usize) {
 }
 
 impl Clone for StrCore {
-    #[inline]
+    #[inline(always)]
     fn clone(&self) -> StrCore {
         bump(&self.hdr().strong);
         StrCore { p: self.p }

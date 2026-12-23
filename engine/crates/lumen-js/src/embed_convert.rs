@@ -1487,7 +1487,7 @@ fn run_construct(
     desc: &'static FnDesc,
     call: NativeCall,
 ) -> Result<Value, Value> {
-    if !ctx.constructing {
+    if !ctx.flags.constructing {
         let name = match desc.owner {
             Owner::Class(c) => c.name_for("js"),
             _ => desc.name,

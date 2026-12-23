@@ -180,6 +180,14 @@ fn run_class_body(
                 env.as_ref().unwrap_unchecked(),
             )
         };
+        #[cfg(feature = "compiler")]
+        if let Some(c) = super::shared_closure(chunk) {
+            let this = std::mem::take(this_val);
+            super::shared::run_frame(i, chunk, c, env, slots, this).map(super::VmStep::Done)
+        } else {
+            super::drive_vm(i, chunk, env, slots, stack, pc, this_val, handlers, None)
+        }
+        #[cfg(not(feature = "compiler"))]
         super::drive_vm(i, chunk, env, slots, stack, pc, this_val, handlers, None)
     };
     super::leave_frame(i, &mut rec);

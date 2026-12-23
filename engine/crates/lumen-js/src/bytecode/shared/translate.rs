@@ -63,6 +63,19 @@ pub(crate) mod ext {
     /// is appended to in place and the code after is skipped; anything else falls through to
     /// that `+` and store.
     pub(crate) const APPEND_PROP: u8 = BIT_END + 7;
+
+    /// The `B` and `C` fields of a name read through name cache `site`: where they can hold it,
+    /// the cache is found without the JS op.
+    pub(crate) fn name_fields(site: u32) -> (u8, u8) {
+        let x = u16::try_from(site + 1).unwrap_or(0);
+        (x as u8, (x >> 8) as u8)
+    }
+
+    /// The name cache in the fields `b` and `c` (see [`name_fields`]).
+    #[inline(always)]
+    pub(crate) fn name_site(b: usize, c: usize) -> Option<usize> {
+        (b | c << 8).checked_sub(1)
+    }
 }
 
 /// The bitwise operators of [`ext::BIT`]`..`, in opcode order.
@@ -719,8 +732,12 @@ impl T<'_> {
             Op::Tdz(s) => {
                 self.load_k(s as u8, K_EMPTY as u32);
             }
-            Op::LoadName(..) | Op::LoadCap(_) => self.ext(ext::LOAD_NAME, self.r(d), 0, 0, pc),
-            Op::LoadNameForCall(..) => self.ext(ext::LOAD_NAME_CALL, self.r(d), 0, 0, pc),
+            Op::LoadCap(_) => self.ext(ext::LOAD_NAME, self.r(d), 0, 0, pc),
+            Op::LoadName(_, site) | Op::LoadNameForCall(_, site) => {
+                let (b, c) = ext::name_fields(site);
+                let op = if matches!(op, Op::LoadName(..)) { ext::LOAD_NAME } else { ext::LOAD_NAME_CALL };
+                self.ext(op, self.r(d), b, c, pc)
+            }
             Op::StoreNameCached(..) | Op::StoreCap(_) | Op::StoreCapInit(_) => {
                 self.ext(ext::STORE_NAME, top(1), 0, 0, pc)
             }

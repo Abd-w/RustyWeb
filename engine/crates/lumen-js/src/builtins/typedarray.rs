@@ -173,7 +173,7 @@ pub(super) fn install_shared_array_buffer(it: &mut Interp) {
         Ok(new_buf)
     });
     let ctor = it.make_native("SharedArrayBuffer", 1, |i, _t, a| {
-        if !i.constructing {
+        if !i.flags.constructing {
             return Err(i.make_error("TypeError", "SharedArrayBuffer constructor requires 'new'"));
         }
         // ToIndex(length), then the options bag's maxByteLength — both *before* object creation
@@ -596,7 +596,7 @@ pub(super) fn install_array_buffer(it: &mut Interp) {
         Ok(array_buffer_from_store(i, store.into()).0)
     });
     let ctor = it.make_native("ArrayBuffer", 1, |i, _t, a| {
-        if !i.constructing {
+        if !i.flags.constructing {
             return Err(i.make_error("TypeError", "ArrayBuffer constructor requires 'new'"));
         }
         // ToIndex(length): NaN → 0, truncate; negative or non-finite is a RangeError.
@@ -1500,7 +1500,7 @@ fn ta_construct(i: &mut Interp, args: &[Value], kind: TaKind) -> Result<Value, V
             }
         }
     }
-    if !i.constructing {
+    if !i.flags.constructing {
         return Err(i.make_error("TypeError", "TypedArray constructor requires 'new'"));
     }
     let es = kind.elsize();

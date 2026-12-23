@@ -287,7 +287,7 @@ pub(super) fn install_regexp(it: &mut Interp) {
         };
         // Called as a function on a regexp(-like) whose .constructor is this same
         // constructor: return the argument unchanged.
-        if !i.constructing && pattern_is_regexp && matches!(flags_arg, Value::Undefined) {
+        if !i.flags.constructing && pattern_is_regexp && matches!(flags_arg, Value::Undefined) {
             let c = ab(i.get_member(&pattern, "constructor"))?;
             let same = match (&c, i.extra_protos.get("%RegExpCtor%")) {
                 (Value::Obj(co), Some(rc)) => Gc::ptr_eq(co, rc),

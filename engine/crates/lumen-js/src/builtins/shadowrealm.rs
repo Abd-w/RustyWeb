@@ -12,7 +12,7 @@ pub(super) fn install_shadow_realm(it: &mut Interp) {
     it.def_method(&proto, "importValue", 2, shadow_import_value);
 
     let ctor = it.make_native("ShadowRealm", 0, |i, _t, _a| {
-        if !i.constructing {
+        if !i.flags.constructing {
             return Err(i.make_error("TypeError", "ShadowRealm constructor requires 'new'"));
         }
         let obj = Object::new(i.extra_protos.get("ShadowRealm").cloned());
@@ -66,7 +66,7 @@ fn shadow_evaluate(i: &mut Interp, this: Value, a: &[Value]) -> Result<Value, Va
     let result = {
         // PerformShadowRealmEval: like eval code — `var`s instantiate in the realm's global,
         // lexicals live in a fresh declarative environment per evaluation.
-        sub.strict = matches!(
+        sub.flags.strict = matches!(
             body.first(),
             Some(crate::ast::Stmt::Expr(crate::ast::Expr::Str(d))) if &**d == "use strict"
         );

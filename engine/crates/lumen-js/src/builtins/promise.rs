@@ -76,7 +76,7 @@ pub(super) fn install_promise(it: &mut Interp) {
     });
 
     let ctor = it.make_native("Promise", 1, |i, _t, a| {
-        if !i.constructing {
+        if !i.flags.constructing {
             return Err(i.make_error("TypeError", "Promise constructor requires 'new'"));
         }
         let executor = arg(a, 0);

@@ -482,9 +482,9 @@ impl Interp {
             Some(crate::ast::Stmt::Expr(crate::ast::Expr::Str(s))) if &**s == "use strict"
         );
         self.in_vm_realm(context, |i| {
-            let saved = std::mem::replace(&mut i.strict, directive_strict);
+            let saved = std::mem::replace(&mut i.flags.strict, directive_strict);
             let r = i.with_script_frame(source, false, |i| i.run_program(&body));
-            i.strict = saved;
+            i.flags.strict = saved;
             match r {
                 Ok(Value::Empty) => Ok(Value::Undefined),
                 other => other,

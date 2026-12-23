@@ -1624,10 +1624,10 @@ impl Interp {
             .map_err(|error| self.throw("SyntaxError", format!("{} (line {})", error.message, error.line)))?;
         let source_context = context.clone();
         let previous = self.classic_script_context.replace(context);
-        let previous_strict = std::mem::replace(&mut self.strict, strict);
+        let previous_strict = std::mem::replace(&mut self.flags.strict, strict);
         let name = (!source_context.base_url.is_empty()).then_some(source_context.base_url.as_str());
         let result = self.run_program_named(&body, name).map_err(super::Abrupt::Throw);
-        self.strict = previous_strict;
+        self.flags.strict = previous_strict;
         self.classic_script_context = previous;
         result
     }
@@ -1713,10 +1713,10 @@ impl Interp {
             self.script_caches.push((source_context.base_url.clone(), cache));
         }
         let previous = self.classic_script_context.replace(context);
-        let previous_strict = std::mem::replace(&mut self.strict, strict);
+        let previous_strict = std::mem::replace(&mut self.flags.strict, strict);
         let name = (!source_context.base_url.is_empty()).then_some(source_context.base_url.as_str());
         let result = self.run_program_named(&body, name).map_err(super::Abrupt::Throw);
-        self.strict = previous_strict;
+        self.flags.strict = previous_strict;
         self.classic_script_context = previous;
         (result, fresh)
     }

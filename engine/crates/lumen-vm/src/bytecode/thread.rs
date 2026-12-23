@@ -209,6 +209,23 @@ impl<L: Lang> Thread<L> {
         })
     }
 
+    /// The innermost frame and its caller, as [`frames`](Self::frames) gives them.
+    #[inline(always)]
+    pub fn top_frames(&self) -> (FrameInfo<'_, L>, Option<FrameInfo<'_, L>>) {
+        let mut f = self.frames();
+        (f.next().expect("a frame runs"), f.next())
+    }
+
+    /// The register stack from slot `at` on, valid until the stack grows.
+    ///
+    /// # Safety
+    /// `at` is a slot of the stack.
+    #[inline(always)]
+    pub unsafe fn regs_from(&mut self, at: usize) -> *mut L::Value {
+        debug_assert!(at < self.stack.len());
+        self.stack.as_mut_ptr().add(at)
+    }
+
     /// Every active handler of the thread, outermost first (each frame's are above the
     /// previous frame's; [`FrameInfo::handlers`] says where a frame's start).
     pub fn handler_stack(&self) -> &[Handler] {

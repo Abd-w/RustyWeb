@@ -366,7 +366,7 @@ pub(super) fn install_symbol(it: &mut Interp) {
     );
 
     let ctor = it.make_native("Symbol", 0, |i, _this, args| {
-        if i.constructing {
+        if i.flags.constructing {
             return Err(i.make_error("TypeError", "Symbol is not a constructor"));
         }
         let desc = match arg(args, 0) {
@@ -523,7 +523,7 @@ pub(super) fn install_bigint(it: &mut Interp) {
         )
     });
     let ctor = it.make_native("BigInt", 1, |i, _t, a| {
-        if i.constructing {
+        if i.flags.constructing {
             return Err(i.make_error("TypeError", "BigInt is not a constructor"));
         }
         // ToPrimitive(value, number) first; a Number primitive then goes through

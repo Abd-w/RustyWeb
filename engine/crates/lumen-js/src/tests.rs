@@ -2557,7 +2557,7 @@ fn leak_tco(
     _this: crate::value::Value,
     _args: &[crate::value::Value],
 ) -> Result<crate::value::Value, crate::value::Value> {
-    i.tco_ok = true;
+    i.flags.tco_ok = true;
     Ok(crate::value::Value::Undefined)
 }
 

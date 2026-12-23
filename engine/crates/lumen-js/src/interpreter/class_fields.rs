@@ -119,7 +119,7 @@ impl Interp {
             }
         }
         let saved_super = std::mem::replace(&mut self.super_call_ok, false);
-        let saved_field = std::mem::replace(&mut self.in_field_init_code, true);
+        let saved_field = std::mem::replace(&mut self.flags.in_field_init_code, true);
         let r = (|me: &mut Self| -> Result<(), Abrupt> {
             if !matches!(init, Value::Undefined) {
                 me.call(init.clone(), this.clone(), &[])?;
@@ -130,7 +130,7 @@ impl Interp {
             Ok(())
         })(self);
         self.super_call_ok = saved_super;
-        self.in_field_init_code = saved_field;
+        self.flags.in_field_init_code = saved_field;
         r
     }
 

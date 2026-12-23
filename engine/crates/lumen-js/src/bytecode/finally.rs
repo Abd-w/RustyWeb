@@ -46,25 +46,42 @@ impl Compiler {
         self.emit(Op::Const(ci));
     }
 
-    /// Record route `route` for the innermost finally region and jump into it: pops the handler
-    /// regions opened since it was entered (its own included).
+    /// Record route `route` for the innermost finally region and jump into it: closes the for-of
+    /// loops inside it and pops the handler regions opened since it was entered (its own
+    /// included). A close that throws lands in the region's pad, which replaces the route.
     fn jump_into_finally(&mut self, route: u32) {
+        let depth = self.close_for_ofs(self.finallys.last().expect("inside a finally region").loops_len);
         let f = self.finallys.last().expect("inside a finally region");
         let (kind_s, floor) = (f.kind_s, f.entry_try_depth);
         self.emit_const_num(route);
         self.emit(Op::StoreLocal(kind_s));
-        for _ in floor..self.try_depth {
+        for _ in floor..depth {
             self.emit(Op::PopHandler);
         }
         let j = self.emit(Op::Jump(0));
         self.finallys.last_mut().expect("checked").fin_jumps.push(j);
     }
 
-    /// Whether a compiled for-of loop lies inside the innermost finally region (an exit
-    /// crossing it would have to close its iterator before running the finally block).
-    fn for_of_inside_finally(&self) -> bool {
-        let floor = self.finallys.last().map_or(0, |f| f.loops_len);
-        self.loops[floor..].iter().any(|c| c.foreach_iter.is_some())
+    /// Close the iterators of the for-of loops from `self.loops[first]` on, innermost first, for
+    /// an exit that leaves them. Each level pops the regions inside its body and its body handler,
+    /// then closes: a close error propagates to the handlers still pushed. The enclosing loop's
+    /// body pad closes *it* in throw mode (the spec's cascade), or a `try` between the loops
+    /// catches it. Returns the depth of handlers left.
+    pub(super) fn close_for_ofs(&mut self, first: usize) -> u32 {
+        let fors: Vec<(u16, u32)> = self.loops[first..]
+            .iter()
+            .rev()
+            .filter_map(|c| c.foreach_iter.map(|it| (it, c.body_try_depth)))
+            .collect();
+        let mut depth = self.try_depth;
+        for (iter_s, body_depth) in fors {
+            for _ in body_depth - 1..depth {
+                self.emit(Op::PopHandler);
+            }
+            self.emit_iter_close(iter_s);
+            depth = body_depth - 1;
+        }
+        depth
     }
 
     /// `break`/`continue` targeting `self.loops[idx]`.
@@ -79,9 +96,6 @@ impl Compiler {
                 self.loops[idx].breaks.push(j);
             }
             return Ok(());
-        }
-        if self.for_of_inside_finally() {
-            return Err(Bail);
         }
         let exit = if is_continue {
             Exit::Continue(idx)
@@ -104,35 +118,14 @@ impl Compiler {
     /// Complete a `return` whose value is on the stack.
     pub(super) fn emit_return_tail(&mut self) -> CResult {
         if let Some(f) = self.finallys.last() {
-            if self.for_of_inside_finally() {
-                return Err(Bail);
-            }
             let val_s = f.val_s;
             self.emit(Op::StoreLocal(val_s));
             self.finallys.last_mut().expect("checked").has_return = true;
             self.jump_into_finally(2);
             return Ok(());
         }
-        // A return crossing compiled for-of loops must IteratorClose them, innermost first (the
-        // value evaluated first, spec order). Each level pops the regions inside its body and
-        // its body handler, then closes: a close error propagates to the handlers still pushed
-        // — the enclosing loop's body pad closes *it* in throw mode (the spec's cascade), or a
-        // `try` between the loops catches it — replacing the return.
-        let fors: Vec<(u16, u32)> = self
-            .loops
-            .iter()
-            .rev()
-            .filter_map(|c| c.foreach_iter.map(|it| (it, c.body_try_depth)))
-            .collect();
-        let mut depth_now = self.try_depth;
-        for (iter_s, body_depth) in fors {
-            for _ in body_depth..depth_now {
-                self.emit(Op::PopHandler);
-            }
-            self.emit(Op::PopHandler);
-            self.emit_iter_close(iter_s);
-            depth_now = body_depth - 1;
-        }
+        // The value was evaluated first, in the order of the spec.
+        self.close_for_ofs(0);
         self.emit(if self.derived {
             Op::DerivedReturn
         } else {

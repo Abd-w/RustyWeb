@@ -3091,6 +3091,179 @@ fn for_head_closures_see_the_names_of_the_loop() {
     assert_eq!(run(source), "ReferenceError,ReferenceError,ReferenceError,1,ReferenceError");
 }
 
+/// Every function in `functions` must compile, and `source` after them must give the same with
+/// and without the compiler.
+fn compiles_and_agrees(functions: &[(&str, bool)], source: &str) -> String {
+    let mut script = String::new();
+    for (function, compiled) in functions {
+        let statements = crate::parser::parse_script(function, false).expect("parse");
+        let Some(crate::ast::Stmt::FuncDecl(declaration)) = statements.first() else {
+            panic!("not a function: {function}")
+        };
+        assert_eq!(crate::bytecode::compile(declaration).is_some(), *compiled, "{function}");
+        script.push_str(function);
+        script.push('\n');
+    }
+    script.push_str("const run = f => { try { return f(); } catch (e) { return e.name + ' ' + e.message; } };\n");
+    script.push_str(source);
+    let [interpreted, compiled] = [crate::bytecode::Tier::Interp, crate::bytecode::Tier::Bytecode].map(|tier| {
+        let mut e = Engine::new();
+        e.interp.tier = tier;
+        e.interp.tier_threshold = 0;
+        match e.eval(&script, false).expect("parse") {
+            Completion::Value(v) => v,
+            Completion::Throw { name, message } => panic!("threw {name}: {message}"),
+        }
+    });
+    assert_eq!(interpreted, compiled);
+    compiled
+}
+
+#[test]
+fn functions_in_parameter_defaults_compile() {
+    let functions = [
+        ("function plain(s, e = t => t + 1) { return e(s); }", true),
+        ("function earlier(a, b = () => a) { a = 3; return b(); }", true),
+        ("function named(a, b = function () { return typeof a; }) { return b(); }", true),
+        ("function pattern({ p = q => q + x, r = 2 } = {}) { return p(r); }", true),
+        ("function own(a, b = () => { var c = a; return c; }) { var d = 7; return b() + d; }", true),
+        ("function within({ a, b = a + 1, c: [d, e = () => b + d] = [a] }) { return e(); }", true),
+        // The body has a name that the default uses from outside, or its own copy of a parameter.
+        ("function outside(a = () => x) { var x = 2; return a(); }", false),
+        ("function direct(a = x) { var x = 2; return a; }", false),
+        ("function copied(a, b = () => a) { var a = 2; return b(); }", false),
+        ("function blocked(a = () => y) { { function y() {} } return typeof a(); }", false),
+        ("function count(a, b = () => arguments.length) { return b(); }", false),
+        ("function late(a = () => b, b = 4) { return a(); }", false),
+        ("function early(a = (() => b)(), b = 4) { return a; }", false),
+        ("function ahead({ a = b, b }) { return a; }", false),
+    ];
+    let source = "var x = 1, y = 1;
+        [plain(1), earlier(1), named(''), pattern(), own(1), within({ a: 5 }), outside(), direct(), copied(1),
+            blocked(), count(1), late(), run(early).split(' ')[0], run(() => ahead({ b: 1 })).split(' ')[0]].join()";
+    assert_eq!(compiles_and_agrees(&functions, source), "2,3,string,3,8,11,1,1,1,number,1,4,ReferenceError,ReferenceError");
+}
+
+#[test]
+fn arguments_after_a_spread_one_compile() {
+    let functions = [
+        ("function all(...z) { return z.join(''); }", true),
+        ("function middle(a) { return all(0, ...a, 3); }", true),
+        ("function twice(a) { return all(...a, ...a, 3, ...a); }", true),
+        ("function method(o, a) { return o.m(1, ...a, 'end'); }", true),
+        ("function made(a) { return new Array(...a, 9).length; }", true),
+        ("function order(log, t) { const f = v => (log.push(v), v); all(f(1), ...t(f(2)), f(3)); return log.join(''); }", true),
+    ];
+    let source = "const o = { k: 5, m(...z) { return this.k + z.join(); } };
+        function* t(v) { yield v; log.push('g'); }
+        const log = [];
+        [middle([1, 2]), twice([1, 2]), method(o, 'ab'), made([1, 2]), order(log, t),
+            run(() => middle(1)).split(' ')[0]].join('|')";
+    assert_eq!(compiles_and_agrees(&functions, source), "0123|1212312|51,a,b,end|3|12g3|TypeError");
+}
+
+#[test]
+fn arguments_after_a_spread_one_ignore_changed_array_iteration() {
+    let functions = [
+        ("function all(...z) { let s = ''; for (let i = 0; i < z.length; i++) s += z[i]; return s; }", true),
+        ("function middle(a) { const r = all(0, ...a, 3); return r; }", true),
+        ("function last(a) { return all(0, ...a, 3); }", true),
+        ("function none(a) { const r = all(...a, ...a); return r + '-'; }", true),
+        ("function method(o, a) { const r = o.all(...a, 'end'); return r; }", true),
+        ("function made(a) { return new Array(...a, 9).length; }", true),
+        ("function derived(a) { class B { constructor(...z) { this.s = all(z.length, z[0], z[1]); } } class D extends B { constructor() { super(...a, 7); } } return new D().s; }", true),
+    ];
+    let source = "const before = Array.prototype[Symbol.iterator];
+        const calls = [];
+        Array.prototype[Symbol.iterator] = function () { calls.push(this.length); return before.call(this); };
+        const one = new Set([1]), o = { all };
+        let r = middle(one) + '|' + last(one) + '|' + none('') + '|' + method(o, one) + '|' + made(one) + '|' + derived(one);
+        r += '|' + calls.length + '|' + middle([5, 6]) + '|' + calls.length;
+        delete Array.prototype[Symbol.iterator];
+        r += '|' + last(one) + '|' + run(() => middle([1])).split(' ')[0];
+        Array.prototype[Symbol.iterator] = before;
+        r";
+    assert_eq!(
+        compiles_and_agrees(&functions, source),
+        "013|013|-|1end|2|217|1|0563|2|013|TypeError"
+    );
+}
+
+#[test]
+fn declarations_in_switch_cases_compile_when_captured() {
+    let functions = [
+        ("function called(x) { 'use strict'; switch (x) { case 1: return g(); case 2: function g() { return 'g' + x; } return 5; } }", true),
+        ("function loops(x) { const out = []; for (let i = 0; i < 3; i++) { switch (i + x) {
+            case 0: let v = i; out.push(() => v++); break;
+            case 1: v = 9; out.push(() => v); break;
+            case 2: { let w = i * 10; out.push(() => w); continue; }
+            default: const z = 'z' + i; out.push(() => z); } } return out.map(f => f() + ',' + f()).join(); }", true),
+        ("function classes(x) { const r = []; switch (x) {
+            case 0: class K { m() { return K.name; } } r.push(new K().m());
+            case 1: const q = () => K; try { r.push(typeof q()); } catch (e) { r.push(e.name); } } return r.join(); }", true),
+        ("function early(x) { switch (x) { case (() => k)(): let k = 1; } }", true),
+        ("function after(x) { let v = 'outer'; switch (x) { case 1: let v = 'inner'; x = () => v; } return [x(), (() => v)()].join(); }", true),
+    ];
+    let source = "const name = f => run(f).split(' ')[0];
+        [called(1), called(2), name(() => loops(0)), loops(3), classes(0), classes(1), name(() => early(1)), after(1)].join('|')";
+    assert_eq!(
+        compiles_and_agrees(&functions, source),
+        "g1|5|ReferenceError|z0,z0,z1,z1,z2,z2|K,function|ReferenceError|ReferenceError|inner,outer"
+    );
+}
+
+#[test]
+fn destructuring_into_properties_compiles() {
+    let functions = [
+        ("function flat(o, a) { [o.x, o['y'], , ...o.rest] = a; return JSON.stringify(o); }", true),
+        ("function own() { this.w = 0; [this.w, this.h = 4] = [this.w + 1]; return this.w + this.h; }", true),
+        ("function keys(o, a) { let i = 0; ({ p: a[i++], ['q' + i]: a[i++], r: a[i++] = i, s: { t: a[i++] } } = o); return a.join(); }", true),
+        ("function swap(a, i, j) { [a[i], a[j]] = [a[j], a[i]]; return a.join(); }", true),
+        ("function fields() { class C { #a = 1; #b = 2; turn() { [this.#a, this.#b] = [this.#b, this.#a]; return this.#a + '' + this.#b; } } return new C().turn(); }", true),
+        ("function order(log) {
+            const n = v => (log.push(v), v), o = v => (log.push(v), { set x(z) { log.push(v + '=' + z); } });
+            const from = { [Symbol.iterator]() { let i = 0; return { next() { log.push('next'); return { value: i++, done: false }; }, return() { log.push('return'); return {}; } }; } };
+            [o('a').x, o('b')[n('x')]] = from;
+            ({ [n('k')]: o('c')[n('x')] = n('d') } = { get k() { log.push('get'); } });
+            return log.join(' '); }", true),
+        ("function fails(log) {
+            const from = { [Symbol.iterator]() { return { next() { log.push('next'); return { value: 1, done: false }; }, return() { log.push('return'); return {}; } }; } };
+            try { [log.missing.x] = from; } catch (e) { log.push(e.name); }
+            try { [Object.freeze({ x: 0 }).x, null.y] = from; } catch (e) { log.push(e.name); }
+            return log.join(' '); }", true),
+    ];
+    let source = "function* g(o) { [o.x, o[yield]] = [1, 2]; return JSON.stringify(o); }
+        const it = g({}); it.next();
+        [flat({}, [1, 2, 3, 4, 5]), new own().h, keys({ p: 1, q1: 2, s: { t: 3 } }, []), swap([1, 2, 3], 0, 2), fields(),
+            order([]), fails([]), it.next('k').value].join('|')";
+    assert_eq!(
+        compiles_and_agrees(&functions, source),
+        "{\"x\":1,\"y\":2,\"rest\":[4,5]}|4|1,2,3,3|3,2,1|21|\
+         a next a=0 b x next b=1 return k c x get d c=d|\
+         next return TypeError next next return TypeError|{\"x\":1,\"k\":2}"
+    );
+}
+
+#[test]
+fn leaving_a_for_of_inside_a_finally_compiles() {
+    let functions = [
+        ("function found(bad) { try { for (const x of it(5, 'a', bad)) { if (x === 2) return x; } } finally { log.push('fin'); } }", true),
+        ("function jumps() { let n = 0; outer: for (const y of it(3, 'o')) { try { for (const x of it(5, 'i')) { if (x === y) continue outer; n += 10; if (y === 2) break outer; } } finally { log.push('f' + y); n++; } } return n; }", true),
+        ("function nested() { try { for (const x of it(2, 'x')) { try { for (const y of it(2, 'y', true)) { try { return 7; } finally { log.push('in'); } } } catch (e) { log.push(e.message); } } } finally { log.push('out'); } return 8; }", true),
+        ("function replaced() { for (const x of it(2, 'd')) { try { for (const y of it(2, 'e')) { return y + 1; } } finally { continue; } } return 'end'; }", true),
+    ];
+    let source = "const log = [];
+        const it = (n, tag, bad) => ({ [Symbol.iterator]() { let i = 0; return {
+            next: () => ({ value: i, done: i++ >= n }),
+            return() { log.push('close ' + tag); if (bad) throw new Error('bad ' + tag); return {}; } }; } });
+        [found(), run(() => found(true)), jumps(), nested(), replaced()].join() + '|' + log.join()";
+    assert_eq!(
+        compiles_and_agrees(&functions, source),
+        "2,Error bad a,23,8,end|close a,fin,close a,fin,close i,f0,close i,f1,close i,f2,close o,\
+         in,close y,bad y,in,close y,bad y,out,close e,close e"
+    );
+}
+
 #[test]
 fn for_of_member_target() {
     assert_eq!(run("var o={}; for (o.p of [1,2,3]); o.p"), "3");

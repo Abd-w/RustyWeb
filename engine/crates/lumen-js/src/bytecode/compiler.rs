@@ -184,7 +184,6 @@ fn hoisted_vars_stmt(
 }
 
 impl CaptureScan {
-    #[cfg(feature = "parallel")]
     fn free_identifiers(func: &Function) -> Option<std::collections::HashSet<String>> {
         let mut scan = Self {
             scopes: Vec::new(), fn_depth: 0, captured: Default::default(),
@@ -958,7 +957,6 @@ impl CaptureScan {
 
 /// Reuse the compiler's scope-aware AST walk rather than treating property keys
 /// or shadowed lexical bindings as free variables.
-#[cfg(feature = "parallel")]
 pub(crate) fn function_free_identifiers(func: &Function) -> Option<std::collections::HashSet<String>> {
     CaptureScan::free_identifiers(func)
 }
@@ -1147,6 +1145,18 @@ fn compile_fresh_with(func: &Function, virt_ok: bool, escaped: &mut bool, force_
         }
         out
     };
+    let all_names = later_names(0);
+    let mut body_names = std::collections::HashSet::new();
+    if func.params.iter().any(|p| p.default.is_some() || !matches!(p.pattern, Pattern::Ident(_))) {
+        hoisted_vars(&func.body(), true, func.is_strict, &mut body_names);
+        for stmt in func.body().iter() {
+            match stmt {
+                Stmt::VarDecl { decls, .. } => decls.iter().for_each(|(pattern, _)| pat_idents(pattern, &mut body_names)),
+                Stmt::ClassDecl(class) => body_names.extend(class.name.clone()),
+                _ => {}
+            }
+        }
+    }
     let n_positional = func.params.len() - func.params.last().is_some_and(|p| p.rest) as usize;
     let mut pattern_params: Vec<(u16, &Pattern)> = Vec::new();
     // A captured rest parameter: its seeded slot is copied into the activation binding.
@@ -1198,17 +1208,15 @@ fn compile_fresh_with(func: &Function, virt_ok: bool, escaped: &mut bool, force_
         }
         let Pattern::Ident(name) = &p.pattern else {
             let slot = c.fresh_slot("%param");
-            let banned_owned = later_names(k);
-            let banned: std::collections::HashSet<&str> =
-                banned_owned.iter().map(|n| n.as_str()).collect();
+            let mut scope = parameters::Defaults { later: later_names(k), params: &all_names, body: &body_names };
             if let Some(d) = &p.default {
-                if !parameters::default_expr_safe(d, &banned) {
+                if !parameters::default_expr_safe(d, &scope) {
                     log_bail_node("params-default", d, 100);
                     log_bail("params", "unsafe default expression");
                     return None;
                 }
             }
-            if !parameters::pattern_exprs_safe(&p.pattern, &banned) {
+            if !parameters::pattern_exprs_safe(&p.pattern, &mut scope) {
                 log_bail("params", "unsafe destructuring parameter expression");
                 return None;
             }
@@ -1223,10 +1231,8 @@ fn compile_fresh_with(func: &Function, virt_ok: bool, escaped: &mut bool, force_
                 log_bail("params", "unsafe captured defaulted parameter");
                 return None;
             }
-            let banned_owned = later_names(k);
-            let banned: std::collections::HashSet<&str> =
-                banned_owned.iter().map(|n| n.as_str()).collect();
-            if !parameters::default_expr_safe(d, &banned) {
+            let scope = parameters::Defaults { later: later_names(k), params: &all_names, body: &body_names };
+            if !parameters::default_expr_safe(d, &scope) {
                 log_bail_node("params-default", d, 100);
                 log_bail("params", "unsafe default expression");
                 return None;
@@ -1960,19 +1966,24 @@ impl Compiler {
                 for prop in &o.props {
                     // Per property, the oracle's order: key (computed: evaluate + ToPropertyKey),
                     // GetV, the default when undefined, then the binding.
+                    // A member target is evaluated between the key and the read.
+                    let target;
                     self.emit(Op::Dup);
                     match &prop.key {
                         PropKey::Ident(k) => {
+                            target = self.member_target(&prop.value)?;
                             let ki = self.name_idx(k);
                             let c = self.new_cache();
                             self.emit(Op::GetProp(ki, c));
                         }
                         PropKey::Str(k) => {
+                            target = self.member_target(&prop.value)?;
                             let ki = self.name_idx(k);
                             let c = self.new_cache();
                             self.emit(Op::GetProp(ki, c));
                         }
                         PropKey::Num(x) => {
+                            target = self.member_target(&prop.value)?;
                             let ci = self.const_idx(Value::Num(*x));
                             self.emit(Op::Const(ci));
                             self.emit(Op::GetElem);
@@ -1980,13 +1991,14 @@ impl Compiler {
                         PropKey::Computed(e) => {
                             self.expr(e)?;
                             self.emit(Op::ToPropKey);
+                            target = self.member_target(&prop.value)?;
                             self.emit(Op::GetElem);
                         }
                     }
                     if let Some(d) = &prop.default {
                         self.pattern_default(d, &prop.value)?;
                     }
-                    self.destructure_store(&prop.value, kind)?;
+                    self.destructure_leaf(&prop.value, target, kind)?;
                 }
                 if let Some(r) = &o.rest {
                     let start = self.names.len() as u32;
@@ -2038,10 +2050,6 @@ impl Compiler {
         }
     }
 
-    /// Emit a call's arguments left to right. `Ok(true)`: the last argument was a spread —
-    /// the caller must emit a `CallSpread` op (evaluate-then-expand only matches the spec's
-    /// interleaved order when nothing evaluates after the spread part, so any other spread
-    /// position bails).
     /// After `GetMethod(apply)`: `f.apply(t, arguments)` forwarding the virtual `arguments`
     /// becomes [`Op::ApplyArgs`] (the object is never built). `false` (nothing emitted) for any
     /// other call.
@@ -2066,21 +2074,28 @@ impl Compiler {
         Ok(true)
     }
 
-    fn call_args(&mut self, args: &[ArrayElem]) -> Result<bool, Bail> {
-        let spread_at = args.iter().position(|a| !matches!(a, ArrayElem::Item(_)));
-        if let Some(k) = spread_at {
-            if k != args.len() - 1 || !matches!(args[k], ArrayElem::Spread(_)) {
-                log_bail("expr", "spread argument (non-final)");
-                return Err(Bail);
-            }
+    /// Compile the arguments of a call and the call itself: `spread` where its last operand is to
+    /// be iterated, else `plain`, with the count of operands.
+    pub(super) fn call_with(&mut self, args: &[ArrayElem], spread: fn(u16) -> Op, plain: fn(u16) -> Op) -> CResult {
+        let first = args.iter().position(|a| !matches!(a, ArrayElem::Item(_))).unwrap_or(args.len());
+        for a in &args[..first] {
+            let ArrayElem::Item(e) = a else { return Err(Bail) };
+            self.expr(e)?;
         }
-        for a in args {
-            match a {
-                ArrayElem::Item(e) | ArrayElem::Spread(e) => self.expr(e)?,
-                ArrayElem::Hole => return Err(Bail),
+        match &args[first..] {
+            [] => self.emit(plain(first as u16)),
+            [ArrayElem::Spread(e)] => {
+                self.expr(e)?;
+                self.emit(spread(first as u16 + 1))
             }
-        }
-        Ok(spread_at.is_some())
+            // More arguments after a spread one: `f(a, ...b, c)` runs as `f(a, ...[...b, c])`.
+            rest => {
+                self.expr(&Expr::Array(rest.to_vec()))?;
+                self.emit(Op::ArrayAsArgs);
+                self.emit(spread(first as u16 + 1))
+            }
+        };
+        Ok(())
     }
 
     /// `delete obj.p` / `delete obj[k]` on plain (non-optional, non-super, public) references;
@@ -2196,11 +2211,7 @@ impl Compiler {
                             self.site = saved_site;
                             return Ok(());
                         }
-                        if self.call_args(args)? {
-                            self.emit(Op::CallSpreadThis(args.len() as u16));
-                        } else {
-                            self.emit(Op::CallWithThis(args.len() as u16));
-                        }
+                        self.call_with(args, Op::CallSpreadThis, Op::CallWithThis)?;
                     }
                     Expr::Index {
                         obj,
@@ -2216,11 +2227,7 @@ impl Compiler {
                         if *call_opt {
                             self.opt_link(2, shorts);
                         }
-                        if self.call_args(args)? {
-                            self.emit(Op::CallSpreadThis(args.len() as u16));
-                        } else {
-                            self.emit(Op::CallWithThis(args.len() as u16));
-                        }
+                        self.call_with(args, Op::CallSpreadThis, Op::CallWithThis)?;
                     }
                     Expr::Member { .. } | Expr::Index { .. } | Expr::Super => return Err(Bail),
                     // `f?.(args)`, `g(x)?.(y)`: a plain callee (this = undefined). A free name
@@ -2233,11 +2240,7 @@ impl Compiler {
                         if *call_opt {
                             self.opt_link(2, shorts);
                         }
-                        if self.call_args(args)? {
-                            self.emit(Op::CallSpreadThis(args.len() as u16));
-                        } else {
-                            self.emit(Op::CallWithThis(args.len() as u16));
-                        }
+                        self.call_with(args, Op::CallSpreadThis, Op::CallWithThis)?;
                     }
                     Expr::OptionalChain(_) => return Err(Bail),
                     Expr::Paren(inner) if matches!(**inner, Expr::OptionalChain(_)) => {
@@ -2248,11 +2251,7 @@ impl Compiler {
                         if *call_opt {
                             self.opt_link(1, shorts);
                         }
-                        if self.call_args(args)? {
-                            self.emit(Op::CallSpread(args.len() as u16));
-                        } else {
-                            self.emit(Op::Call(args.len() as u16));
-                        }
+                        self.call_with(args, Op::CallSpread, Op::Call)?;
                     }
                 }
                 self.site = saved_site;
@@ -3128,24 +3127,7 @@ impl Compiler {
     /// to the handlers still pushed: an enclosing abandoned loop's body pad closes that loop in
     /// throw mode (the spec's cascade), or a `try` between the loops catches it.
     fn emit_exit_cleanup(&mut self, target: usize, is_continue: bool) -> CResult {
-        // For-of levels whose iterator is abandoned by this jump, innermost first.
-        let closes: Vec<(u16, u32)> = self
-            .loops
-            .iter()
-            .skip(if is_continue { target + 1 } else { target })
-            .rev()
-            .filter_map(|c| c.foreach_iter.map(|it| (it, c.body_try_depth)))
-            .collect();
-        let mut depth_now = self.try_depth;
-        for (iter_s, body_depth) in closes {
-            // Pop the regions inside the for-of body, then its own body handler, then close.
-            for _ in body_depth..depth_now {
-                self.emit(Op::PopHandler);
-            }
-            self.emit(Op::PopHandler);
-            self.emit_iter_close(iter_s);
-            depth_now = body_depth - 1;
-        }
+        let depth_now = self.close_for_ofs(if is_continue { target + 1 } else { target });
         // Remaining regions down to the target's entry (plain `try`s between the loops — and for
         // a continue to a for-of, its own body handler, which the loop head re-pushes).
         let floor = self.loops[target].entry_try_depth;
@@ -3925,12 +3907,8 @@ impl Compiler {
                         let i = self.name_idx(prop);
                         let c = self.new_cache();
                         self.emit(Op::GetMethod(i, c));
-                        if self.apply_args(prop, args)? {
-                            // (Emitted the call.)
-                        } else if self.call_args(args)? {
-                            self.emit(Op::CallSpreadThis(args.len() as u16));
-                        } else {
-                            self.emit(Op::CallWithThis(args.len() as u16));
+                        if !self.apply_args(prop, args)? {
+                            self.call_with(args, Op::CallSpreadThis, Op::CallWithThis)?;
                         }
                     }
                     Expr::Index {
@@ -3941,11 +3919,7 @@ impl Compiler {
                         self.expr(obj)?;
                         self.expr(index)?;
                         self.emit(Op::GetMethodElem);
-                        if self.call_args(args)? {
-                            self.emit(Op::CallSpreadThis(args.len() as u16));
-                        } else {
-                            self.emit(Op::CallWithThis(args.len() as u16));
-                        }
+                        self.call_with(args, Op::CallSpreadThis, Op::CallWithThis)?;
                     }
                     Expr::Super => self.super_call(args)?,
                     Expr::Member {
@@ -3965,11 +3939,7 @@ impl Compiler {
                             self.expr(obj)?;
                             self.emit(Op::GetPrivateMethod(n));
                         }
-                        if self.call_args(args)? {
-                            self.emit(Op::CallSpreadThis(args.len() as u16));
-                        } else {
-                            self.emit(Op::CallWithThis(args.len() as u16));
-                        }
+                        self.call_with(args, Op::CallSpreadThis, Op::CallWithThis)?;
                     }
                     Expr::Index {
                         obj,
@@ -3983,11 +3953,7 @@ impl Compiler {
                         self.emit(Op::SuperBase);
                         self.expr(index)?;
                         self.emit(Op::SuperMethodElem(lexical));
-                        if self.call_args(args)? {
-                            self.emit(Op::CallSpreadThis(args.len() as u16));
-                        } else {
-                            self.emit(Op::CallWithThis(args.len() as u16));
-                        }
+                        self.call_with(args, Op::CallSpreadThis, Op::CallWithThis)?;
                     }
                     Expr::Ident(name) if self.home(name).is_none() => {
                         // Free-name callee: resolved before the arguments (spec order), and a
@@ -3995,11 +3961,7 @@ impl Compiler {
                         let i = self.name_idx(name);
                         let c = self.new_name_cache();
                         self.emit(Op::LoadNameForCall(i, c));
-                        if self.call_args(args)? {
-                            self.emit(Op::CallSpreadThis(args.len() as u16));
-                        } else {
-                            self.emit(Op::CallWithThis(args.len() as u16));
-                        }
+                        self.call_with(args, Op::CallSpreadThis, Op::CallWithThis)?;
                     }
                     // `(a?.b)()` keeps `a` as the receiver of the call; the oracle resolves it.
                     Expr::OptionalChain(_) => return Err(Bail),
@@ -4009,11 +3971,7 @@ impl Compiler {
                     other => {
                         self.emit(Op::Undef);
                         self.expr(other)?;
-                        if self.call_args(args)? {
-                            self.emit(Op::CallSpreadThis(args.len() as u16));
-                        } else {
-                            self.emit(Op::CallWithThis(args.len() as u16));
-                        }
+                        self.call_with(args, Op::CallSpreadThis, Op::CallWithThis)?;
                     }
                 }
                 Ok(())
@@ -4069,11 +4027,7 @@ impl Compiler {
             }
             Expr::New { callee, args, .. } => {
                 self.expr(callee)?;
-                if self.call_args(args)? {
-                    self.emit(Op::NewSpread(args.len() as u16));
-                } else {
-                    self.emit(Op::New(args.len() as u16));
-                }
+                self.call_with(args, Op::NewSpread, Op::New)?;
                 Ok(())
             }
             Expr::Regex { body, flags } => {

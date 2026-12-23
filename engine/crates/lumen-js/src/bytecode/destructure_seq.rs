@@ -10,7 +10,7 @@
 use super::Op;
 #[cfg(feature = "compiler")]
 use super::{Bail, CResult, Compiler};
-use crate::ast::{ArrayPatElem, DeclKind, Pattern};
+use crate::ast::{ArrayPatElem, DeclKind, Expr, Pattern};
 use crate::interpreter::{Abrupt, Interp};
 use crate::value::Value;
 
@@ -21,17 +21,13 @@ pub(super) fn rest(i: &mut Interp, slots: &[Value], it: u16, nx: u16) -> Result<
     Ok(i.make_array(out))
 }
 
-fn has_member_target(p: &Pattern) -> bool {
-    match p {
-        Pattern::Ident(_) => false,
-        Pattern::Member(_) => true,
-        Pattern::Object(o) => o.props.iter().any(|q| has_member_target(&q.value)),
-        Pattern::Array(elems) => elems.iter().any(|e| match e {
-            ArrayPatElem::Hole => false,
-            ArrayPatElem::Elem { pattern, .. } | ArrayPatElem::Rest(pattern) => {
-                has_member_target(pattern)
-            }
-        }),
+/// Whether evaluating the target `e` can only read variables and properties.
+fn only_reads(e: &Expr) -> bool {
+    match e {
+        Expr::This | Expr::Ident(_) | Expr::Num(_) | Expr::Str(_) => true,
+        Expr::Member { obj, .. } => only_reads(obj),
+        Expr::Index { obj, index, .. } => only_reads(obj) && only_reads(index),
+        _ => false,
     }
 }
 
@@ -51,29 +47,15 @@ impl Compiler {
         elems: &[ArrayPatElem],
         kind: DeclKind,
     ) -> CResult {
-        // A destructuring *assignment* evaluates a member target's reference before the step;
-        // this lowering binds after it — leave those to the tree-walker.
-        if self.assign_mode
+        // A generator's `return()` resumption at a `yield` inside a default or a target would
+        // leave this region without the iterator close the spec performs.
+        if self.generator
             && elems.iter().any(|e| match e {
                 ArrayPatElem::Hole => false,
+                ArrayPatElem::Elem { default: Some(_), .. } => true,
                 ArrayPatElem::Elem { pattern, .. } | ArrayPatElem::Rest(pattern) => {
-                    has_member_target(pattern)
+                    matches!(pattern, Pattern::Member(target) if !only_reads(target))
                 }
-            })
-        {
-            return Err(Bail);
-        }
-        // A generator's `return()` resumption at a `yield` inside a default would leave this
-        // region without the iterator close the spec performs.
-        if self.generator
-            && elems.iter().any(|e| {
-                matches!(
-                    e,
-                    ArrayPatElem::Elem {
-                        default: Some(_),
-                        ..
-                    }
-                )
             })
         {
             return Err(Bail);
@@ -125,6 +107,12 @@ impl Compiler {
         w: &Walk,
     ) -> CResult {
         for e in elems {
+            let target = match e {
+                ArrayPatElem::Hole => None,
+                ArrayPatElem::Elem { pattern, .. } | ArrayPatElem::Rest(pattern) => {
+                    self.member_target(pattern)?
+                }
+            };
             match e {
                 ArrayPatElem::Hole | ArrayPatElem::Elem { .. } => {
                     // [value]: the next element, or undefined once done.
@@ -153,7 +141,7 @@ impl Compiler {
                                 }
                                 self.patch(skip);
                             }
-                            self.destructure_store(pattern, kind)?;
+                            self.destructure_leaf(pattern, target, kind)?;
                         }
                         _ => {
                             self.emit(Op::Pop);
@@ -170,7 +158,7 @@ impl Compiler {
                     self.emit(Op::StoreLocal(w.done));
                     self.emit(Op::IterRestL(w.it, w.nx));
                     self.patch(j_after);
-                    self.destructure_store(pattern, kind)?;
+                    self.destructure_leaf(pattern, target, kind)?;
                 }
             }
         }

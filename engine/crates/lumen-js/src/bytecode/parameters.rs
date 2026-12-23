@@ -36,43 +36,64 @@ pub(super) fn captured_default_safe(func: &Function, name: &str, _expr: &Expr) -
 
 /// [`default_expr_safe`] over every expression inside a destructuring parameter pattern
 /// (property defaults and computed keys, nested patterns included).
-pub(super) fn pattern_exprs_safe(
-    p: &crate::ast::Pattern,
-    banned: &std::collections::HashSet<&str>,
-) -> bool {
+pub(super) fn pattern_exprs_safe(p: &crate::ast::Pattern, scope: &mut Defaults) -> bool {
     use crate::ast::{ArrayPatElem, Pattern};
     match p {
-        Pattern::Ident(_) => true,
+        Pattern::Ident(name) => {
+            // From here on it has its value: `{ a, b = a }`.
+            scope.later.remove(name);
+            true
+        }
         Pattern::Object(o) => o.props.iter().all(|prop| {
             (match &prop.key {
-                PropKey::Computed(k) => default_expr_safe(k, banned),
+                PropKey::Computed(k) => default_expr_safe(k, scope),
                 _ => true,
             }) && prop
                 .default
                 .as_ref()
-                .is_none_or(|d| default_expr_safe(d, banned))
-                && pattern_exprs_safe(&prop.value, banned)
+                .is_none_or(|d| default_expr_safe(d, scope))
+                && pattern_exprs_safe(&prop.value, scope)
         }),
         Pattern::Array(elems) => elems.iter().all(|e| match e {
             ArrayPatElem::Hole => true,
             ArrayPatElem::Elem { pattern, default } => {
                 default
                     .as_ref()
-                    .is_none_or(|d| default_expr_safe(d, banned))
-                    && pattern_exprs_safe(pattern, banned)
+                    .is_none_or(|d| default_expr_safe(d, scope))
+                    && pattern_exprs_safe(pattern, scope)
             }
-            ArrayPatElem::Rest(p) => pattern_exprs_safe(p, banned),
+            ArrayPatElem::Rest(p) => pattern_exprs_safe(p, scope),
         }),
         Pattern::Member(_) => false,
     }
 }
 
-/// Whether a parameter default is in the compiler's lowerable subset: no reference to any
-/// *banned* name (this parameter itself or a later one — the spec's param-scope TDZ would throw
-/// where slots would read a seeded `undefined`), and no nested function/class (whose capture
-/// analysis of a *parameter expression* scope the slot model doesn't carry). Whitelist
-/// recursion: unknown constructs answer false (the function stays on the tree-walker).
-pub(super) fn default_expr_safe(e: &Expr, banned: &std::collections::HashSet<&str>) -> bool {
+/// The names around the default of a parameter. In the language, defaults have a scope of their
+/// own, without the declarations of the body. Compiled code has one scope for both.
+pub(super) struct Defaults<'a> {
+    /// What the parameter itself and the later ones bind: these names have no value yet.
+    pub later: std::collections::HashSet<String>,
+    /// What all parameters bind.
+    pub params: &'a std::collections::HashSet<String>,
+    /// What the body declares.
+    pub body: &'a std::collections::HashSet<String>,
+}
+
+impl Defaults<'_> {
+    /// Whether a function made in a default sees the same in the one scope: it uses nothing that
+    /// has no value yet, and nothing that the body declares too.
+    fn can_make(&self, function: &Function) -> bool {
+        super::function_free_identifiers(function).is_some_and(|names| {
+            names.iter().all(|name| name != "arguments" && !self.later.contains(name) && !self.body.contains(name))
+        })
+    }
+}
+
+/// Whether a parameter default is in the compiler's lowerable subset: no reference to this
+/// parameter itself or a later one (the spec's param-scope TDZ would throw where slots would
+/// read a seeded `undefined`), nor to a name that only the body declares. Whitelist recursion:
+/// unknown constructs answer false (the function stays on the tree-walker).
+pub(super) fn default_expr_safe(e: &Expr, scope: &Defaults) -> bool {
     match e {
         Expr::Num(_)
         | Expr::BigInt(_)
@@ -82,37 +103,38 @@ pub(super) fn default_expr_safe(e: &Expr, banned: &std::collections::HashSet<&st
         | Expr::Undefined
         | Expr::This
         | Expr::Regex { .. } => true,
-        Expr::Ident(n) => !banned.contains(n.as_str()),
+        Expr::Ident(n) => !scope.later.contains(n) && (!scope.body.contains(n) || scope.params.contains(n)),
+        Expr::Func(f) => scope.can_make(f),
         Expr::Paren(x) | Expr::ToStr(x) | Expr::Unary { arg: x, .. } => {
-            default_expr_safe(x, banned)
+            default_expr_safe(x, scope)
         }
-        Expr::Update { arg, .. } => default_expr_safe(arg, banned),
+        Expr::Update { arg, .. } => default_expr_safe(arg, scope),
         Expr::Binary { left, right, .. } | Expr::Logical { left, right, .. } => {
-            default_expr_safe(left, banned) && default_expr_safe(right, banned)
+            default_expr_safe(left, scope) && default_expr_safe(right, scope)
         }
         Expr::Cond { test, cons, alt } => {
-            default_expr_safe(test, banned)
-                && default_expr_safe(cons, banned)
-                && default_expr_safe(alt, banned)
+            default_expr_safe(test, scope)
+                && default_expr_safe(cons, scope)
+                && default_expr_safe(alt, scope)
         }
-        Expr::Member { obj, .. } => default_expr_safe(obj, banned),
+        Expr::Member { obj, .. } => default_expr_safe(obj, scope),
         Expr::Index { obj, index, .. } => {
-            default_expr_safe(obj, banned) && default_expr_safe(index, banned)
+            default_expr_safe(obj, scope) && default_expr_safe(index, scope)
         }
         Expr::Call { callee, args, .. } | Expr::New { callee, args, .. } => {
-            default_expr_safe(callee, banned)
+            default_expr_safe(callee, scope)
                 && args.iter().all(|a| match a {
-                    ArrayElem::Item(x) | ArrayElem::Spread(x) => default_expr_safe(x, banned),
+                    ArrayElem::Item(x) | ArrayElem::Spread(x) => default_expr_safe(x, scope),
                     ArrayElem::Hole => true,
                 })
         }
         Expr::Array(elems) => elems.iter().all(|a| match a {
-            ArrayElem::Item(x) | ArrayElem::Spread(x) => default_expr_safe(x, banned),
+            ArrayElem::Item(x) | ArrayElem::Spread(x) => default_expr_safe(x, scope),
             ArrayElem::Hole => true,
         }),
         Expr::Object(props) => props.iter().all(|p| match p {
             PropDef::KeyValue { key, value } => {
-                !matches!(key, PropKey::Computed(_)) && default_expr_safe(value, banned)
+                !matches!(key, PropKey::Computed(_)) && default_expr_safe(value, scope)
             }
             _ => false,
         }),
@@ -177,12 +199,11 @@ mod tests {
     }
 
     #[test]
-    fn closure_defaults_or_hoist_conflicts_stay_in_the_oracle() {
-        // An effectful default cannot observe the activation binding it initializes (no
-        // closure in it can close over the parameter scope): it compiles.
+    fn defaults_that_conflict_with_the_body_stay_in_the_oracle() {
         assert!(compiled("function f(x=make()) { return () => x; }").is_some());
         assert!(compiled("function f(x={}) { function x() {} return () => x; }").is_none());
-        assert!(compiled("function f(x=()=>1) { return () => x; }").is_none());
+        assert!(compiled("function f(x=()=>1) { return () => x; }").is_some());
+        assert!(compiled("function f(x=()=>x) { return () => x; }").is_none());
     }
 
     #[test]

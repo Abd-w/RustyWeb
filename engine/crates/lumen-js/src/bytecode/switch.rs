@@ -9,7 +9,9 @@ impl Compiler {
         let tmp = self.fresh_slot("%switch%");
         self.emit(Op::StoreLocal(tmp));
         self.scopes.push(Vec::new());
+        let depth = self.blk_envs.len();
         let result = self.switch_scope(tmp, cases);
+        self.blk_envs.truncate(depth);
         self.scopes.pop();
         result
     }
@@ -19,6 +21,11 @@ impl Compiler {
         // This also resets slots whenever control re-enters a switch inside a loop.
         for case in cases {
             self.declare_block_lexicals(&case.body)?;
+        }
+        // Those that closures capture share one block env.
+        self.blk_flush()?;
+        for case in cases {
+            self.init_block_functions(&case.body)?;
         }
         let mut body_jumps = Vec::new();
         for (ci, case) in cases.iter().enumerate() {

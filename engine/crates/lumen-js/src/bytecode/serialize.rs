@@ -443,6 +443,7 @@ op_codec! {
     169 => ApplyArgs(a: u16, b: u16);
     170 => Debugger;
     171 => TemplateObject(a: u32, b: u32, c: u16);
+    172 => ArrayAsArgs;
 }
 
 /// The chunk fields this codec writes, in order (hand-maintained next to `enc_chunk`, whose

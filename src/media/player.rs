@@ -380,8 +380,9 @@ impl Listener for PageListener {
         };
         let mut pixels = Vec::new();
         to_bgra(&picture, &mut pixels);
+        let (width, height) = picture.shown_size();
         let buffer = Arc::new(Pixels(Arc::new(pixels)));
-        let frame = VideoFrame::new(picture.width as i32, picture.height as i32, buffer);
+        let frame = VideoFrame::new(width as i32, height as i32, buffer);
         if let Some(frame) = frame {
             lock(renderer).render(frame);
             self.send(PlayerEvent::VideoFrameUpdated);

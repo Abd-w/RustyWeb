@@ -558,9 +558,10 @@ impl Stereo {
                 }
             }
         }
-        for band in division.split_count..division.bands {
+        let whole_bands = self.sound[..division.bands].iter_mut().enumerate();
+        for (band, sound) in whole_bands.skip(division.split_count) {
             let qmf = division.qmf_band(band);
-            for (value, slot) in self.sound[band][LONG_DELAY..].iter_mut().zip(frame) {
+            for (value, slot) in sound[LONG_DELAY..].iter_mut().zip(frame) {
                 *value = slot[qmf];
             }
         }

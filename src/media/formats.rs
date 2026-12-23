@@ -2,7 +2,7 @@
 
 use servo_media::SupportsMediaType;
 
-/// The answer to `canPlayType()` and, without the "maybe" for a codec, to `MediaSource.isTypeSupported()`.
+/// The answer to `canPlayType()`, which `MediaSource.isTypeSupported()` uses too.
 pub fn can_play(media_type: &str) -> SupportsMediaType {
     let mut parts = media_type.split(';').map(str::trim);
     let container = parts.next().unwrap_or_default().to_ascii_lowercase();
@@ -67,7 +67,7 @@ fn codec_support(codec: &str) -> SupportsMediaType {
     let is_supported = match name {
         // The first two digits are the profile. F4 and 2C are 4:4:4, which the decoders do not have.
         "avc1" | "avc3" => !detail.starts_with("f4") && !detail.starts_with("2c"),
-        "vp8" | "vp08" | "vp9" | "vp09" | "opus" | "vorbis" | "flac" | "mp3" | "1" => true,
+        "vp8" | "vp08" | "vp9" | "vp09" | "opus" | "vorbis" | "flac" | "mp3" | "1" | "av01" => true,
         "mp4a" => match detail {
             // AAC-LC, and with SBR and PS.
             "40" => matches!(
@@ -78,8 +78,6 @@ fn codec_support(codec: &str) -> SupportsMediaType {
             "67" | "69" | "6b" | "" => true,
             _ => false,
         },
-        // It plays, but in high resolutions the decoder is too slow.
-        "av01" => return SupportsMediaType::Maybe,
         _ => false,
     };
     if is_supported {
@@ -111,7 +109,7 @@ mod tests {
             ),
             (
                 r#"video/mp4; codecs="av01.0.08M.08""#,
-                SupportsMediaType::Maybe,
+                SupportsMediaType::Probably,
             ),
             (
                 r#"video/mp4; codecs="hvc1.1.6.L93.B0""#,

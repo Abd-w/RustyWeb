@@ -3,15 +3,15 @@
 use std::fmt;
 use std::sync::Arc;
 
-use crate::{Codec, Micros, Track};
+use crate::{Codec, Look, Micros, Track};
 
 mod av1;
-mod av1_rav1d;
 mod bits;
 mod contain;
 mod convert;
 mod h264;
 mod h264_headers;
+mod light;
 mod planes;
 mod vp8;
 mod vp9;
@@ -34,6 +34,14 @@ pub struct Picture {
     /// Matrix and range, for the conversion to RGB.
     pub matrix: Matrix,
     pub full_range: bool,
+    pub look: Look,
+}
+
+impl Picture {
+    /// The size after the turn, which is that of the pixels from `to_bgra`.
+    pub fn shown_size(&self) -> (u32, u32) {
+        self.look.turn.apply((self.width, self.height))
+    }
 }
 
 #[derive(Clone, Debug, Default)]
@@ -89,21 +97,28 @@ pub trait VideoDecoder: Send {
 
 /// Makes a decoder for a video track. Fails when the track says that it needs something that no decoder here can do.
 pub fn open(track: &Track) -> Result<Box<dyn VideoDecoder>, DecodeError> {
+    let look = track.look;
     let decoder = match track.codec {
         Codec::H264 => {
             let setup = Arc::new(h264::Setup::parse(&track.setup)?);
             let packets = setup.clone();
             contain::Contained::new(
+                look,
                 move || Ok(Box::new(h264::H264::new(setup.clone())?)),
                 move |packet| packets.starts(packet),
             )
         }
-        Codec::Vp8 => contain::Contained::new(|| Ok(Box::new(vp8::Vp8::new())), vp8::starts),
-        Codec::Vp9 => contain::Contained::new(|| Ok(Box::new(vp9::Vp9::default())), vp9::starts),
+        Codec::Vp8 => contain::Contained::new(look, || Ok(Box::new(vp8::Vp8::new())), vp8::starts),
+        Codec::Vp9 => contain::Contained::new(
+            look,
+            move || Ok(Box::new(vp9::Vp9::new(look.transfer))),
+            vp9::starts,
+        ),
         Codec::Av1 => {
             let setup = track.setup.clone();
             contain::Contained::new(
-                move || Ok(Box::new(av1_rav1d::Av1::new(&setup)?)),
+                look,
+                move || Ok(Box::new(av1::Av1::new(&setup)?)),
                 av1::starts,
             )
         }
@@ -119,6 +134,13 @@ fn check_size(width: u64, height: u64) -> Result<(), DecodeError> {
         )));
     }
     Ok(())
+}
+
+/// How many threads to decode with. More than this hardly help at the sizes that are watched.
+fn threads() -> usize {
+    std::thread::available_parallelism()
+        .map_or(1, |count| count.get())
+        .min(8)
 }
 
 /// The matrix for a code of ITU-T H.273, which H.264 and AV1 use.

@@ -1368,7 +1368,7 @@ mod tests {
     use std::time::Duration;
 
     use super::*;
-    use crate::Codec;
+    use crate::{Codec, Look};
 
     const SECOND: Micros = 1_000_000;
     /// 25 pictures and 50 pieces of sound per second.
@@ -1382,6 +1382,7 @@ mod tests {
             setup: Vec::new(),
             width: height * 16 / 9,
             height,
+            look: Look::default(),
             sample_rate: 0,
             channels: 0,
         }

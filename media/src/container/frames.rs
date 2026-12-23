@@ -7,7 +7,7 @@ use std::io;
 
 use super::input::Input;
 use super::{Demuxer, PREROLL, codec, scale, to_micros};
-use crate::{Codec, Micros, Packet, Track};
+use crate::{Codec, Look, Micros, Packet, Track};
 
 /// How far from the start the first frame may be, after the tags.
 const MAX_JUNK: u64 = 128 << 10;
@@ -366,6 +366,7 @@ impl Frames {
                 setup,
                 width: 0,
                 height: 0,
+                look: Look::default(),
                 sample_rate: first.sample_rate,
                 channels: if first.channels == 7 {
                     8

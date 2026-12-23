@@ -223,13 +223,7 @@ impl MediaSource {
         // Step 5. If the MediaSource does not support the specified combination of media type,
         // media subtype, and codecs then return false.
         // Step 6. Return true.
-        // The backend answers "maybe" to a codec that it decodes too slowly. Scripts ask this to
-        // choose between several formats, so they should take another one.
-        match ServoMedia::get().can_play_type(type_) {
-            SupportsMediaType::Probably => true,
-            SupportsMediaType::Maybe => !type_.to_ascii_lowercase().contains("codecs"),
-            SupportsMediaType::No => false,
-        }
+        ServoMedia::get().can_play_type(type_) != SupportsMediaType::No
     }
 
     /// <https://w3c.github.io/media-source/#sourcebuffer-init-segment-received>

@@ -13,7 +13,7 @@ use super::input::Input;
 use super::{
     Demuxer, MAX_PACKET, PREROLL, ParseError, Parsed, Rising, bisect, flac, scale, to_micros,
 };
-use crate::{Codec, Micros, Packet, Track};
+use crate::{Codec, Look, Micros, Packet, Track};
 
 const PAGE_HEADER: usize = 27;
 const MAX_PAGE: usize = PAGE_HEADER + 255 + 255 * 255;
@@ -173,6 +173,7 @@ impl Stream {
             setup: Vec::new(),
             width: 0,
             height: 0,
+            look: Look::default(),
             sample_rate: 0,
             channels: 0,
         };

@@ -18,7 +18,7 @@ use mozjs::jsval::{Int32Value, ObjectValue, StringValue, UndefinedValue};
 use mozjs::realm::AutoRealm;
 use mozjs::rooted;
 use mozjs::rust::wrappers2::{
-    Compile1, CompileFunction, JS_AddInterruptCallback, JS_CallFunctionValue, JS_DefineFunction, JS_ExecuteScript,
+    Compile1, CompileFunction, JS_AddInterruptCallback, JS_CallFunctionValue, JS_DefineFunction, JS_ExecuteScript, JS_SetPendingException,
     JS_GetPendingException, JS_NewGlobalObject, JS_NewStringCopyN, JS_SetSecurityCallbacks,
 };
 use mozjs::rust::{
@@ -83,6 +83,14 @@ unsafe extern "C" fn who(cx: *mut RawJSContext, argc: u32, vp: *mut Value) -> bo
     UnhideScriptedCaller(cx);
     args.rval().set(UndefinedValue());
     done
+}
+
+/// Throws a number, as Servo's functions throw what is no `Error` to the engine.
+unsafe extern "C" fn refuse(cx: *mut RawJSContext, _: u32, _: *mut Value) -> bool {
+    let cx = &mut JSContext::from_ptr(NonNull::new(cx).unwrap());
+    rooted!(&in(cx) let thrown = Int32Value(4));
+    JS_SetPendingException(cx, thrown.handle(), mozjs::jsapi::ExceptionStackBehavior::Capture);
+    false
 }
 
 unsafe fn run(cx: &mut JSContext, global: HandleObject, script: &str) -> Result<(), ()> {
@@ -162,6 +170,7 @@ fn scripts() {
         let global = global.handle();
         JS_DefineFunction(cx, global, c"log".as_ptr(), Some(log_native), 1, 0);
         JS_DefineFunction(cx, global, c"who".as_ptr(), Some(who), 1, 0);
+        JS_DefineFunction(cx, global, c"refuse".as_ptr(), Some(refuse), 0, 0);
 
         // Who runs
         assert_eq!(caller(cx.raw_cx()), "nobody");
@@ -185,6 +194,8 @@ fn scripts() {
         assert_eq!(failure(cx, global, "\n\nlet x = ;"), "Unexpected token ';'|page:12:9");
         assert_eq!(failure(cx, global, "throw 'plain'"), "uncaught exception: plain|page:10:1");
         assert_eq!(failure(cx, global, "throw { toString() { throw 1 } }"), "uncaught exception: unknown (can't convert to string)|page:10:1");
+        assert_eq!(failure(cx, global, "function r() {\n  refuse() }\nr()"), "uncaught exception: 4|page:11:3");
+        assert_eq!(failure(cx, global, "1;\n refuse()"), "uncaught exception: 4|page:11:2");
         assert_eq!(failure(cx, global, "\n nothing()"), "nothing is not defined|page:11:2");
         assert_eq!(failure(cx, global, "let empty = null;\nempty.name"), "Cannot read properties of null (reading 'name')|page:11:7");
 

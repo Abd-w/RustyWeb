@@ -1,7 +1,7 @@
 //! Promises and the queue of microtasks, driven as Servo drives them. Not a test of the original
 //! crate.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::ffi::c_void;
 use std::ptr;
 
@@ -23,6 +23,7 @@ use mozjs::rust::wrappers2::{
 use mozjs::rust::{evaluate_script, CompileOptionsWrapper, HandleObject, JSEngine, RealmOptions, Runtime, SIMPLE_GLOBAL_CLASS};
 
 thread_local! {
+    static INCUMBENT: Cell<*mut JSObject> = const { Cell::new(ptr::null_mut()) };
     static LOG: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
     static TRACED: RefCell<usize> = const { RefCell::new(0) };
 }
@@ -35,7 +36,8 @@ fn logged() -> String {
     LOG.with(|log| std::mem::take(&mut *log.borrow_mut()).join(" "))
 }
 
-unsafe extern "C" fn no_data(_: *mut RawJSContext, _: MutableHandle<*mut JSObject>, _: MutableHandle<*mut JSObject>) -> bool {
+unsafe extern "C" fn incumbent(_: *mut RawJSContext, global: MutableHandle<*mut JSObject>, _: MutableHandle<*mut JSObject>) -> bool {
+    *global.ptr = INCUMBENT.get();
     true
 }
 unsafe extern "C" fn no_global(_: *mut RawJSContext, _: MutableHandle<*mut JSObject>) -> bool {
@@ -47,7 +49,7 @@ unsafe extern "C" fn trace_task(_: *mut JSTracer, _: *mut Value) {
 }
 
 static TRAPS: JobQueueTraps = JobQueueTraps {
-    getHostDefinedData: Some(no_data),
+    getHostDefinedData: Some(incumbent),
     getHostDefinedGlobal: Some(no_global),
     runJobs: Some(run_jobs),
     traceNonGCThingMicroTask: Some(trace_task),
@@ -114,6 +116,14 @@ unsafe fn run_jobs_until_stopped(cx: &mut JSContext) -> bool {
         job.set(mozjs::jsapi::ToMaybeWrappedJSMicroTask(task.as_ptr()));
         rooted!(&in(cx) let global = mozjs::jsapi::GetExecutionGlobalFromJSMicroTask(job.get()));
         assert!(!global.get().is_null());
+        rooted!(&in(cx) let mut origin: *mut JSObject);
+        rooted!(&in(cx) let mut data: *mut JSObject);
+        let (of_job, more) = (origin.handle_mut().into(), data.handle_mut().into());
+        assert!(mozjs::jsapi::MaybeGetHostDefinedDataFromJSMicroTask(job.get(), of_job, more));
+        if !origin.get().is_null() {
+            assert_eq!(origin.get(), INCUMBENT.get());
+            log("origin");
+        }
         let mut realm = AutoRealm::new_from_handle(cx, global.handle());
         if !RunJSMicroTask(&mut realm, job.handle()) {
             return false;
@@ -169,6 +179,16 @@ fn promises() {
             function* g() { eval(''); yield note('g'); Array.from({ length: 200000 }, () => ({})); note('h'); }
             note([...g()].length);");
         assert_eq!(order, "object g h 1 later unhandled task6");
+
+        // A job that calls one of Servo's functions knows where it comes from.
+        INCUMBENT.set(global.get());
+        let order = run(cx, global, "
+            Promise.resolve().then(note.bind(null, 'bound'));
+            Promise.resolve().then(() => note('script'));
+            Promise.reject().catch(note.bind(null, 'caught'));
+            Promise.resolve({ then: note.bind(null, 'then') });");
+        assert_eq!(order, "unhandled handled origin bound script origin caught origin then");
+        INCUMBENT.set(ptr::null_mut());
 
         // Rejections
         assert_eq!(run(cx, global, "Promise.reject(1).catch(() => note('caught'));"), "unhandled handled caught");

@@ -172,13 +172,17 @@ impl Interp {
         if matches!(value, Value::Obj(object) if object.borrow().exotic == Exotic::Error) {
             return;
         }
-        let Value::Obj(raw) = self.capture_frames(None, 1) else { return };
-        let frame = self.dense_array_values(&raw).unwrap_or_default();
-        let place = match &frame[..] {
-            [Value::Obj(function), site, ..] => Place::Function(Gc::downgrade(function), num(site) as u32),
-            [_, line, column, _, file] if num(line) >= 0.0 => Place::Script(file.clone(), num(line) as u32, num(column) as u32),
-            _ => return,
-        };
+        // The first frames can be of our own functions, which have no place.
+        let Value::Obj(raw) = self.capture_frames(None, 8) else { return };
+        let frames = self.dense_array_values(&raw).unwrap_or_default();
+        let place = frames.chunks_exact(5).find_map(|frame| match frame {
+            [Value::Obj(function), site, ..] => Some(Place::Function(Gc::downgrade(function), num(site) as u32)),
+            [_, line, column, _, file] if num(line) >= 0.0 => {
+                Some(Place::Script(file.clone(), num(line) as u32, num(column) as u32))
+            }
+            _ => None,
+        });
+        let Some(place) = place else { return };
         self.thrown = Some(Thrown { value: Identity::of(value), place });
     }
 

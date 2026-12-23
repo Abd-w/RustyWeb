@@ -8,6 +8,16 @@ pub(super) fn parse_module_default(i:&mut Interp,text:&str)->Result<Value,Value>
     json::Parser::new(text,PARSE).document(&mut JsSink::new(i,text))
 }
 
+/// The same for a text from a file, which errors name.
+#[cfg(feature = "embed")]
+pub(crate) fn parse_file(i: &mut Interp, source: &crate::embed::HostSource) -> Result<Value, Value> {
+    let mut sink = JsSink::new(i, source.text);
+    let result = json::Parser::new(source.text, PARSE).document(&mut sink);
+    let Some(error) = sink.failure else { return result };
+    let failure = crate::embed::SyntaxFailure::at(source, error_message(source.text, error), error.pos);
+    Err(i.host_syntax_error(source.name, &failure))
+}
+
 /// `JSON.stringify(value, replacer, space)`.
 pub(crate) fn stringify(i: &mut Interp, args: &[Value]) -> Result<Value, Value> {
     let value = arg(args, 0);
@@ -585,9 +595,13 @@ const PARSE: json::Options = json::Options {
 };
 
 fn parse_error(i: &mut Interp, src: &str, e: json::Error) -> Value {
+    i.make_error("SyntaxError", error_message(src, e))
+}
+
+fn error_message(src: &str, e: json::Error) -> String {
     use json::ErrorKind as K;
     if e.kind == K::ExpectingValue && e.pos >= src.len() {
-        return i.make_error("SyntaxError", "Unexpected end of JSON input");
+        return "Unexpected end of JSON input".to_string();
     }
     let what = match e.kind {
         K::ExpectingValue => "Unexpected token",
@@ -602,7 +616,7 @@ fn parse_error(i: &mut Interp, src: &str, e: json::Error) -> Value {
         K::UnterminatedComment | K::TooDeep => e.kind.message(),
     };
     let at = crate::jstr::unit_len(&src[..e.pos.min(src.len())]);
-    i.make_error("SyntaxError", format!("{what} in JSON at position {at}"))
+    format!("{what} in JSON at position {at}")
 }
 
 /// A decoded string in canonical UTF-16 spelling: an escaped lone half next to a (literal or
@@ -635,6 +649,8 @@ struct JsSink<'i, 'a> {
     i: &'i mut Interp,
     src: &'a str,
     keys: crate::fasthash::FastMap<&'a str, Rc<str>>,
+    /// What is wrong with the text, once that was found.
+    failure: Option<json::Error>,
 }
 
 impl<'i, 'a> JsSink<'i, 'a> {
@@ -643,6 +659,7 @@ impl<'i, 'a> JsSink<'i, 'a> {
             i,
             src,
             keys: Default::default(),
+            failure: None,
         }
     }
 }
@@ -655,6 +672,7 @@ impl<'a> json::Sink<'a> for JsSink<'_, 'a> {
     type Error = Value;
 
     fn error(&mut self, e: json::Error) -> Value {
+        self.failure = Some(e);
         parse_error(self.i, self.src, e)
     }
     fn enter(&mut self, _array: bool) -> Result<(), Value> {

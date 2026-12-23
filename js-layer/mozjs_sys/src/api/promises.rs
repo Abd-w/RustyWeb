@@ -5,9 +5,10 @@
 
 use std::collections::VecDeque;
 use std::ffi::c_void;
+use std::marker::PhantomData;
 use std::rc::Rc;
 
-use lumen_js::embed::{Ctx, HostJob, Value};
+use lumen_js::embed::{Ctx, HostJob, JobOrigin, Value};
 
 use crate::cells::{from_js, object_value, ObjectCell};
 use crate::context::Cx;
@@ -64,6 +65,20 @@ pub unsafe fn DeleteJobQueue(queue: *mut RustJobQueue) {
 
 pub unsafe fn SetJobQueue(cx: *mut JSContext, queue: *mut JS::JobQueue) {
     tasks(cx).queue = queue as *mut RustJobQueue;
+    let cx = Cx::of(cx);
+    let ask = tasks(cx.raw()).queue.as_ref().and_then(|queue| queue.mTraps.getHostDefinedData);
+    cx.engine().set_job_origin(ask.map(|ask| -> JobOrigin {
+        Rc::new(move |_: &mut Ctx| {
+            let (mut incumbent_global, mut data) = (std::ptr::null_mut(), std::ptr::null_mut());
+            let handle = |ptr| JS::MutableHandle { _phantom_0: PhantomData, ptr };
+            // SAFETY: the engine lives no longer than the context, and Servo sets a queue as long
+            // as that exists. No objects are freed between the answer and its use.
+            unsafe {
+                ask(cx.raw(), handle(&mut incumbent_global), handle(&mut data));
+                object_value(incumbent_global)
+            }
+        })
+    }));
 }
 
 pub unsafe fn GetJobQueue(cx: *mut JSContext) -> *mut JS::JobQueue {
@@ -126,14 +141,19 @@ pub unsafe fn GetExecutionGlobalFromJSMicroTask(_job: *mut JS::JSMicroTask) -> *
     realm.and_then(|realm| cx.realm_cell(&realm)).map_or(std::ptr::null_mut(), |realm| (*realm).global)
 }
 
-/// TODO: the incumbent global at the time of `then`, which `postMessage` in a reaction uses. Until
-/// then a job has none, which Servo allows for.
+/// The incumbent global at the time of `then`, for a reaction that is a function of Servo's, such
+/// as `postMessage`. Other jobs have none: Servo finds it by the script that runs.
 pub unsafe fn MaybeGetHostDefinedDataFromJSMicroTask(
     _job: *mut JS::JSMicroTask,
     incumbent_global: JS::MutableHandleObject,
     data: JS::MutableHandleObject,
 ) -> bool {
-    *incumbent_global.ptr = std::ptr::null_mut();
+    let cx = Cx::current();
+    let origin = tasks(cx.raw()).current.as_ref().map(|job| job.origin());
+    *incumbent_global.ptr = match origin {
+        Some(global @ Value::Obj(_)) => cx.object(&global),
+        _ => std::ptr::null_mut(),
+    };
     *data.ptr = std::ptr::null_mut();
     true
 }

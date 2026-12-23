@@ -3,6 +3,7 @@
 use std::time::{Duration, Instant};
 
 use rustyweb_media::live::InUse;
+use rustyweb_media::live::questions::{Asker, Visit};
 use servo::{AllowOrDenyRequest, AuthenticationRequest, PermissionRequest, WebView, WebViewId};
 use url::Url;
 use winit::window::UserAttentionType;
@@ -15,6 +16,7 @@ use crate::panels::Notice;
 use crate::popup::{self, Popup};
 use crate::tab_strip::one_line;
 use crate::tabs::{Tab, TabId};
+use crate::vault::Secret;
 
 /// A page with frames makes Servo ask several times in a row whether to leave it.
 const SAME_QUESTION: Duration = Duration::from_secs(1);
@@ -32,20 +34,20 @@ pub struct Answers {
     blocked: Vec<String>,
     /// Whether the user has just chosen to paste in the menu of a page.
     pub pastes: bool,
-    /// The pages that may use the camera or the microphone.
-    captures: Vec<WebViewId>,
+    /// The pages that may use the camera or the microphone, until the user leaves them.
+    captures: Vec<(WebViewId, Visit)>,
     /// Whether the user wanted to leave this page, and when they said so.
     left: Option<(WebViewId, bool, Instant)>,
 }
 
 struct SignIn {
     origin: String,
-    name: String,
-    password: String,
+    name: Secret,
+    password: Secret,
 }
 
 impl Answers {
-    pub fn signed_in(&mut self, page: WebViewId, url: Url, name: String, password: String) {
+    pub fn signed_in(&mut self, page: WebViewId, url: Url, name: Secret, password: Secret) {
         let origin = url.origin().ascii_serialization();
         self.sign_ins.retain(|known| known.origin != origin);
         self.sign_ins.push(SignIn {
@@ -58,7 +60,7 @@ impl Answers {
 
     /// What to answer without asking the user, or else whether the website has just refused what it
     /// got.
-    fn sign_in(&mut self, page: WebViewId, url: &Url) -> Result<(String, String), bool> {
+    fn sign_in(&mut self, page: WebViewId, url: &Url) -> Result<(Secret, Secret), bool> {
         let origin = url.origin().ascii_serialization();
         let was_tried = |(asked, tried): &(WebViewId, Url)| *asked == page && tried == url;
         if self.tried.iter().any(was_tried) {
@@ -81,9 +83,8 @@ impl Answers {
         self.blocked.push(site);
     }
 
-    pub fn allowed_device(&mut self, page: WebViewId) {
-        self.captures.retain(|allowed| *allowed != page);
-        self.captures.push(page);
+    pub fn allowed_device(&mut self, page: WebViewId, visit: Visit) {
+        self.captures.push((page, visit));
     }
 
     pub fn left(&mut self, page: WebViewId, leave: bool) {
@@ -104,11 +105,21 @@ impl Browser {
         } else {
             &*self.answers.captures
         };
-        let tab_of = |page: &WebViewId| {
+        let tab_of = |(page, _): &(WebViewId, Visit)| {
             let is_page = |tab: &&Tab| tab.page.as_ref().is_some_and(|open| open.id() == *page);
             Some(self.tabs.iter().find(is_page)?.id)
         };
         pages.iter().rev().filter_map(tab_of)
+    }
+
+    /// Takes back what pages asked for, and what the user gave them, once the user has left them.
+    pub(super) fn end_visits(&mut self) {
+        self.answers.captures.retain(|(_, visit)| !visit.is_over());
+        let count = self.popups.len();
+        self.popups.retain(|popup| !popup.is_over());
+        if self.popups.len() != count {
+            self.window.request_redraw();
+        }
     }
 
     /// Servo cannot sign in to a proxy: it would send the password to the website instead. A website
@@ -124,7 +135,7 @@ impl Browser {
         }
         let url = without_password(request.url().clone());
         match self.answers.sign_in(page.id(), &url) {
-            Ok((name, password)) => request.authenticate(name, password),
+            Ok((name, password)) => popup::authenticate(request, &name, &password),
             Err(again) => {
                 let popup = Popup::sign_in(page.id(), site, url, request, again);
                 self.popups.push(popup);
@@ -135,8 +146,14 @@ impl Browser {
     /// Asks for notifications only right after the user did something on the page. Many pages would
     /// otherwise ask as soon as they open. Pages for calls may ask at once for the camera, as in
     /// other browsers.
-    pub(super) fn ask_for_permission(&mut self, page: &WebView, request: PermissionRequest) {
-        let site = site_name(page.url().as_ref());
+    pub(super) fn ask_for_permission(
+        &mut self,
+        page: &WebView,
+        request: PermissionRequest,
+        asker: Asker,
+    ) {
+        // Not the address of the tab, which can still be the one of the page before.
+        let site = site_name(Url::parse(&asker.address).ok().as_ref());
         let is_device = popup::is_device(&request);
         let is_unwanted = || {
             self.answers.blocked.contains(&site)
@@ -147,7 +164,7 @@ impl Browser {
             return;
         }
         self.popups
-            .push(Popup::permission(page.id(), site, request));
+            .push(Popup::permission(page.id(), site, request, asker));
     }
 
     pub(super) fn ask_before_leaving(&mut self, page: &WebView, request: AllowOrDenyRequest) {

@@ -11,6 +11,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use dpi::PhysicalSize;
+use rustyweb_media::live::questions::{self, Asker};
 use rustyweb_media::live::{self, InUse};
 use servo::{
     ConsoleLogLevel, PermissionFeature, PermissionRequest, Preferences, RenderingContext,
@@ -20,7 +21,7 @@ use servo::{
 #[path = "../src/media/mod.rs"]
 mod media;
 
-const ALL: &str = "files.html web-audio.html mse-dom.html mse.html?muted camera.html camera.html?deny camera.html?leave camera.html?keep call.html";
+const ALL: &str = "files.html web-audio.html mse-dom.html mse.html?muted camera.html camera.html?deny camera.html?leave camera.html?keep camera.html?back camera.html?late call.html";
 
 const TIME: Duration = Duration::from_secs(60);
 
@@ -66,9 +67,16 @@ fn pages_play_files() {
         let start = Instant::now();
         while !log.is_done.get() && start.elapsed() < TIME {
             servo.spin_event_loop();
+            log.answer_late(&webview);
             thread::sleep(Duration::from_millis(1));
         }
         println!("{page}: {:.1?}", start.elapsed());
+        if page.ends_with("?back") && log.questions.get() != 4 {
+            failures.push(format!(
+                "{page}: the page asked {} times for a device",
+                log.questions.get()
+            ));
+        }
         if !log.is_done.get() {
             failures.push(format!("{page}: not done after {TIME:?}"));
         }
@@ -108,6 +116,19 @@ fn pages_play_files() {
 struct Log {
     is_done: Cell<bool>,
     failures: RefCell<Vec<String>>,
+    questions: Cell<usize>,
+    unanswered: RefCell<Option<(PermissionRequest, Asker)>>,
+}
+
+impl Log {
+    /// Allows what a page asked for before the user left it, once they are back.
+    fn answer_late(&self, webview: &WebView) {
+        let is_back = webview.url().is_some_and(|url| url.query() == Some("late"));
+        let is_over = |(_, asker): &mut (_, Asker)| asker.visit.is_over();
+        if is_back && let Some((request, _)) = self.unanswered.borrow_mut().take_if(is_over) {
+            request.allow();
+        }
+    }
 }
 
 impl WebViewDelegate for Log {
@@ -121,7 +142,16 @@ impl WebViewDelegate for Log {
             request.feature(),
             PermissionFeature::Camera | PermissionFeature::Microphone
         );
-        let is_denied = webview.url().is_some_and(|url| url.query() == Some("deny"));
+        self.questions.set(self.questions.get() + 1);
+        let feature = format!("{:?}", request.feature());
+        let asker = questions::asker(webview.id().to_string(), feature);
+        let asker = asker.expect("the question comes with the page that asks");
+        let address = url::Url::parse(&asker.address).unwrap();
+        if address.query() == Some("late") {
+            *self.unanswered.borrow_mut() = Some((request, asker));
+            return;
+        }
+        let is_denied = address.query() == Some("deny");
         if is_known && !is_denied {
             request.allow();
         } else {

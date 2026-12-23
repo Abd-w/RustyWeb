@@ -197,6 +197,7 @@ use crate::dom::keyboardevent::KeyboardEvent;
 use crate::dom::largestcontentfulpaint::LargestContentfulPaint;
 use crate::dom::location::Location;
 use crate::dom::media::mediastreamtrack::stop_streams_of_page;
+use crate::dom::permissions::forget_devices;
 use crate::dom::messageevent::MessageEvent;
 use crate::dom::mouseevent::MouseEvent;
 use crate::dom::node::focus::FocusTrigger;
@@ -1182,6 +1183,7 @@ impl Document {
             }
             media.suspend(&client_context_id);
             stop_streams_of_page(pipeline_id, false);
+            forget_devices(self.owner_global().upcast());
             return;
         }
 

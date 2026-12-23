@@ -15,12 +15,15 @@ use servo::{
     SelectElementOption, SelectElementOptionOrOptgroup, SimpleDialog, WebViewId,
 };
 
+use rustyweb_media::live::questions::Asker;
 use url::Url;
 
 use crate::browser::Answers;
 use crate::command::Command;
-use crate::panels::{answers, select_all};
+use crate::panels::{UNSEEN, answers, select_all};
 use crate::theme;
+use crate::vault::Secret;
+use crate::vault_panel::forget_edits;
 
 const MAX_LIST_HEIGHT: f32 = 320.0;
 /// After this time without typing, the next letter starts a new word.
@@ -92,6 +95,8 @@ pub struct Popup {
     kind: Kind,
     /// Whether the box was on screen before.
     shown: bool,
+    /// Since when the user can see it without a break.
+    visible_since: Option<Instant>,
 }
 
 enum Kind {
@@ -102,14 +107,14 @@ enum Kind {
     /// The page wants to warn that leaving it loses something.
     Leave(AllowOrDenyRequest),
     SignIn(AuthenticationRequest, SignIn),
-    /// The page wants to show notifications.
-    Permission(PermissionRequest),
+    /// The page wants to show notifications, or to use the camera or the microphone.
+    Permission(PermissionRequest, Asker),
 }
 
 /// What the user has typed for a website that asks for a name and a password.
 struct SignIn {
-    name: String,
-    password: String,
+    name: Secret,
+    password: Secret,
     /// What asks for them.
     url: Url,
     /// Whether the website refused the ones before.
@@ -161,16 +166,35 @@ impl Popup {
         again: bool,
     ) -> Self {
         let typed = SignIn {
-            name: String::new(),
-            password: String::new(),
+            name: Secret::new(),
+            password: Secret::new(),
             url,
             again,
         };
         Self::question(page, site, Kind::SignIn(request, typed))
     }
 
-    pub fn permission(page: WebViewId, site: String, request: PermissionRequest) -> Self {
-        Self::question(page, site, Kind::Permission(request))
+    pub fn permission(
+        page: WebViewId,
+        site: String,
+        request: PermissionRequest,
+        asker: Asker,
+    ) -> Self {
+        Self::question(page, site, Kind::Permission(request, asker))
+    }
+
+    /// Whether the user has left the page that asked.
+    pub fn is_over(&self) -> bool {
+        matches!(&self.kind, Kind::Permission(_, asker) if asker.visit.is_over())
+    }
+
+    /// Whether another website asked than the one at this address.
+    pub fn is_from_elsewhere(&self, place: &Url) -> bool {
+        matches!(&self.kind, Kind::Permission(_, asker) if !is_same_site(&asker.address, place))
+    }
+
+    pub fn set_visible(&mut self, is_visible: bool, now: Instant) {
+        self.visible_since = is_visible.then(|| self.visible_since.unwrap_or(now));
     }
 
     fn question(page: WebViewId, site: String, kind: Kind) -> Self {
@@ -180,6 +204,7 @@ impl Popup {
             id: None,
             kind,
             shown: false,
+            visible_since: None,
         }
     }
 
@@ -223,8 +248,9 @@ impl Popup {
             Kind::Menu(menu) => show_menu(ctx, page_origin, menu),
             Kind::Leave(_) => show_leave(ctx, page, has_keys),
             Kind::SignIn(_, typed) => show_sign_in(ctx, page, &self.site, typed, has_keys),
-            Kind::Permission(request) => {
+            Kind::Permission(request, _) => {
                 show_permission(ctx, page, &self.site, request.feature(), has_keys)
+                    .filter(|_| is_seen(self.visible_since, Instant::now()))
             }
         };
         self.shown = true;
@@ -282,19 +308,18 @@ impl Popup {
                 }
             }
             (Kind::SignIn(request, typed), Answer::Accept) => {
-                let SignIn { name, password, .. } = typed;
-                answers.signed_in(self.page, typed.url, name.clone(), password.clone());
-                request.authenticate(name, password);
+                authenticate(request, &typed.name, &typed.password);
+                answers.signed_in(self.page, typed.url, typed.name, typed.password);
             }
             // Without an answer, the website shows what it has for strangers.
             (Kind::SignIn(..), _) => {}
-            (Kind::Permission(request), Answer::Accept) => {
+            (Kind::Permission(request, asker), Answer::Accept) => {
                 if is_device(&request) {
-                    answers.allowed_device(self.page);
+                    answers.allowed_device(self.page, asker.visit);
                 }
                 request.allow();
             }
-            (Kind::Permission(request), _) => {
+            (Kind::Permission(request, _), _) => {
                 // For a device the answer counts until the page loads again, and Servo knows it.
                 // Someone who blocked the camera by mistake could not take part in a call otherwise.
                 if !is_device(&request) {
@@ -437,13 +462,13 @@ fn show_sign_in(
             ui.weak("The connection is not encrypted, so others in the network can read them.");
         }
         ui.add_space(6.0);
-        let mut field = |text: &mut String, hint: &str, is_password| {
-            let field = egui::TextEdit::singleline(text)
+        let mut field = |text: &mut Secret, hint: &str, is_password| {
+            let field = egui::TextEdit::singleline(text.as_mut())
                 .hint_text(hint)
                 .password(is_password)
                 .margin(Margin::symmetric(10, 7))
                 .desired_width(f32::INFINITY);
-            ui.add(field)
+            forget_edits(ui, field)
         };
         let name = field(&mut typed.name, "User name", false);
         let password = field(&mut typed.password, "Password", true);
@@ -473,6 +498,22 @@ fn show_sign_in(
         }
     });
     answer
+}
+
+/// Servo takes plain text, and keeps copies of its own that nobody wipes.
+pub fn authenticate(request: AuthenticationRequest, name: &Secret, password: &Secret) {
+    request.authenticate(name.as_str().to_owned(), password.as_str().to_owned());
+}
+
+fn is_seen(visible_since: Option<Instant>, now: Instant) -> bool {
+    visible_since.is_some_and(|since| now.duration_since(since) >= UNSEEN)
+}
+
+fn is_same_site(address: &str, place: &Url) -> bool {
+    Url::parse(address).is_ok_and(|address| {
+        address.origin() == place.origin()
+            || (address.scheme() == "file" && place.scheme() == "file")
+    })
 }
 
 /// Whether this is about the camera or the microphone.
@@ -797,6 +838,27 @@ mod tests {
         assert_eq!(typed.typed("new", &options, later), Some(4));
         assert_eq!(typed.typed(" y", &options, later), Some(4));
         assert_eq!(typed.typed("x", &options, later), None);
+    }
+
+    #[test]
+    fn a_question_must_be_seen_before_it_is_answered() {
+        let now = Instant::now();
+        assert!(!is_seen(None, now));
+        assert!(!is_seen(Some(now), now + UNSEEN / 2));
+        assert!(is_seen(Some(now), now + UNSEEN));
+    }
+
+    #[test]
+    fn a_question_is_from_the_site_of_the_page() {
+        let is_same = |address, place| is_same_site(address, &Url::parse(place).unwrap());
+        assert!(is_same(
+            "https://a.example/call",
+            "https://a.example/call/2"
+        ));
+        assert!(is_same("https://a.example", "https://a.example/"));
+        assert!(!is_same("https://a.example/", "https://b.example/"));
+        assert!(!is_same("null", "https://b.example/"));
+        assert!(is_same("file:///a.html", "file:///a.html#top"));
     }
 
     #[test]

@@ -1310,6 +1310,7 @@ impl Browser {
                 self.page_event(page, event, event_loop);
             }
         }
+        self.end_visits();
         let in_use = live::in_use();
         if in_use != self.in_use {
             self.in_use = in_use;
@@ -1613,7 +1614,9 @@ impl Browser {
                 self.answered_leaving(&page, may_leave, event_loop);
             }
             PageEvent::SignIn(request) => self.ask_to_sign_in(&page, request),
-            PageEvent::AskPermission(request) => self.ask_for_permission(&page, request),
+            PageEvent::AskPermission(request, asker) => {
+                self.ask_for_permission(&page, request, asker);
+            }
             PageEvent::Notification { title, body } => self.notify(&page, &title, &body),
             PageEvent::Found(answer) => self.found(&page, answer),
             PageEvent::Closed => {
@@ -1749,6 +1752,11 @@ impl Browser {
         tab.playing = false;
         self.tab_gate.page_changed(page.id());
         self.answers.page_loaded(page.id());
+        // A page that waits for an answer without doing anything else does not say that it was left.
+        if let Some(place) = &place {
+            self.popups
+                .retain(|popup| popup.page != page.id() || !popup.is_from_elsewhere(place));
+        }
         if (self.popups.iter()).any(|popup| popup.page == page.id() && popup.is_sign_in()) {
             self.popups
                 .retain(|popup| popup.page != page.id() || !popup.is_sign_in());
@@ -1868,7 +1876,11 @@ impl Browser {
                 }
             }
             WindowEvent::ThemeChanged(_) => self.show_theme(),
-            WindowEvent::Focused(focused) => self.page().set_focused(*focused),
+            WindowEvent::Focused(focused) => {
+                self.page().set_focused(*focused);
+                // Questions take answers only while the window is in front.
+                self.window.request_redraw();
+            }
             WindowEvent::ModifiersChanged(modifiers) => self.modifiers = modifiers.state(),
             // When the window gets the focus, winit reports the keys that are already down. They were
             // meant for another window, such as the Enter that started the browser.
@@ -2359,6 +2371,7 @@ impl Browser {
 
         make_current(&self.page_context);
         let mut commands = Vec::new();
+        let has_focus = self.window.has_focus();
         self.egui.run(&self.window, |ui| {
             let mut draw_page = |ui: &Ui| {
                 let rect = ui.available_rect_before_wrap();
@@ -2435,9 +2448,14 @@ impl Browser {
             // One popup at a time: a page can ask for several. None of them may cover the question for
             // the master password, or take the keyboard from it.
             let is_asking = self.passwords.is_asking();
-            if !is_asking
-                && let Some(index) = self.popups.iter().position(|popup| popup.page == page.id())
-            {
+            let index = (self.popups.iter())
+                .position(|popup| popup.page == page.id())
+                .filter(|_| !is_asking);
+            for (place, popup) in self.popups.iter_mut().enumerate() {
+                // The click that brings the window to the front is not an answer either.
+                popup.set_visible(Some(place) == index && has_focus, Instant::now());
+            }
+            if let Some(index) = index {
                 let popup = self.popups.remove(index);
                 let (is_menu, is_select) = (popup.is_menu(), popup.is_select());
                 if let Some(open) = popup.show(

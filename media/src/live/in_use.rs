@@ -26,7 +26,8 @@ pub fn in_use() -> InUse {
     }
 }
 
-/// Calls this from any thread when `in_use` may have changed. There is one listener.
+/// Calls this from any thread when `in_use` may have changed, and when the user left a page that asked for something.
+/// There is one listener.
 pub fn on_use_change(listener: impl Fn() + Send + Sync + 'static) {
     *lock(&LISTENER) = Some(Arc::new(listener));
 }
@@ -56,7 +57,7 @@ fn count(kind: Kind) -> &'static AtomicUsize {
     }
 }
 
-fn tell() {
+pub(super) fn tell() {
     let listener = lock(&LISTENER).clone();
     if let Some(listener) = listener {
         listener();

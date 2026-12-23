@@ -27,6 +27,8 @@ Open the vault with Ctrl+Shift+L and choose a master password. Nobody can recove
 - A key appears in the toolbar when there is a login for the page, or when the vault is locked and you click a password
   field. Click the key to fill in the login. Nothing is filled in without that click.
 - The vault locks itself after 10 minutes without use. A copied password leaves the clipboard after 30 seconds.
+- After some wrong master passwords you have to wait before the next one. This only slows down somebody at your keyboard.
+  Somebody who can copy your files can guess elsewhere, so a long master password is what protects you.
 - It can make up strong passwords, and read and write the CSV files of other browsers and password managers. Such a file
   is not encrypted, so delete it afterwards.
 

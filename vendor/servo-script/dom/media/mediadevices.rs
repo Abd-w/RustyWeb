@@ -169,6 +169,11 @@ impl Request {
         }
     }
 
+    fn refuse_after_visit(self, cx: &mut JSContext) {
+        let text = "The user has left the page since.".into();
+        self.refuse(cx, Refusal::Error(Error::NotAllowed(Some(text))));
+    }
+
     /// Takes the devices that fit best. The user is only asked when there are some.
     fn choose(mut self, cx: &mut JSContext, found: &[Device]) {
         let devices = self.devices.root();
@@ -225,6 +230,9 @@ impl Request {
     }
 
     fn ask(self, cx: &mut JSContext, name: PermissionName, next: fn(Self, &mut JSContext)) {
+        if self.visit.is_over() {
+            return self.refuse_after_visit(cx);
+        }
         let global = self.devices.root().global();
         let task_source = global
             .task_manager()
@@ -246,6 +254,10 @@ impl Request {
                 return;
             };
             task_source.queue(task!(media_permission_response: move |cx| {
+                // The page runs again when the user comes back to it, but this was about the visit before.
+                if this.visit.is_over() {
+                    return this.refuse_after_visit(cx);
+                }
                 let global = this.devices.root().global();
                 let state = match answer {
                     Ok(answer) => record_permission_request_result(name, &global, answer),

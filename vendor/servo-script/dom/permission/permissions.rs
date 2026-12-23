@@ -11,8 +11,10 @@ use js::jsval::{ObjectValue, UndefinedValue};
 use js::realm::CurrentRealm;
 use script_bindings::inheritance::Castable;
 use script_bindings::reflector::{Reflector, reflect_dom_object};
+use rustyweb_media::live::questions::{self, Asker};
 use servo_base::generic_channel;
 use servo_base::generic_channel::GenericCallback;
+use servo_base::id::WebViewId;
 use servo_config::pref;
 
 use crate::conversions::Convert;
@@ -30,6 +32,7 @@ use crate::dom::bluetooth::Bluetooth;
 #[cfg(feature = "bluetooth")]
 use crate::dom::bluetoothpermissionresult::BluetoothPermissionResult;
 use crate::dom::globalscope::GlobalScope;
+use crate::dom::media::mediastreamtrack::Visit;
 use crate::dom::permissionstatus::PermissionStatus;
 use crate::dom::promise::Promise;
 use crate::dom::window::Window;
@@ -360,11 +363,9 @@ fn prompt_user_from_embedder(name: PermissionName, global_scope: &GlobalScope) -
         return PermissionState::Denied;
     };
     let (sender, receiver) = generic_channel::channel().expect("Failed to create IPC channel!");
-    global_scope.send_to_embedder(EmbedderMsg::PromptPermission(
-        webview_id,
-        name.convert(),
-        sender,
-    ));
+    ask_embedder(name, webview_id, global_scope, |feature| {
+        EmbedderMsg::PromptPermission(webview_id, feature, sender)
+    });
 
     match receiver.recv() {
         Ok(AllowOrDeny::Allow) => PermissionState::Granted,
@@ -407,12 +408,48 @@ pub(crate) fn request_permission_to_use_async(
         return AsyncPermissionRequest::Settled(PermissionState::Denied);
     };
 
-    global_scope.send_to_embedder(EmbedderMsg::RequestPermission(
-        webview_id,
-        name.convert(),
-        callback,
-    ));
+    ask_embedder(name, webview_id, global_scope, |feature| {
+        EmbedderMsg::RequestPermission(webview_id, feature, callback)
+    });
     AsyncPermissionRequest::Prompting
+}
+
+/// Lets the browser know which page asks, since Servo only tells it the tab.
+fn ask_embedder(
+    name: PermissionName,
+    webview_id: WebViewId,
+    global_scope: &GlobalScope,
+    message: impl FnOnce(PermissionFeature) -> EmbedderMsg,
+) {
+    let feature: PermissionFeature = name.convert();
+    let url = global_scope.get_url();
+    let address = if matches!(url.scheme(), "http" | "https" | "file") {
+        url.into_string()
+    } else {
+        // Such as `about:blank`, which belongs to the page that made it.
+        global_scope
+            .origin()
+            .immutable()
+            .ascii_serialization()
+            .into_owned()
+    };
+    let asker = Asker {
+        address,
+        visit: Visit::new(global_scope.pipeline_id()).shared(),
+    };
+    questions::ask(webview_id.to_string(), format!("{feature:?}"), asker, || {
+        global_scope.send_to_embedder(message(feature));
+    });
+}
+
+/// The user allowed the camera and the microphone until they leave the page, and a page that stays in memory for the
+/// way back must ask again.
+pub(crate) fn forget_devices(global_scope: &GlobalScope) {
+    let mut results = global_scope
+        .permission_state_invocation_results()
+        .borrow_mut();
+    results.remove(&PermissionName::Camera);
+    results.remove(&PermissionName::Microphone);
 }
 
 /// Store the user's answer to a prompt started by request_permission_to_use_async(), and return

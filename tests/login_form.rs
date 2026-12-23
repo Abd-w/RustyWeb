@@ -51,6 +51,20 @@ fn only_pages_of_the_website_get_a_login() {
         let fill = format!("({FORM_SCRIPT})('fill', '{site}', 'ann', 'secret')");
         assert_eq!(run(&servo, &view, &fill), expected, "{page}");
     }
+
+    // A text field must not get a password that has a better place, whatever it is called.
+    for (page, expected) in [("html/note", "|secret"), ("html/shown", "secret")] {
+        let site = format!("http://127.0.0.1:{port}");
+        let view = WebViewBuilder::new(&servo, context.clone())
+            .user_content_manager(scripts.clone())
+            .url(Url::parse(&format!("{site}/{page}")).unwrap())
+            .build();
+        wait(&servo, || view.load_status() == LoadStatus::Complete);
+        let fill = format!("({FORM_SCRIPT})('fill', '{site}', 'ann', 'secret')");
+        assert_eq!(run(&servo, &view, &fill), "filled", "{page}");
+        let read = "[...document.querySelectorAll('[name^=pwd]')].map((f) => f.value).join('|')";
+        assert_eq!(run(&servo, &view, read), expected, "{page}");
+    }
 }
 
 fn run(servo: &Servo, view: &WebView, script: &str) -> String {
@@ -100,7 +114,14 @@ fn answer(mut stream: TcpStream) -> std::io::Result<()> {
         ("application/xhtml+xml", body)
     } else {
         let script = "<script>origin = location.origin</script>";
-        ("text/html", format!("<!DOCTYPE html>{script}{FORM}"))
+        let form = if request.contains("/note") {
+            r#"<form><input name="username"/><input name="pwd_note"/><input type="password" name="pwd"/></form>"#
+        } else if request.contains("/shown") {
+            r#"<form><input name="username"/><input type="text" name="pwd"/></form>"#
+        } else {
+            FORM
+        };
+        ("text/html", format!("<!DOCTYPE html>{script}{form}"))
     };
     let sandbox = if request.contains("sandbox") {
         "Content-Security-Policy: sandbox allow-scripts\r\n"

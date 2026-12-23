@@ -11,7 +11,7 @@ use lumen_js::embed::{Ctx, HostJob, Value};
 
 use crate::cells::{from_js, object_value, ObjectCell};
 use crate::context::Cx;
-use crate::glue::{JobQueueTraps, RustDispatchToEventLoopCallback, RustJobQueue};
+use crate::glue::{JobQueueTraps, RustJobQueue};
 use crate::jsapi::{JSContext, JSObject, JSTracer, JS};
 use crate::jsval::{ObjectValue, UndefinedValue};
 
@@ -292,24 +292,4 @@ pub unsafe fn SetPromiseUserInputEventHandlingState(
 ) -> bool {
     (*(*promise as *mut ObjectCell)).user_input = state;
     true
-}
-
-// Work of the engine that ends on another thread. There is none: WebAssembly is not here yet, and
-// `Atomics.waitAsync` has no way to get here.
-
-pub unsafe fn SetUpEventLoopDispatch(
-    _cx: *mut JSContext,
-    _dispatch: RustDispatchToEventLoopCallback,
-    _started: JS::AsyncTaskStartedCallback,
-    _finished: JS::AsyncTaskFinishedCallback,
-    _closure: *mut c_void,
-) {
-}
-
-pub unsafe fn DispatchableRun(
-    _cx: *mut JSContext,
-    _task: *mut crate::glue::DispatchablePointer,
-    _shutting_down: JS::Dispatchable_MaybeShuttingDown,
-) {
-    unreachable!("nothing was dispatched");
 }

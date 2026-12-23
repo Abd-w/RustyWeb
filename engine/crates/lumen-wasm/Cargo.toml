@@ -1,0 +1,21 @@
+# The JavaScript `WebAssembly` object. Wasmtime, which is written in Rust, compiles and runs the
+# modules; this crate gives scripts their objects, functions, memories and errors.
+[package]
+name = "lumen-wasm"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+lumen-bind = { path = "../lumen-bind" }
+lumen-common = { path = "../lumen-common" }
+lumen-js = { path = "../lumen-js", default-features = false, features = ["embed", "compiler"] }
+wasm-encoder = { version = "0.264.0", default-features = false, features = ["std", "wasmparser"] }
+wasmparser = { version = "0.264.0", default-features = false, features = ["features", "std"] }
+wasmtime = { version = "52.0.1", default-features = false, features = ["cranelift", "gc", "gc-drc", "parallel-compilation", "runtime", "std", "threads"] }
+
+[dev-dependencies]
+wat = "1.264.0"
+
+[lints]
+workspace = true

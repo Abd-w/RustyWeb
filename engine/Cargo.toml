@@ -11,6 +11,7 @@ members = [
     "crates/lumen-js",
     "crates/lumen-os",
     "crates/lumen-vm",
+    "crates/lumen-wasm",
     "crates/test262-runner",
 ]
 
@@ -67,3 +68,6 @@ overflow-checks = true
 # Workaround: rustc 1.100.1's LLVM segfaults in InjectTLIMappings during thin-local LTO of the
 # lumen-cli binary on Linux; plain per-codegen-unit optimization builds it.
 lto = "off"
+
+[patch.crates-io]
+wasmtime = { path = "../vendor/wasmtime" }

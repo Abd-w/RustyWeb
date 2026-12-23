@@ -5048,7 +5048,8 @@ impl Interp {
     /// A JS function for a bound fn (registered for [`Interp::op_info_of`]).
     pub fn bound_function(&mut self, f: &FnItem<JsHost>) -> Value {
         register_op(self, f);
-        Value::Obj(self.make_native(&js_name(f.desc), f.desc.min_pos as usize, f.entry))
+        let length = f.desc.hint("js", "length").and_then(|length| length.parse().ok()).unwrap_or(f.desc.min_pos as usize);
+        Value::Obj(self.make_native(&js_name(f.desc), length, f.entry))
     }
 
     /// A JS function for `#[op]` `N` (`ctx.op_function::<clamp::Op>()`).

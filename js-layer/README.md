@@ -70,18 +70,21 @@ Build or test the browser with the layer from the folder above. This changes `Ca
 the repository.
 
 ```sh
-cargo run --release --config 'patch.crates-io.mozjs_sys.path="js-layer/mozjs_sys"'
+cargo run --release --config 'patch.crates-io.mozjs_sys.path="js-layer/mozjs_sys"' \
+  --config 'patch.crates-io.wasmtime.path="vendor/wasmtime"'
 ```
 
 `tests/pages/dom.html` checks what Servo asks of the engine: windows, events, frames, workers, messages, modules, custom
-elements and memory. Serve its folder, then run it on either engine:
+elements and memory. `tests/pages/webassembly.html` does the same for WebAssembly. Serve the folder, then run a page on
+either engine:
 
 ```sh
 python3 -m http.server 8123 --directory tests/pages &
 PAGES=http://127.0.0.1:8123/dom.html cargo test --release --test media -- --nocapture
 ```
 
-One check throws an error on purpose, so the test itself reports a failure. The page says "DONE" and no "FAIL".
+One check in `dom.html` throws an error on purpose, so the test itself reports a failure. A page that passes says "DONE"
+and no "FAIL".
 
 ## Known gaps
 
@@ -91,4 +94,4 @@ One check throws an error on purpose, so the test itself reports a failure. The 
 - Structured clone cannot share memory between threads, and copies iterators and generators as plain objects.
 - The `enumerate` and `className` traps are not asked, and `getOwnEnumerablePropertyKeys` is worked out from the other traps.
 - There is no `Debugger` object, which only Servo's developer tools use.
-- There is no WebAssembly.
+- WebAssembly has no shared memory yet, and an instance lives as long as the page that made it.

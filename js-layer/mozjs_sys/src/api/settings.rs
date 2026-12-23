@@ -152,6 +152,32 @@ impl CodePolicy for Policy {
     }
 }
 
+/// Whether the page's policy lets the running realm compile WebAssembly.
+pub(crate) unsafe fn may_compile_wasm(cx: Cx, engine: &mut Ctx) -> Result<bool, Value> {
+    if (*cx.0).settings.security.is_null() {
+        return Ok(true);
+    }
+    Policy(cx).ask(engine, |callbacks| {
+        let Some(callback) = callbacks.contentSecurityPolicyAllows else { return (true, true) };
+        // There is no text to look at.
+        let text: *mut JSString = ptr::null_mut();
+        let (params, args, body_arg) = (Vec::new(), Vec::new(), crate::jsval::UndefinedValue());
+        let mut allowed = false;
+        let done = callback(
+            cx.raw(),
+            JS::RuntimeCode::WASM,
+            handle(&text),
+            JS::CompilationType::Undefined,
+            list::<*mut JSString>(&params),
+            handle(&text),
+            list::<JS::Value>(&args),
+            handle(&body_arg),
+            &mut allowed,
+        );
+        (done, allowed)
+    })
+}
+
 type Strings = JS::StackGCVector<*mut JSString, js::TempAllocPolicy>;
 type Values = JS::StackGCVector<JS::Value, js::TempAllocPolicy>;
 
@@ -194,35 +220,6 @@ pub unsafe fn SetPreserveWrapperCallbacks(
     _preserve: js::PreserveWrapperCallback,
     _released: js::HasReleasedWrapperCallback,
 ) {
-}
-
-// WebAssembly from the network. TODO: with WebAssembly itself.
-
-pub unsafe fn InitConsumeStreamCallback(
-    _cx: *mut JSContext,
-    _consume: JS::ConsumeStreamCallback,
-    _report: JS::ReportStreamErrorCallback,
-) {
-}
-
-pub unsafe fn StreamConsumerConsumeChunk(_consumer: *mut JS::StreamConsumer, _begin: *const u8, _length: usize) -> bool {
-    unreachable!("no stream was handed out");
-}
-
-pub unsafe fn StreamConsumerStreamEnd(_consumer: *mut JS::StreamConsumer) {
-    unreachable!("no stream was handed out");
-}
-
-pub unsafe fn StreamConsumerStreamError(_consumer: *mut JS::StreamConsumer, _code: usize) {
-    unreachable!("no stream was handed out");
-}
-
-pub unsafe fn StreamConsumerNoteResponseURLs(
-    _consumer: *mut JS::StreamConsumer,
-    _url: *const c_char,
-    _source_map: *const c_char,
-) {
-    unreachable!("no stream was handed out");
 }
 
 /// The name of the build, which goes with cached machine code. There is none here.

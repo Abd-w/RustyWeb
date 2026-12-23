@@ -51,6 +51,7 @@ pub struct Context {
     pub script_preparer: InvokeScriptPreparerHook,
     /// How deep the stack was each time that Servo hid what is on it.
     pub hidden: Vec<usize>,
+    pub wasm: api::Wasm,
     pub settings: Settings,
 }
 
@@ -94,6 +95,7 @@ impl Cx {
             script_preparer: None,
             hidden: Vec::new(),
             settings: Settings::default(),
+            wasm: api::Wasm::default(),
         })));
         // SAFETY: the context is new.
         unsafe {

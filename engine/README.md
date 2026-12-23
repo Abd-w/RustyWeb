@@ -19,6 +19,7 @@ keep their Lumen names, so that fixes are easy to compare in both directions.
 | `lumen-vm` | Heap, garbage collector, bytecode loop and JIT |
 | `lumen-codegen` | Machine code output |
 | `lumen-common`, `lumen-os` | Shared tables and algorithms, and access to the operating system |
+| `lumen-wasm` | The `WebAssembly` object, on top of Wasmtime |
 | `lumen-bind` | Macros that expose Rust functions and types to JavaScript |
 | `test262-runner`, `lumen-difftest` | Test tools |
 
@@ -42,5 +43,14 @@ TEST262=/path/to/test262 T262_KNOWN_FAILURES=test262-known-failures.txt \
 
 That fails when a test fails that `test262-known-failures.txt` does not list. After a fix, remove the lines it names, or
 add `T262_UPDATE=1` to write the list again.
+
+The [web platform's WebAssembly tests](https://github.com/web-platform-tests/wpt/tree/master/wasm) take about a minute.
+Point `WPT` at a checkout, which needs only the folders `wasm` and `resources`:
+
+```sh
+WPT=/path/to/wpt cargo test --profile fast -p lumen-wasm --test wpt
+```
+
+Its list of known failures is `crates/lumen-wasm/tests/known-failures.txt`. `WPT_BLESS=1` writes it again.
 
 To run one file: `cargo run --release -p lumen-js --bin lumen -- file.js`.

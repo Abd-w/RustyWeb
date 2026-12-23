@@ -310,6 +310,25 @@ pub(super) fn install_errors(it: &mut Interp) {
     set_builtin(&it.global, "SuppressedError", Value::Obj(sup_ctor));
 }
 
+/// The constructor of an error class that a host adds to the realm, one that works as the built-in
+/// ones do. `construct` is [`construct_error`] of the same `name`.
+pub(crate) fn host_error_class(it: &mut Interp, name: &'static str, construct: NativeFn) -> Value {
+    let proto = Object::new(Some(it.error_protos["Error"].clone()));
+    set_builtin(&proto, "name", Value::str(name));
+    set_builtin(&proto, "message", Value::str(""));
+    it.error_protos.insert(name, proto.clone());
+    let ctor = it.make_native(name, 1, construct);
+    ctor.borrow_mut().proto = it.extra_protos.get("%Error%").cloned();
+    ctor.borrow_mut().props.insert("prototype", Property::data(Value::Obj(proto.clone()), false, false, false));
+    set_builtin(&proto, "constructor", Value::Obj(ctor.clone()));
+    Value::Obj(ctor)
+}
+
+/// What the constructor of error class `kind` does.
+pub(crate) fn construct_error(i: &mut Interp, kind: &str, args: &[Value]) -> Result<Value, Value> {
+    make_err(i, kind, args)
+}
+
 /// The stack-trace skip of an error constructor: a subclass constructor's frames (up to
 /// new.target's) are not part of the trace (V8).
 fn ctor_skip(i: &Interp) -> Option<(usize, bool)> {

@@ -66,6 +66,8 @@ pub enum PageEvent {
     NotOnWeb(Url),
     /// A new page has begun to arrive.
     Started,
+    /// There is a new page after the one that was open, so what came after that one is gone.
+    WentOn,
     /// The page has dealt with the input that [`PageEvents::await_input`] named.
     InputHandled,
     /// What the search in the page says. `None` if the page could not run it.
@@ -92,8 +94,7 @@ pub struct PageEvents {
     /// The pages that are files on this computer. Only these can lead to other such files, or show
     /// them: Servo itself lets every website do that.
     local: RefCell<HashSet<WebViewId>>,
-    /// The addresses of the pages that Servo can go back to, and at the end the one that is open.
-    histories: RefCell<HashMap<WebViewId, Vec<Url>>>,
+    histories: RefCell<HashMap<WebViewId, History>>,
     awaited: Cell<Option<InputEventId>>,
     /// The websites that pages have loaded something from since the cookies were last saved.
     pub visited: RefCell<Visited>,
@@ -148,11 +149,31 @@ impl PageEvents {
     }
 
     /// Forgets and returns where this page has been.
-    pub fn history(&self, page: WebViewId) -> Vec<Url> {
+    pub fn take_history(&self, page: WebViewId) -> History {
         self.histories
             .borrow_mut()
             .remove(&page)
             .unwrap_or_default()
+    }
+}
+
+/// Where a page has been, and where it can go forward to.
+#[derive(Debug, Default)]
+pub struct History {
+    pub pages: Vec<Url>,
+    /// The one that is open.
+    pub current: usize,
+}
+
+impl History {
+    /// Whether a new page came after the one that was open, and not one from before.
+    fn has_grown_from(&self, old: &Self) -> bool {
+        // Servo starts with an empty page, which is no place to go on from.
+        let is_first = (old.pages.iter()).all(|url| url.scheme() == "about");
+        !is_first
+            && self.current == old.current + 1
+            && self.pages.len() == self.current + 1
+            && self.pages.last() != old.pages.get(self.current)
     }
 }
 
@@ -180,9 +201,17 @@ impl WebViewDelegate for PageEvents {
         self.push(page, PageEvent::Navigated);
     }
 
-    fn notify_history_changed(&self, page: WebView, mut entries: Vec<Url>, current: usize) {
-        entries.truncate(current + 1);
-        self.histories.borrow_mut().insert(page.id(), entries);
+    fn notify_history_changed(&self, page: WebView, pages: Vec<Url>, current: usize) {
+        let new = History { pages, current };
+        let mut histories = self.histories.borrow_mut();
+        let has_grown = histories
+            .get(&page.id())
+            .is_some_and(|old| new.has_grown_from(old));
+        histories.insert(page.id(), new);
+        if has_grown {
+            drop(histories);
+            self.push(page, PageEvent::WentOn);
+        }
     }
 
     /// Servo asks this for links and scripts, but not for addresses from the user.
@@ -330,5 +359,31 @@ impl WebViewDelegate for PageEvents {
 
     fn notify_crashed(&self, page: WebView, _: String, _: Option<String>) {
         self.push(page, PageEvent::Crashed);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_new_page_is_told_from_a_step() {
+        let history = |names: &str, current| History {
+            pages: (names.chars())
+                .map(|name| Url::parse(&format!("https://{name}.example/")).unwrap())
+                .collect(),
+            current,
+        };
+        let grown = |new: History, old: History| new.has_grown_from(&old);
+        assert!(grown(history("ab", 1), history("a", 0)));
+        assert!(grown(history("ac", 1), history("abd", 0)));
+        assert!(!grown(history("ab", 0), history("ab", 1)));
+        assert!(!grown(history("ab", 1), history("ab", 0)));
+        assert!(!grown(history("b", 0), history("a", 0)));
+        let blank = History {
+            pages: vec![Url::parse("about:blank").unwrap()],
+            current: 0,
+        };
+        assert!(!grown(history("ab", 1), blank));
     }
 }

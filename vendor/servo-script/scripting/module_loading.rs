@@ -314,9 +314,10 @@ fn continue_dynamic_import(realm: &mut CurrentRealm, promise: RootedPromise, mod
             rooted!(&in(cx) let mut rval = UndefinedValue());
 
             // c. Let evaluatePromise be module.Evaluate().
-            assert!(unsafe { ModuleEvaluate(cx, module.handle(), rval.handle_mut()) });
+            let ok = unsafe { ModuleEvaluate(cx, module.handle(), rval.handle_mut()) };
 
-            if !rval.is_object() {
+            // It is not `ok` when the script was interrupted.
+            if !ok || !rval.is_object() {
                 let error = RethrowError::from_pending_exception(cx);
                 return inner_promise.reject(cx, error.handle());
             }

@@ -39,6 +39,7 @@ mod vault_panel;
 
 use std::error::Error;
 use std::sync::mpsc::Receiver;
+use std::time::Duration;
 
 use rfd::{MessageDialog, MessageLevel};
 use servo::EventLoopWaker;
@@ -170,9 +171,32 @@ impl ApplicationHandler<Wake> for App {
     }
 
     fn exiting(&mut self, _: &ActiveEventLoop) {
+        end_at_last();
         // Shut Servo down while the window it draws to still exists.
         self.browser = None;
     }
+}
+
+/// How long Servo gets to shut down. It saves what websites store first.
+const TIME_TO_END: Duration = Duration::from_secs(10);
+
+/// Servo sometimes waits forever for one of its threads when it shuts down. The browser would go on
+/// without a window then, and no other one could start.
+fn end_at_last() {
+    let end = || {
+        std::thread::sleep(TIME_TO_END);
+        eprintln!("Servo did not shut down in time");
+        // Not `std::process::exit`, which first cleans up what those threads still use.
+        #[cfg(unix)]
+        // SAFETY: This only ends the process.
+        unsafe {
+            libc::_exit(0)
+        }
+        #[cfg(not(unix))]
+        std::process::exit(0)
+    };
+    let thread = std::thread::Builder::new().name("End".to_owned());
+    let _ = thread.spawn(end);
 }
 
 /// Sent from other threads when they have work for the main thread.

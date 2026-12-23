@@ -6,6 +6,8 @@ use egui::TextureHandle;
 use servo::{WebView, WebViewId};
 use url::Url;
 
+use crate::events::History;
+
 /// How long to leave a tab alone that was due to sleep but was in use, for example by a video.
 const SLEEP_RETRY: Duration = Duration::from_secs(5 * 60);
 
@@ -35,6 +37,8 @@ pub struct Tab {
     /// What the back button goes to after the pages that Servo knows of. It forgets them when the tab
     /// gets a new page.
     pub earlier: Vec<Url>,
+    /// The same for the forward button, with the next page at the end.
+    pub later: Vec<Url>,
     /// When the user last asked for an address here.
     pub went_at: Option<Instant>,
     /// An address that turned out to be a file, until the tab has left it again.
@@ -70,6 +74,7 @@ impl Tab {
             awaited_since: Instant::now(),
             unwanted: None,
             earlier: Vec::new(),
+            later: Vec::new(),
             went_at: None,
             leaving: None,
             title: String::new(),
@@ -121,11 +126,27 @@ impl Tab {
     }
 
     /// Keeps where the page has been before it goes away. `next` is what the tab opens instead.
-    pub fn keep_history(&mut self, history: Vec<Url>, next: Option<&Url>) {
-        let pages = history.into_iter().filter(|url| url.scheme() != "about");
-        self.earlier.extend(pages);
+    pub fn keep_history(&mut self, mut history: History, next: Option<&Url>) {
+        let after = (history.current + 1).min(history.pages.len());
+        self.later.extend(history.pages.drain(after..).rev());
+        self.earlier.extend(real_pages(history));
         // The same page again is not a step back.
         self.earlier.pop_if(|last| Some(&*last) == next);
+    }
+
+    /// Goes from a page that is the first one for Servo to the one before. `history` is what comes
+    /// from there on.
+    pub fn step_back(&mut self, history: History) -> Option<Url> {
+        let url = self.earlier.pop()?;
+        self.later.extend(real_pages(history).rev());
+        Some(url)
+    }
+
+    /// Goes from a page that is the last one for Servo to the one after. `history` is what led there.
+    pub fn step_forward(&mut self, history: History) -> Option<Url> {
+        let url = self.later.pop()?;
+        self.earlier.extend(real_pages(history));
+        Some(url)
     }
 
     pub fn put_off_sleep(&mut self) {
@@ -135,6 +156,12 @@ impl Tab {
     fn sleep_at(&self, after: Duration) -> Instant {
         (self.unused_since + after).max(self.awake_until)
     }
+}
+
+/// Without the empty page that Servo starts with.
+fn real_pages(history: History) -> impl DoubleEndedIterator<Item = Url> {
+    let pages = history.pages.into_iter();
+    pages.filter(|url| url.scheme() != "about")
 }
 
 struct ClosedTab {
@@ -370,12 +397,29 @@ mod tests {
         let url = |name: &str| Url::parse(&format!("https://{name}.example/")).unwrap();
         let blank = Url::parse("about:blank").unwrap();
         let mut tab = tab("b");
-        tab.keep_history(vec![blank, url("a"), url("b")], Some(&url("c")));
+        let history = |pages, current| History { pages, current };
+        tab.keep_history(history(vec![blank, url("a"), url("b")], 2), Some(&url("c")));
         assert_eq!(tab.earlier, [url("a"), url("b")]);
         // This one never got there.
-        tab.keep_history(Vec::new(), Some(&url("c")));
+        tab.keep_history(History::default(), Some(&url("c")));
         assert_eq!(tab.earlier, [url("a"), url("b")]);
-        tab.keep_history(vec![url("c")], Some(&url("c")));
+        tab.keep_history(history(vec![url("c")], 0), Some(&url("c")));
+        assert_eq!(tab.earlier, [url("a"), url("b")]);
+
+        // It falls asleep on the second of three pages, and then goes through all of them.
+        let mut tab = super::tests::tab("b");
+        let pages = vec![url("a"), url("b"), url("c")];
+        tab.keep_history(history(pages, 1), Some(&url("b")));
+        assert_eq!(
+            (&tab.earlier, &tab.later),
+            (&vec![url("a")], &vec![url("c")])
+        );
+        let at = |name| history(vec![url(name)], 0);
+        assert_eq!(tab.step_back(at("b")), Some(url("a")));
+        assert_eq!(tab.step_back(at("a")), None);
+        assert_eq!(tab.step_forward(at("a")), Some(url("b")));
+        assert_eq!(tab.step_forward(at("b")), Some(url("c")));
+        assert_eq!(tab.step_forward(at("c")), None);
         assert_eq!(tab.earlier, [url("a"), url("b")]);
     }
 

@@ -1972,7 +1972,9 @@ impl Document {
 
         // Step 2. If document allows adding render-blocking elements,
         // then append el to document's render-blocking element set.
-        assert!(self.allows_adding_render_blocking_elements());
+        //
+        // The imports of a render-blocking style sheet block too, and can come later.
+        assert!(self.allows_adding_render_blocking_elements() || self.is_render_blocked());
         let count_cell = &self.render_blocking_element_count;
         count_cell.set(count_cell.get() + 1);
     }

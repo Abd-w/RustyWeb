@@ -29,7 +29,7 @@ pub(super) fn run(l: &mut JsLang, th: &mut JsThread, cx: ExtCtx<'_, JsLang>) -> 
         ext::LOAD_LOCAL => {
             let v = th.slot(base + b).clone();
             if matches!(v, Value::Empty) {
-                let msg = format!("cannot access '{}' before initialization", chunk.slot_names[b]);
+                let msg = format!("Cannot access '{}' before initialization", chunk.slot_names[b]);
                 let e = l.0.throw("ReferenceError", msg);
                 return Err(l.abrupt(e));
             }

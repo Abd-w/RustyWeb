@@ -351,3 +351,112 @@ impl Drop for Listening {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use std::sync::mpsc::{Receiver, channel};
+
+    use super::*;
+
+    /// Gets the first sample of every piece.
+    fn hear(track: &Track) -> (Receiver<f32>, Listening) {
+        let (sender, receiver) = channel();
+        let listening = track.listen(Box::new(move |piece| {
+            if let Piece::Sound(sound) = piece {
+                let _ = sender.send(sound.samples[0]);
+            }
+        }));
+        (receiver, listening)
+    }
+
+    fn piece() -> Piece {
+        devices::sound(vec![0.5; 4])
+    }
+
+    #[test]
+    fn each_track_has_its_own_switch() {
+        let (feed, first) = feed(Kind::Sound, "name");
+        let second = first.split();
+        assert_eq!(second.label(), "name");
+        let (heard_first, _first) = hear(&first);
+        let (heard_second, _second) = hear(&second);
+        first.set_enabled(false);
+        assert!(feed.send(piece()));
+        assert_eq!(heard_first.try_recv(), Ok(0.0));
+        assert_eq!(heard_second.try_recv(), Ok(0.5));
+        first.set_enabled(true);
+        second.stop();
+        assert!(second.has_ended() && !first.has_ended());
+        assert!(feed.send(piece()));
+        assert_eq!(heard_first.try_recv(), Ok(0.5));
+        assert!(heard_second.try_recv().is_err());
+    }
+
+    #[test]
+    fn the_device_stops_with_the_last_track() {
+        struct Device(std::sync::mpsc::Sender<()>);
+        impl Drop for Device {
+            fn drop(&mut self) {
+                let _ = self.0.send(());
+            }
+        }
+        let (sender, stopped) = channel();
+        let (feed, first) = feed(Kind::Sound, "");
+        feed.keep(Device(sender));
+        let (_heard, _listening) = hear(&first);
+        let second = first.split();
+        first.stop();
+        assert!(feed.is_wanted() && stopped.try_recv().is_err());
+        drop(second);
+        assert!(stopped.try_recv().is_ok());
+        assert!(!feed.is_wanted() && !feed.send(piece()));
+        assert!(first.split().has_ended());
+    }
+
+    #[test]
+    fn only_tracks_that_still_play_are_told_about_the_end() {
+        let (feed, first) = feed(Kind::Sound, "");
+        let (second, third) = (first.split(), first.split());
+        let (sender, ended) = channel();
+        for (number, track) in [&first, &second, &third].into_iter().enumerate() {
+            let sender = sender.clone();
+            track.on_end(move || sender.send(number).unwrap());
+        }
+        first.stop();
+        drop(third);
+        feed.end();
+        feed.end();
+        assert_eq!(ended.try_iter().collect::<Vec<_>>(), [1]);
+        assert!(second.has_ended());
+        // Too late to hear about it later.
+        second.on_end(move || sender.send(7).unwrap());
+        assert_eq!(ended.try_iter().collect::<Vec<_>>(), [7]);
+    }
+
+    #[test]
+    fn a_reader_gets_sound_at_its_own_rate() {
+        let (feed, track) = feed(Kind::Sound, "");
+        let reader = Reader::new(Arc::new(track), 24_000);
+        let mut out = [1.0; 256];
+        reader.read(&mut out);
+        assert_eq!(out, [0.0; 256]);
+        for _ in 0..10 {
+            feed.send(devices::sound(vec![0.5; 480]));
+        }
+        reader.read(&mut out);
+        reader.read(&mut out);
+        assert!(
+            out.iter().all(|sample| (sample - 0.5).abs() < 0.05),
+            "{out:?}"
+        );
+        // Whoever does not read for a long time goes on with the newest.
+        for _ in 0..1000 {
+            feed.send(devices::sound(vec![0.25; 480]));
+        }
+        reader.read(&mut out);
+        assert!(
+            out.iter().all(|sample| (sample - 0.25).abs() < 0.05),
+            "{out:?}"
+        );
+    }
+}

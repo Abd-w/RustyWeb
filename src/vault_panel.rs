@@ -5,8 +5,9 @@ use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use egui::{
-    Align, Area, Button, Context, Frame, Id, Key, Layout, Margin, Order, Popup, Rect, Response,
-    RichText, ScrollArea, Sense, Slider, TextEdit, TextStyle, TextWrapMode, Ui, Vec2, WidgetText,
+    Align, Area, Button, Context, Frame, Id, Key, Layout, Margin, Order, OutputCommand, Popup,
+    Rect, Response, RichText, ScrollArea, Sense, Slider, TextEdit, TextStyle, TextWrapMode, Ui,
+    Vec2, WidgetText,
 };
 use servo::WebViewId;
 
@@ -281,6 +282,24 @@ impl<'a> Field<'a> {
     }
 }
 
+/// What the user copies here with the keyboard leaves the clipboard after a while too, like what the
+/// buttons copy.
+fn guard_copies(ctx: &Context, commands: &mut Vec<Command>) {
+    let mut copied = None;
+    ctx.output_mut(|output| {
+        output.commands.retain_mut(|command| match command {
+            OutputCommand::CopyText(text) => {
+                copied = Some(Secret::from(std::mem::take(text)));
+                false
+            }
+            _ => true,
+        });
+    });
+    if let Some(text) = copied {
+        commands.push(VaultCommand::Copy("Text", text).into());
+    }
+}
+
 /// egui would keep earlier versions of the text to undo changes.
 fn forget_edits(ui: &mut Ui, edit: TextEdit) -> Response {
     let mut output = edit.show(ui);
@@ -489,6 +508,7 @@ impl Panel {
         } else {
             side_panel(ctx, "passwords", page, close, commands, contents);
         }
+        guard_copies(ctx, commands);
     }
 
     fn show_title(

@@ -1,6 +1,6 @@
 //! Connects Servo to the player in `rustyweb-media`, so that pages can play sound and video.
 
-mod formats;
+pub mod formats;
 mod player;
 mod source_buffers;
 mod streams;

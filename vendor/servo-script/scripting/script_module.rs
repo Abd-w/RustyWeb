@@ -104,7 +104,8 @@ impl RethrowError {
     #[expect(unsafe_code)]
     pub(crate) fn from_pending_exception(cx: &mut JSContext) -> Self {
         rooted!(&in(cx) let mut exception = UndefinedValue());
-        assert!(unsafe { JS_GetPendingException(cx, exception.handle_mut()) });
+        // If the script was interrupted, there is no exception, and this stays undefined.
+        unsafe { JS_GetPendingException(cx, exception.handle_mut()) };
         unsafe { JS_ClearPendingException(cx) };
 
         Self::new(Heap::boxed(exception.get()))

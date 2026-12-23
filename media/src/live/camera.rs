@@ -651,3 +651,101 @@ fn from_jpeg(data: &[u8]) -> Option<((usize, usize), Planes)> {
     ];
     Some(((width, height), planes))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn mode(format: Format, width: u32, height: u32, rate: f64) -> Mode {
+        Mode {
+            code: 0,
+            format,
+            width,
+            height,
+            rate,
+        }
+    }
+
+    fn chosen(wish: CameraWish) -> (Format, u32, u32) {
+        // A usual webcam: large pictures come fast only as JPEG.
+        let modes = [
+            mode(Format::Yuyv, 640, 480, 30.0),
+            mode(Format::Yuyv, 1280, 720, 10.0),
+            mode(Format::Jpeg, 640, 480, 30.0),
+            mode(Format::Jpeg, 1280, 720, 30.0),
+            mode(Format::Jpeg, 1920, 1080, 30.0),
+        ];
+        let mode = choose(&modes, &wish).unwrap();
+        (mode.format, mode.width, mode.height)
+    }
+
+    #[test]
+    fn takes_the_mode_that_fits_best() {
+        assert_eq!(chosen(CameraWish::default()), (Format::Yuyv, 640, 480));
+        let wish = |width, height, rate| CameraWish {
+            width,
+            height,
+            rate,
+            id: None,
+        };
+        assert_eq!(
+            chosen(wish(Some(1280), Some(720), None)),
+            (Format::Jpeg, 1280, 720)
+        );
+        assert_eq!(
+            chosen(wish(Some(1280), Some(720), Some(10.0))),
+            (Format::Yuyv, 1280, 720)
+        );
+        assert_eq!(
+            chosen(wish(None, Some(1080), None)),
+            (Format::Jpeg, 1920, 1080)
+        );
+        assert_eq!(
+            chosen(wish(Some(9999), Some(9999), None)),
+            (Format::Jpeg, 1920, 1080)
+        );
+        assert_eq!(choose(&[], &CameraWish::default()), None);
+    }
+
+    /// Two rows of four pixels, with two unused bytes after each row.
+    #[test]
+    fn all_formats_give_the_same_picture() {
+        let size = (4, 2);
+        let luma = [1, 2, 3, 4, 5, 6, 7, 8];
+        let yuyv = [
+            1, 50, 2, 60, 3, 70, 4, 80, 0, 0, 5, 50, 6, 60, 7, 70, 8, 80, 0, 0,
+        ];
+        let nv12 = [1, 2, 3, 4, 0, 0, 5, 6, 7, 8, 0, 0, 50, 60, 70, 80, 0, 0];
+        let i420 = [1, 2, 3, 4, 0, 0, 5, 6, 7, 8, 0, 0, 50, 70, 0, 60, 80, 0];
+        for planes in [
+            from_yuyv(&yuyv, size, 10).unwrap(),
+            from_nv12(&nv12, size, 6).unwrap(),
+            from_i420(&i420, size, 6).unwrap(),
+        ] {
+            assert_eq!(planes[0].data, luma);
+            assert_eq!(planes[1].data, [50, 70]);
+            assert_eq!(planes[2].data, [60, 80]);
+        }
+    }
+
+    #[test]
+    fn a_picture_that_is_too_short_is_left_out() {
+        let size = (64, 48);
+        for length in [0, 1, 63, 64 * 48, 64 * 48 + 100] {
+            let data = vec![0; length];
+            assert!(from_yuyv(&data, size, 128).is_none());
+            assert!(from_nv12(&data, size, 64).is_none());
+            assert!(from_i420(&data, size, 64).is_none());
+            assert!(from_jpeg(&data).is_none());
+        }
+        assert!(from_jpeg(&[0xff, 0xd8, 0xff, 0xc0, 0, 17, 8, 0xff, 0xff, 0xff, 0xff]).is_none());
+    }
+
+    #[test]
+    fn odd_sizes_work() {
+        let size = (5, 3);
+        assert_eq!(from_nv12(&[9; 200], size, 8).unwrap()[1].data.len(), 6);
+        assert_eq!(from_i420(&[9; 200], size, 8).unwrap()[2].data.len(), 6);
+        assert_eq!(from_yuyv(&[9; 200], size, 12).unwrap()[0].data.len(), 15);
+    }
+}

@@ -7046,8 +7046,6 @@ dependencies = [
 [[package]]
 name = "servo-layout"
 version = "0.9.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "14cae69b05fe40c703915e9ae7634e44979af661dcfe33df8ae0f82a0c1b04d1"
 dependencies = [
  "accesskit",
  "app_units",
@@ -7096,6 +7094,7 @@ dependencies = [
  "strum",
  "stylo",
  "stylo_atoms",
+ "stylo_static_prefs",
  "stylo_traits",
  "taffy",
  "unicode-bidi",

@@ -520,9 +520,14 @@ impl ElementStylesheetLoader<'_> {
 
         // If element's media attribute's value matches the environment and
         // element is potentially render-blocking, then block rendering on element.
+        //
+        // A style sheet has not finished loading before its imports have, so these take over from
+        // it, although the parser may have got to the body by now.
+        let is_import_of_blocking_sheet = document.is_render_blocked() &&
+            matches!(context.source, StylesheetContextSource::Import(_));
         context.is_render_blocking = element.media_attribute_matches_media_environment() &&
             owner.potentially_render_blocking() &&
-            document.allows_adding_render_blocking_elements();
+            (document.allows_adding_render_blocking_elements() || is_import_of_blocking_sheet);
         if context.is_render_blocking {
             document.increment_render_blocking_element_count();
         }

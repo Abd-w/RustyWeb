@@ -9,6 +9,9 @@
 //! which holds how much of the element shows through. A single image that isn't repeated is
 //! positioned by WebRender. Everything else (repeated images, gradients, several layers) is
 //! painted here into one image that covers the masked box.
+//!
+//! The clip must only ever be used for a stacking context, even if the box consists of nothing but
+//! a background color. WebRender panics if it finds an image mask on anything else.
 
 use std::sync::Arc;
 

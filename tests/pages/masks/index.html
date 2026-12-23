@@ -54,6 +54,9 @@
 <div><b style="opacity: .5; mask: var(--icon) center / 32px no-repeat"></b><i style="opacity: .5; background: var(--red) center / 32px no-repeat"></i><span>opacity</span></div>
 <div><b style="transform: rotate(90deg) scale(.6); mask: var(--icon) center / contain no-repeat"></b><i style="transform: rotate(90deg) scale(.6); background: var(--red) center / contain no-repeat"></i><span>rotate(90deg)</span></div>
 <div><b style="transform: rotate(30deg) scale(.7); mask: var(--icon) center / contain no-repeat"></b><i style="transform: rotate(30deg) scale(.7); background: var(--red) center / contain no-repeat"></i><span>rotate(30deg)</span></div>
+<!-- WebRender would panic if the first box didn't get a surface of its own. -->
+<div style="transform-style: preserve-3d"><b style="mask: var(--icon) center / contain no-repeat"></b><i style="background: var(--red) center / contain no-repeat"></i><span>in a flat 3D context</span></div>
+<div style="transform-style: preserve-3d"><b style="mask: linear-gradient(#000, #0000); mix-blend-mode: multiply"></b><i style="background: linear-gradient(#d02020, #d0202000)"></i><span>the same, blended</span></div>
 <div><b style="mask: url(missing.svg) no-repeat"></b><i></i><span>missing image</span></div>
 <div><b style="mask: url(broken.svg) no-repeat"></b><i></i><span>broken image</span></div>
 <div><b style="mask-image: none"></b><i style="background: #d02020"></i><span>none</span></div>

@@ -489,12 +489,13 @@ impl DisplayListBuilder<'_> {
         true
     }
 
-    fn push_webrender_stacking_context_if_necessary(
+    /// Returns the number of stacking contexts that were pushed.
+    fn push_webrender_stacking_contexts_if_necessary(
         &mut self,
         stacking_context: &StackingContext,
-    ) -> bool {
+    ) -> usize {
         if stacking_context.context_type == StackingContextType::StackingContainer {
-            return false;
+            return 0;
         }
 
         let mut is_blend_container = stacking_context.children.iter().any(|child| {
@@ -531,7 +532,7 @@ impl DisplayListBuilder<'_> {
                     style.get_svg().clip_path == ComputedClipPath::None &&
                     !style.has_mask_image()
                 {
-                    return false;
+                    return 0;
                 }
 
                 // Create the filter pipeline.
@@ -554,7 +555,7 @@ impl DisplayListBuilder<'_> {
                 mix_blend_mode = MixBlendMode::Normal;
                 filters = Vec::new();
             },
-            _ => return false,
+            _ => return 0,
         };
 
         if is_blend_container {
@@ -570,6 +571,7 @@ impl DisplayListBuilder<'_> {
             clip_id => Some(self.clip_chain_id(clip_id)),
         };
         let spatial_id = self.spatial_id(stacking_context.scroll_tree_node_id);
+        let mut stacking_contexts_pushed = 1;
 
         if let StackingContextFragments::Fragment(fragment) = &stacking_context.fragment &&
             fragment.style().has_mask_image()
@@ -582,6 +584,25 @@ impl DisplayListBuilder<'_> {
                 stacking_context.scroll_tree_node_id,
                 clip_chain_id,
             );
+
+            // WebRender adds stacking contexts directly to the 3D rendering context of their
+            // parent. When it turns out that nothing in there is really in 3D, it paints them
+            // without surfaces of their own. The mask can't be applied in that case, and WebRender
+            // panics, so put another stacking context around the one with the mask. WebRender
+            // ignores this one if it has no use.
+            self.wr().push_stacking_context(
+                spatial_id,
+                PrimitiveFlags::default(),
+                None,
+                TransformStyle::Flat,
+                MixBlendMode::Normal,
+                &[],
+                &[],
+                wr::RasterSpace::Screen,
+                StackingContextFlags::empty(),
+                None,
+            );
+            stacking_contexts_pushed += 1;
         }
 
         self.wr().push_stacking_context(
@@ -597,7 +618,7 @@ impl DisplayListBuilder<'_> {
             None, // snapshot
         );
 
-        true
+        stacking_contexts_pushed
     }
 
     fn common_properties(
@@ -863,9 +884,8 @@ impl PaintTraversalHandler for DisplayListBuilder<'_> {
         if self.push_webrender_stacking_context_for_transform_if_necessary(stacking_context) {
             stacking_contexts_pushed += 1;
         }
-        if self.push_webrender_stacking_context_if_necessary(stacking_context) {
-            stacking_contexts_pushed += 1;
-        }
+        stacking_contexts_pushed +=
+            self.push_webrender_stacking_contexts_if_necessary(stacking_context);
         (stacking_contexts_pushed, old_reference_frame)
     }
 

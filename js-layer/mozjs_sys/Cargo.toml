@@ -27,3 +27,4 @@ profilemozjs = []
 [dependencies]
 libc = "0.2"
 lumen-js = { path = "../../engine/crates/lumen-js", features = ["embed"] }
+lumen-wasm = { path = "../../engine/crates/lumen-wasm" }

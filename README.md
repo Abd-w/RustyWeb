@@ -132,7 +132,7 @@ workflow does the same on GitHub.
 | `src/instance.rs` | Passes an address to the browser that is already running |
 | `src/media/` | Connects Servo to the media player |
 | `media/` | The media player: files, decoders, sound output, streaming, camera and microphone. It does not need Servo, so it builds in a minute |
-| `vendor/` | Crates with our changes. Six are from Servo: they add Media Source Extensions, camera and microphone, and CSS masks, show slow pages sooner, end pages that hang, and keep logins from sandboxed pages. The last is a VP9 decoder that uses several processor cores for 4K |
+| `vendor/` | Crates with our changes. Six are from Servo: they add Media Source Extensions, camera and microphone, and CSS masks, show slow pages sooner, end pages that hang, and keep logins from sandboxed pages. One is a VP9 decoder that uses several processor cores for 4K. The last is Wasmtime, which runs WebAssembly in our engine, without its C code |
 
 The profile is in `~/.local/share/rustyweb` on Linux and `%LOCALAPPDATA%\RustyWeb` on Windows. Set `RUSTYWEB_PROFILE`
 to use another folder, for example for a test.

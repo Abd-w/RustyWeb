@@ -14,6 +14,8 @@ use lumen_js::embed::{
     array_index, bigint_from_words, from_units, object_identity, units, CloneBrand, Descriptor, TaKind, Value,
 };
 
+use lumen_wasm::Compiled;
+
 use crate::cells::{class_of, default_class, from_js, object_value};
 use crate::context::Cx;
 use crate::jsapi::{
@@ -63,6 +65,8 @@ const BUFFER: u32 = 0xFFFF_0016;
 /// Its data is the kind of array. The offset, the length and the buffer follow.
 const TYPED_ARRAY: u32 = 0xFFFF_0017;
 const DATA_VIEW: u32 = 0xFFFF_0018;
+/// Its data is the process. The module's number there, the length and its bytes follow.
+const MODULE: u32 = 0xFFFF_0019;
 /// The first of Servo's tags.
 const USER: u32 = 0xFFFF_8000;
 
@@ -307,6 +311,13 @@ impl Writer {
                 let length = cx.with(|ctx| ctx.reflect_get(object, &Value::str("length"), object))?;
                 writer.pair(ARRAY, if let Value::Num(length) = length { length as u32 } else { 0 });
                 return Writer::properties(this, object);
+            }
+            CloneBrand::Ordinary if lumen_wasm::module_of(cx.engine(), object).is_some() => {
+                let module = lumen_wasm::module_of(cx.engine(), object).expect("a module");
+                writer.pair(MODULE, std::process::id());
+                writer.word(module.share());
+                writer.word(module.bytes().len() as u64);
+                writer.out.extend_from_slice(module.bytes());
             }
             CloneBrand::Ordinary if Writer::is_plain(cx, object) => {
                 writer.pair(OBJECT, 0);
@@ -663,6 +674,13 @@ impl Reader {
                 };
                 (*this).replace(number, &view);
                 view
+            }
+            MODULE => {
+                let (number, length) = (reader.word()?, reader.length()?);
+                let bytes = reader.take(length)?;
+                let known = Compiled::shared(number).filter(|module| data == std::process::id() && module.bytes() == bytes);
+                let module = known.map_or_else(|| Compiled::new(bytes), Ok).map_err(|_| Stop::Damaged)?;
+                reader.begin(cx.with(|ctx| lumen_wasm::module_object(ctx, module)))
             }
             USER.. => {
                 let number = reader.objects.len();

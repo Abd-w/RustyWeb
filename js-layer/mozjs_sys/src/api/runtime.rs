@@ -21,6 +21,7 @@ pub unsafe fn JS_NewContext(_max_bytes: u32, parent: *mut JSRuntime) -> *mut JSC
 
 pub unsafe fn JS_DestroyContext(cx: *mut JSContext) {
     let cx = Cx::of(cx);
+    super::webassembly::forget_event_loop(cx);
     let objects: Vec<*mut ObjectCell> = (*cx.0).cells.objects().collect();
     for object in objects {
         crate::heap::finalize(object as *mut JSObject);

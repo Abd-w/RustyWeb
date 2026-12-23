@@ -8,7 +8,7 @@ use lumen_common::buffer::ByteStore;
 use crate::builtins::collection_data::{CollectionData, CollectionKind};
 use crate::eval::Hint;
 use crate::interpreter::{abrupt_value, shared_mem_get, Interp};
-use crate::value::{Exotic, Gc, Object, TaKind, Value};
+use crate::value::{Exotic, Gc, NativeFn, Object, TaKind, Value};
 
 /// The type that ToPrimitive is asked for.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -57,6 +57,23 @@ fn identity(value: &Value) -> usize {
 }
 
 impl Interp {
+    /// Give the realm an error class of the host's, such as `WebAssembly.LinkError`, and return its
+    /// constructor: it works as the built-in ones do, called without `new` too. `construct` calls
+    /// [`Interp::construct_error`] with the same name. [`Interp::make_error`] knows the class then.
+    pub fn new_error_class(&mut self, name: &'static str, construct: NativeFn) -> Value {
+        crate::builtins::host_error_class(self, name, construct)
+    }
+
+    /// What the constructor of error class `kind` does ([`Interp::new_error_class`]).
+    pub fn construct_error(&mut self, kind: &str, args: &[Value]) -> Result<Value, Value> {
+        crate::builtins::construct_error(self, kind, args)
+    }
+
+    /// ToBigInt: numbers throw.
+    pub fn coerce_bigint(&mut self, value: &Value) -> Result<Value, Value> {
+        self.to_bigint(value).map(Value::BigInt).map_err(abrupt_value)
+    }
+
     /// `JSON.stringify`: a string, or undefined.
     pub fn json_stringify(&mut self, value: Value, replacer: Value, space: Value) -> Result<Value, Value> {
         crate::builtins::json::stringify(self, &[value, replacer, space])

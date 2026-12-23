@@ -3,10 +3,10 @@ name: JavaScript engine
 
 on:
   pull_request:
-    paths: ["engine/**", "js-layer/**", ".github/workflows/engine.yml", "rust-toolchain.toml"]
+    paths: ["engine/**", "js-layer/**", "vendor/wasmtime/**", ".github/workflows/engine.yml", "rust-toolchain.toml"]
   push:
     branches: [main]
-    paths: ["engine/**", "js-layer/**", ".github/workflows/engine.yml", "rust-toolchain.toml"]
+    paths: ["engine/**", "js-layer/**", "vendor/wasmtime/**", ".github/workflows/engine.yml", "rust-toolchain.toml"]
 
 permissions:
   contents: read
@@ -44,6 +44,24 @@ jobs:
         run: |
           TEST262="$RUNNER_TEMP/test262" T262_KNOWN_FAILURES=test262-known-failures.txt \
             cargo run --locked --release -p test262-runner -- language built-ins annexB intl402 staging
+
+  webassembly:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      WPT_COMMIT: fd54c708796e1c4d0e49fbd9635a5e90b6bf4e59
+    steps:
+      - uses: actions/checkout@v7
+      - name: Get the web platform's WebAssembly tests
+        run: |
+          git init -q "$RUNNER_TEMP/wpt"
+          cd "$RUNNER_TEMP/wpt"
+          git remote add origin https://github.com/web-platform-tests/wpt
+          git sparse-checkout set wasm resources
+          git fetch -q --depth 1 --filter=blob:none origin "$WPT_COMMIT"
+          git checkout -q FETCH_HEAD
+      - name: The web platform's WebAssembly tests
+        run: WPT="$RUNNER_TEMP/wpt" cargo test --locked --profile fast -p lumen-wasm --test wpt -- --nocapture
 
   js-layer:
     runs-on: ubuntu-24.04

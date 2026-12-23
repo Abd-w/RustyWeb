@@ -25,9 +25,10 @@ mod scripts;
 mod settings;
 mod stacks;
 mod strings;
+mod webassembly;
 
 pub(crate) use {
-    arrays::*, buffers::*, builtins::*, clone::*, collection::*, conversions::*, errors::*, modules::*, objects::*, principals::*, promises::*, properties::*, proxies::*, realms::*, runtime::*, scripts::*, settings::*, stacks::*, strings::*,
+    arrays::*, buffers::*, builtins::*, clone::*, collection::*, conversions::*, errors::*, modules::*, objects::*, principals::*, promises::*, properties::*, proxies::*, realms::*, runtime::*, scripts::*, settings::*, stacks::*, strings::*, webassembly::*,
 };
 
 /// Called by the functions that have no implementation yet.

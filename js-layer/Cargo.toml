@@ -6,3 +6,4 @@ members = ["mozjs_sys", "tests"]
 
 [patch.crates-io]
 mozjs_sys = { path = "mozjs_sys" }
+wasmtime = { path = "../vendor/wasmtime" }

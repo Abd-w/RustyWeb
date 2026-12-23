@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>WebAssembly in a page</title>
+<body>
+<script>
+"use strict";
+const checks = [];
+function check(name, run) { checks.push([name, run]); }
+function same(got, wanted) {
+    const [a, b] = [got, wanted].map(value => JSON.stringify(value));
+    if (a !== b) throw new Error(`got ${a}, not ${b}`);
+}
+async function fails(name, run) {
+    try { await run(); } catch (e) { same(e.name, name); return e; }
+    throw new Error(`no ${name}`);
+}
+
+/* (module
+  (import "env" "log" (func $log (param i32) (result i32)))
+  (memory (export "memory") 1 4)
+  (table (export "table") 2 funcref)
+  (func $fib (export "fib") (param i32) (result i32)
+    (if (result i32) (i32.lt_s (local.get 0) (i32.const 2)) (then (local.get 0))
+      (else (i32.add (call $fib (i32.sub (local.get 0) (i32.const 1))) (call $fib (i32.sub (local.get 0) (i32.const 2)))))))
+  (func (export "log") (param i32) (result i32) (call $log (local.get 0)))
+  (func (export "store") (param i32 i32) (i32.store (local.get 0) (local.get 1)))
+  (func (export "grow") (result i32) (memory.grow (i32.const 1)))
+  (func (export "trap") unreachable)
+  (func $deep (export "deep") (call $deep))
+  (elem (i32.const 0) $fib)) */
+const hex =
+    "0061736d0100000001120460017f017f60027f7f006000017f600000020b0103656e76036c6f6700000307060000010203030404017000020504" +
+    "01010104073b08066d656d6f72790200057461626c650100036669620001036c6f6700020573746f726500030467726f77000404747261700005" +
+    "046465657000060907010041000b01010a3f061c002000410248047f200005200041016b1001200041026b10016a0b0b0600200010000b090020" +
+    "0020013602000b0600410140000b0300000b040010060b0018046e616d6501110300036c6f670103666962060464656570";
+const bytes = Uint8Array.from(hex.match(/../g), byte => parseInt(byte, 16));
+const imports = { env: { log: n => n * 2 } };
+const wasm = { headers: { "Content-Type": "application/wasm" } };
+
+check("instantiate", async () => {
+    const { module, instance } = await WebAssembly.instantiate(bytes, imports);
+    same([module instanceof WebAssembly.Module, instance.exports.fib(20), instance.exports.log(21)], [true, 6765, 42]);
+    same(instance.exports.table.get(0) === instance.exports.fib, true);
+    const again = await WebAssembly.instantiate(module, { env: { log: () => "7" } });
+    same(again.exports.log(1), 7);
+});
+check("streaming", async () => {
+    const { instance } = await WebAssembly.instantiateStreaming(new Response(bytes, wasm), imports);
+    same(instance.exports.fib(10), 55);
+    const module = await WebAssembly.compileStreaming(Promise.resolve(new Response(bytes, wasm)));
+    same(WebAssembly.Module.exports(module).length, 8);
+    await fails("TypeError", () => WebAssembly.compileStreaming(new Response(bytes)));
+    await fails("TypeError", () => WebAssembly.compileStreaming(5));
+    await fails("CompileError", () => WebAssembly.compileStreaming(new Response(bytes.slice(0, 50), wasm)));
+});
+check("memory", async () => {
+    const { exports } = new WebAssembly.Instance(new WebAssembly.Module(bytes), imports);
+    const before = exports.memory.buffer;
+    exports.store(4, 0x01020304);
+    same([...new Uint8Array(before, 4, 4)], [4, 3, 2, 1]);
+    same([exports.grow(), before.byteLength, exports.memory.buffer.byteLength], [1, 0, 131072]);
+    same(new Uint8Array(exports.memory.buffer)[4], 4);
+    same(new TextDecoder().decode(new Uint8Array(exports.memory.buffer, 4, 1)), "\u0004");
+});
+check("errors", async () => {
+    const { exports } = new WebAssembly.Instance(new WebAssembly.Module(bytes), { env: { log() { throw new DOMException("no", "AbortError"); } } });
+    await fails("RuntimeError", () => exports.trap());
+    await fails("RangeError", () => exports.deep());
+    await fails("AbortError", () => exports.log(1));
+    await fails("RuntimeError", () => exports.store(-1, 0));
+    await fails("LinkError", () => WebAssembly.instantiate(bytes, { env: { log: 1 } }));
+});
+check("pages", async () => {
+    const { exports } = new WebAssembly.Instance(new WebAssembly.Module(bytes), {
+        env: { log: n => document.body.appendChild(document.createElement("i")).ownerDocument.querySelectorAll("i").length + n },
+    });
+    same([exports.log(0), exports.log(0)], [1, 2]);
+});
+check("worker", async () => {
+    const work = async bytes => {
+        const { instance } = await WebAssembly.instantiate(bytes, { env: { log: n => n + 1 } });
+        postMessage([instance.exports.fib(15), instance.exports.log(1)]);
+    };
+    const url = URL.createObjectURL(new Blob([`(${work})(Uint8Array.of(${bytes}))`], { type: "text/javascript" }));
+    same(await new Promise(done => new Worker(url).onmessage = e => done(e.data)), [610, 2]);
+});
+check("module to a worker", async () => {
+    const module = new WebAssembly.Module(bytes);
+    const work = () => onmessage = e => {
+        const instance = new WebAssembly.Instance(e.data, { env: { log: n => n + 1 } });
+        postMessage([e.data instanceof WebAssembly.Module, instance.exports.fib(15)]);
+    };
+    const worker = new Worker(URL.createObjectURL(new Blob([`(${work})()`], { type: "text/javascript" })));
+    worker.postMessage(module);
+    same(await new Promise(done => worker.onmessage = e => done(e.data)), [true, 610]);
+});
+check("policy", async () => {
+    const frame = document.createElement("iframe");
+    frame.srcdoc = `<meta http-equiv="Content-Security-Policy" content="script-src 'unsafe-inline'">
+        <script>try { new WebAssembly.Module(Uint8Array.of(${bytes})); parent.postMessage("compiled", "*"); }
+        catch (e) { parent.postMessage(e.name, "*"); }<\/script>`;
+    const answer = new Promise(done => addEventListener("message", e => done(e.data), { once: true }));
+    document.body.append(frame);
+    same(await answer, "CompileError");
+    frame.remove();
+});
+check("a page that leaves", async () => {
+    const frame = document.createElement("iframe");
+    frame.srcdoc = `<script>WebAssembly.compile(Uint8Array.of(${bytes}));<\/script>`;
+    document.body.append(frame);
+    await new Promise(done => frame.onload = done);
+    frame.remove();
+    await new Promise(done => setTimeout(done, 100));
+});
+check("many instances", async () => {
+    const module = new WebAssembly.Module(bytes);
+    for (let i = 0; i < 300; i++) same(new WebAssembly.Instance(module, imports).exports.fib(5), 5);
+});
+onload = async () => {
+    const only = new URLSearchParams(location.search).get("only");
+    for (const [name, run] of checks) {
+        if (only && only !== name) continue;
+        const start = performance.now();
+        try {
+            await Promise.race([run(), new Promise((_, fail) => setTimeout(() => fail(new Error("not done after 5 seconds")), 5000))]);
+            console.log(`ok ${name} (${Math.round(performance.now() - start)} ms)`);
+        } catch (e) {
+            console.log(`FAIL ${name}: ${e.name}: ${e.message}`);
+        }
+    }
+    console.log("DONE");
+};
+</script>

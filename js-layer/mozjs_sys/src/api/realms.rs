@@ -54,6 +54,9 @@ pub unsafe fn JS_NewGlobalObject(
     let global = realm.global;
     let realms = &mut (*cx.0).realms;
     realms.push(realm);
+    let outer = EnterRealm(cx.raw(), global);
+    super::webassembly::install(cx);
+    LeaveRealm(cx.raw(), outer);
     global
 }
 

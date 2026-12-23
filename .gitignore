@@ -1,2 +1,4 @@
 target/
 dist/
+# Site data that the tests leave behind.
+/bottles/

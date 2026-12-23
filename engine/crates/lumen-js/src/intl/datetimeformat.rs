@@ -600,7 +600,7 @@ fn construct(i: &mut Interp, t: Value, a: &[Value]) -> Result<Value, Value> {
     // Legacy "ChainDateTimeFormat": called without `new` on an object inheriting from
     // %DateTimeFormat.prototype%, the fresh instance is stored ON that object under the realm's
     // [[FallbackSymbol]] and the object itself is returned.
-    if !i.constructing {
+    if !i.flags.constructing {
         if let Some(chained) = crate::intl::legacy_chain(i, &t, "Intl.DateTimeFormat", &obj) {
             return Ok(chained);
         }

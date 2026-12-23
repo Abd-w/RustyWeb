@@ -265,7 +265,7 @@ pub(super) fn install_disposable_stack(it: &mut Interp) {
     }
 
     let ctor = it.make_native("DisposableStack", 0, |i, _t, _a| {
-        if !i.constructing {
+        if !i.flags.constructing {
             return Err(i.make_error("TypeError", "Constructor DisposableStack requires 'new'"));
         }
         let obj = new_from_ctor(i, "DisposableStack")?;
@@ -409,7 +409,7 @@ pub(super) fn install_async_disposable_stack(it: &mut Interp) {
     }
 
     let ctor = it.make_native("AsyncDisposableStack", 0, |i, _t, _a| {
-        if !i.constructing {
+        if !i.flags.constructing {
             return Err(i.make_error(
                 "TypeError",
                 "Constructor AsyncDisposableStack requires 'new'",

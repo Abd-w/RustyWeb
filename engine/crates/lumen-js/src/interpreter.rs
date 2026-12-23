@@ -919,6 +919,76 @@ impl Interp {
     }
 }
 
+/// The part of the engine's state that every call saves, sets for the function it enters and puts
+/// back: one word, so that a call moves it as one ([`CallFlags::word`]).
+#[derive(Clone, Copy, Default)]
+#[repr(C, align(8))]
+pub(crate) struct CallFlags {
+    /// Current strict-mode flag (pushed/popped around function bodies).
+    pub(crate) strict: bool,
+    /// True while executing a body where `return f(...)` is a proper tail call (a strict,
+    /// ordinary, non-constructor function).
+    pub(crate) tco_ok: bool,
+    /// True while a native constructor is being invoked via `new` (lets e.g. `Number`/`String`
+    /// build a wrapper object instead of returning a primitive).
+    pub(crate) constructing: bool,
+    /// True while class field initializer code runs: a direct eval from there may not contain an
+    /// `arguments` reference (arrows inherit the context; ordinary functions clear it).
+    pub(crate) in_field_init_code: bool,
+    /// True while statements *directly* in an async generator's body run (nested ordinary
+    /// functions clear it; arrows inherit): `return <expr>` awaits its value only there.
+    pub(crate) in_async_gen_body: bool,
+    /// Always `false`: with these every byte of the word is a flag.
+    rest: [bool; 3],
+}
+
+impl CallFlags {
+    const STRICT: u64 = CallFlags { strict: true, ..CallFlags::NONE }.word();
+    const TCO: u64 = CallFlags { tco_ok: true, ..CallFlags::NONE }.word();
+    const CLASS_CODE: u64 = CallFlags { in_field_init_code: true, in_async_gen_body: true, ..CallFlags::NONE }.word();
+    const NONE: CallFlags = CallFlags {
+        strict: false,
+        tco_ok: false,
+        constructing: false,
+        in_field_init_code: false,
+        in_async_gen_body: false,
+        rest: [false; 3],
+    };
+    /// The bits of [`word`](Self::word) that can be set.
+    const BITS: u64 = CallFlags {
+        strict: true,
+        tco_ok: true,
+        constructing: true,
+        in_field_init_code: true,
+        in_async_gen_body: true,
+        rest: [false; 3],
+    }
+    .word();
+
+    /// All flags as one word.
+    #[inline(always)]
+    const fn word(self) -> u64 {
+        // SAFETY: eight bytes, each a `bool`.
+        unsafe { std::mem::transmute(self) }
+    }
+
+    /// The flags of `word` (its [`BITS`](Self::BITS); the others are ignored).
+    #[inline(always)]
+    fn from_word(word: u64) -> CallFlags {
+        // SAFETY: every byte is 0 or 1 after the mask.
+        unsafe { std::mem::transmute(word & Self::BITS) }
+    }
+
+    /// The flags in the body of an ordinary function called (not constructed) from code with
+    /// these flags.
+    #[inline(always)]
+    pub(crate) fn of_call(self, strict: bool, arrow: bool) -> CallFlags {
+        let own = if strict { Self::STRICT | Self::TCO } else { 0 };
+        let kept = if arrow { self.word() & Self::CLASS_CODE } else { 0 };
+        Self::from_word(own | kept)
+    }
+}
+
 pub struct Interp {
     pub(crate) global: Gc,
     /// The `[[IsHTMLDDA]]` objects (`document.all`, `$262.IsHTMLDDA`): `typeof` "undefined", falsy,
@@ -942,8 +1012,8 @@ pub struct Interp {
     pub(crate) sym_registry: crate::fasthash::FastMap<u64, Rc<SymbolData>>,
 
     pub(crate) console: Vec<String>,
-    /// Current strict-mode flag (pushed/popped around function bodies).
-    pub(crate) strict: bool,
+    /// The switches a call saves and sets for the function it enters.
+    pub(crate) flags: CallFlags,
     /// Execution tier (env `LUMEN_TIER`, CLI `--tier`, [`Engine::set_tier`]). `Bytecode` is the
     /// default; `Interp` is the reference tree-walker, opt-in via `LUMEN_TIER=interp`.
     pub(crate) tier: crate::bytecode::Tier,
@@ -1292,9 +1362,6 @@ pub struct Interp {
     pub(crate) heap_ceiling: usize,
     /// Prune the scope registry once its entry count passes this floating threshold.
     pub(crate) scope_gc_next: usize,
-    /// True while a native constructor is being invoked via `new` (lets e.g. `Number`/`String`
-    /// build a wrapper object instead of returning a primitive).
-    pub(crate) constructing: bool,
     /// True only while a *derived* class constructor body is executing — the one context where a
     /// `super(...)` call is legal. Field initializers, methods, plain functions and global code all
     /// clear it, so a stray `super()` (including one reached through a direct `eval`) is rejected
@@ -1334,24 +1401,15 @@ pub struct Interp {
     pub(crate) yield_raw_result: bool,
     /// How the next generator step reports its result (see [`GenStep`]).
     pub(crate) gen_step: GenStep,
-    /// True while statements *directly* in an async generator's body run (nested ordinary
-    /// functions clear it; arrows inherit): `return <expr>` awaits its value only there.
-    pub(crate) in_async_gen_body: bool,
     /// NamedEvaluation: the binding/property name an anonymous class expression being evaluated
     /// should take — applied *before* its static initializers run.
     pub(crate) pending_fn_name: Option<String>,
     /// A pending proper tail call: set by `return f(...)` in a strict ordinary function; the
     /// nearest `Interp::call` frame re-dispatches it (a trampoline), keeping the stack flat.
     pub(crate) pending_tail: Option<Box<(Value, Value, Vec<Value>)>>,
-    /// True while executing a body where `return f(...)` is a proper tail call (a strict,
-    /// ordinary, non-constructor function).
-    pub(crate) tco_ok: bool,
     /// GetTemplateObject cache: one frozen strings array per tagged-template *site*, so the
     /// same site always passes the identical object. Keyed by `Expr::TaggedTemplate::site`.
     pub(crate) template_cache: std::collections::HashMap<u32, Value>,
-    /// True while class field initializer code runs: a direct eval from there may not contain an
-    /// `arguments` reference (arrows inherit the context; ordinary functions clear it).
-    pub(crate) in_field_init_code: bool,
     /// A stack of disposal scopes — one frame per block/function body that can hold `using`
     /// declarations. Resources are disposed in reverse on scope exit (see `dispose_frame`).
     pub(crate) using_stack: Vec<Vec<Disposable>>,
@@ -2125,7 +2183,7 @@ impl Interp {
             sym_counter: 0,
             sym_registry: Default::default(),
             console: Vec::new(),
-            strict: false,
+            flags: CallFlags::default(),
             depth: 0,
             depth_limit: 0,
             unit_strs: [const { None }; 256],
@@ -2255,7 +2313,6 @@ impl Interp {
             near_limit: None,
             heap_ceiling: 0,
             scope_gc_next: SCOPE_GC_TRIGGER,
-            constructing: false,
             super_call_ok: false,
             fn_frames: Vec::new(),
             cpu_prof: None,
@@ -2268,13 +2325,10 @@ impl Interp {
             cur_site: frames::NO_SITE,
             sources: Default::default(),
             module_async_seq: 0,
-            in_field_init_code: false,
             yield_raw_result: false,
             gen_step: GenStep::Object,
-            in_async_gen_body: false,
             pending_fn_name: None,
             pending_tail: None,
-            tco_ok: false,
             template_cache: Default::default(),
             using_stack: Vec::new(),
             accessor_seq: 0,
@@ -2600,7 +2654,7 @@ impl Interp {
                 self.ta_write(info, idx, n);
             }
         }
-        if immutable && self.strict {
+        if immutable && self.flags.strict {
             return Err(self.throw(
                 "TypeError",
                 "Cannot write to a TypedArray over an immutable ArrayBuffer",
@@ -2799,9 +2853,9 @@ impl Interp {
     pub fn member_try_set(&mut self, base: &Value, key: &str, value: Value) -> Result<bool, Value> {
         // set_member_recv also implements PutValue paths; like intrinsic Reflect.set's
         // forwarding path, suppress that policy while running the internal operation.
-        let saved = core::mem::replace(&mut self.strict, false);
+        let saved = core::mem::replace(&mut self.flags.strict, false);
         let result = self.set_member_recv(base, key, value, base.clone());
-        self.strict = saved;
+        self.flags.strict = saved;
         result.map_err(abrupt_value)
     }
 
@@ -3104,7 +3158,7 @@ impl Interp {
     /// Whether the current native call is a construct (`new`) — a native constructor uses this to
     /// build its instance only under `new`.
     pub fn is_constructing(&self) -> bool {
-        self.constructing
+        self.flags.constructing
     }
 
     /// The active `new.target`, or `undefined` outside constructor execution. Native platform
@@ -3316,7 +3370,7 @@ impl Interp {
         let ctx = frames::NativeCtx {
             prev: self.native_top,
             site,
-            construct: self.constructing,
+            construct: self.flags.constructing,
             hidden: std::cell::Cell::new(false),
             id: match call {
                 Callable::Native(f) => *f as usize,
@@ -4474,6 +4528,16 @@ impl Interp {
         let Value::Obj(o) = base else {
             return None;
         };
+        Self::ic_data_entry(o, cache).map(|p| p.value())
+    }
+
+    /// The entry [`Interp::ic_data_hit`] reads, borrowed from the object that holds it: valid
+    /// until any code runs or the receiver is released.
+    #[inline(always)]
+    pub(crate) fn ic_data_entry<'a>(
+        o: &'a Gc,
+        cache: &std::cell::Cell<crate::bytecode::IcState>,
+    ) -> Option<&'a crate::value::Property> {
         let st = cache.get();
         // Depth 0 or 1, perhaps held by an Array or `Array.prototype` (`arr.length`,
         // `arr.push`): `IC_GETTER` is bit 5, and `IC_EMPTY`, `IC_ABSENT` and `IC_CREATE` are all
@@ -4486,24 +4550,24 @@ impl Interp {
         let ordinary = |b: &Object| {
             (matches!(b.exotic, Exotic::None) || arrays && matches!(b.exotic, Exotic::Array)) && b.ic_plain.get()
         };
-        let b = o.borrow();
-        if b.props.shape() != st.recv_shape || !ordinary(&b) {
+        // SAFETY: nothing runs between these reads and the caller's use of the entry, so no
+        // mutable borrow starts; one in progress answers `Err`. The receiver keeps its
+        // prototype alive, and `ic_shape_probe` walks the chain the same way.
+        let b = unsafe { o.try_borrow_unguarded() }.ok()?;
+        if b.props.shape() != st.recv_shape || !ordinary(b) {
             return None;
         }
-        if depth == 0 {
-            let p = b.props.entry_at(st.slot as usize)?;
-            return (!p.accessor()).then(|| p.value());
-        }
-        let hp = Gc::as_ptr(b.proto.as_ref()?);
-        drop(b);
-        // SAFETY: the receiver (alive through `base`) keeps its prototype alive, and no code
-        // runs during the read; `ic_shape_probe` walks the chain the same way.
-        let hb = unsafe { (*hp).borrow() };
-        if hb.props.shape() != st.holder_shape || !ordinary(&hb) {
-            return None;
-        }
-        let p = hb.props.entry_at(st.slot as usize)?;
-        (!p.accessor()).then(|| p.value())
+        let holder = if depth == 0 {
+            b
+        } else {
+            let hb = unsafe { (*Gc::as_ptr(b.proto.as_ref()?)).try_borrow_unguarded() }.ok()?;
+            if hb.props.shape() != st.holder_shape || !ordinary(hb) {
+                return None;
+            }
+            hb
+        };
+        let p = holder.props.entry_at(st.slot as usize)?;
+        (!p.accessor()).then_some(p)
     }
 
     /// [`Interp::ic_data_hit`] for a primitive string receiver: a data property of
@@ -5977,7 +6041,7 @@ impl Interp {
     }
 
     pub fn set_member(&mut self, base: &Value, key: &str, value: Value) -> Result<(), Abrupt> {
-        let strict = self.strict;
+        let strict = self.flags.strict;
         let success = self.set_member_recv(base, key, value, base.clone())?;
         if !success && strict {
             if let Some(m) = self.vm_store_error(base, key) {
@@ -6113,7 +6177,7 @@ impl Interp {
                                     Ok(true)
                                 }
                                 None => {
-                                    if self.strict {
+                                    if self.flags.strict {
                                         Err(self.throw(
                                             "TypeError",
                                             format!("cannot set getter-only property '{key}'"),
@@ -6129,7 +6193,7 @@ impl Interp {
                     let parent = o.borrow().proto.clone();
                     cur = parent;
                 }
-                if self.strict {
+                if self.flags.strict {
                     return Err(self.throw(
                         "TypeError",
                         format!(
@@ -6150,7 +6214,7 @@ impl Interp {
         // property is resolved first, so a binding still in its TDZ throws ReferenceError instead.
         if self.is_namespace(ptr) {
             self.ns_probe_tdz(ptr, key)?;
-            if self.strict {
+            if self.flags.strict {
                 return Err(self.throw(
                     "TypeError",
                     format!(
@@ -6243,7 +6307,7 @@ impl Interp {
                             Ok(true)
                         }
                         None => {
-                            if self.strict {
+                            if self.flags.strict {
                                 Err(self.throw(
                                     "TypeError",
                                     format!("cannot set getter-only property '{key}'"),
@@ -6256,7 +6320,7 @@ impl Interp {
                 }
                 if Gc::ptr_eq(&o, &obj) {
                     if !p.writable() {
-                        if self.strict {
+                        if self.flags.strict {
                             return Err(self.throw(
                                 "TypeError",
                                 format!("cannot assign to read-only property '{key}'"),
@@ -6267,7 +6331,7 @@ impl Interp {
                     break; // own writable data property — update below
                 }
                 if !p.writable() {
-                    if self.strict {
+                    if self.flags.strict {
                         return Err(self.throw(
                             "TypeError",
                             format!("cannot assign to read-only property '{key}'"),
@@ -6291,7 +6355,7 @@ impl Interp {
                 let rptr = Gc::as_ptr(r) as usize;
                 if self.is_namespace(rptr) {
                     self.ns_probe_tdz(rptr, key)?;
-                    if self.strict {
+                    if self.flags.strict {
                         return Err(self.throw(
                             "TypeError",
                             format!(
@@ -6311,7 +6375,7 @@ impl Interp {
                     return match crate::builtins::reflect_define_on_receiver(
                         self, &receiver, key, value,
                     ) {
-                        Ok(false) if self.strict => Err(self.throw(
+                        Ok(false) if self.flags.strict => Err(self.throw(
                             "TypeError",
                             format!("cannot create property '{key}' on the receiver"),
                         )),
@@ -6338,7 +6402,7 @@ impl Interp {
                     (pr.accessor(), pr.writable())
                 };
                 if accessor || !writable {
-                    if self.strict {
+                    if self.flags.strict {
                         return Err(self.throw(
                             "TypeError",
                             format!("cannot assign to read only property '{key}'"),
@@ -6349,7 +6413,7 @@ impl Interp {
                 obj.borrow_mut().props.set_existing_value(key, value);
             } else {
                 if !obj.borrow().extensible {
-                    if self.strict {
+                    if self.flags.strict {
                         return Err(self
                             .throw("TypeError", "cannot add property, object is not extensible"));
                     }
@@ -6389,7 +6453,7 @@ impl Interp {
                 .map(|p| p.writable())
                 .unwrap_or(true);
             if !len_writable {
-                if self.strict {
+                if self.flags.strict {
                     return Err(
                         self.throw("TypeError", "cannot assign to read-only property 'length'")
                     );
@@ -6414,7 +6478,7 @@ impl Interp {
                             Property::data(Value::Num((b + 1) as f64), true, false, false),
                         );
                         drop(ob);
-                        if self.strict {
+                        if self.flags.strict {
                             return Err(self.throw(
                                 "TypeError",
                                 "cannot delete non-configurable array element via length",
@@ -6432,7 +6496,7 @@ impl Interp {
         }
         // Adding a new index to a non-extensible (sealed/frozen) array is rejected.
         if !obj.borrow().props.contains(key) && !obj.borrow().extensible {
-            if self.strict {
+            if self.flags.strict {
                 return Err(
                     self.throw("TypeError", "cannot add property, object is not extensible")
                 );
@@ -6449,7 +6513,7 @@ impl Interp {
                 .map(|p| p.writable())
                 .unwrap_or(true);
             if idx as usize >= len && !len_writable {
-                if self.strict {
+                if self.flags.strict {
                     return Err(self.throw(
                         "TypeError",
                         "cannot add an element past a read-only array length",
@@ -7214,7 +7278,7 @@ impl Interp {
             self.depth -= 1;
             return Err(e);
         }
-        let saved_ctor = std::mem::replace(&mut self.constructing, false);
+        let saved_ctor = std::mem::replace(&mut self.flags.constructing, false);
         // Usually `new.target` is already `undefined` (a call from a plain function body): then
         // there is nothing to save, only to reset should the native have left it set.
         let saved_nt = (!matches!(self.new_target, Value::Undefined))
@@ -7234,7 +7298,7 @@ impl Interp {
         let mut scope = NativeFrameScope::enter(self, &ctx, site);
         let mut r = f(scope.interp(), this, args).map_err(Abrupt::Throw);
         drop(scope);
-        self.constructing = saved_ctor;
+        self.flags.constructing = saved_ctor;
         match saved_nt {
             Some(nt) => self.new_target = nt,
             None if !matches!(self.new_target, Value::Undefined) => {
@@ -7447,12 +7511,12 @@ impl Interp {
             // Preserve the outer bound [[Call]]'s constructor/new.target reset,
             // including a bound arrow target. [[Construct]] uses its separate
             // path and retains its new.target substitution rules.
-            let saved_ctor = self.constructing;
+            let saved_ctor = self.flags.constructing;
             let saved_nt = self.new_target.clone();
-            self.constructing = false;
+            self.flags.constructing = false;
             self.new_target = Value::Undefined;
             let result = self.call(Value::Obj(target), bound_this, &all[..count]);
-            self.constructing = saved_ctor;
+            self.flags.constructing = saved_ctor;
             self.new_target = saved_nt;
             return result;
         }
@@ -7461,9 +7525,9 @@ impl Interp {
         // wrapper constructor invoked as a function — `Number(x)` — from boxing. `new.target` is
         // likewise cleared so a native constructor called *as a function* during an outer `new`
         // (e.g. `new F(){ Function('a','b') }`) doesn't inherit the outer new.target.
-        let saved_ctor = self.constructing;
+        let saved_ctor = self.flags.constructing;
         let saved_nt = self.new_target.clone();
-        self.constructing = false;
+        self.flags.constructing = false;
         // An arrow inherits the enclosing new.target lexically — don't clear it for one.
         if !matches!(&call, Callable::User(user) if user.func.is_arrow) {
             self.new_target = Value::Undefined;
@@ -7598,7 +7662,7 @@ impl Interp {
                 self.set_member(&recv, &key, val).map(|_| Value::Undefined)
             }
         };
-        self.constructing = saved_ctor;
+        self.flags.constructing = saved_ctor;
         self.new_target = saved_nt;
         r
     }
@@ -8048,22 +8112,22 @@ impl Interp {
         args: &[Value],
         is_construct: bool,
     ) -> Result<Value, Abrupt> {
-        let saved_strict = std::mem::replace(&mut self.strict, func.is_strict);
+        let saved_strict = std::mem::replace(&mut self.flags.strict, func.is_strict);
         let saved_tco = std::mem::replace(
-            &mut self.tco_ok,
+            &mut self.flags.tco_ok,
             func.is_strict && !is_construct && crate::tail_calls_enabled(),
         );
-        let saved_field_init = self.in_field_init_code;
-        let saved_agb = self.in_async_gen_body;
+        let saved_field_init = self.flags.in_field_init_code;
+        let saved_agb = self.flags.in_async_gen_body;
         if !func.is_arrow {
-            self.in_field_init_code = false;
-            self.in_async_gen_body = false;
+            self.flags.in_field_init_code = false;
+            self.flags.in_async_gen_body = false;
         }
         let r = crate::bytecode::run(self, chunk, closure, this_val, args);
-        self.strict = saved_strict;
-        self.tco_ok = saved_tco;
-        self.in_field_init_code = saved_field_init;
-        self.in_async_gen_body = saved_agb;
+        self.flags.strict = saved_strict;
+        self.flags.tco_ok = saved_tco;
+        self.flags.in_field_init_code = saved_field_init;
+        self.flags.in_async_gen_body = saved_agb;
         r
     }
 
@@ -8289,8 +8353,8 @@ impl Interp {
         // `new.target`: an ordinary call clears it, a construct installs the pending target; an arrow
         // inherits the enclosing value. Saved and restored around the body.
         let saved_new_target = self.new_target.clone();
-        let saved_field_init = self.in_field_init_code;
-        let saved_agb = self.in_async_gen_body;
+        let saved_field_init = self.flags.in_field_init_code;
+        let saved_agb = self.flags.in_async_gen_body;
         if !func.is_arrow {
             self.new_target = if is_construct {
                 std::mem::replace(&mut self.pending_new_target, Value::Undefined)
@@ -8299,11 +8363,11 @@ impl Interp {
             };
             // An ordinary function body is not class-field-initializer code (an arrow inherits
             // that).
-            self.in_field_init_code = false;
+            self.flags.in_field_init_code = false;
         }
         // No function body — not even an arrow's — is an async generator's own body: its
         // `return <expr>` must not await (see `Stmt::Return`).
-        self.in_async_gen_body = false;
+        self.flags.in_async_gen_body = false;
 
         if !func.is_arrow {
             let scan = func.scan_flags();
@@ -8411,33 +8475,33 @@ impl Interp {
             None
         };
 
-        let saved_strict = self.strict;
-        self.strict = func.is_strict;
+        let saved_strict = self.flags.strict;
+        self.flags.strict = func.is_strict;
 
         if func.is_async && !func.is_generator {
             if let Err(e) = bind_result {
-                self.strict = saved_strict;
+                self.flags.strict = saved_strict;
                 self.new_target = saved_new_target;
-                self.in_field_init_code = saved_field_init;
-                self.in_async_gen_body = saved_agb;
+                self.flags.in_field_init_code = saved_field_init;
+                self.flags.in_async_gen_body = saved_agb;
                 let reason = abrupt_value(e);
                 let promise = self.new_promise();
                 self.reject_promise(&promise, reason);
                 return Ok(promise);
             }
             let r = self.run_async(func, &body, param_seed, args);
-            self.strict = saved_strict;
+            self.flags.strict = saved_strict;
             self.new_target = saved_new_target;
-            self.in_field_init_code = saved_field_init;
-            self.in_async_gen_body = saved_agb;
+            self.flags.in_field_init_code = saved_field_init;
+            self.flags.in_async_gen_body = saved_agb;
             return r;
         }
 
         if let Err(e) = bind_result {
-            self.strict = saved_strict;
+            self.flags.strict = saved_strict;
             self.new_target = saved_new_target;
-            self.in_field_init_code = saved_field_init;
-            self.in_async_gen_body = saved_agb;
+            self.flags.in_field_init_code = saved_field_init;
+            self.flags.in_async_gen_body = saved_agb;
             return Err(e);
         }
 
@@ -8446,10 +8510,10 @@ impl Interp {
             // The generator object's [[Prototype]] comes from the function's own `.prototype`.
             let gen_proto = fn_obj.borrow().props.get("prototype").map(|p| p.value());
             let gen = self.run_generator(func, &body, param_seed, gen_proto);
-            self.strict = saved_strict;
+            self.flags.strict = saved_strict;
             self.new_target = saved_new_target;
-            self.in_field_init_code = saved_field_init;
-            self.in_async_gen_body = saved_agb;
+            self.flags.in_field_init_code = saved_field_init;
+            self.flags.in_async_gen_body = saved_agb;
             return gen;
         }
 
@@ -8473,7 +8537,7 @@ impl Interp {
         }
         // `return f(...)` is a proper tail call only in a strict, ordinary, non-constructor body.
         let saved_tco = std::mem::replace(
-            &mut self.tco_ok,
+            &mut self.flags.tco_ok,
             func.is_strict
                 && !func.is_generator
                 && !func.is_async
@@ -8496,7 +8560,7 @@ impl Interp {
                 }
             }
         }
-        self.tco_ok = saved_tco;
+        self.flags.tco_ok = saved_tco;
         if has_using {
             let frame = self.using_stack.pop().unwrap_or_default();
             result = self.dispose_frame(frame, result);
@@ -8550,10 +8614,10 @@ impl Interp {
                 }
             }
         }
-        self.strict = saved_strict;
+        self.flags.strict = saved_strict;
         self.new_target = saved_new_target;
-        self.in_field_init_code = saved_field_init;
-        self.in_async_gen_body = saved_agb;
+        self.flags.in_field_init_code = saved_field_init;
+        self.flags.in_async_gen_body = saved_agb;
         result
     }
 
@@ -8571,13 +8635,13 @@ impl Interp {
         let scope = scope.clone();
         let is_async = func.is_async;
         let body: Box<dyn FnOnce(&mut Interp) -> crate::coroutine::Suspend> = Box::new(move |i| {
-            let saved_strict = i.strict;
-            i.strict = func.is_strict;
+            let saved_strict = i.flags.strict;
+            i.flags.strict = func.is_strict;
             // A coroutine body runs outside `Interp::call`'s tail-call trampoline, so its top-level
             // `return f(...)` are never proper tail calls; force `tco_ok` off before each statement
             // (it can leak back to `true` across a `yield`/`await` resume) so a return here can't be
             // parked as a pending tail call that nothing runs. See the note in `run_async`.
-            let saved_tco = std::mem::replace(&mut i.tco_ok, false);
+            let saved_tco = std::mem::replace(&mut i.flags.tco_ok, false);
             let pn = param_bound_names(&func.params);
             let body = func.body();
             i.hoist(&body, &scope, &pn);
@@ -8586,14 +8650,14 @@ impl Interp {
             }
             i.declare_block_lexicals(&body, &scope, false);
             crate::coroutine::set_async_gen(is_async);
-            let saved_agb = std::mem::replace(&mut i.in_async_gen_body, is_async);
+            let saved_agb = std::mem::replace(&mut i.flags.in_async_gen_body, is_async);
             let has_using = body.iter().any(crate::eval::stmt_declares_using);
             if has_using {
                 i.using_stack.push(Vec::new());
             }
             let mut result: Result<Value, Abrupt> = Ok(Value::Undefined);
             for stmt in body.iter() {
-                i.tco_ok = false;
+                i.flags.tco_ok = false;
                 match i.exec_stmt(stmt, &scope) {
                     Ok(_) => {}
                     Err(e) => {
@@ -8612,9 +8676,9 @@ impl Interp {
                 Err(Abrupt::Throw(e)) => crate::coroutine::Suspend::Throw(e),
                 Err(_) => crate::coroutine::Suspend::Done(Value::Undefined),
             };
-            i.in_async_gen_body = saved_agb;
-            i.strict = saved_strict;
-            i.tco_ok = saved_tco;
+            i.flags.in_async_gen_body = saved_agb;
+            i.flags.strict = saved_strict;
+            i.flags.tco_ok = saved_tco;
             outcome
         });
         let ptr = self as *mut Interp;
@@ -8722,15 +8786,15 @@ impl Interp {
         let func = func.clone();
         let scope = scope.clone();
         let body: Box<dyn FnOnce(&mut Interp) -> crate::coroutine::Suspend> = Box::new(move |i| {
-            let saved_strict = i.strict;
-            i.strict = func.is_strict;
+            let saved_strict = i.flags.strict;
+            i.flags.strict = func.is_strict;
             // A coroutine body runs outside `Interp::call`'s tail-call trampoline, so none of its
             // top-level `return f(...)` are proper tail calls: parking one as a pending tail call
             // would leave nothing to run it and resolve the body to `undefined`. `tco_ok` can leak
             // back to `true` across an `await`/resume (it is ambient interpreter state), so force it
             // off before *each* statement rather than just once — a `return` reads `tco_ok` at its
             // very start, so this makes the body's own returns take the ordinary path.
-            let saved_tco = std::mem::replace(&mut i.tco_ok, false);
+            let saved_tco = std::mem::replace(&mut i.flags.tco_ok, false);
             let pn = param_bound_names(&func.params);
             let body = func.body();
             i.hoist(&body, &scope, &pn);
@@ -8744,7 +8808,7 @@ impl Interp {
             }
             let mut result: Result<Value, Abrupt> = Ok(Value::Undefined);
             for stmt in body.iter() {
-                i.tco_ok = false;
+                i.flags.tco_ok = false;
                 match i.exec_stmt(stmt, &scope) {
                     Ok(_) => {}
                     Err(e) => {
@@ -8763,8 +8827,8 @@ impl Interp {
                 Err(Abrupt::Throw(e)) => crate::coroutine::Suspend::Throw(e),
                 Err(_) => crate::coroutine::Suspend::Done(Value::Undefined),
             };
-            i.strict = saved_strict;
-            i.tco_ok = saved_tco;
+            i.flags.strict = saved_strict;
+            i.flags.tco_ok = saved_tco;
             outcome
         });
         let ptr = self as *mut Interp;
@@ -9192,14 +9256,14 @@ impl Interp {
                 // lets wrapper constructors (Number/String/...) distinguish `new X()` from `X()`.
                 // `new_target` is exposed so a native constructor can derive the instance prototype
                 // from it (OrdinaryCreateFromConstructor / subclassing / Reflect.construct).
-                let saved = self.constructing;
+                let saved = self.flags.constructing;
                 let saved_nt = self.new_target.clone();
-                self.constructing = true;
+                self.flags.constructing = true;
                 self.new_target = new_target;
                 let r = self
                     .dispatch_native(&call, Value::Undefined, args)
                     .map_err(Abrupt::Throw);
-                self.constructing = saved;
+                self.flags.constructing = saved;
                 self.new_target = saved_nt;
                 r
             }
@@ -9327,7 +9391,7 @@ impl Interp {
         // GlobalDeclarationInstantiation early checks, before any binding is created. A probe
         // hoist into a throwaway scope yields this script's VarDeclaredNames.
         let probe = new_scope(None);
-        let hoist_ops = collect_hoist_ops(body, self.strict, &[]);
+        let hoist_ops = collect_hoist_ops(body, self.flags.strict, &[]);
         self.apply_hoist_ops(&hoist_ops, &probe);
         // In hoisting order: the probe's map iterates in (seeded) hash order.
         let var_names = hoisted_names(&hoist_ops);
@@ -9518,7 +9582,7 @@ impl Interp {
     /// parameter names for *function code* — per B.3.3.1 they block the Annex B var-promotion of
     /// same-named block functions (eval and global code pass none; B.3.3.2/3 have no such clause).
     pub(crate) fn hoist(&mut self, stmts: &[Stmt], scope: &Env, param_blocked: &[String]) {
-        let ops = collect_hoist_ops(stmts, self.strict, param_blocked);
+        let ops = collect_hoist_ops(stmts, self.flags.strict, param_blocked);
         self.apply_hoist_ops(&ops, scope);
     }
 
@@ -9530,7 +9594,7 @@ impl Interp {
         scope: &Env,
         param_blocked: &[String],
     ) {
-        let strict = self.strict;
+        let strict = self.flags.strict;
         let cached = func.hoist.borrow().clone();
         let cached = match cached {
             Some(c) => c,

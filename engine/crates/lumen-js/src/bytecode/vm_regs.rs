@@ -315,6 +315,17 @@ pub(super) fn drop_fast(v: Value) {
     }
 }
 
+/// `x`, hidden from the compiler: it would otherwise keep a vector constant for the tag in a
+/// register over the whole interpreter loop, spilled and reloaded around every call in it.
+#[cfg(target_arch = "x86_64")]
+#[inline(always)]
+fn opaque(x: u64) -> u64 {
+    let mut x = x;
+    // SAFETY: no instructions.
+    unsafe { std::arch::asm!("/* {0} */", inout(reg) x, options(nomem, nostack, preserves_flags)) };
+    x
+}
+
 /// Store `Value::Num(x)` at `dst` (whose old contents are overwritten without being dropped) as
 /// ONE 16-byte store. Writing the enum field by field (tag byte, then payload) makes the next
 /// full-width load of the value — a clone, a pop into a temporary — miss store forwarding and
@@ -325,10 +336,23 @@ pub(crate) unsafe fn write_num(dst: *mut Value, x: f64) {
     {
         use std::arch::x86_64::*;
         // Value layout (`repr(u8)`): tag byte at 0 (Num = 4), f64 payload at 8.
-        _mm_storeu_si128(dst as *mut __m128i, _mm_set_epi64x(x.to_bits() as i64, 4));
+        _mm_storeu_si128(dst as *mut __m128i, _mm_set_epi64x(x.to_bits() as i64, opaque(4) as i64));
     }
     #[cfg(not(target_arch = "x86_64"))]
     std::ptr::write(dst, Value::Num(x));
+}
+
+/// Store the value of tag word `tag` and payload `payload` (see `value_from_words`) at `dst` like
+/// [`write_num`]: as one store, the old contents overwritten without being dropped.
+#[inline(always)]
+pub(crate) unsafe fn write_words(dst: *mut Value, tag: u64, payload: u64) {
+    #[cfg(target_arch = "x86_64")]
+    {
+        use std::arch::x86_64::*;
+        _mm_storeu_si128(dst as *mut __m128i, _mm_set_epi64x(payload as i64, tag as i64));
+    }
+    #[cfg(not(target_arch = "x86_64"))]
+    std::ptr::write(dst, crate::value::value_from_words(tag, payload));
 }
 
 /// [`write_num`] for `Value::Bool(b)` (tag 3 at byte 0, the bool at byte 1).
@@ -339,7 +363,7 @@ pub(crate) unsafe fn write_bool(dst: *mut Value, b: bool) {
         use std::arch::x86_64::*;
         _mm_storeu_si128(
             dst as *mut __m128i,
-            _mm_set_epi64x(0, 3 | ((b as i64) << 8)),
+            _mm_cvtsi64_si128(3 | ((b as i64) << 8)),
         );
     }
     #[cfg(not(target_arch = "x86_64"))]

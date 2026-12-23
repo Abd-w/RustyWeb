@@ -10,9 +10,15 @@ use lumen_common::smuggle::{smuggled_high, smuggled_low, SMUGGLE_BASE};
 
 /// See the module docs. One pointer.
 #[repr(transparent)]
-#[derive(Clone)]
 pub struct Utf8Str {
     core: StrCore,
+}
+
+impl Clone for Utf8Str {
+    #[inline(always)]
+    fn clone(&self) -> Utf8Str {
+        Utf8Str { core: self.core.clone() }
+    }
 }
 
 /// Layer bits of a concatenation node (see [`CONS_LAYER_BITS`]).

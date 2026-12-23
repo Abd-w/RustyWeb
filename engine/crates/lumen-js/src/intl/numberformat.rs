@@ -435,7 +435,7 @@ fn construct(i: &mut Interp, t: Value, a: &[Value]) -> Result<Value, Value> {
     set_builtin(&obj, "__nf_roundingmode", Value::from_string(rounding_mode));
     set_builtin(&obj, "__nf_roundingtype", Value::str(digits.rounding_type));
     // Legacy "ChainNumberFormat" (see datetimeformat.rs).
-    if !i.constructing {
+    if !i.flags.constructing {
         if let Some(chained) = crate::intl::legacy_chain(i, &t, "Intl.NumberFormat", &obj) {
             return Ok(chained);
         }

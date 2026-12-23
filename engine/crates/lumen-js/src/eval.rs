@@ -678,7 +678,7 @@ impl Interp {
                 // sequence): a call there is a proper tail call, handed to the trampoline in
                 // Interp::call so the current frame unwinds first.
                 if let Some(e) = arg {
-                    if self.tco_ok && !self.using_stack.iter().any(|f| !f.is_empty()) {
+                    if self.flags.tco_ok && !self.using_stack.iter().any(|f| !f.is_empty()) {
                         return match self.eval_return_expr(e, env)? {
                             TailEval::Tail(f, t, a) => {
                                 self.pending_tail = Some(Box::new((f, t, a)));
@@ -695,7 +695,7 @@ impl Interp {
                 // In an async generator's own body, `return <expr>` awaits the expression (a
                 // bare `return`, an implicit completion, or a nested plain function does not).
                 let v = if arg.is_some()
-                    && self.in_async_gen_body
+                    && self.flags.in_async_gen_body
                     && crate::coroutine::in_async_gen()
                 {
                     self.coro_await(v)?
@@ -1790,10 +1790,10 @@ impl Interp {
         // HasCallInTailPosition: the try block is never a tail position (its calls must run
         // inside the protection of the catch/finally); a catch block is one only when there is
         // no finalizer.
-        let saved_tco = self.tco_ok;
-        self.tco_ok = false;
+        let saved_tco = self.flags.tco_ok;
+        self.flags.tco_ok = false;
         let result = self.exec_block(block, env);
-        self.tco_ok = saved_tco;
+        self.flags.tco_ok = saved_tco;
         let after_catch = match result {
             Err(Abrupt::Throw(ex)) => {
                 if let Some((param, body)) = handler.as_deref() {
@@ -1810,8 +1810,8 @@ impl Interp {
                     let mut v = Value::Empty;
                     let mut last = Ok(Value::Empty);
                     self.declare_block_lexicals(body, &body_env, true);
-                    let catch_tco = self.tco_ok && finalizer.is_none();
-                    let saved_tco = std::mem::replace(&mut self.tco_ok, catch_tco);
+                    let catch_tco = self.flags.tco_ok && finalizer.is_none();
+                    let saved_tco = std::mem::replace(&mut self.flags.tco_ok, catch_tco);
                     for s in body {
                         match self.exec_stmt(s, &body_env) {
                             Ok(sv) => {
@@ -1826,7 +1826,7 @@ impl Interp {
                             }
                         }
                     }
-                    self.tco_ok = saved_tco;
+                    self.flags.tco_ok = saved_tco;
                     last
                 } else {
                     Err(Abrupt::Throw(ex))
@@ -2038,7 +2038,7 @@ impl Interp {
                     // GetBindingValue re-checks HasProperty (the property may have vanished while
                     // @@unscopables ran): strict code throws, sloppy reads undefined.
                     if !self.js_has_property(&obj, name)? {
-                        if self.strict {
+                        if self.flags.strict {
                             return Err(
                                 self.throw("ReferenceError", format!("{name} is not defined"))
                             );
@@ -2392,7 +2392,7 @@ impl Interp {
                     if !binding.mutable && binding.initialized {
                         // A const always throws; a non-strict immutable binding (a named function
                         // expression's own name) is a silent no-op in sloppy code.
-                        if binding.strict_immutable || self.strict {
+                        if binding.strict_immutable || self.flags.strict {
                             return Err(
                                 self.throw("TypeError", "Assignment to constant variable.")
                             );
@@ -2409,7 +2409,7 @@ impl Interp {
                 if self.with_has_binding(obj, name)? {
                     // SetMutableBinding re-checks HasProperty; strict code throws if the
                     // property vanished while @@unscopables ran.
-                    if !self.js_has_property(obj, name)? && self.strict {
+                    if !self.js_has_property(obj, name)? && self.flags.strict {
                         return Err(self.throw("ReferenceError", format!("{name} is not defined")));
                     }
                     return self.set_member(obj, name, value);
@@ -2424,7 +2424,7 @@ impl Interp {
             return self.set_member(&g, name, value);
         }
         // Truly undeclared: strict → ReferenceError; sloppy → create a global property.
-        if self.strict {
+        if self.flags.strict {
             return Err(self.throw("ReferenceError", format!("{name} is not defined")));
         }
         self.set_member(&g, name, value)
@@ -4186,7 +4186,7 @@ impl Interp {
     /// GetPrototypeFromConstructor for RegExpAlloc: `new` with a subclass/cross-realm newTarget
     /// overrides the instance prototype (falling back to newTarget's realm's %RegExp.prototype%).
     pub(crate) fn regexp_alloc_proto(&mut self) -> Result<Option<crate::value::Gc>, Abrupt> {
-        Ok(if self.constructing {
+        Ok(if self.flags.constructing {
             match &self.new_target.clone() {
                 nt @ Value::Obj(_) => match self.get_member(nt, "prototype")? {
                     Value::Obj(p) => Some(p),
@@ -4286,7 +4286,7 @@ impl Interp {
         if crate::native_ops::dynamic_code_disabled() {
             return Err(self.throw("EvalError", "dynamic code is not available in an AOT build"));
         }
-        let base_strict = direct && self.strict;
+        let base_strict = direct && self.flags.strict;
         // `new.target` is valid at the top level of a direct eval whose caller is in function code.
         let allow_new_target = direct && self.in_function_code(caller_env);
         // A direct eval may contain a SuperProperty; the runtime `super_base` lookup enforces that a
@@ -4414,10 +4414,10 @@ impl Interp {
 
         self.eval_declaration_instantiation(&body, &var_env, &lex_env, strict)?;
 
-        let saved = self.strict;
-        self.strict = strict;
+        let saved = self.flags.strict;
+        self.flags.strict = strict;
         let result = self.with_script_frame(eval_src, true, |i| i.run_eval_body(&body, &lex_env));
-        self.strict = saved;
+        self.flags.strict = saved;
         result
     }
 
@@ -4436,11 +4436,11 @@ impl Interp {
         // rules exactly. Its parent is the eval's lexical environment so any function closes over it.
         // The hoist runs in the eval's strict mode so Annex B block functions apply only when sloppy.
         let probe = new_scope(Some(lex_env.clone()));
-        let saved_strict = self.strict;
-        self.strict = strict;
+        let saved_strict = self.flags.strict;
+        self.flags.strict = strict;
         let hoist_ops = crate::interpreter::collect_hoist_ops(body, strict, &[]);
         self.apply_hoist_ops(&hoist_ops, &probe);
-        self.strict = saved_strict;
+        self.flags.strict = saved_strict;
         // In hoisting order: the probe's map iterates in (seeded) hash order.
         let var_names = crate::interpreter::hoisted_names(&hoist_ops);
         // A callable hoisted value is a function declaration (which becomes a global *function*
@@ -4678,10 +4678,10 @@ impl Interp {
     pub(crate) fn eval_class(&mut self, class: &Rc<Class>, env: &Env) -> Result<Value, Abrupt> {
         // ClassDefinitionEvaluation is strict code throughout — the heritage expression and
         // computed member keys included, whatever the surrounding mode.
-        let saved_strict = self.strict;
-        self.strict = true;
+        let saved_strict = self.flags.strict;
+        self.flags.strict = true;
         let r = self.eval_class_strict(class, env);
-        self.strict = saved_strict;
+        self.flags.strict = saved_strict;
         r
     }
 
@@ -5138,9 +5138,9 @@ impl Interp {
             // `arguments` (even through a direct eval); an anonymous function value takes
             // the field's name.
             let saved_super = self.super_call_ok;
-            let saved_field = self.in_field_init_code;
+            let saved_field = self.flags.in_field_init_code;
             self.super_call_ok = false;
-            self.in_field_init_code = true;
+            self.flags.in_field_init_code = true;
             let v = match &init {
                 Some(e) => {
                     let v = self.eval(e, &scope);
@@ -5152,7 +5152,7 @@ impl Interp {
                 None => Ok(Value::Undefined),
             };
             self.super_call_ok = saved_super;
-            self.in_field_init_code = saved_field;
+            self.flags.in_field_init_code = saved_field;
             let mut v = v?;
             for tr in &transforms {
                 v = self.call(tr.clone(), ctor_val.clone(), &[v])?;
@@ -5562,8 +5562,8 @@ impl Interp {
             Callable::Native(_) | Callable::NativeData(_) => {
                 // Native parent (e.g. Error/Map): a super() call is a construct, so set the flag for
                 // constructors that require `new`. Run it, then graft its own props onto `this`.
-                let saved = self.constructing;
-                self.constructing = true;
+                let saved = self.flags.constructing;
+                self.flags.constructing = true;
                 self.native_super_return_overrides.push(None);
                 let made = self
                     .dispatch_native(&call, this.clone(), args)
@@ -5574,7 +5574,7 @@ impl Interp {
                     .native_super_return_overrides
                     .pop()
                     .expect("native super result frame");
-                self.constructing = saved;
+                self.flags.constructing = saved;
                 let made = made?;
                 if let Some(replacement) = replacement {
                     return Ok(replacement);
@@ -5835,9 +5835,9 @@ impl Interp {
         // A field initializer is not a constructor: a `super(...)` reached from here (e.g. through a
         // direct `eval`) is illegal, so clear the flag for the duration of the initializers.
         let saved_super = self.super_call_ok;
-        let saved_field = self.in_field_init_code;
+        let saved_field = self.flags.in_field_init_code;
         self.super_call_ok = false;
-        self.in_field_init_code = true;
+        self.flags.in_field_init_code = true;
         let result = (|me: &mut Self| -> Result<(), Abrupt> {
             for (key, init, transforms) in fields {
                 let scope = new_scope(Some(field_env.clone()));
@@ -5894,7 +5894,7 @@ impl Interp {
             Ok(())
         })(self);
         self.super_call_ok = saved_super;
-        self.in_field_init_code = saved_field;
+        self.flags.in_field_init_code = saved_field;
         result
     }
 
@@ -6190,12 +6190,12 @@ impl Interp {
 
     /// [[Delete]] on an evaluated base (shared by the plain and optional `delete` paths).
     fn delete_prop_on(&mut self, base: Value, prop: &str) -> Result<Value, Abrupt> {
-        let strict = self.strict;
+        let strict = self.flags.strict;
         self.delete_prop_with(base, prop, strict)
     }
 
     /// [[Delete]] with the caller's strictness: the VM's delete ops carry the compiled
-    /// function's flag rather than relying on `self.strict`.
+    /// function's flag rather than relying on `self.flags.strict`.
     pub(crate) fn delete_prop_with(
         &mut self,
         base: Value,
@@ -8701,7 +8701,7 @@ impl Interp {
                     // GetBindingValue: HasProperty runs again before the Get.
                     let obj = obj.clone();
                     if !self.js_has_property(&obj, name)? {
-                        if self.strict {
+                        if self.flags.strict {
                             return Err(
                                 self.throw("ReferenceError", format!("{name} is not defined"))
                             );
@@ -8776,7 +8776,7 @@ impl Interp {
                                     // A const (strict immutable) always throws; a named
                                     // function-expression's own name (non-strict immutable)
                                     // is a silent no-op in sloppy code, a throw under strict.
-                                    if bd.strict_immutable || self.strict {
+                                    if bd.strict_immutable || self.flags.strict {
                                         return Err(self.throw(
                                             "TypeError",
                                             "Assignment to constant variable.",
@@ -8801,7 +8801,7 @@ impl Interp {
                     // Object env record SetMutableBinding: HasProperty runs again before the Set
                     // (strict code throws if the property vanished).
                     let obj = obj.clone();
-                    if !self.js_has_property(&obj, name)? && self.strict {
+                    if !self.js_has_property(&obj, name)? && self.flags.strict {
                         return Err(self.throw("ReferenceError", format!("{name} is not defined")));
                     }
                     self.set_member(&obj, name, value)
@@ -8810,13 +8810,13 @@ impl Interp {
                     let g = Value::Obj(self.name_global().clone());
                     // SetMutableBinding re-checks HasProperty — trap-aware, the global's proto
                     // chain may contain a proxy.
-                    if self.strict && !self.js_has_property(&g, name)? {
+                    if self.flags.strict && !self.js_has_property(&g, name)? {
                         return Err(self.throw("ReferenceError", format!("{name} is not defined")));
                     }
                     self.set_member(&g, name, value)
                 }
                 RefBase::Unresolvable => {
-                    if self.strict {
+                    if self.flags.strict {
                         return Err(self.throw("ReferenceError", format!("{name} is not defined")));
                     }
                     self.set_member(&Value::Obj(self.name_global().clone()), name, value)

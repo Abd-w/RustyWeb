@@ -285,7 +285,7 @@ impl ThreadCoro {
             self.views.start_native_stack();
             self.started = true;
         }
-        let (saved_strict, saved_depth, saved_tco) = (i.strict, i.depth, i.tco_ok);
+        let (saved_strict, saved_depth, saved_tco) = (i.flags.strict, i.depth, i.flags.tco_ok);
         // The running-native chain links Rust stack records: a body that died mid-native must
         // not leave its (unwound) ones linked.
         let saved_natives = i.native_top;
@@ -324,11 +324,11 @@ impl ThreadCoro {
             crate::value::note_coroutine_time(started.elapsed().saturating_sub(on_driver));
         }
         i.cur_coro = saved_coro;
-        i.strict = saved_strict;
+        i.flags.strict = saved_strict;
         i.depth = saved_depth;
         // Back on this thread's stack: re-derive the JIT's recursion ceiling from it.
         i.depth_limit = 0;
-        i.tco_ok = saved_tco;
+        i.flags.tco_ok = saved_tco;
         i.native_top = saved_natives;
         match s {
             Ok(s) => {
@@ -358,9 +358,9 @@ impl ThreadCoro {
 /// Park the running coroutine, hand `msg` (a `Yield` or `Await`) to the driver, and block until
 /// resumed. Restores the body's scalar context (which the driver mutated while it ran).
 fn park_message(i: &mut Interp, msg: WorkerMessage) -> Resume {
-    let (gen_strict, gen_depth, gen_tco) = (i.strict, i.depth, i.tco_ok);
+    let (gen_strict, gen_depth, gen_tco) = (i.flags.strict, i.depth, i.flags.tco_ok);
     // The resumer runs arbitrary code in between (it may itself be another generator body).
-    let gen_agb = i.in_async_gen_body;
+    let gen_agb = i.flags.in_async_gen_body;
     // The driver mutates `*i` through its own pointer while this thread blocks: escape `i` so
     // the compiler cannot treat the restores below as dead stores of unchanged values (`&mut`
     // is `noalias`, and the channel calls never see `i`).
@@ -375,11 +375,11 @@ fn park_message(i: &mut Interp, msg: WorkerMessage) -> Resume {
     });
     match resumed {
         Ok(Handoff(r)) => {
-            i.strict = gen_strict;
+            i.flags.strict = gen_strict;
             i.depth = gen_depth;
             i.depth_limit = 0;
-            i.tco_ok = gen_tco;
-            i.in_async_gen_body = gen_agb;
+            i.flags.tco_ok = gen_tco;
+            i.flags.in_async_gen_body = gen_agb;
             r
         }
         // `recv` errors only when the driver's `resume_tx` was dropped — i.e. the `Coroutine` (and

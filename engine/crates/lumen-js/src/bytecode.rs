@@ -64,7 +64,7 @@ mod switch_table;
 #[cfg(feature = "compiler")]
 mod this_binding;
 mod verify;
-mod vm_regs;
+pub(crate) mod vm_regs;
 #[cfg(test)]
 mod write_strictness;
 
@@ -1166,6 +1166,14 @@ fn shared_closure(chunk: &Chunk) -> Option<&lumen_vm::bytecode::Closure<shared::
     shared::closure(chunk)
 }
 
+/// [`inline_callee`] for the call ops of this loop: a function that translates runs on the shared
+/// loop instead, which is faster, and so does all it calls.
+#[cfg(feature = "compiler")]
+#[inline]
+fn slow_inline_callee(i: &Interp, callee: &Value) -> Option<InlineCallee> {
+    inline_callee(i, callee).filter(|c| shared_closure(&c.chunk).is_none())
+}
+
 /// Drive the VM through throws: run to `Done`/`Await`, or on an uncaught op throw unwind to the
 /// innermost `try` handler (restore its stack depth, push the exception, jump to its catch) and
 /// keep going — propagating only when no handler remains. `pending_throw` injects a throw *before*
@@ -1634,7 +1642,7 @@ unsafe fn enter_frame(
         // A construct leaves `constructing` alone and installs new.target = the callee (the
         // pending-new-target handoff of `construct_dispatch` → `call_user_inner`, net).
         Some(inst) => {
-            f.saved_ctor = i.constructing;
+            f.saved_ctor = i.flags.constructing;
             let nt = std::mem::replace(&mut i.new_target, callee.clone());
             std::ptr::write(&mut f.saved_nt, Some(nt));
             drop_value_fast(std::mem::take(&mut i.pending_new_target));
@@ -1643,7 +1651,7 @@ unsafe fn enter_frame(
             Value::Obj(inst)
         }
         None => {
-            f.saved_ctor = std::mem::replace(&mut i.constructing, false);
+            f.saved_ctor = std::mem::replace(&mut i.flags.constructing, false);
             // An ordinary call clears new.target (an arrow inherits it). When it is already
             // undefined — nearly always — there is nothing to save or restore: every callee puts
             // back what it changed. (Skipping the write also avoids a partial-width store that
@@ -1678,13 +1686,13 @@ unsafe fn enter_frame(
         Value::Undefined
     };
     std::ptr::write(&mut f.this_val, this_val);
-    f.saved_strict = std::mem::replace(&mut i.strict, c.strict);
-    f.saved_tco = std::mem::replace(&mut i.tco_ok, c.strict && !construct);
-    f.saved_field_init = i.in_field_init_code;
-    f.saved_agb = i.in_async_gen_body;
+    f.saved_strict = std::mem::replace(&mut i.flags.strict, c.strict);
+    f.saved_tco = std::mem::replace(&mut i.flags.tco_ok, c.strict && !construct);
+    f.saved_field_init = i.flags.in_field_init_code;
+    f.saved_agb = i.flags.in_async_gen_body;
     if !c.arrow {
-        i.in_field_init_code = false;
-        i.in_async_gen_body = false;
+        i.flags.in_field_init_code = false;
+        i.flags.in_async_gen_body = false;
     }
     let arg_slice = std::slice::from_raw_parts_mut(args, argc);
     let env = match &chunk.activation_layout {
@@ -1827,10 +1835,10 @@ fn leave_frame(i: &mut Interp, f: &mut InlineFrame) {
     drop_value_fast(std::mem::take(&mut f.this_val));
     f.env = None;
     f.chunk = None;
-    i.strict = f.saved_strict;
-    i.tco_ok = f.saved_tco;
-    i.in_field_init_code = f.saved_field_init;
-    i.in_async_gen_body = f.saved_agb;
+    i.flags.strict = f.saved_strict;
+    i.flags.tco_ok = f.saved_tco;
+    i.flags.in_field_init_code = f.saved_field_init;
+    i.flags.in_async_gen_body = f.saved_agb;
     // Pop the reflection frame reading only its `extra` word (the frame was written field by
     // field; a whole-record read would stall on store forwarding).
     let n = i.fn_frames.len() - 1;
@@ -1845,7 +1853,7 @@ fn leave_frame(i: &mut Interp, f: &mut InlineFrame) {
         // SAFETY: the remaining fields of `FnFrame` are plain data.
         unsafe { i.fn_frames.set_len(n) };
     }
-    i.constructing = f.saved_ctor;
+    i.flags.constructing = f.saved_ctor;
     if let Some(nt) = f.saved_nt.take() {
         drop_value_fast(std::mem::replace(&mut i.new_target, nt));
     }
@@ -2092,7 +2100,7 @@ fn run_vm_frames<const ONE: bool>(
     macro_rules! try_inline_call {
         ($at:expr, $has_this:expr) => {
             if !ONE && !frames.is_null() {
-                if let Some(c) = inline_callee(i, &stack[$at - 1]) {
+                if let Some(c) = slow_inline_callee(i, &stack[$at - 1]) {
                     // Reserving may move the records (and with them the caller's `stack` and
                     // `pc` homes; the stack's buffer stays put).
                     stack.sync();
@@ -2167,7 +2175,7 @@ fn run_vm_frames<const ONE: bool>(
             let argc: usize = $argc;
             let has_this: bool = $has_this;
             let at = stack.len() - argc;
-            if !ONE && !frames.is_null() && i.tco_ok && stack[at - 1].is_callable() {
+            if !ONE && !frames.is_null() && i.flags.tco_ok && stack[at - 1].is_callable() {
                 if unsafe { (*frames).live } != 0 {
                     // An inline frame: the window moves to its caller's stack, the frame is
                     // left, and the call is made from the caller's call site — inline again when
@@ -2204,7 +2212,7 @@ fn run_vm_frames<const ONE: bool>(
                     return Ok(VmStep::Done(Value::Undefined));
                 }
             } else if ONE
-                && i.tco_ok
+                && i.flags.tco_ok
                 && tail_nest_exceeded(i)
                 && stack[at - 1].is_callable()
                 && !shared::returns_to_loop(i)
@@ -2218,7 +2226,7 @@ fn run_vm_frames<const ONE: bool>(
                 stack.push(Value::Undefined);
                 continue;
             }
-            if !ONE && !i.tco_ok {
+            if !ONE && !i.flags.tco_ok {
                 try_inline_call!(at, has_this);
             }
             let callee = stack[at - 1].clone();
@@ -3129,7 +3137,7 @@ fn run_vm_frames<const ONE: bool>(
                 if !ONE
                     && !frames.is_null()
                     && is_native_fn(&stack[at - 1], crate::builtins::nf_function_call)
-                    && inline_callee(i, &stack[at - 2]).is_some()
+                    && slow_inline_callee(i, &stack[at - 2]).is_some()
                 {
                     stack.with_vec(|v| {
                         let this_arg = if argc > 0 { v.remove(at) } else { Value::Undefined };
@@ -3146,7 +3154,7 @@ fn run_vm_frames<const ONE: bool>(
                     && !frames.is_null()
                     && argc <= 2
                     && is_native_fn(&stack[at - 1], crate::builtins::nf_function_apply)
-                    && inline_callee(i, &stack[at - 2]).is_some()
+                    && slow_inline_callee(i, &stack[at - 2]).is_some()
                 {
                     let list_arg = if argc == 2 { stack[at + 1].clone() } else { Value::Undefined };
                     let list =
@@ -3189,6 +3197,7 @@ fn run_vm_frames<const ONE: bool>(
                 if !ONE && !frames.is_null() {
                     if let Some(c) = inline_ctor(i, &stack[at - 1])
                         .or_else(|| class_fields::inline_class_ctor(i, &stack[at - 1]))
+                        .filter(|c| shared_closure(&c.chunk).is_none())
                     {
                         stack.sync();
                         unsafe { (*frames).reserve_one(i) };
@@ -3726,11 +3735,11 @@ impl VmCoro {
         if let (Some(s), None) = (f.chunk.arguments_slot, f.chunk.virt_base) {
             f.slots[s as usize] = Value::Obj(i.make_compiled_arguments_object(args, &f.env));
         }
-        let saved = (i.strict, i.tco_ok);
-        i.strict = strict;
-        i.tco_ok = false;
+        let saved = (i.flags.strict, i.flags.tco_ok);
+        i.flags.strict = strict;
+        i.flags.tco_ok = false;
         let r = f.drive(i, None);
-        (i.strict, i.tco_ok) = saved;
+        (i.flags.strict, i.flags.tco_ok) = saved;
         match r? {
             VmStep::Await(_) => {
                 debug_assert!(f.parked() == Parked::Start);
@@ -3856,14 +3865,14 @@ impl lumen_vm::exec::Body<Interp, Value> for VmFrame {
     fn run(&mut self, i: &mut Interp, pending_throw: Option<Value>) -> crate::coroutine::Suspend {
         use crate::coroutine::Suspend;
         self.reserve_stack();
-        let saved = (i.strict, i.tco_ok);
+        let saved = (i.flags.strict, i.flags.tco_ok);
         if let Some(strict) = self.strict {
-            i.strict = strict;
-            i.tco_ok = false;
+            i.flags.strict = strict;
+            i.flags.tco_ok = false;
         }
         let r = self.drive(i, pending_throw);
         if self.strict.is_some() {
-            (i.strict, i.tco_ok) = saved;
+            (i.flags.strict, i.flags.tco_ok) = saved;
         }
         match r {
             Ok(VmStep::Await(a)) => match self.parked_shrunk() {
@@ -4043,6 +4052,36 @@ impl Chunk {
             return Some(value);
         }
         self.name_path_hit(i, env, c)
+    }
+
+    /// The value name cache `c` resolves to under the running environment `env` (its bits, see
+    /// `shared::State::cur_env`), when that is a scope binding found in it or, for a chunk's own
+    /// activation, in its parent: the two scope modes of [`NameIc`], checked without writing to
+    /// the scopes. `None`: ask [`Chunk::name_ic_hit`].
+    ///
+    /// # Safety
+    /// `env` is the environment of a running frame. The reference is valid until any code runs.
+    #[inline(always)]
+    pub(crate) unsafe fn name_direct(&self, c: usize, env: usize) -> Option<&Value> {
+        let ic = self.name_caches.get(c)?.get();
+        let env = std::mem::ManuallyDrop::new(std::mem::transmute::<usize, Env>(env));
+        let at = Rc::as_ptr(&env);
+        let scope = (*at).try_borrow_unguarded().ok()?;
+        let holder = if ic.env == at as usize {
+            scope
+        } else {
+            let parent = Rc::as_ptr(scope.parent.as_ref()?);
+            if ic.env != parent as usize | 2 || scope.vars.generation() != ic.act_gen {
+                return None;
+            }
+            (*parent).try_borrow_unguarded().ok()?
+        };
+        if holder.vars.generation() != ic.gen {
+            return None;
+        }
+        // The unchanged generation proves the cached entry live and unmoved (see `NameIc`).
+        let b = &*(ic.binding as usize as *const crate::interpreter::Binding);
+        b.initialized.then_some(&b.value)
     }
 
     /// The static-global mode of [`NameIc`] (tag 4), as the native code validates it: the anchor

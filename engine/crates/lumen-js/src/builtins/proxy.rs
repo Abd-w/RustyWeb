@@ -46,7 +46,7 @@ fn revoke_proxy(i: &mut Interp, _this: Value, a: &[Value]) -> Result<Value, Valu
 
 pub(super) fn install_proxy(it: &mut Interp) {
     let ctor = it.make_native("Proxy", 2, |i, _t, a| {
-        if !i.constructing {
+        if !i.flags.constructing {
             return Err(i.make_error("TypeError", "Constructor Proxy requires 'new'"));
         }
         make_proxy(i, arg(a, 0), arg(a, 1))

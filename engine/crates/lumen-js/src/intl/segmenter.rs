@@ -20,7 +20,7 @@ pub fn install(it: &mut Interp, ns: &Gc) {
 }
 
 fn construct(i: &mut Interp, _t: Value, a: &[Value]) -> Result<Value, Value> {
-    if !i.constructing {
+    if !i.flags.constructing {
         return Err(i.make_error("TypeError", "Intl.Segmenter requires 'new'"));
     }
     let requested = canonicalize_locale_list(i, &arg(a, 0))?;

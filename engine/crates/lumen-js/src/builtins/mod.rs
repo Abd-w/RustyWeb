@@ -1882,10 +1882,10 @@ pub(crate) fn reflect_define_on_receiver(
     // An Array receiver's `length` (and index writes) go through the exotic [[Set]] semantics
     // (double coercion, RangeError, truncation) rather than a raw property write.
     if matches!(ro.borrow().exotic, Exotic::Array) {
-        let saved = i.strict;
-        i.strict = false;
+        let saved = i.flags.strict;
+        i.flags.strict = false;
         let r = i.set_member_recv(&Value::Obj(ro.clone()), key, value, Value::Obj(ro.clone()));
-        i.strict = saved;
+        i.flags.strict = saved;
         return ab(r);
     }
     let existing = ro.borrow().props.get(key).map(|p| p.clone());
@@ -3781,7 +3781,7 @@ fn install_object(it: &mut Interp) {
     let ctor = it.make_native("Object", 1, |i, _this, args| {
         // `new Object()` with a newTarget other than %Object% itself (a subclass or a
         // Reflect.construct target): OrdinaryCreateFromConstructor(newTarget, %Object.prototype%).
-        if i.constructing {
+        if i.flags.constructing {
             if let Value::Obj(nt) = i.new_target.clone() {
                 let is_self = matches!(
                     i.extra_protos.get("%ObjectCtor%"),
@@ -5527,7 +5527,7 @@ pub(crate) fn nf_array_ctor(i: &mut Interp, _this: Value, args: &[Value]) -> Res
     };
     // GetPrototypeFromConstructor: a subclass / cross-realm new.target redirects the
     // instance prototype (falling back to new.target's realm's %Array.prototype%).
-    if i.constructing {
+    if i.flags.constructing {
         let nt = i.new_target.clone();
         if let Value::Obj(_) = &nt {
             let proto = match ab(i.get_member(&nt, "prototype"))? {
@@ -5842,7 +5842,7 @@ fn install_iterator(it: &mut Interp) {
             (Value::Obj(a), Some(b)) => Gc::ptr_eq(a, b),
             _ => false,
         };
-        if !i.constructing || matches!(nt, Value::Undefined) || is_self {
+        if !i.flags.constructing || matches!(nt, Value::Undefined) || is_self {
             return Err(i.make_error(
                 "TypeError",
                 "Abstract class Iterator not directly constructable",
@@ -6454,10 +6454,10 @@ pub(crate) fn cdp_or_throw(
 /// Set(A, "length", n, true): setter errors propagate, a refused write is a TypeError (via the
 /// strict-mode write semantics).
 fn set_length_throw(i: &mut Interp, arr: &Value, n: f64) -> Result<(), Value> {
-    let saved = i.strict;
-    i.strict = true;
+    let saved = i.flags.strict;
+    i.flags.strict = true;
     let r = i.set_member(arr, "length", Value::Num(n));
-    i.strict = saved;
+    i.flags.strict = saved;
     r.map_err(crate::interpreter::abrupt_value)
 }
 
@@ -9352,7 +9352,7 @@ pub(crate) fn box_primitive(i: &mut Interp, v: Value) -> Value {
 /// not). The instance prototype honors newTarget (OrdinaryCreateFromConstructor), falling back to
 /// newTarget's *realm's* intrinsic when its `prototype` isn't an object.
 fn maybe_box(i: &mut Interp, v: Value) -> Result<Value, Value> {
-    if !i.constructing {
+    if !i.flags.constructing {
         return Ok(v);
     }
     let boxed = box_primitive(i, v);
@@ -9711,7 +9711,7 @@ pub(super) fn nf_string(i: &mut Interp, _this: Value, args: &[Value]) -> Result<
         None => Value::str(""),
         // `String(sym)` stringifies a symbol to its descriptive string; `new String(sym)`
         // instead throws (via ToString below).
-        Some(Value::Sym(s)) if !i.constructing => Value::from_string(format!(
+        Some(Value::Sym(s)) if !i.flags.constructing => Value::from_string(format!(
             "Symbol({})",
             s.description.as_deref().unwrap_or("")
         )),

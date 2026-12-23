@@ -706,7 +706,7 @@ impl Engine {
             body.first(),
             Some(ast::Stmt::Expr(ast::Expr::Str(s))) if &**s == "use strict"
         );
-        self.interp.strict = strict || directive_strict;
+        self.interp.flags.strict = strict || directive_strict;
         let result = self.interp.run_program_parsed(&body);
         // Run queued promise reactions (the microtask checkpoint after the script).
         self.interp.run_agent_event_loop();
@@ -746,7 +746,7 @@ impl Engine {
             body.first(),
             Some(ast::Stmt::Expr(ast::Expr::Str(s))) if &**s == "use strict"
         );
-        self.interp.strict = strict || directive_strict;
+        self.interp.flags.strict = strict || directive_strict;
         let result = self.interp.run_program_parsed(&body);
         self.interp.run_agent_event_loop();
         match result {
@@ -789,7 +789,7 @@ impl Engine {
                 body.first(),
                 Some(ast::Stmt::Expr(ast::Expr::Str(s))) if &**s == "use strict"
             );
-            self.interp.strict = directive_strict;
+            self.interp.flags.strict = directive_strict;
             let result = self.interp.run_program_named(&body, Some(&unit.key));
             self.interp.run_agent_event_loop();
             last = match result {
@@ -1325,7 +1325,7 @@ impl Engine {
             body.first(),
             Some(ast::Stmt::Expr(ast::Expr::Str(s))) if &**s == "use strict"
         );
-        self.interp.strict = directive_strict;
+        self.interp.flags.strict = directive_strict;
         Ok(match self.interp.run_program_parsed(&body) {
             Ok(Value::Empty) => Ok(Value::Undefined),
             result => result,

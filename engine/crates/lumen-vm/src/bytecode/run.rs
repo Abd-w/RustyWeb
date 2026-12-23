@@ -72,7 +72,8 @@ pub(super) unsafe fn enter<L: Lang>(
     let extent = base + p.max_stack as usize;
     th.ensure(extent);
     if !p.vararg && nargs < np {
-        th.clear(base + nargs, base + np);
+        // A function's locals can be among its parameters, so this is often more than a few.
+        step::clear_frame::<L>(std::slice::from_raw_parts_mut(th.regs_from(base + nargs), np - nargs));
     }
     th.frames.push(Frame {
         closure: c,
@@ -693,7 +694,7 @@ fn dispatch_loop<L: Lang>(
                 start_native = false;
                 native!(0);
             }
-            'dispatch: loop {
+            loop {
                 let mut w = *ip;
                 ip = ip.add(1);
                 macro_rules! tri {
@@ -837,8 +838,8 @@ fn dispatch_loop<L: Lang>(
                     }};
                 }
                 let mut op = op_of(w);
-                if op >= EXT_BASE
-                    && op == BREAK {
+                if op >= EXT_BASE {
+                    if op == BREAK {
                         let at = pc!() - 1;
                         save!(at);
                         match on_break(lang, th, at) {
@@ -858,14 +859,11 @@ fn dispatch_loop<L: Lang>(
                             }
                         }
                     }
-                // Constants, moves and successful fast extensions all fall
-                // through. Consume arbitrary mixtures in order, then dispatch
-                // the already fetched word (including calls and all widths
-                // of arithmetic). A patched instruction always stops the run.
-                loop {
-                    if L::EXT_QUICK && op >= EXT_BASE && L::ext_quick(op, [a_of(w), b_of(w), c_of(w)], regs) {
-                        ip = ip.add(1);
-                    } else if op >= EXT_BASE {
+                    if op >= EXT_BASE {
+                        if L::EXT_QUICK && lang.ext_quick(&*cl, op, [a_of(w), b_of(w), c_of(w)], regs) {
+                            ip = ip.add(1);
+                            continue;
+                        }
                         let start = pc!() - 1;
                         let len = L::ext_len(op, w).max(1);
                         let insn = Insn {
@@ -899,7 +897,7 @@ fn dispatch_loop<L: Lang>(
                                 ExtFlow::Call { func, nargs, dst } => {
                                     ip = code!().add(start + len);
                                     call!(func, nargs, WANT_REG - dst as i32);
-                                    continue 'dispatch;
+                                    continue;
                                 }
                                 ExtFlow::Suspend { s, dst, want } => {
                                     if !(th.yieldable && th.nest == 1) {
@@ -910,30 +908,10 @@ fn dispatch_loop<L: Lang>(
                                 }
                             }
                             reload!();
-                            continue 'dispatch;
+                            continue;
                         }
                         ip = ip.add(len - 1);
-                    } else if op == Op::Move as u8 || op == Op::LoadK as u8 {
-                        let src = if op == Op::LoadK as u8 {
-                            consts.add((w >> 16) as usize)
-                        } else {
-                            regs.add(b_of(w)).cast_const()
-                        };
-                        step::copy_slot::<L>(regs.add(a_of(w)), src);
-                    } else {
-                        break;
-                    }
-                    w = *ip;
-                    op = op_of(w);
-                    if op == BREAK {
-                        continue 'dispatch;
-                    }
-                    ip = ip.add(1);
-                    if op == Op::JumpIf as u8 || op == Op::JumpIfNot as u8 {
-                        if truthy!(a_of(w)) == (op == Op::JumpIf as u8) {
-                            jump!(w);
-                        }
-                        continue 'dispatch;
+                        continue;
                     }
                 }
 
@@ -1107,7 +1085,8 @@ fn dispatch_loop<L: Lang>(
                     Op::JumpIfLe => cmp_jump!(CmpOp::Le),
                     Op::JumpIfGt => cmp_jump!(CmpOp::Gt),
                     Op::JumpIfGe => cmp_jump!(CmpOp::Ge),
-                    Op::LoadK | Op::Move => unreachable!("consumed in the fallthrough loop"),
+                    Op::Move => L::copy(regs.add(a_of(w)), regs.add(b_of(w))),
+                    Op::LoadK => L::copy(regs.add(a_of(w)), consts.add((w >> 16) as usize)),
                     Op::Call => {
                         let (a, b) = (a_of(w), b_of(w));
                         let func = base!() + a;

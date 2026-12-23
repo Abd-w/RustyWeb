@@ -39,8 +39,8 @@ impl Interp {
         // A generator call is an ordinary [[Call]]: new.target is undefined in its body (the
         // compiler refuses bodies that could observe it), `this` binds per strictness.
         let this_val = self.bind_compiled_this(func, &chunk, this.clone(), false);
-        let saved_field_init = std::mem::replace(&mut self.in_field_init_code, false);
-        let saved_agb = std::mem::replace(&mut self.in_async_gen_body, false);
+        let saved_field_init = std::mem::replace(&mut self.flags.in_field_init_code, false);
+        let saved_agb = std::mem::replace(&mut self.flags.in_async_gen_body, false);
         let coro = crate::bytecode::VmCoro::new_generator(
             self,
             chunk,
@@ -49,8 +49,8 @@ impl Interp {
             args,
             func.is_strict,
         );
-        self.in_field_init_code = saved_field_init;
-        self.in_async_gen_body = saved_agb;
+        self.flags.in_field_init_code = saved_field_init;
+        self.flags.in_async_gen_body = saved_agb;
         let mut coro = match coro {
             Ok(c) => crate::coroutine::Coroutine::Vm(c),
             Err(e) => return Some(Err(e)),

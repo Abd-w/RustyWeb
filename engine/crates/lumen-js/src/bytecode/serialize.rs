@@ -630,6 +630,7 @@ fn enc_chunk(
         switch_tables: _, // runtime state; sized from the SwitchLK ops on decode
         derived,
         reflect_args,
+        records_args: _, // runtime state
         positions,
         inline_cbs: _, // runtime state; rescanned from the ops
         #[cfg(feature = "compiler")]
@@ -857,6 +858,7 @@ fn dec_chunk(
         switch_tables: (0..n_switch_tables).map(|_| OnceCell::new()).collect(),
         derived: flags & 16 != 0,
         reflect_args: flags & 32 != 0,
+        records_args: std::cell::Cell::new(false),
         positions,
         inline_cbs: Default::default(),
         #[cfg(feature = "compiler")]

@@ -240,8 +240,8 @@ struct T<'c> {
     chunk: &'c Chunk,
     b: Builder<JsLang>,
     s0: usize,
-    /// Slots that may hold the TDZ marker.
-    tdz: Vec<bool>,
+    /// See [`uninitialized`].
+    uninitialized: Vec<Slots>,
     pc_map: Vec<u32>,
     /// Forward branches to JS pcs.
     fixups: Vec<(Label, usize)>,
@@ -443,6 +443,63 @@ fn depths(chunk: &Chunk) -> Result<(Vec<Option<u32>>, u32), Bail> {
     Ok((depth, max))
 }
 
+/// A set of slots (all below 256).
+type Slots = [u64; 4];
+
+/// Before every op, the slots that may hold `Empty` there: a `let`, `const` or `class` whose
+/// declaration may not have run. Everywhere else a read needs no check. Empty when the chunk has
+/// no such slot.
+fn uninitialized(chunk: &Chunk) -> Vec<Slots> {
+    let ops = &chunk.ops;
+    let set = |s: &mut Slots, slot: u16| s[slot as usize / 64] |= 1 << (slot % 64);
+    let unset = |s: &mut Slots, slot: u16| s[slot as usize / 64] &= !(1 << (slot % 64));
+    if !ops.iter().any(|op| matches!(op, Op::Tdz(_))) {
+        return Vec::new();
+    }
+    let mut before = vec![Slots::default(); ops.len() + 1];
+    let mut seen = vec![false; ops.len() + 1];
+    let mut work = vec![0];
+    seen[0] = true;
+    while let Some(pc) = work.pop() {
+        let Some(op) = ops.get(pc) else { continue };
+        let mut after = before[pc];
+        let mut len = 1;
+        let mut handler = None;
+        match *op {
+            Op::Tdz(s) => set(&mut after, s),
+            // Stores, and reads that threw had the slot been empty.
+            Op::StoreLocal(s) | Op::LoadLocal(s) | Op::UpdateLocal(s, _) => unset(&mut after, s),
+            Op::ArithLL(_, d, a, b) => [d, a, b].iter().for_each(|&s| unset(&mut after, s)),
+            Op::ArithLK(_, d, a, _) => [d, a].iter().for_each(|&s| unset(&mut after, s)),
+            Op::InEnv(_) => len = 2,
+            // The handler runs from anywhere in the protected code, which may have entered scopes.
+            Op::PushHandler(t) => {
+                let mut state = after;
+                for op in ops.get(pc..t as usize).unwrap_or(ops) {
+                    if let Op::Tdz(s) = *op {
+                        set(&mut state, s);
+                    }
+                }
+                handler = Some(state);
+            }
+            _ => {}
+        }
+        let next = (!terminal(op)).then_some((pc + len, after));
+        let jump = crate::bytecode::jump_target(op).map(|t| (t, handler.unwrap_or(after)));
+        for (to, state) in next.into_iter().chain(jump) {
+            let mut changed = !std::mem::replace(&mut seen[to], true);
+            for (have, new) in before[to].iter_mut().zip(state) {
+                changed |= *have | new != *have;
+                *have |= new;
+            }
+            if changed {
+                work.push(to);
+            }
+        }
+    }
+    before
+}
+
 /// Translate `chunk`, or say why it stays on the JS interpreter.
 pub(crate) fn translate(chunk: &Chunk) -> Result<Proto<JsLang>, Bail> {
     if chunk.derived {
@@ -466,12 +523,6 @@ pub(crate) fn translate(chunk: &Chunk) -> Result<Proto<JsLang>, Bail> {
         return Err(format!("{} registers", s0 + max));
     }
     let nparams = u8::try_from(ns + 1).map_err(|_| "too many slots".to_string())?;
-    let mut tdz = vec![false; ns];
-    for op in &chunk.ops {
-        if let Op::Tdz(s) = op {
-            tdz[*s as usize] = true;
-        }
-    }
     let mut b = Builder::<JsLang>::new(&chunk.debug_name, nparams, false);
     b.reserve((s0 + max) as u8);
     let k = [
@@ -488,7 +539,7 @@ pub(crate) fn translate(chunk: &Chunk) -> Result<Proto<JsLang>, Bail> {
         chunk,
         b,
         s0,
-        tdz,
+        uninitialized: uninitialized(chunk),
         pc_map: vec![0; chunk.ops.len() + 1],
         fixups: Vec::new(),
         marks: Vec::new(),
@@ -586,10 +637,14 @@ impl T<'_> {
         Ok(())
     }
 
+    fn may_be_uninitialized(&self, s: u16, pc: usize) -> bool {
+        self.uninitialized.get(pc).is_some_and(|slots| slots[s as usize / 64] & 1 << (s % 64) != 0)
+    }
+
     /// A register holding slot `s` for a read: the slot itself, or (when it may be in its TDZ)
     /// the checked copy in `tmp`.
     fn read_slot(&mut self, s: u16, tmp: u8, pc: usize) -> u8 {
-        if self.tdz[s as usize] {
+        if self.may_be_uninitialized(s, pc) {
             self.ext(ext::LOAD_LOCAL, tmp, s as u8, 0, pc);
             tmp
         } else {
@@ -652,7 +707,7 @@ impl T<'_> {
             Op::Debugger => self.ext(ext::DEBUGGER, 0, 0, 0, pc),
             Op::LoadLocal(s) => {
                 let dst = self.r(d);
-                if self.tdz[s as usize] {
+                if self.may_be_uninitialized(s, pc) {
                     self.ext(ext::LOAD_LOCAL, dst, s as u8, 0, pc);
                 } else {
                     self.b.abc(V::Move, dst, s as u8, 0);

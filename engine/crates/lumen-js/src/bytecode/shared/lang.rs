@@ -291,6 +291,20 @@ impl Lang for JsLang {
         Value::Bool(b)
     }
     #[inline(always)]
+    unsafe fn put_num(slot: *mut Value, n: f64) {
+        if !Self::trivial(&*slot) {
+            std::ptr::drop_in_place(slot);
+        }
+        crate::bytecode::vm_regs::write_num(slot, n);
+    }
+    #[inline(always)]
+    unsafe fn put_bool(slot: *mut Value, b: bool) {
+        if !Self::trivial(&*slot) {
+            std::ptr::drop_in_place(slot);
+        }
+        crate::bytecode::vm_regs::write_bool(slot, b);
+    }
+    #[inline(always)]
     fn trivial(v: &Value) -> bool {
         matches!(v, Value::Undefined | Value::Empty | Value::Null | Value::Bool(_) | Value::Num(_))
     }
@@ -746,6 +760,22 @@ impl Lang for JsLang {
         super::ext::run(self, th, cx)
     }
 
+    const EXT_QUICK: bool = true;
+
+    #[inline(always)]
+    unsafe fn ext_quick(op: u8, [a, b, c]: [usize; 3], regs: *mut Value) -> bool {
+        let kind = op.wrapping_sub(ext::BIT);
+        if kind >= ext::BIT_END - ext::BIT {
+            return false;
+        }
+        let (Value::Num(x), Value::Num(y)) = (&*regs.add(b), &*regs.add(c)) else {
+            return false;
+        };
+        let v = BIT_KINDS[kind as usize].num(*x, *y);
+        Self::put_num(regs.add(a), v);
+        true
+    }
+
     const EXT_LEAF: bool = true;
 
     #[inline(always)]
@@ -770,15 +800,7 @@ impl Lang for JsLang {
                     (Value::Bool(x), Value::Bool(y)) => x == y,
                     _ => return false,
                 };
-                put_reg(regs.add(a), Value::Bool(eq != (op == ext::LOOSE_NE)));
-                true
-            }
-            op if (ext::BIT..ext::BIT_END).contains(&op) => {
-                let (Value::Num(x), Value::Num(y)) = (&*regs.add(b), &*regs.add(c)) else {
-                    return false;
-                };
-                let v = Value::Num(BIT_KINDS[(op - ext::BIT) as usize].num(*x, *y));
-                put_reg(regs.add(a), v);
+                Self::put_bool(regs.add(a), eq != (op == ext::LOOSE_NE));
                 true
             }
             ext::APPEND_PROP => {

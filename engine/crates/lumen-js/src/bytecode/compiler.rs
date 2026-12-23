@@ -1499,11 +1499,11 @@ fn compile_fresh_with(func: &Function, virt_ok: bool, escaped: &mut bool, force_
             .map(|_| std::cell::OnceCell::new())
             .collect(),
         derived: c.derived,
-        reflect_args: !func.is_strict
-            && !func.is_arrow
-            && !func.is_method
-            && !func.is_generator
-            && !func.is_async,
+        reflect_args: crate::bytecode::reflect::is_legacy(func),
+        records_args: std::cell::Cell::new(
+            func.scan.get() & crate::ast::SCAN_REFLECTED != 0
+                || crate::bytecode::reflect::reads_own_arguments(func),
+        ),
         positions,
         inline_cbs: Default::default(),
         shared: Default::default(),

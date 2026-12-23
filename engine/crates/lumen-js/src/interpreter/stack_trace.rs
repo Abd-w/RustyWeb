@@ -1267,6 +1267,11 @@ impl Interp {
         } else {
             site
         };
+        // Only calls have a position. An error from anything else shows where the function starts.
+        let pos = match &func.source {
+            FnSource::Range { start, .. } if pos == NO_POS => *start as u32,
+            _ => pos,
+        };
         let (file, line, wrapper) = self.sources.borrow_mut().describe(&src, pos);
         r.file = file;
         r.line = line;
@@ -1736,7 +1741,7 @@ pub(crate) fn describe_callee_text(src: &str, pos: u32) -> Option<String> {
     fn id_char(c: char) -> bool {
         c.is_alphanumeric() || matches!(c, '_' | '$' | '\u{200c}' | '\u{200d}')
     }
-    // The identifier ending `text` (with what precedes it), as the tree-walker names it.
+    // The names ending `text` (`a.b.c`), as the tree-walker shows them.
     fn named(text: &str) -> String {
         let start = text
             .char_indices()
@@ -1751,8 +1756,15 @@ pub(crate) fn describe_callee_text(src: &str, pos: u32) -> Option<String> {
         {
             return "expression".to_string();
         }
-        if text[..start].trim_end().ends_with('.') {
-            format!("(intermediate value).{name}")
+        if let Some(object) = text[..start].trim_end().strip_suffix('.') {
+            let object = object.trim_end();
+            let object = object.strip_suffix('?').unwrap_or(object).trim_end();
+            let root = object.ends_with("this")
+                && !object[..object.len() - 4].ends_with(|c: char| id_char(c) || matches!(c, '.' | '#'));
+            match if root { "this".to_string() } else { named(object) }.as_str() {
+                "expression" | "super" => format!("(intermediate value).{name}"),
+                object => format!("{object}.{name}"),
+            }
         } else {
             name.to_string()
         }

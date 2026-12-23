@@ -317,8 +317,30 @@ impl Interp {
                     self.num_to_str(*n)
                 )
             }
+            Some(Value::Sym(s)) => format!("Cannot read properties of {base} (reading '{}')", symbol_text(s)),
             _ => format!("Cannot read properties of {base}"),
         }
+    }
+
+    /// The property key `key` as messages show it.
+    pub(crate) fn key_text<'k>(&self, key: &'k str) -> std::borrow::Cow<'k, str> {
+        match self.sym_from_key(key) {
+            Some(Value::Sym(s)) if Interp::is_sym_key(key) => symbol_text(&s).into(),
+            _ => key.into(),
+        }
+    }
+
+    /// The TypeError for an iteration over `v`, in V8's words.
+    pub(crate) fn not_iterable(&self, v: &Value) -> Abrupt {
+        let what = match v {
+            Value::Null | Value::Undefined | Value::Empty => {
+                format!("{} is not iterable (cannot read property Symbol(Symbol.iterator))", type_name(v))
+            }
+            Value::Num(n) => format!("{} is not iterable", self.num_to_str(*n)),
+            Value::Bool(b) => format!("{b} is not iterable"),
+            v => format!("{} is not iterable", type_name(v)),
+        };
+        self.throw("TypeError", what)
     }
 }
 
@@ -5563,8 +5585,9 @@ impl Interp {
             Value::Undefined | Value::Empty | Value::Null => Err(self.throw(
                 "TypeError",
                 format!(
-                    "Cannot read properties of {} (reading '{key}')",
-                    type_name(base)
+                    "Cannot read properties of {} (reading '{}')",
+                    type_name(base),
+                    self.key_text(key)
                 ),
             )),
             Value::Str(s) => {
@@ -9890,7 +9913,11 @@ fn collect_annexb_funcs(
     }
 }
 
-fn type_name(v: &Value) -> &'static str {
+fn symbol_text(s: &SymbolData) -> String {
+    format!("Symbol({})", s.description.as_deref().unwrap_or_default())
+}
+
+pub(crate) fn type_name(v: &Value) -> &'static str {
     match v {
         Value::Undefined | Value::Empty => "undefined",
         Value::Null => "null",

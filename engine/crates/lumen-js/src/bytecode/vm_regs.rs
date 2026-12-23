@@ -320,7 +320,7 @@ pub(super) fn drop_fast(v: Value) {
 /// full-width load of the value — a clone, a pop into a temporary — miss store forwarding and
 /// stall until both stores retire.
 #[inline(always)]
-pub(super) unsafe fn write_num(dst: *mut Value, x: f64) {
+pub(crate) unsafe fn write_num(dst: *mut Value, x: f64) {
     #[cfg(target_arch = "x86_64")]
     {
         use std::arch::x86_64::*;
@@ -333,7 +333,7 @@ pub(super) unsafe fn write_num(dst: *mut Value, x: f64) {
 
 /// [`write_num`] for `Value::Bool(b)` (tag 3 at byte 0, the bool at byte 1).
 #[inline(always)]
-pub(super) unsafe fn write_bool(dst: *mut Value, b: bool) {
+pub(crate) unsafe fn write_bool(dst: *mut Value, b: bool) {
     #[cfg(target_arch = "x86_64")]
     {
         use std::arch::x86_64::*;

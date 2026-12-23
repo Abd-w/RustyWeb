@@ -150,7 +150,16 @@ pub unsafe fn NewProxyObject(
 ) -> *mut JSObject {
     let class = if class.is_null() { &PROXY_CLASS } else { class };
     let proxy = ProxyCell { handler: handler as *const Handler, private: *private, lazy_prototype };
-    new_proxy(Cx::of(cx), class, proto, proxy)
+    let handler = &*proxy.handler;
+    // The function that Servo generates for its collections looks for an array index, then for a
+    // property that a script put on the object, then in the prototypes, and only then for a name
+    // of its own. `Location`, which first checks who asks, has a lazy prototype.
+    let is_generated = handler.kind == Kind::Base && handler.traps.get.is_some() && !lazy_prototype;
+    let object = new_proxy(Cx::of(cx), class, proto, proxy);
+    if is_generated {
+        Cx::of(cx).engine().read_prototype_first(&object_value(object));
+    }
+    object
 }
 
 pub unsafe fn GetProxyPrivate(object: *mut JSObject, value: *mut JS::Value) {
@@ -196,6 +205,19 @@ pub unsafe fn SetWindowProxy(cx: *mut JSContext, global: JS::Handle<*mut JSObjec
     let handle = (*realm).handle.clone();
     let value = object_value(*proxy);
     Cx::of(cx).engine().set_host_global_this(&handle, value).expect("a realm of this engine and a proxy");
+    if !(*realm).lacks_classes {
+        use_window_directly(Cx::of(cx), realm);
+    }
+}
+
+/// Let the engine use the window itself when a script of `realm` uses its window proxy. Servo's
+/// handler does no more for a page's own window, except with array indices.
+pub(super) unsafe fn use_window_directly(cx: Cx, realm: *mut RealmCell) {
+    let proxy = (*realm).window_proxy;
+    if !proxy.is_null() && cell(proxy).is_some_and(|proxy| target_of(proxy) == (*realm).global) {
+        let handle = (*realm).handle.clone();
+        cx.engine().stand_for_global(&handle, &object_value(proxy));
+    }
 }
 
 unsafe fn window_proxy_of(object: *mut JSObject) -> *mut JSObject {
@@ -320,6 +342,15 @@ impl HostProxy for Proxies {
         unsafe {
             let target = target_of(cell(self.0.object(object))?);
             (!target.is_null()).then(|| object_value(target))
+        }
+    }
+
+    fn own_named(&self, identity: usize) -> Option<Value> {
+        // SAFETY: as above. Such an object keeps the properties of scripts in its private value.
+        unsafe {
+            let object = (*self.0 .0).cells.at(identity)?;
+            let private = cell(object)?.private;
+            private.is_object().then(|| object_value(private.to_object()))
         }
     }
 

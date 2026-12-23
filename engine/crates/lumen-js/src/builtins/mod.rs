@@ -4530,9 +4530,11 @@ fn define_own_property_ordinary(
     #[cfg(feature = "embed")]
     crate::embed_convert::retain_identity_receiver(i, &Value::Obj(o.clone()));
     // A defineProperty can rewrite attributes (data → accessor, writable → false) without a
-    // structural change: conservatively invalidate the property-creation inline caches, whose
-    // fill-time chain walks assumed no such shadow could appear (the op is rare).
-    crate::value::bump_proto_epoch();
+    // structural change: invalidate what was proven of a prototype chain with this object in it.
+    // Every such proof marks the objects it is about.
+    if o.borrow().props.is_marked_proto() {
+        crate::value::bump_proto_epoch();
+    }
     // A split view becomes an ordinary Array before any define.
     i.materialize(o);
     let d = d.clone();

@@ -79,6 +79,7 @@ pub unsafe fn EnqueueMicroTask(cx: *mut JSContext, task: *const JS::GenericMicro
     assert!(!(*task).is_object(), "the engine queues its own jobs");
     let before = tasks(cx).taken + Cx::of(cx).engine().job_count();
     tasks(cx).host.push_back((before, *task));
+    Cx::of(cx).engine().host_task_queued();
     true
 }
 

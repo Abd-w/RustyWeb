@@ -187,8 +187,12 @@ impl Cx {
         if realm.is_null() {
             return f(self.engine());
         }
+        let engine = self.engine();
+        if engine.is_active_host_realm(&(*realm).handle) {
+            return f(engine);
+        }
         let handle = (*realm).handle.clone();
-        match self.engine().with_host_realm(&handle, f) {
+        match engine.with_host_realm(&handle, f) {
             Ok(result) => result,
             Err(e) => panic!("the entered realm is gone: {e:?}"),
         }
@@ -213,14 +217,15 @@ impl Cx {
     }
 
     /// The realm that `value` belongs to, as far as the engine knows it: a function has one, and
-    /// anything else is taken to belong to the realm in which Servo first sees it.
+    /// for other objects the prototypes tell. Without them, it is taken to belong to the realm in
+    /// which Servo first sees it.
     unsafe fn realm_of_new(self, value: &Value) -> *mut JS::Realm {
         if (*self.0).realms.len() > 1 {
-            if let Some(function) = JsFunction::from_value(value.clone()) {
-                if let Ok(handle) = self.with(|ctx| ctx.function_host_realm(&function)) {
-                    if let Some(realm) = self.realm_cell(&handle) {
-                        return realm as *mut JS::Realm;
-                    }
+            let of_function = JsFunction::from_value(value.clone())
+                .and_then(|function| self.with(|ctx| ctx.function_host_realm(&function)).ok());
+            if let Some(handle) = of_function.or_else(|| self.with(|ctx| ctx.object_host_realm(value))) {
+                if let Some(realm) = self.realm_cell(&handle) {
+                    return realm as *mut JS::Realm;
                 }
             }
         }

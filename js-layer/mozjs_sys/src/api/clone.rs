@@ -281,7 +281,7 @@ impl Writer {
                     }
                 }
             }
-            CloneBrand::Error => return Writer::error(this, object),
+            CloneBrand::Error if Writer::is_plain(cx, object) => return Writer::error(this, object),
             CloneBrand::ArrayBuffer { detached: true } => return Err(Stop::Error(JS_SCERR_TYPED_ARRAY_DETACHED)),
             CloneBrand::ArrayBuffer { .. } => {
                 let limit = cx.engine().array_buffer_limit(object);
@@ -329,7 +329,7 @@ impl Writer {
                 writer.pair(OBJECT, 0);
                 return Writer::properties(this, object);
             }
-            CloneBrand::Ordinary | CloneBrand::Uncloneable(_) => return Writer::host_object(this, object),
+            CloneBrand::Ordinary | CloneBrand::Error | CloneBrand::Uncloneable(_) => return Writer::host_object(this, object),
         }
         Ok(())
     }

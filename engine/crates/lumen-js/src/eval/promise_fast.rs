@@ -278,6 +278,8 @@ pub(crate) struct PromiseCaches {
     /// Set by the microtask drain loop around each job it runs (not by a host's single-job
     /// step), consumed by the job runner.
     pub(crate) drain_job: Cell<bool>,
+    /// The host has queued a task of its own since the running job started.
+    pub(crate) host_waits: Cell<bool>,
     /// Set by [`Interp::run_await_job`] when the resumed coroutine is the root of a job the
     /// drain loop is running; consumed by the next `drive_async`.
     job_root: Cell<bool>,
@@ -747,7 +749,7 @@ impl Interp {
     /// settled native promise whose `constructor` read is silent. Returns the resume signal,
     /// or `None` to take the ordinary suspend-and-subscribe path.
     pub(crate) fn await_direct(&mut self, awaited: &Value) -> Option<crate::coroutine::Resume> {
-        if !self.microtasks.is_empty() || self.terminating || self.promise_hooks.is_some() {
+        if !self.microtasks.is_empty() || self.lang.promise.host_waits.get() || self.terminating || self.promise_hooks.is_some() {
             return None;
         }
         // The skipped job would have been a safe point (see `run_await_job`).

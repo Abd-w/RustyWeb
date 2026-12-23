@@ -8,6 +8,7 @@
 use std::any::Any;
 use std::cell::{Cell, OnceCell};
 use std::collections::HashMap;
+use std::hash::{BuildHasherDefault, Hasher};
 use std::ptr;
 
 use lumen_js::embed::{array_index, object_identity, units, RealmHandle, Value};
@@ -115,11 +116,33 @@ pub struct RealmCell {
     pub lacks_classes: bool,
 }
 
+/// Spreads the bits of an address. Every object that passes between a script and Servo is looked
+/// up by its address, and scripts cannot choose those.
+#[derive(Default)]
+struct AddressHasher(u64);
+
+impl Hasher for AddressHasher {
+    fn write(&mut self, _bytes: &[u8]) {
+        unreachable!("the keys are addresses");
+    }
+
+    fn write_usize(&mut self, address: usize) {
+        self.0 = (address as u64).wrapping_mul(0x9e37_79b9_7f4a_7c15).rotate_left(26);
+    }
+
+    fn finish(&self) -> u64 {
+        self.0
+    }
+}
+
 /// The cells of one context.
 #[derive(Default)]
 pub struct Cells {
-    objects: HashMap<usize, Box<ObjectCell>>,
+    objects: HashMap<usize, Box<ObjectCell>, BuildHasherDefault<AddressHasher>>,
     strings: Vec<Box<StringCell>>,
+    /// Cells without a string, for the next ones. A script that reads text from the page makes a
+    /// string for each read.
+    spare_strings: Vec<Box<StringCell>>,
     atoms: HashMap<Box<str>, Box<StringCell>>,
     symbols: HashMap<u64, Box<ValueCell>>,
     bigints: Vec<Box<ValueCell>>,
@@ -191,7 +214,13 @@ impl Cells {
 
     /// The end of a collection: free the strings and BigInts that it did not find.
     pub fn sweep(&mut self) {
-        self.strings.retain(|cell| cell.marked.take());
+        for mut cell in self.strings.extract_if(.., |cell| !cell.marked.take()) {
+            cell.value = Value::Undefined;
+            cell.units.take();
+            if self.spare_strings.len() < Self::MIN_STRINGS {
+                self.spare_strings.push(cell);
+            }
+        }
         self.atoms.retain(|_, cell| cell.marked.take() || cell.pinned.get());
         self.bigints.retain(|cell| cell.marked.take());
         self.string_limit = (self.strings.len() * 2).max(Self::MIN_STRINGS);
@@ -211,7 +240,13 @@ impl Cells {
 
     pub fn string(&mut self, value: Value) -> *mut JSString {
         debug_assert!(matches!(value, Value::Str(_)));
-        let mut cell = StringCell::new(value);
+        let mut cell = match self.spare_strings.pop() {
+            Some(mut cell) => {
+                cell.value = value;
+                cell
+            }
+            None => StringCell::new(value),
+        };
         let at = &mut *cell as *mut StringCell as *mut JSString;
         self.strings.push(cell);
         at

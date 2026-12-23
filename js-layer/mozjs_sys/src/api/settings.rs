@@ -12,7 +12,7 @@ use crate::cells::string_cell;
 use crate::context::Cx;
 use crate::glue::{GetSize, JSErrorFormatString, WantToMeasure};
 use crate::jsapi::{
-    js, mozilla, JSContext, JSDestroyPrincipalsOp, JSInterruptCallback, JSJitCompilerOption, JSSecurityCallbacks, JSString, JS,
+    js, mozilla, JSClass, JSContext, JSDestroyPrincipalsOp, JSInterruptCallback, JSJitCompilerOption, JSSecurityCallbacks, JSString, JS,
 };
 use crate::jsgc::StackGCVector;
 
@@ -22,6 +22,8 @@ pub struct Settings {
     /// Set by any thread that wants the functions above called.
     pub interrupt: Arc<AtomicBool>,
     options: JS::ContextOptions,
+    /// Whether the objects of a class of Servo's are errors: those of `DOMException`.
+    is_error: Option<unsafe extern "C" fn(*const JSClass) -> bool>,
     pub destroy_principals: JSDestroyPrincipalsOp,
 }
 
@@ -29,7 +31,7 @@ impl Default for Settings {
     fn default() -> Settings {
         // SAFETY: flags, and enums with a zero variant.
         let options = unsafe { std::mem::zeroed() };
-        Settings { security: ptr::null(), interrupts: Vec::new(), interrupt: Arc::default(), options, destroy_principals: None }
+        Settings { security: ptr::null(), interrupts: Vec::new(), interrupt: Arc::default(), options, is_error: None, destroy_principals: None }
     }
 }
 
@@ -211,7 +213,14 @@ pub unsafe fn JS_SetGlobalJitCompilerOption(_cx: *mut JSContext, _option: JSJitC
 pub unsafe fn JS_SetOffthreadIonCompilationEnabled(_cx: *mut JSContext, _enabled: bool) {}
 
 /// The JIT gets to know Servo's getters and methods through `JSJitInfo` alone.
-pub unsafe fn SetDOMCallbacks(_cx: *mut JSContext, _callbacks: *const js::DOMCallbacks) {}
+pub unsafe fn SetDOMCallbacks(cx: *mut JSContext, callbacks: *const js::DOMCallbacks) {
+    (*Cx::of(cx).0).settings.is_error = callbacks.as_ref().and_then(|callbacks| callbacks.instanceClassIsError);
+}
+
+/// Whether objects of `class` are errors to scripts, with a stack.
+pub(crate) unsafe fn is_error_class(cx: Cx, class: *const JSClass) -> bool {
+    (*cx.0).settings.is_error.is_some_and(|is_error| is_error(class))
+}
 
 /// SpiderMonkey asks these for weak maps with an object of Servo's as the key. An object keeps its
 /// cell here for as long as anything knows it.

@@ -74,6 +74,14 @@ impl Interp {
         crate::builtins::construct_error(self, kind, args)
     }
 
+    /// Make `object` an error to `Error.isError`, with the stack as of now.
+    pub fn make_into_error(&mut self, object: &Value) {
+        let stack = self.capture_trace(None);
+        if let Value::Obj(object) = object {
+            object.borrow_mut().set_exotic(Exotic::Error, Some(stack));
+        }
+    }
+
     /// ToBigInt: numbers throw.
     pub fn coerce_bigint(&mut self, value: &Value) -> Result<Value, Value> {
         self.to_bigint(value).map(Value::BigInt).map_err(abrupt_value)

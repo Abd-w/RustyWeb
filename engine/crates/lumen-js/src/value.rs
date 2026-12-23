@@ -760,6 +760,10 @@ pub enum Exotic {
     SplitView,
     /// A Date object. Its [[DateValue]] is stored in the common hidden exotic payload slot.
     Date,
+    /// An object with a [`crate::embed::HostProxy`] that reads named properties the way
+    /// [`Interp::read_prototype_first`](crate::interpreter::Interp::read_prototype_first) says.
+    /// Its `ic_plain` is false.
+    HostNamed,
 }
 
 impl Exotic {

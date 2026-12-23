@@ -7,7 +7,7 @@ use std::rc::Rc;
 use lumen_js::embed::{StackFrame, Value};
 
 use super::scripts::ScriptData;
-use crate::cells::{class, held, object_value, ObjectCell};
+use crate::cells::{class, class_of, held, object_value, ObjectCell};
 use crate::context::Cx;
 use crate::glue::StringCallback;
 use crate::jsapi::{js, JSClass, JSContext, JSErrorReport, JSObject, JSPrincipals, JSString, JS};
@@ -253,10 +253,10 @@ unsafe fn text_of(cx: Cx, error: &Value, name: &str) -> Option<String> {
     })
 }
 
-/// The report of `object` if that is an Error.
+/// The report of `object` if that is an Error, and no `DOMException`.
 unsafe fn report(cx: Cx, object: *mut JSObject) -> Option<*mut JSErrorReport> {
     let error = object_value(object);
-    if !cx.engine().is_error_value(&error) {
+    if !cx.engine().is_error_value(&error) || super::is_error_class(cx, class_of(object)) {
         return None;
     }
     let message = c_text(&text_of(cx, &error, "message").unwrap_or_default());

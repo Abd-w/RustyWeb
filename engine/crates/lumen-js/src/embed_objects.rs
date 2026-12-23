@@ -3,7 +3,7 @@
 
 use crate::builtins::reflect;
 use crate::interpreter::{abrupt_value, Interp};
-use crate::value::{Property, Value};
+use crate::value::{Gc, Property, Value};
 
 /// A property descriptor. A field that is `None` is absent.
 #[derive(Clone, Default)]
@@ -87,6 +87,12 @@ impl Interp {
 
     /// [[Set]]: whether the object accepted the value.
     pub fn reflect_set(&mut self, target: &Value, key: &Value, value: Value, receiver: &Value) -> Result<bool, Value> {
+        if let (Value::Obj(object), Value::Str(name)) = (target, key) {
+            // A lazy global is an accessor until it is made, which must not take the value.
+            if Gc::ptr_eq(object, &self.global) {
+                self.materialize_lazy_globals(object, Some(name.as_str()))?;
+            }
+        }
         let done = reflect::reflect_set(self, Value::Undefined, &[target.clone(), key.clone(), value, receiver.clone()])?;
         Ok(matches!(done, Value::Bool(true)))
     }

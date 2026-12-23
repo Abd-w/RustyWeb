@@ -103,7 +103,10 @@ impl Interp {
     /// ScriptEvaluation, in the active realm.
     pub fn run_host_script(&mut self, script: &HostScript) -> Result<Value, Value> {
         let (body, source) = (script.body.clone(), script.source.clone());
-        self.guard_host_script(script.strict, |i| i.with_script_frame(source, false, |i| i.run_program(&body)))
+        let outer = std::mem::replace(&mut self.in_host_script, true);
+        let result = self.guard_host_script(script.strict, |i| i.with_script_frame(source, false, |i| i.run_program(&body)));
+        self.in_host_script = outer;
+        result
     }
 
     /// The function `function name(params) { text }`, called in the global scope of the active

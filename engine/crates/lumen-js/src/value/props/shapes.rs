@@ -66,7 +66,7 @@ impl ShapeKeys for JsKeys {
 pub(crate) type Shape = lumen_vm::table::Shape<JsKeys>;
 
 /// The property-creation epoch (see [`Props::proto_flag`]): bumped whenever a marked prototype
-/// mutates structurally, any `[[SetPrototypeOf]]` succeeds, or a `defineProperty` rewrites
+/// mutates structurally, its `[[SetPrototypeOf]]` succeeds, or a `defineProperty` rewrites its
 /// attributes — every event that could shadow a creation IC's "the chain has no setter /
 /// non-writable / own copy of this name" proof. Process-global and atomic, NOT thread-local:
 /// generator/async bodies run JS on pooled worker threads sharing the same `Interp` (one thread

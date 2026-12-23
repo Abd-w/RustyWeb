@@ -121,7 +121,7 @@ impl Interp {
                 Exotic::SymWrap => return CloneBrand::Uncloneable("Symbol"),
                 Exotic::Error => return CloneBrand::Error,
                 Exotic::Array | Exotic::SplitView => return CloneBrand::Array,
-                Exotic::None | Exotic::Arguments => {}
+                Exotic::None | Exotic::Arguments | Exotic::HostNamed => {}
             }
         }
         if let Some(info) = self.typed_arrays.get(&pointer).copied() {

@@ -75,8 +75,8 @@ cargo run --release --config 'patch.crates-io.mozjs_sys.path="js-layer/mozjs_sys
 ```
 
 `tests/pages/dom.html` checks what Servo asks of the engine: windows, events, frames, workers, messages, modules, custom
-elements and memory. `tests/pages/webassembly.html` does the same for WebAssembly. Serve the folder, then run a page on
-either engine:
+elements and memory. `tests/pages/webassembly.html` does the same for WebAssembly, and `tests/pages/objects.html` for the
+objects that the engine has shortcuts for: the window and collections. Serve the folder, then run a page on either engine:
 
 ```sh
 python3 -m http.server 8123 --directory tests/pages &

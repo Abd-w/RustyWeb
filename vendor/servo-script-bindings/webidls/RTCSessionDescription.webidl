@@ -17,6 +17,11 @@ dictionary RTCSessionDescriptionInit {
              DOMString  sdp = "";
 };
 
+dictionary RTCLocalSessionDescriptionInit {
+    RTCSdpType type;
+    DOMString  sdp = "";
+};
+
 enum RTCSdpType {
     "offer",
     "pranswer",

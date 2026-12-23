@@ -6,6 +6,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{LazyLock, Mutex, Weak};
 use std::time::Duration;
 
+use super::clean::Cleaning;
+#[cfg(target_os = "linux")]
+use super::clean::{Cleaner, Played};
 use super::in_use::Use;
 use super::{Feed, Kind, Piece, Shared, Track, feed, lock, now, pattern};
 use crate::audio::{self, Sound};
@@ -192,7 +195,11 @@ fn start(
 }
 
 /// The sound has one channel. Without an `id` it is the microphone that the user chose in the system's settings.
-pub fn open_microphone(app_name: &str, id: Option<&str>) -> Result<Track, DeviceError> {
+pub fn open_microphone(
+    app_name: &str,
+    id: Option<&str>,
+    cleaning: Cleaning,
+) -> Result<Track, DeviceError> {
     let devices = microphones(app_name);
     let device = match id {
         Some(id) => devices.iter().find(|device| device.id == id),
@@ -203,18 +210,36 @@ pub fn open_microphone(app_name: &str, id: Option<&str>) -> Result<Track, Device
     if fakes() {
         start("microphone", feed.clone(), pattern::beep)?;
     } else {
-        start_microphone(app_name, id, &feed)?;
+        start_microphone(app_name, id, cleaning, &feed)?;
     }
+    feed.set_cleaning(cleaning);
     feed.keep(Use::new(Kind::Sound));
     Ok(track)
 }
 
 #[cfg(target_os = "linux")]
-fn start_microphone(app_name: &str, id: Option<&str>, feed: &Feed) -> Result<(), DeviceError> {
+fn start_microphone(
+    app_name: &str,
+    id: Option<&str>,
+    cleaning: Cleaning,
+    feed: &Feed,
+) -> Result<(), DeviceError> {
+    let played = if cleaning.removes_echo {
+        listen_to_speakers(app_name, feed)
+    } else {
+        None
+    };
+    let mut cleaner = Cleaner::new(cleaning, played);
     let own = feed.clone();
     let take = Box::new(move |samples: Option<&[f32]>| match samples {
         Some(samples) => {
-            own.send(sound(samples.to_vec()));
+            let samples = match &mut cleaner {
+                Some(cleaner) => cleaner.clean(samples),
+                None => samples.to_vec(),
+            };
+            if !samples.is_empty() {
+                own.send(sound(samples));
+            }
         }
         None => own.end(),
     });
@@ -224,8 +249,26 @@ fn start_microphone(app_name: &str, id: Option<&str>, feed: &Feed) -> Result<(),
     Ok(())
 }
 
+/// Everything that the speakers play, also of other programs, comes back through the microphone.
+#[cfg(target_os = "linux")]
+fn listen_to_speakers(app_name: &str, feed: &Feed) -> Option<Played> {
+    let played = Played::default();
+    let own = played.clone();
+    let take = Box::new(move |samples: Option<&[f32]>| own.push(samples.unwrap_or_default()));
+    match audio::open_input(app_name, Some("@DEFAULT_MONITOR@"), RATE, 1, take) {
+        Ok(input) => {
+            feed.keep(input);
+            Some(played)
+        }
+        Err(error) => {
+            log::warn!("No echo can be removed from the microphone: {error}");
+            None
+        }
+    }
+}
+
 #[cfg(not(target_os = "linux"))]
-fn start_microphone(_: &str, _: Option<&str>, _: &Feed) -> Result<(), DeviceError> {
+fn start_microphone(_: &str, _: Option<&str>, _: Cleaning, _: &Feed) -> Result<(), DeviceError> {
     Err(DeviceError::NotFound)
 }
 

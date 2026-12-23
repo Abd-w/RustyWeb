@@ -85,6 +85,14 @@ debug = "line-tables-only"
 [profile.dev.package]
 rustyweb-media.opt-level = 2
 av1oxide.opt-level = 2
+opus-pure.opt-level = 2
+sonora.opt-level = 2
+sonora-aec3.opt-level = 2
+sonora-agc2.opt-level = 2
+sonora-common-audio.opt-level = 2
+sonora-fft.opt-level = 2
+sonora-ns.opt-level = 2
+sonora-simd.opt-level = 2
 opuscule.opt-level = 2
 rust_h264.opt-level = 2
 rusty_h264-accel.opt-level = 2
@@ -95,6 +103,7 @@ symphonia-bundle-flac.opt-level = 2
 symphonia-bundle-mp3.opt-level = 2
 symphonia-core.opt-level = 2
 vp8-decoder.opt-level = 2
+vp8-encoder.opt-level = 2
 
 # Smaller and faster than `release`, but slower to build. Use this for a version you install.
 [profile.production]
@@ -111,3 +120,4 @@ servo-media-player = { path = "vendor/servo-media-player" }
 servo-media-streams = { path = "vendor/servo-media-streams" }
 servo-script = { path = "vendor/servo-script" }
 servo-script-bindings = { path = "vendor/servo-script-bindings" }
+str0m-rust-crypto = { path = "vendor/str0m-rust-crypto" }

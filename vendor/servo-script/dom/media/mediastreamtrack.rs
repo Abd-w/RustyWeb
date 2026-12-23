@@ -4,7 +4,7 @@
 
 use std::cell::Cell;
 use std::collections::HashMap;
-use std::sync::{Arc, LazyLock, Mutex};
+use std::sync::{Arc, LazyLock, Mutex, Weak};
 
 use dom_struct::dom_struct;
 use js::context::JSContext;
@@ -13,12 +13,15 @@ use script_bindings::cell::DomRefCell;
 use script_bindings::domstring::TracedDOMString;
 use script_bindings::num::Finite;
 use script_bindings::reflector::reflect_dom_object;
+use rustyweb_media::call::Call;
 use servo_base::id::PipelineId;
 use servo_media::streams::capture::MediaTrackConstraintSet;
+use servo_media::streams::live::LiveStream;
 use servo_media::streams::registry::{
     MediaStreamId, get_stream, register_stream, unregister_stream,
 };
 use servo_media::streams::{MediaStream, MediaStreamType, StreamSettings};
+use stylo_atoms::Atom;
 
 use crate::dom::bindings::codegen::Bindings::MediaDevicesBinding::MediaTrackConstraints;
 use crate::dom::bindings::codegen::Bindings::MediaStreamTrackBinding::{
@@ -35,13 +38,16 @@ use crate::dom::media::mediadevices::{Wish, constraints_for_page};
 use crate::dom::media::overconstrainederror::OverconstrainedError;
 use crate::dom::promise::{Promise, RootedPromise};
 
-/// The streams of a page, so that cameras and microphones stop when the user leaves it. The page itself can stay in
-/// memory for a quick way back.
+/// The streams and calls of a page, so that they stop when the user leaves it. The page itself can stay in memory for
+/// a quick way back.
 #[derive(Default)]
 struct PageStreams {
     /// How often the user left this page.
     times_left: u32,
     ids: Vec<MediaStreamId>,
+    calls: Vec<Weak<Call>>,
+    /// Whether the user let this page use a camera or a microphone.
+    has_devices: bool,
 }
 
 static PAGES: LazyLock<Mutex<HashMap<PipelineId, PageStreams>>> = LazyLock::new(Mutex::default);
@@ -66,7 +72,10 @@ impl Visit {
     pub(crate) fn add(&self, id: MediaStreamId) {
         let mut pages = PAGES.lock().unwrap();
         match pages.get_mut(&self.page) {
-            Some(page) if page.times_left == self.times_left => page.ids.push(id),
+            Some(page) if page.times_left == self.times_left => {
+                page.ids.push(id);
+                page.has_devices = true;
+            },
             _ => {
                 drop(pages);
                 stop(&id);
@@ -81,7 +90,28 @@ fn stop(id: &MediaStreamId) {
     }
 }
 
-/// Stops the cameras and microphones of a page, because the user left it.
+/// Every call has a thread, so a page must not start them without end.
+const MOST_CALLS: usize = 200;
+
+/// Ends the call when the user leaves the page. Returns whether the page may have another one.
+pub(crate) fn add_call(page: PipelineId, call: &Arc<Call>) -> bool {
+    let mut pages = PAGES.lock().unwrap();
+    let calls = &mut pages.entry(page).or_default().calls;
+    calls.retain(|call| call.strong_count() > 0);
+    if calls.len() >= MOST_CALLS {
+        return false;
+    }
+    calls.push(Arc::downgrade(call));
+    true
+}
+
+/// Whether the page has, or had, a camera or a microphone.
+pub(crate) fn has_devices(page: PipelineId) -> bool {
+    let pages = PAGES.lock().unwrap();
+    pages.get(&page).is_some_and(|page| page.has_devices)
+}
+
+/// Stops the cameras, microphones and calls of a page, because the user left it.
 pub(crate) fn stop_streams_of_page(page: PipelineId, is_gone: bool) {
     let mut pages = PAGES.lock().unwrap();
     let Some(streams) = pages.get_mut(&page) else {
@@ -89,11 +119,15 @@ pub(crate) fn stop_streams_of_page(page: PipelineId, is_gone: bool) {
     };
     streams.times_left += 1;
     let ids = std::mem::take(&mut streams.ids);
+    let calls = std::mem::take(&mut streams.calls);
     if is_gone {
         pages.remove(&page);
     }
     drop(pages);
     ids.iter().for_each(stop);
+    for call in calls.iter().filter_map(Weak::upgrade) {
+        call.abandon();
+    }
 }
 
 /// Lets go of the stream together with the object of the page.
@@ -126,6 +160,8 @@ pub(crate) struct MediaStreamTrack {
     is_captured: bool,
     is_enabled: Cell<bool>,
     is_stopped: Cell<bool>,
+    /// Whether nothing comes from the other side of a call at the moment.
+    is_muted: Cell<bool>,
     device_id: TracedDOMString,
     #[ignore_malloc_size_of = "small"]
     #[no_trace]
@@ -153,6 +189,7 @@ impl MediaStreamTrack {
             is_captured,
             is_enabled: Cell::new(is_enabled),
             is_stopped: Cell::new(false),
+            is_muted: Cell::new(false),
             device_id: device_id.traced(),
             constraints: DomRefCell::new(constraints),
         };
@@ -193,6 +230,31 @@ impl MediaStreamTrack {
             }));
         }
         track
+    }
+
+    /// A track of the other side of a call.
+    pub(crate) fn new_remote(
+        cx: &mut JSContext,
+        global: &GlobalScope,
+        track: rustyweb_media::live::Track,
+    ) -> DomRoot<MediaStreamTrack> {
+        let id = LiveStream::register(track);
+        let ty = get_stream(&id).map(|stream| stream.lock().unwrap().ty());
+        let track = Self::new(cx, global, id, ty.unwrap_or(MediaStreamType::Video));
+        track.is_muted.set(true);
+        track
+    }
+
+    pub(crate) fn set_muted(&self, cx: &mut JSContext, is_muted: bool) {
+        if self.is_muted.replace(is_muted) != is_muted && !self.has_ended() {
+            let name = Atom::from(if is_muted { "mute" } else { "unmute" });
+            self.upcast::<EventTarget>().fire_event(cx, name);
+        }
+    }
+
+    /// Ends it without a word to the page.
+    pub(crate) fn end(&self) {
+        self.is_stopped.set(true);
     }
 
     pub(crate) fn id(&self) -> MediaStreamId {
@@ -237,6 +299,7 @@ impl MediaStreamTrack {
         };
         track.is_enabled.set(self.is_enabled.get());
         track.is_stopped.set(self.has_ended());
+        track.is_muted.set(self.is_muted.get());
         track
     }
 }
@@ -275,7 +338,7 @@ impl MediaStreamTrackMethods<crate::DomTypeHolder> for MediaStreamTrack {
 
     /// <https://w3c.github.io/mediacapture-main/#dom-mediastreamtrack-muted>
     fn Muted(&self) -> bool {
-        false
+        self.is_muted.get()
     }
 
     // https://w3c.github.io/mediacapture-main/#dom-mediastreamtrack-onmute
@@ -315,8 +378,6 @@ impl MediaStreamTrackMethods<crate::DomTypeHolder> for MediaStreamTrack {
     /// <https://w3c.github.io/mediacapture-main/#dom-mediastreamtrack-getsettings>
     fn GetSettings(&self) -> MediaTrackSettings {
         let settings = self.settings();
-        let is_microphone = self.is_captured && self.ty == MediaStreamType::Audio;
-        let is_off = is_microphone.then_some(false);
         let device_id = self.is_captured.then(|| self.device_id.clone().root());
         MediaTrackSettings {
             width: settings.width,
@@ -327,9 +388,9 @@ impl MediaStreamTrackMethods<crate::DomTypeHolder> for MediaStreamTrack {
                 .and_then(|(width, height)| Finite::new(f64::from(width) / f64::from(height))),
             frameRate: settings.frame_rate.and_then(Finite::new),
             sampleRate: settings.sample_rate,
-            echoCancellation: is_off,
-            autoGainControl: is_off,
-            noiseSuppression: is_off,
+            echoCancellation: settings.echo_cancellation,
+            autoGainControl: settings.auto_gain_control,
+            noiseSuppression: settings.noise_suppression,
             channelCount: settings.channels,
             groupId: device_id.clone().map(|_| DOMString::new()),
             deviceId: device_id,

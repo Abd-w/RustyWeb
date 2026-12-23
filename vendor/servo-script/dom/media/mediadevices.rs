@@ -22,7 +22,7 @@ use servo_media::streams::registry::{MediaStreamId, get_stream, unregister_strea
 
 use crate::conversions::Convert;
 use crate::dom::bindings::codegen::Bindings::MediaDevicesBinding::{
-    ConstrainDOMStringParameters, ConstrainDoubleRange, ConstrainULongRange, DoubleRange,
+    ConstrainBooleanParameters, ConstrainDOMStringParameters, ConstrainDoubleRange, ConstrainULongRange, DoubleRange,
     MediaDevicesMethods, MediaStreamConstraints, MediaTrackConstraintSet as PageConstraintSet,
     MediaTrackConstraints, MediaTrackSupportedConstraints, ULongRange,
 };
@@ -31,7 +31,7 @@ use crate::dom::bindings::codegen::Bindings::PermissionStatusBinding::{
 };
 use crate::dom::bindings::codegen::Bindings::WindowBinding::WindowMethods;
 use crate::dom::bindings::codegen::UnionTypes::{
-    BooleanOrMediaTrackConstraints, ClampedUnsignedLongOrConstrainULongRange as ConstrainULong,
+    BooleanOrConstrainBooleanParameters as ConstrainBoolean, BooleanOrMediaTrackConstraints, ClampedUnsignedLongOrConstrainULongRange as ConstrainULong,
     DoubleOrConstrainDoubleRange as ConstrainDouble, StringOrStringSequence,
     StringOrStringSequenceOrConstrainDOMStringParameters as ConstrainString,
 };
@@ -367,6 +367,9 @@ impl MediaDevicesMethods<crate::DomTypeHolder> for MediaDevices {
             frameRate: true,
             facingMode: true,
             deviceId: true,
+            echoCancellation: true,
+            autoGainControl: true,
+            noiseSuppression: true,
         }
     }
 
@@ -473,6 +476,9 @@ impl Wish {
                 aspect: basic.aspectRatio.as_ref().and_then(convert_cdouble),
                 frame_rate: basic.frameRate.as_ref().and_then(convert_cdouble),
                 sample_rate: basic.sampleRate.as_ref().and_then(convert_culong),
+                echo_cancellation: basic.echoCancellation.as_ref().map(convert_cboolean),
+                noise_suppression: basic.noiseSuppression.as_ref().map(convert_cboolean),
+                auto_gain_control: basic.autoGainControl.as_ref().map(convert_cboolean),
             },
             is_id_exact: is_id_exact && !ids.is_empty(),
             ids,
@@ -527,6 +533,17 @@ fn convert_cdouble(js: &ConstrainDouble) -> Option<Constrain<f64>> {
     }
 }
 
+fn convert_cboolean(js: &ConstrainBoolean) -> Constrain<bool> {
+    match js {
+        ConstrainBoolean::Boolean(value) => Constrain::Value(*value),
+        ConstrainBoolean::ConstrainBooleanParameters(wish) => Constrain::Range(ConstrainRange {
+            min: wish.exact,
+            max: wish.exact,
+            ideal: wish.exact.or(wish.ideal),
+        }),
+    }
+}
+
 /// What a page gets back of its own wishes.
 pub(crate) fn constraints_for_page(
     set: &MediaTrackConstraintSet,
@@ -559,6 +576,17 @@ pub(crate) fn constraints_for_page(
             }),
         })
     };
+    let switch = |constraint: &Option<Constrain<bool>>| {
+        constraint.as_ref().map(|constraint| match constraint {
+            Constrain::Value(value) => ConstrainBoolean::Boolean(*value),
+            Constrain::Range(range) => {
+                ConstrainBoolean::ConstrainBooleanParameters(ConstrainBooleanParameters {
+                    exact: range.min,
+                    ideal: range.ideal,
+                })
+            },
+        })
+    };
     let has_device = set.device_id.is_some() && !device_id.is_empty();
     MediaTrackConstraints {
         parent: PageConstraintSet {
@@ -567,6 +595,9 @@ pub(crate) fn constraints_for_page(
             aspectRatio: real(&set.aspect),
             frameRate: real(&set.frame_rate),
             sampleRate: whole(&set.sample_rate),
+            echoCancellation: switch(&set.echo_cancellation),
+            noiseSuppression: switch(&set.noise_suppression),
+            autoGainControl: switch(&set.auto_gain_control),
             deviceId: has_device.then(|| ConstrainString::String(device_id.clone())),
             facingMode: None,
         },

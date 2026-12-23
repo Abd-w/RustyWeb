@@ -4,6 +4,7 @@
 
 pub mod capture;
 pub mod device_monitor;
+pub mod live;
 pub mod registry;
 
 use std::any::Any;
@@ -55,6 +56,9 @@ pub struct StreamSettings {
     pub frame_rate: Option<f64>,
     pub sample_rate: Option<u32>,
     pub channels: Option<u32>,
+    pub echo_cancellation: Option<bool>,
+    pub noise_suppression: Option<bool>,
+    pub auto_gain_control: Option<bool>,
 }
 
 /// A MediaSocket is a way for a backend to represent a

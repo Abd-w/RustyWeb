@@ -7,19 +7,23 @@ use std::sync::{Arc, Mutex, Weak};
 use dom_struct::dom_struct;
 use js::rust::HandleObject;
 use script_bindings::cell::{DomRefCell, Ref};
-use script_bindings::reflector::reflect_dom_object_with_proto;
+use script_bindings::domstring::TracedDOMString;
+use script_bindings::reflector::{reflect_dom_object, reflect_dom_object_with_proto};
 use servo_media::player::{Player, PlayerError};
 use servo_media::streams::MediaStreamType;
 use servo_media::streams::registry::MediaStreamId;
 
 use crate::dom::bindings::codegen::Bindings::MediaStreamBinding::MediaStreamMethods;
 use crate::dom::bindings::error::Fallible;
+use crate::dom::bindings::inheritance::Castable;
 use crate::dom::bindings::reflector::DomGlobal;
 use crate::dom::bindings::root::{Dom, DomRoot};
 use crate::dom::bindings::str::DOMString;
+use crate::dom::event::Event;
 use crate::dom::eventtarget::EventTarget;
 use crate::dom::globalscope::GlobalScope;
 use crate::dom::media::mediastreamtrack::MediaStreamTrack;
+use crate::dom::media::mediastreamtrackevent::MediaStreamTrackEvent;
 use crate::dom::window::Window;
 
 #[dom_struct]
@@ -27,6 +31,8 @@ pub(crate) struct MediaStream {
     eventtarget: EventTarget,
     #[no_trace]
     id: MediaStreamId,
+    /// The id that the other side of a call gave it.
+    remote_id: Option<TracedDOMString>,
     tracks: DomRefCell<Vec<Dom<MediaStreamTrack>>>,
     /// The elements that show this stream. They have to know about later changes.
     #[ignore_malloc_size_of = "the elements count them"]
@@ -39,6 +45,7 @@ impl MediaStream {
         MediaStream {
             eventtarget: EventTarget::new_inherited(),
             id: MediaStreamId::new(),
+            remote_id: None,
             tracks: DomRefCell::new(vec![]),
             players: DomRefCell::new(vec![]),
         }
@@ -57,6 +64,40 @@ impl MediaStream {
         proto: Option<HandleObject>,
     ) -> DomRoot<MediaStream> {
         reflect_dom_object_with_proto(cx, Box::new(MediaStream::new_inherited()), global, proto)
+    }
+
+    /// A stream of the other side of a call.
+    pub(crate) fn new_remote(
+        cx: &mut js::context::JSContext,
+        global: &GlobalScope,
+        id: DOMString,
+    ) -> DomRoot<MediaStream> {
+        let mut stream = Self::new_inherited();
+        stream.remote_id = Some(id.traced());
+        reflect_dom_object(cx, Box::new(stream), global)
+    }
+
+    /// The browser itself adds or removes a track, so it tells the page.
+    pub(crate) fn change_track(
+        &self,
+        cx: &mut js::context::JSContext,
+        track: &MediaStreamTrack,
+        is_added: bool,
+    ) {
+        let has_it = self.tracks.borrow().iter().any(|x| x == &track);
+        if has_it == is_added {
+            return;
+        }
+        let name = if is_added {
+            self.add_track(track);
+            atom!("addtrack")
+        } else {
+            self.RemoveTrack(track);
+            atom!("removetrack")
+        };
+        let global = self.global();
+        let event = MediaStreamTrackEvent::new(cx, global.as_window(), name, false, false, track);
+        event.upcast::<Event>().fire(cx, self.upcast());
     }
 
     pub(crate) fn new_single(
@@ -145,7 +186,10 @@ impl MediaStreamMethods<crate::DomTypeHolder> for MediaStream {
 
     /// <https://w3c.github.io/mediacapture-main/#dom-mediastream-id>
     fn Id(&self) -> DOMString {
-        self.id.id().to_string().into()
+        match &self.remote_id {
+            Some(id) => id.clone().root(),
+            None => self.id.id().to_string().into(),
+        }
     }
 
     /// <https://w3c.github.io/mediacapture-main/#dom-mediastream-active>

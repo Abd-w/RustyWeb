@@ -3,7 +3,7 @@
 
 use crate::builtins::reflect;
 use crate::interpreter::{abrupt_value, Interp};
-use crate::value::{Gc, Property, Value};
+use crate::value::{Exotic, Gc, Property, Value};
 
 /// A property descriptor. A field that is `None` is absent.
 #[derive(Clone, Default)]
@@ -63,8 +63,42 @@ impl Interp {
 
     /// [[DefineOwnProperty]]: whether the object accepted it.
     pub fn define_own(&mut self, target: &Value, key: &Value, descriptor: &Descriptor) -> Result<bool, Value> {
+        if self.define_new(target, key, descriptor) {
+            return Ok(true);
+        }
         let descriptor = self.descriptor_object(descriptor);
         self.reflect_define_property(target, key, &descriptor)
+    }
+
+    /// Define a property that a plain object does not have yet, as when a host makes its classes.
+    /// `false`: it is not that simple, and nothing happened.
+    fn define_new(&mut self, target: &Value, key: &Value, descriptor: &Descriptor) -> bool {
+        let (Value::Obj(object), Value::Str(name)) = (target, key) else { return false };
+        let name = name.as_str();
+        let plain = {
+            let object = object.borrow();
+            matches!(object.exotic, Exotic::None)
+                && object.ic_plain.get()
+                && object.extensible
+                && !object.props.is_marked_proto()
+                && !object.props.contains(name)
+        };
+        // Names that the engine writes in a way of its own, and the keys of symbols.
+        if !plain || self.is_window_proxy(object) || name.starts_with(['#', '\0']) || !self.deferred_ns.is_empty() {
+            return false;
+        }
+        let flag = |b: Option<bool>| b.unwrap_or(false);
+        let (enumerable, configurable) = (flag(descriptor.enumerable), flag(descriptor.configurable));
+        let property = if descriptor.get.is_some() || descriptor.set.is_some() {
+            let function = |f: &Option<Value>| f.clone().filter(|f| !matches!(f, Value::Undefined));
+            Property::accessor_prop(function(&descriptor.get), function(&descriptor.set), enumerable, configurable)
+        } else {
+            let value = descriptor.value.clone().unwrap_or(Value::Undefined);
+            Property::data(value, flag(descriptor.writable), enumerable, configurable)
+        };
+        crate::embed_convert::retain_identity_receiver(self, target);
+        object.borrow_mut().props.insert(name, property);
+        true
     }
 
     /// [[GetOwnProperty]].

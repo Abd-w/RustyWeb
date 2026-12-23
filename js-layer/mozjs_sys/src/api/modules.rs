@@ -393,7 +393,7 @@ pub unsafe fn ThrowOnModuleEvaluationFailure(
             let report = Behavior { call: Some(report_rejection), construct: None };
             let report = new_function(cx, "", 1, report, None, ptr::null());
             let report = object_value(report);
-            cx.with(|ctx| ctx.promise_then_value(&promise, Value::Undefined, report));
+            cx.with(|ctx| ctx.promise_react(&promise, Value::Undefined, report));
             true
         }
     }

@@ -286,6 +286,10 @@ unsafe fn library_function(cx: Cx, name: &str) -> Value {
 
 pub unsafe fn JS_DefineFunctions(cx: *mut JSContext, object: JS::Handle<*mut JSObject>, specs: *const JSFunctionSpec) -> bool {
     let cx = Cx::of(cx);
+    cx.stay(|| define_functions(cx, *object, specs))
+}
+
+unsafe fn define_functions(cx: Cx, object: *mut JSObject, specs: *const JSFunctionSpec) -> bool {
     let mut spec = specs;
     while !(*spec).is_zeroed() {
         let (key, name) = spec_key(cx, &(*spec).name);
@@ -296,7 +300,7 @@ pub unsafe fn JS_DefineFunctions(cx: *mut JSContext, object: JS::Handle<*mut JSO
         } else {
             library_function(cx, &text((*spec).selfHostedName))
         };
-        if !define(cx, *object, key, &data(value, attrs)) {
+        if !define(cx, object, key, &data(value, attrs)) {
             return false;
         }
         spec = spec.add(1);
@@ -306,6 +310,10 @@ pub unsafe fn JS_DefineFunctions(cx: *mut JSContext, object: JS::Handle<*mut JSO
 
 pub unsafe fn JS_DefineProperties(cx: *mut JSContext, object: JS::Handle<*mut JSObject>, specs: *const JSPropertySpec) -> bool {
     let cx = Cx::of(cx);
+    cx.stay(|| define_properties(cx, *object, specs))
+}
+
+unsafe fn define_properties(cx: Cx, object: *mut JSObject, specs: *const JSPropertySpec) -> bool {
     let mut spec = specs;
     while !(*spec).is_zeroed() {
         let (key, name) = spec_key(cx, &(*spec).name);
@@ -335,7 +343,7 @@ pub unsafe fn JS_DefineProperties(cx: *mut JSContext, object: JS::Handle<*mut JS
             }
             JSPropertySpec_Kind::SelfHostedAccessor => super::missing("accessors from SpiderMonkey's library"),
         };
-        if !define(cx, *object, key, &descriptor) {
+        if !define(cx, object, key, &descriptor) {
             return false;
         }
         spec = spec.add(1);
@@ -624,21 +632,34 @@ pub unsafe fn GetPropertyKeys(cx: *mut JSContext, object: JS::HandleObject, flag
     let mut at = object_value(*object);
     let result = cx.with(|ctx| {
         let mut keys: Vec<Value> = Vec::new();
+        // Keys repeat only from object to object of the prototype chain.
+        let own = flags & JSITER_OWNONLY != 0;
         let mut seen = std::collections::HashSet::new();
         while matches!(at, Value::Obj(_)) {
-            for key in ctx.reflect_own_keys(&at)? {
+            let (indices, others) = ctx.own_keys_after_indices(&at)?;
+            if flags & JSITER_SYMBOLSONLY == 0 {
+                keys.reserve(indices + others.len());
+                for index in 0..indices {
+                    if own || seen.insert((0, index.to_string())) {
+                        keys.push(Value::Num(index as f64));
+                    }
+                }
+            }
+            for key in others {
                 let symbol = matches!(key, Value::Sym(_));
                 if if symbol { flags & (JSITER_SYMBOLS | JSITER_SYMBOLSONLY) == 0 } else { flags & JSITER_SYMBOLSONLY != 0 } {
                     continue;
                 }
-                let name = match &key {
-                    Value::Str(text) => (0, text.as_str().to_owned()),
-                    Value::Sym(data) => (data.id, String::new()),
-                    _ => unreachable!("a property key"),
-                };
-                // A hidden property still hides the ones of the same name further up.
-                if !seen.insert(name) {
-                    continue;
+                if !own {
+                    let name = match &key {
+                        Value::Str(text) => (0, text.as_str().to_owned()),
+                        Value::Sym(data) => (data.id, String::new()),
+                        _ => unreachable!("a property key"),
+                    };
+                    // A hidden property still hides the ones of the same name further up.
+                    if !seen.insert(name) {
+                        continue;
+                    }
                 }
                 if flags & JSITER_HIDDEN == 0 {
                     match ctx.get_own(&at, &key)? {
@@ -648,7 +669,7 @@ pub unsafe fn GetPropertyKeys(cx: *mut JSContext, object: JS::HandleObject, flag
                 }
                 keys.push(key);
             }
-            if flags & JSITER_OWNONLY != 0 {
+            if own {
                 break;
             }
             at = ctx.reflect_get_prototype_of(&at)?;

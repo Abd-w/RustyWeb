@@ -318,8 +318,19 @@ impl CollectHost<Object> for JsCollect<'_> {
             if interp.regexp_last.as_ref().is_some_and(free) {
                 crate::builtins::flush_regexp_legacy(interp);
             }
+            // A map of a realm holds its objects once, however many share it. While the running
+            // code does, the map is no bookkeeping, and its objects stay.
+            let mut holders: FastMap<usize, usize> = FastMap::default();
             for r in interp.realms.values().filter(|r| r.collectable) {
-                r.for_each_object(|o| c.edge(o));
+                for map in r.proto_maps() {
+                    let (id, all) = map.shared();
+                    let known = holders.entry(id).or_default();
+                    *known += 1;
+                    if *known == all {
+                        map.values().for_each(|o| c.edge(o));
+                    }
+                }
+                r.for_each_own_handle(|o| c.edge(o));
                 counts.add(Rc::as_ptr(&r.global_env));
             }
         }

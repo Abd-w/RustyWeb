@@ -234,6 +234,14 @@ const SCRIPT: &str = r#"
     same(error instanceof RangeError, true, "error");
     same(error.message, "too far", "message");
     same(Object.hasOwn(clone(new Error()), "message"), false, "no message");
+    const thrown = (function thrower() { return new TypeError("deep"); })();
+    same(clone(thrown).stack, thrown.stack, "stack");
+    same(thrown.stack.includes("thrower"), true, "stack with functions");
+    same(clone(clone(thrown)).stack, thrown.stack, "stack of a clone");
+    thrown.stack = "changed";
+    same(clone(thrown).stack, "changed", "changed stack");
+    thrown.stack = { toString() { throw 1; } };
+    same(clone(thrown).stack, undefined, "stack that is no string");
     // Binary data
     const bytes = new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8]);
     const parts = clone({ whole: bytes.buffer, part: new Uint16Array(bytes.buffer, 2, 2), view: new DataView(bytes.buffer, 1, 3) });
@@ -310,6 +318,6 @@ fn structured_clone() {
             let text = mozjs::rust::ToString(context, thrown.handle());
             panic!("{}", mozjs::conversions::jsstr_to_string(context, ptr::NonNull::new(text).unwrap()));
         }
-        assert_eq!(result.get().to_int32(), 80);
+        assert_eq!(result.get().to_int32(), 85);
     }
 }

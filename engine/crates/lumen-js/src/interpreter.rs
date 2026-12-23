@@ -1007,7 +1007,7 @@ pub struct Interp {
     pub(crate) number_proto: Gc,
     pub(crate) boolean_proto: Gc,
     pub(crate) symbol_proto: Gc,
-    pub(crate) error_protos: crate::fasthash::FastMap<&'static str, Gc>,
+    pub(crate) error_protos: ProtoMap,
     /// Monotonic id source + registry for live symbols (so a symbol used as a property key can be
     /// recovered for `Object.getOwnPropertySymbols`). `sym_for` backs the `Symbol.for` registry.
     pub(crate) sym_counter: u64,
@@ -1183,7 +1183,7 @@ pub struct Interp {
         crate::fasthash::FastMap<usize, crate::builtins::collection_data::CollectionData>,
     /// Prototypes for builtins created after `new()` (Map/Set/Date/...), looked up by name so their
     /// native constructors can stamp the right `[[Prototype]]`.
-    pub(crate) extra_protos: crate::fasthash::FastMap<&'static str, Gc>,
+    pub(crate) extra_protos: ProtoMap,
     /// Shape-keyed memo state for the language fast paths (`eval::fastpaths`).
     pub(crate) lang: crate::eval::fastpaths::LangCaches,
     /// The TypedArray `length`/`byteLength`/`byteOffset`/`buffer` read guard (`ta_meta`).
@@ -1631,6 +1631,32 @@ pub const MAX_BUFFER_BYTES: usize = 1 << 28; // 256 MiB
 pub const MAX_STR_LEN: usize = 1 << 26; // ~67M
 const _: () = assert!(MAX_STR_LEN < MAX_ARRAY_OP_LEN, "split relies on it");
 
+/// Intrinsic objects of a realm by name. A clone shares the map until either side changes it, so
+/// that entering and leaving a realm costs little.
+#[derive(Clone, Default)]
+pub struct ProtoMap(Rc<crate::fasthash::FastMap<&'static str, Gc>>);
+
+impl ProtoMap {
+    /// The identity of the shared map, and how many share it.
+    pub(crate) fn shared(&self) -> (usize, usize) {
+        (Rc::as_ptr(&self.0) as usize, Rc::strong_count(&self.0))
+    }
+}
+
+impl std::ops::Deref for ProtoMap {
+    type Target = crate::fasthash::FastMap<&'static str, Gc>;
+
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
+
+impl std::ops::DerefMut for ProtoMap {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        Rc::make_mut(&mut self.0)
+    }
+}
+
 /// A realm's intrinsics: the global object, its environment, and the per-realm prototypes/constructors
 /// installed by `builtins::install`. Well-known symbols and the engine side tables are shared, not here.
 pub struct RealmState {
@@ -1644,9 +1670,9 @@ pub struct RealmState {
     pub number_proto: Gc,
     pub boolean_proto: Gc,
     pub symbol_proto: Gc,
-    pub error_protos: crate::fasthash::FastMap<&'static str, Gc>,
+    pub error_protos: ProtoMap,
     pub eval_fn: Option<Gc>,
-    pub extra_protos: crate::fasthash::FastMap<&'static str, Gc>,
+    pub extra_protos: ProtoMap,
     /// A `vm` context's global proxy (see [`Interp::global_proxy`]).
     pub global_proxy: Option<Gc>,
     /// A VM or host-created realm: dropped by the collector once nothing reaches its global or
@@ -1658,13 +1684,14 @@ pub struct RealmState {
 
 #[cfg_attr(not(feature = "embed"), allow(dead_code))]
 fn same_proto_map(
-    a: &crate::fasthash::FastMap<&'static str, Gc>,
-    b: &crate::fasthash::FastMap<&'static str, Gc>,
+    a: &ProtoMap,
+    b: &ProtoMap,
 ) -> bool {
-    a.len() == b.len()
-        && a.iter()
-            .zip(b.iter())
-            .all(|((ka, va), (kb, vb))| ka == kb && Gc::ptr_eq(va, vb))
+    Rc::ptr_eq(&a.0, &b.0)
+        || a.len() == b.len()
+            && a.iter()
+                .zip(b.iter())
+                .all(|((ka, va), (kb, vb))| ka == kb && Gc::ptr_eq(va, vb))
 }
 
 #[cfg_attr(not(feature = "embed"), allow(dead_code))]
@@ -2095,8 +2122,20 @@ mod event_handler_compile_tests {
 }
 
 impl RealmState {
-    /// Every object handle the realm record holds.
+    /// Every object that the realm record refers to.
     pub(crate) fn for_each_object(&self, mut f: impl FnMut(&Gc)) {
+        self.error_protos.values().for_each(&mut f);
+        self.extra_protos.values().for_each(&mut f);
+        self.for_each_own_handle(f);
+    }
+
+    /// The maps of the record, which other records can share.
+    pub(crate) fn proto_maps(&self) -> [&ProtoMap; 2] {
+        [&self.error_protos, &self.extra_protos]
+    }
+
+    /// Every object handle that the realm record holds for itself.
+    pub(crate) fn for_each_own_handle(&self, mut f: impl FnMut(&Gc)) {
         for o in [
             &self.global,
             &self.object_proto,
@@ -2109,8 +2148,6 @@ impl RealmState {
         ] {
             f(o);
         }
-        self.error_protos.values().for_each(&mut f);
-        self.extra_protos.values().for_each(&mut f);
         self.eval_fn.iter().for_each(&mut f);
         self.global_proxy.iter().for_each(&mut f);
         if let Value::Obj(global_this) = &self.global_this {

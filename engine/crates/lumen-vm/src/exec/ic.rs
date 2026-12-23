@@ -4,6 +4,10 @@
 //! Pages never move or free while the table lives: a cell's address stays valid for references
 //! baked into JIT code and for stepping between the ways of a site ([`IcPages::way`]).
 //!
+//! A page is a cache line or two of its own, and code that runs seldom waits for each. So the
+//! interpreter keeps the part of a first way that it looks at in most cases next to those of the
+//! code's other sites ([`IcPages::fronts`]).
+//!
 //! The cached state `S` and what a hit means belong to the language.
 
 use std::cell::{Cell, OnceCell};
@@ -11,14 +15,24 @@ use std::cell::{Cell, OnceCell};
 /// A cached per-site state with an empty value (what an unallocated page reads as).
 pub trait IcSlot: Copy {
     const EMPTY: Self;
+
+    /// The part of a state that the quickest check needs. Such a check has to prove by itself that
+    /// the part holds, as it may be of a state that the site no longer has.
+    type Front: Copy;
+
+    /// That of [`IcSlot::EMPTY`].
+    const NO_FRONT: Self::Front;
+
+    fn front(&self) -> Self::Front;
 }
 
 /// One site's ways, once it ran.
-pub(crate) type Page<S, const WAYS: usize> = OnceCell<Box<[Cell<S>; WAYS]>>;
+type Page<S, const WAYS: usize> = OnceCell<Box<[Cell<S>; WAYS]>>;
 
 /// The cache cells of one code unit (see the module docs).
 pub struct IcPages<S: IcSlot, const WAYS: usize> {
     pages: Box<[Page<S, WAYS>]>,
+    fronts: OnceCell<Box<[Cell<S::Front>]>>,
 }
 
 impl<S: IcSlot, const WAYS: usize> IcPages<S, WAYS> {
@@ -26,6 +40,7 @@ impl<S: IcSlot, const WAYS: usize> IcPages<S, WAYS> {
     pub fn new(cells: usize) -> Self {
         IcPages {
             pages: (0..cells.div_ceil(WAYS)).map(|_| OnceCell::new()).collect(),
+            fronts: OnceCell::new(),
         }
     }
 
@@ -40,10 +55,19 @@ impl<S: IcSlot, const WAYS: usize> IcPages<S, WAYS> {
         self.pages.is_empty()
     }
 
-    /// The page table, by site.
+    /// What the interpreter last copied from each site's first way.
     #[inline(always)]
-    pub(crate) fn pages(&self) -> &[Page<S, WAYS>] {
-        &self.pages
+    pub(crate) fn fronts(&self) -> &[Cell<S::Front>] {
+        match self.fronts.get() {
+            Some(fronts) => fronts,
+            None => self.make_fronts(),
+        }
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn make_fronts(&self) -> &[Cell<S::Front>] {
+        self.fronts.get_or_init(|| self.pages.iter().map(|_| Cell::new(S::NO_FRONT)).collect())
     }
 
     #[cold]
@@ -88,6 +112,7 @@ impl<S: IcSlot, const WAYS: usize> IcPages<S, WAYS> {
     /// Heap bytes: the page table plus the allocated pages.
     pub fn heap_bytes(&self) -> usize {
         self.pages.len() * size_of::<Page<S, WAYS>>()
+            + self.fronts.get().map_or(0, |f| size_of_val(&**f))
             + self.allocated_pages().count() * WAYS * size_of::<S>()
     }
 
@@ -125,6 +150,9 @@ mod tests {
 
     impl IcSlot for Shape {
         const EMPTY: Shape = Shape(u32::MAX);
+        type Front = ();
+        const NO_FRONT: () = ();
+        fn front(&self) {}
     }
 
     type Toy = IcPages<Shape, 4>;

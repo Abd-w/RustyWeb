@@ -7,7 +7,7 @@
 mod coro;
 mod frame;
 mod guard;
-pub(crate) mod ic;
+mod ic;
 pub mod mem_class;
 pub mod native;
 pub mod tier;

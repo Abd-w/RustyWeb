@@ -101,6 +101,9 @@ pub struct ToyIc(pub u32);
 
 impl IcSlot for ToyIc {
     const EMPTY: ToyIc = ToyIc(0);
+    type Front = ();
+    const NO_FRONT: () = ();
+    fn front(&self) {}
 }
 
 pub const EXT_ADDI: u8 = EXT_BASE;

@@ -16,9 +16,9 @@ use mozjs::realm::AutoRealm;
 use mozjs::rooted;
 use mozjs::rust::wrappers2::{
     AddPromiseReactions, CallOriginalPromiseReject, CallOriginalPromiseResolve, ClearKeptObjects, EnqueueMicroTask,
-    HasAnyMicroTasks, JS_DefineFunction, JS_DequeueNextMicroTask, JS_NewFunction, JS_NewGlobalObject, JS_GC,
-    NewPromiseObject, RejectPromise, ResolvePromise, RunJSMicroTask, SetAnyPromiseIsHandled, SetJobQueue,
-    SetPromiseRejectionTrackerCallback,
+    HasAnyMicroTasks, JS_AddInterruptCallback, JS_DefineFunction, JS_DequeueNextMicroTask, JS_NewFunction,
+    JS_NewGlobalObject, JS_SetProperty, JS_GC, MapSet, NewMapObject, NewPromiseObject, RejectPromise, ResolvePromise,
+    RunJSMicroTask, SetAnyPromiseIsHandled, SetJobQueue, SetPromiseRejectionTrackerCallback,
 };
 use mozjs::rust::{evaluate_script, CompileOptionsWrapper, HandleObject, JSEngine, RealmOptions, Runtime, SIMPLE_GLOBAL_CLASS};
 
@@ -92,7 +92,17 @@ unsafe extern "C" fn tracker(
     log(if state == PromiseRejectionHandlingState::Handled { "handled" } else { "unhandled" });
 }
 
+unsafe extern "C" fn stop(_: *mut RawJSContext) -> bool {
+    log("stop");
+    false
+}
+
 unsafe fn checkpoint(cx: &mut JSContext) {
+    assert!(run_jobs_until_stopped(cx));
+}
+
+/// Whether none was stopped.
+unsafe fn run_jobs_until_stopped(cx: &mut JSContext) -> bool {
     rooted!(&in(cx) let mut task: GenericMicroTask);
     rooted!(&in(cx) let mut job: *mut JSMicroTask);
     while HasAnyMicroTasks(cx) {
@@ -105,9 +115,12 @@ unsafe fn checkpoint(cx: &mut JSContext) {
         rooted!(&in(cx) let global = mozjs::jsapi::GetExecutionGlobalFromJSMicroTask(job.get()));
         assert!(!global.get().is_null());
         let mut realm = AutoRealm::new_from_handle(cx, global.handle());
-        assert!(RunJSMicroTask(&mut realm, job.handle()));
+        if !RunJSMicroTask(&mut realm, job.handle()) {
+            return false;
+        }
     }
     ClearKeptObjects(cx);
+    true
 }
 
 unsafe fn run(cx: &mut JSContext, global: HandleObject, script: &str) -> String {
@@ -122,6 +135,7 @@ unsafe fn run(cx: &mut JSContext, global: HandleObject, script: &str) -> String 
 fn promises() {
     let engine = JSEngine::init().unwrap();
     let mut runtime = Runtime::new(engine.handle());
+    let remote = runtime.thread_safe_js_context();
     let context = runtime.cx();
     let hook = OnNewGlobalHookOption::FireOnNewGlobalHook;
     unsafe {
@@ -201,6 +215,35 @@ fn promises() {
         assert_eq!(logged(), "unhandled handled");
         rooted!(&in(cx) let value = mozjs::jsval::ObjectValue(promise.get()));
         assert_eq!(CallOriginalPromiseResolve(cx, value.handle()), promise.get());
+
+        // Maps that native code fills
+        rooted!(&in(cx) let map = NewMapObject(cx));
+        assert!(MapSet(cx, map.handle(), one.handle(), value.handle()));
+        rooted!(&in(cx) let map = mozjs::jsval::ObjectValue(map.get()));
+        assert!(JS_SetProperty(cx, global, c"map".as_ptr(), map.handle()));
+        let seen = "note(map instanceof Map); note(map.size); note(map.get(1) instanceof Promise)";
+        assert_eq!(run(cx, global, seen), "true 1 true");
+
+        // A job that is stopped, and an async function that is. The next script runs again.
+        assert!(JS_AddInterruptCallback(cx, Some(stop)));
+        rooted!(&in(cx) let mut result = UndefinedValue());
+        for (script, stops_at_once) in [
+            ("(async () => { while (true) await null; })(); 1", false),
+            ("(async () => { await null; while (true) {} })(); 1", false),
+            ("(async () => { while (true) {} })()", true),
+        ] {
+            let remote = remote.clone();
+            let other = std::thread::spawn(move || {
+                std::thread::sleep(std::time::Duration::from_millis(30));
+                remote.request_interrupt_callback();
+            });
+            let options = CompileOptionsWrapper::new(&cx, c"test".to_owned(), 1);
+            let done = evaluate_script(cx, global, script, result.handle_mut(), options);
+            assert_eq!(done.is_err(), stops_at_once, "{script}");
+            assert_eq!(run_jobs_until_stopped(cx), stops_at_once, "{script}");
+            other.join().unwrap();
+            assert_eq!(run(cx, global, "note((() => 'goes on')())"), "stop goes on", "{script}");
+        }
 
         SetJobQueue(cx, ptr::null_mut());
         DeleteJobQueue(queue);

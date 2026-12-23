@@ -19,6 +19,9 @@ use super::{Closure, FoldUses, Insn, MathCall, Moved, Operand, Proto, Storage, T
 use crate::exec::{IcSlot, Suspend};
 use crate::value::VmValue;
 
+/// What the interpreter keeps of a site's first way.
+pub type IcFront<L> = <<L as Lang>::Ic as IcSlot>::Front;
+
 /// A call into a native (or a not-directly-callable value): the callee is at slot `func` of the
 /// thread, its `nargs` arguments follow it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -608,6 +611,33 @@ pub trait Lang: Sized + 'static {
     fn frame_leave(&mut self, th: &mut Thread<Self>, ret: Option<(usize, usize)>) {
         let _ = (th, ret);
     }
+    /// What the loop does to call `callee` when that takes few steps: enter `closure`, the
+    /// [`Lang::callee_in`] of `*callee`, whose frame's register 0 follows it, with `nargs`
+    /// arguments there and the registers after them up to its parameters cleared, from
+    /// instruction `at` of `caller`. This is all of [`Lang::frame_enter`], [`Lang::safepoint`]'s
+    /// turn and [`Thread::set_max_depth`]'s check included, before the frame is pushed; `false`
+    /// having changed nothing otherwise.
+    ///
+    /// # Safety
+    /// As said, and the registers of the frame are in the stack.
+    #[inline(always)]
+    unsafe fn enter_quick(
+        &mut self,
+        callee: *mut Self::Value,
+        closure: &Closure<Self>,
+        nargs: usize,
+        caller: &Proto<Self>,
+        at: usize,
+    ) -> bool {
+        let _ = (callee, closure, nargs, caller, at);
+        false
+    }
+    /// [`Lang::frame_leave`] of a frame that returns, when that takes few steps and leaves the
+    /// values it returns alone; `false` having changed nothing otherwise.
+    #[inline(always)]
+    fn leave_quick(&mut self) -> bool {
+        !Self::FRAME_HOOKS
+    }
     /// The language observes frames left by an exception ([`Lang::frame_unwind`]): tracers'
     /// "return on unwind" events, debuggers' exception stops.
     const UNWIND_HOOK: bool = false;
@@ -804,6 +834,8 @@ pub trait Lang: Sized + 'static {
     /// distance from `EXT_BASE`.
     const CHAIN_QUICK: u32 = 0;
     const CHAIN_LEAF: u32 = 0;
+    /// Those that go to [`Lang::ext`] at once. What the two hooks decline goes there too.
+    const CHAIN_EXT: u32 = 0;
 
     /// Give up the value in `*slot`, which is overwritten next when this answers `true`.
     ///
@@ -836,22 +868,38 @@ pub trait Lang: Sized + 'static {
     unsafe fn write_bool(slot: *mut Self::Value, b: bool) {
         std::ptr::write(slot, Self::from_bool(b));
     }
-    /// `*dst = obj.name` by the first way of the site's cache.
+    /// `*dst = obj.name` by what the interpreter keeps of the first way of the site's cache (see
+    /// [`IcSlot::front`](crate::exec::IcSlot::front)).
     ///
     /// # Safety
     /// Both point to initialized registers, perhaps the same one.
     #[inline(always)]
-    unsafe fn field_quick(obj: *const Self::Value, ic: &Cell<Self::Ic>, dst: *mut Self::Value) -> bool {
-        let _ = (obj, ic, dst);
+    unsafe fn field_quick(obj: *const Self::Value, front: IcFront<Self>, dst: *mut Self::Value) -> bool {
+        let _ = (obj, front, dst);
         false
     }
-    /// `obj.name = *val` by the first way of the site's cache.
+    /// `*dst = obj.name` by any way of the site's cache, when that runs nothing.
+    ///
+    /// # Safety
+    /// As for [`Lang::field_quick`].
+    #[inline(always)]
+    unsafe fn field_ways(
+        &mut self,
+        obj: *const Self::Value,
+        name: &Self::Value,
+        ic: &Cell<Self::Ic>,
+        dst: *mut Self::Value,
+    ) -> bool {
+        let _ = (obj, name, ic, dst);
+        false
+    }
+    /// `obj.name = *val`, as [`Lang::field_quick`].
     ///
     /// # Safety
     /// `val` points to an initialized register.
     #[inline(always)]
-    unsafe fn set_field_quick(obj: &Self::Value, val: *const Self::Value, ic: &Cell<Self::Ic>) -> bool {
-        let _ = (obj, val, ic);
+    unsafe fn set_field_quick(obj: &Self::Value, val: *const Self::Value, front: IcFront<Self>) -> bool {
+        let _ = (obj, val, front);
         false
     }
     /// Whether code compiles at its first run.

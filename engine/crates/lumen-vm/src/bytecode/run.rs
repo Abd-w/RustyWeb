@@ -711,6 +711,7 @@ fn dispatch_loop<L: Lang>(
                 native!(0);
             }
             loop {
+                let mut flow = None;
                 if L::CHAIN {
                     ip = chain::go(ip, regs, consts, th, lang);
                     if ip.is_null() {
@@ -721,15 +722,19 @@ fn dispatch_loop<L: Lang>(
                                 pending = Some((e, at, true));
                                 continue 'outer;
                             }
+                            Left::Ext(f) => flow = Some(f),
                             Left::Native => native!(0),
                             Left::Backedge => backedge_due!(),
                             Left::Poll => backedge_poll!(),
                         }
-                        continue;
+                        if flow.is_none() {
+                            continue;
+                        }
+                    } else {
+                        reload!();
+                        cl = frame!().closure;
+                        consts = (*proto!()).consts.as_ptr();
                     }
-                    reload!();
-                    cl = frame!().closure;
-                    consts = (*proto!()).consts.as_ptr();
                 }
                 let mut w = *ip;
                 ip = ip.add(1);
@@ -873,6 +878,40 @@ fn dispatch_loop<L: Lang>(
                         }
                     }};
                 }
+                // Go on as an extension instruction said, which `$after` follows.
+                macro_rules! ext_flow {
+                    ($flow:expr, $after:expr) => {
+                        match $flow {
+                            ExtFlow::Next => ip = code!().add($after),
+                            ExtFlow::Jump(t) => {
+                                if !(*proto!()).is_start(t) {
+                                    tri!(Err(lang.vm_error(VmError::BadOp(op_of(w)))));
+                                }
+                                ip = code!().add(t);
+                            }
+                            ExtFlow::Call { func, nargs, dst } => {
+                                ip = code!().add($after);
+                                call!(func, nargs, WANT_REG - dst as i32);
+                                continue;
+                            }
+                            ExtFlow::Suspend { s, dst, want } => {
+                                if !(th.yieldable && th.nest == 1) {
+                                    tri!(Err(lang.vm_error(VmError::YieldOutside)));
+                                }
+                                th.resume = Some((base!() + dst as usize, want));
+                                return Ok(Exit::Suspend(s));
+                            }
+                        }
+                    };
+                }
+                if let Some(flow) = flow {
+                    // `load!` found the instruction after it.
+                    let after = pc!() - 1;
+                    ip = code!().add(after);
+                    ext_flow!(flow, after);
+                    reload!();
+                    continue;
+                }
                 let mut op = op_of(w);
                 if op >= EXT_BASE {
                     if op == BREAK {
@@ -922,27 +961,7 @@ fn dispatch_loop<L: Lang>(
                                 pc: start,
                                 insn,
                             };
-                            match tri!(lang.ext(th, cx)) {
-                                ExtFlow::Next => ip = code!().add(start + len),
-                                ExtFlow::Jump(t) => {
-                                    if !(*proto!()).is_start(t) {
-                                        tri!(Err(lang.vm_error(VmError::BadOp(op))));
-                                    }
-                                    ip = code!().add(t);
-                                }
-                                ExtFlow::Call { func, nargs, dst } => {
-                                    ip = code!().add(start + len);
-                                    call!(func, nargs, WANT_REG - dst as i32);
-                                    continue;
-                                }
-                                ExtFlow::Suspend { s, dst, want } => {
-                                    if !(th.yieldable && th.nest == 1) {
-                                        tri!(Err(lang.vm_error(VmError::YieldOutside)));
-                                    }
-                                    th.resume = Some((base!() + dst as usize, want));
-                                    return Ok(Exit::Suspend(s));
-                                }
-                            }
+                            ext_flow!(tri!(lang.ext(th, cx)), start + len);
                             reload!();
                             continue;
                         }

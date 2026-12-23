@@ -11,7 +11,7 @@ use lumen_vm::bytecode::{
 };
 
 use super::translate::{ext, Data, Mark, BIT_KINDS};
-use crate::bytecode::{IcState, UpdKind};
+use crate::bytecode::{IcFront, IcState, UpdKind};
 use crate::interpreter::{Abrupt, Interp};
 use crate::value::Value;
 
@@ -332,6 +332,12 @@ impl Lang for JsLang {
         | 1 << (ext::APPEND_PROP - ext::OP)
         | 1 << (ext::OP_LEAF - ext::OP)
         | 1 << (ext::OP_SLOTS - ext::OP);
+    /// All others but the debugger's, which may change what the loop runs.
+    const CHAIN_EXT: u32 = 1 << (ext::OP - ext::OP)
+        | 1 << (ext::OP_EXIT - ext::OP)
+        | 1 << (ext::TO_KEY - ext::OP)
+        | 1 << (ext::NEW_PREP - ext::OP)
+        | 1 << (ext::APPLY_PREP - ext::OP);
 
     #[inline(always)]
     unsafe fn release_quick(slot: *mut Value) -> bool {
@@ -350,14 +356,21 @@ impl Lang for JsLang {
         crate::bytecode::vm_regs::write_bool(slot, b);
     }
     #[inline(always)]
-    unsafe fn field_quick(obj: *const Value, ic: &Cell<IcState>, dst: *mut Value) -> bool {
+    unsafe fn field_quick(obj: *const Value, front: IcFront, dst: *mut Value) -> bool {
         let Value::Obj(o) = &*obj else { return false };
-        Interp::ic_data_entry(o, ic).is_some_and(|p| p.value_quick(dst))
+        Interp::ic_data_entry(o, front).is_some_and(|p| p.value_quick(dst))
     }
     #[inline(always)]
-    unsafe fn set_field_quick(obj: &Value, val: *const Value, ic: &Cell<IcState>) -> bool {
+    unsafe fn field_ways(&mut self, obj: *const Value, name: &Value, ic: &Cell<IcState>, dst: *mut Value) -> bool {
+        let Value::Obj(o) = &*obj else { return false };
+        let Some(v) = self.0.ic_get_ways(o, self.field_name_ref(name), ic) else { return false };
+        Value::store(dst, v);
+        true
+    }
+    #[inline(always)]
+    unsafe fn set_field_quick(obj: &Value, val: *const Value, front: IcFront) -> bool {
         let Value::Obj(o) = obj else { return false };
-        Interp::ic_set_quick(o, val, ic)
+        Interp::ic_set_quick(o, val, front)
     }
     #[inline(always)]
     fn jit_eager(&self) -> bool {
@@ -732,6 +745,23 @@ impl Lang for JsLang {
         super::leave_direct(&mut self.0, th, ret);
     }
 
+    #[inline(always)]
+    unsafe fn enter_quick(
+        &mut self,
+        callee: *mut Value,
+        closure: &lumen_vm::bytecode::Closure<Self>,
+        nargs: usize,
+        caller: &lumen_vm::bytecode::Proto<Self>,
+        at: usize,
+    ) -> bool {
+        super::enter_quick(&mut self.0, callee, &closure.proto.data, nargs, &caller.data, at)
+    }
+
+    #[inline(always)]
+    fn leave_quick(&mut self) -> bool {
+        super::leave_quick(&mut self.0)
+    }
+
     const JIT_RESOLVE: Option<unsafe extern "C-unwind" fn(*const u8) -> *const u8> = Some(resolve_direct);
 
     const JIT_FRAME: Option<lumen_vm::bytecode::jit::FrameLeaves> = Some(lumen_vm::bytecode::jit::FrameLeaves {
@@ -1011,7 +1041,7 @@ impl Lang for JsLang {
 #[inline(never)]
 unsafe fn object_field_to(obj: *const Value, ic: &Cell<IcState>, dst: *mut Value) -> bool {
     let Value::Obj(o) = &*obj else { return false };
-    match Interp::ic_data_entry(o, ic) {
+    match Interp::ic_data_entry(o, ic.get().front()) {
         Some(p) => {
             p.value_to(dst);
             true

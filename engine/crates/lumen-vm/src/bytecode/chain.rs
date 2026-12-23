@@ -19,12 +19,12 @@ use std::ptr;
 use super::insn::{a_of, b_of, c_of, d_of, e_of, op_of};
 use super::jit::{self, FB_NUM, FB_OTHER};
 use super::op::{ArithOp, CmpOp, Op, CMP_NEGATE, EXT_BASE};
-use super::proto::IC_WAYS;
 use super::run::{enter, math, pop_return};
-use super::step::clear_values;
+use super::lang::{ExtCtx, ExtFlow, IcFront, VmError};
+use super::step::{self, clear_frame, clear_values};
 use super::thread::Thread;
 use super::{Callee, Closure, Insn, Lang, NativeCall, Proto};
-use crate::exec::ic::Page;
+use crate::exec::IcSlot;
 
 /// The instruction of the innermost frame that a handler left to the loop. Null when something else
 /// is due, which [`Thread::left`] says. One word, and not a pair with the registers: the compiler
@@ -41,13 +41,17 @@ pub(super) enum Left<V> {
     Backedge,
     /// It is due a poll only.
     Poll,
+    /// Go on as an extension instruction said, the frame's pc saved past it. Neither `Next` nor
+    /// `Jump`.
+    Ext(ExtFlow<V>),
 }
 
 /// The innermost frame's code, in the thread while its loop runs.
 pub(super) struct Cur<L: Lang> {
     closure: *const Closure<L>,
     code: *const u32,
-    ics: *const Page<L::Ic, IC_WAYS>,
+    /// What the caches of its fields hold (see [`IcPages::fronts`](crate::exec::IcPages)).
+    fronts: *const Cell<IcFront<L>>,
     /// The kind feedback of each code word ([`Lang::KIND_FEEDBACK`]); null while the code is far
     /// from being compiled, which is when nothing is recorded.
     kinds: *const Cell<u8>,
@@ -62,7 +66,7 @@ impl<L: Lang> Copy for Cur<L> {}
 
 impl<L: Lang> Default for Cur<L> {
     fn default() -> Self {
-        Cur { closure: ptr::null(), code: ptr::null(), ics: ptr::null(), kinds: ptr::null() }
+        Cur { closure: ptr::null(), code: ptr::null(), fronts: ptr::null(), kinds: ptr::null() }
     }
 }
 
@@ -78,7 +82,7 @@ impl<L: Lang> Cur<L> {
         } else {
             ptr::null()
         };
-        Cur { closure, code: p.code.as_ptr(), ics: p.ics.pages().as_ptr(), kinds }
+        Cur { closure, code: p.code.as_ptr(), fronts: p.ics.fronts().as_ptr(), kinds }
     }
 
     #[inline(always)]
@@ -255,6 +259,77 @@ enum Entered {
     Due,
 }
 
+/// [`enter`] in few steps for the call at `at` of the closure `c` in `*callee`, or `false` having
+/// changed nothing.
+#[inline(always)]
+unsafe fn push_quick<L: Lang>(
+    lang: &mut L,
+    th: &mut Thread<L>,
+    c: *const Closure<L>,
+    callee: *mut L::Value,
+    nargs: usize,
+    want: i32,
+    at: usize,
+) -> bool {
+    let p: &Proto<L> = &(*c).proto;
+    let (np, size) = (p.nparams as usize, p.max_stack as usize);
+    let (regs, stack) = (callee.add(1), th.stack.ptr);
+    let base = regs.offset_from(stack) as usize;
+    if p.vararg
+        || L::BIND_ARGS && (p.bind || nargs != np)
+        || base + size > th.stack.len
+        || th.frames.len == th.frames.cap
+        || th.entry_budget <= 1
+        || th.attention != 0
+        || p.tier.entry_is_due(|| lang.jit_eager())
+    {
+        return false;
+    }
+    if nargs < np {
+        // A function's locals can be among its parameters, so this is often more than a few.
+        clear_frame::<L>(std::slice::from_raw_parts_mut(regs.add(nargs), np - nargs));
+    }
+    if !lang.enter_quick(callee, &*c, nargs, th.cur.proto(), at) {
+        return false;
+    }
+    th.entry_budget -= 1;
+    p.tier.count_entry();
+    let f = th.frames.ptr.add(th.frames.len);
+    (&raw mut (*f).closure).write(c);
+    (&raw mut (*f).func).write(base as u32 - 1);
+    (&raw mut (*f).base).write(base as u32);
+    (&raw mut (*f).extent).write((base + size) as u32);
+    (&raw mut (*f).pc).write(0);
+    (&raw mut (*f).nvarargs).write(0);
+    (&raw mut (*f).handlers).write(th.handlers.len as u32);
+    (&raw mut (*f).want).write(want);
+    th.frames.len += 1;
+    th.cur = Cur::of(c);
+    th.regs = regs;
+    true
+}
+
+/// [`pop_return`] in few steps for the usual return of one value, the register `v`, to a caller
+/// wanting one, or `false` having changed nothing.
+#[inline(always)]
+unsafe fn pop_quick<L: Lang>(lang: &mut L, th: &mut Thread<L>, regs: *mut L::Value, v: *mut L::Value) -> bool {
+    let f = &*th.frames.ptr.add(th.frames.len - 1);
+    if f.want != 1
+        || f.func + 1 != f.base
+        || f.handlers as usize != th.handlers.len
+        || th.top > f.extent as usize
+        || !lang.leave_quick()
+    {
+        return false;
+    }
+    let size = (f.extent - f.base) as usize;
+    th.top = f.base as usize;
+    th.frames.len -= 1;
+    L::put(regs.sub(1), ptr::replace(v, Default::default()));
+    clear_frame::<L>(std::slice::from_raw_parts_mut(regs, size));
+    true
+}
+
 /// Enter the function that the call `w` at `ip` calls.
 #[inline(never)]
 unsafe fn enter_call<L: Lang>(ip: *const u32, regs: *mut L::Value, w: u32, th: *mut Thread<L>, lang: *mut L) -> Entered {
@@ -274,6 +349,9 @@ unsafe fn enter_call<L: Lang>(ip: *const u32, regs: *mut L::Value, w: u32, th: *
     }
     if L::INLINE_CALLS {
         p.note_call(at, (nargs != 0).then(|| &*callee.add(1)));
+    }
+    if push_quick(lang, th, c, callee, nargs, c_of(w) as i32 - 1, at) {
+        return Entered::Yes;
     }
     th.left = Some(match enter(lang, th, c, func, nargs, c_of(w) as i32 - 1) {
         Ok(false) => {
@@ -316,16 +394,105 @@ unsafe fn make_native_call<L: Lang>(ip: *const u32, regs: *mut L::Value, w: u32,
 #[inline(never)]
 unsafe fn return_to_caller<L: Lang>(regs: *mut L::Value, w: u32, th: *mut Thread<L>, lang: *mut L) -> *const u32 {
     let (th, lang) = (&mut *th, &mut *lang);
-    let src = regs.add(a_of(w)).offset_from(th.stack.as_ptr()) as usize;
-    let n = match b_of(w) {
-        0 => th.top.saturating_sub(src),
-        b => b - 1,
-    };
-    pop_return(lang, th, src, n);
+    if b_of(w) != 2 || !pop_quick(lang, th, regs, regs.add(a_of(w))) {
+        let src = regs.add(a_of(w)).offset_from(th.stack.as_ptr()) as usize;
+        let n = match b_of(w) {
+            0 => th.top.saturating_sub(src),
+            b => b - 1,
+        };
+        pop_return(lang, th, src, n);
+    }
     let f = th.frames.last().unwrap_unchecked();
     th.cur = Cur::of(f.closure);
     th.regs = th.stack.as_mut_ptr().add(f.base as usize);
     th.cur.code.add(f.pc as usize)
+}
+
+/// Go on in the frame that a field instruction or a call pushed, or run its native code (`native`).
+#[inline(always)]
+unsafe fn entered<L: Lang>(th: &mut Thread<L>, native: bool) -> *const u32 {
+    if native {
+        th.left = Some(Left::Native);
+        return ptr::null();
+    }
+    let f = th.frames.last().unwrap_unchecked();
+    th.cur = Cur::of(f.closure);
+    th.regs = th.stack.as_mut_ptr().add(f.base as usize);
+    th.cur.code
+}
+
+/// Leave with an exception that the instruction at `at` threw.
+#[cold]
+unsafe fn thrown<L: Lang>(th: &mut Thread<L>, e: L::Value, at: usize) -> *const u32 {
+    th.frames.last_mut().unwrap_unchecked().pc = at as u32 + 1;
+    th.left = Some(Left::Throw(e, at));
+    ptr::null()
+}
+
+/// The field read `w` at `ip` in full: where to go on, with [`Thread::cur`] and [`Thread::regs`] up
+/// to date, or null when something is due.
+#[inline(never)]
+unsafe fn read_field<L: Lang>(ip: *const u32, mut regs: *mut L::Value, w: u32, th: *mut Thread<L>, lang: *mut L) -> *const u32 {
+    let (th, lang) = (&mut *th, &mut *lang);
+    let (site, len) = field_site(ip, w);
+    let name = if len == 2 { *ip.add(1) & 0xffff } else { *ip.add(1) };
+    let p = th.cur.proto();
+    let (name, ic) = (p.consts.get_unchecked(name as usize), p.ic(site));
+    let front = th.cur.fronts.add(site);
+    let at = ip.offset_from(th.cur.code) as usize;
+    if !lang.field_ways(regs.add(b_of(w)), name, ic, regs.add(a_of(w))) {
+        match step::get_field_or_call(lang, th, &mut regs, a_of(w), b_of(w), name, ic, || at + len) {
+            Ok(step::FieldFlow::Done) => {}
+            Ok(step::FieldFlow::Entered(native)) => return entered(th, native),
+            Err(e) => return thrown(th, e, at),
+        }
+    }
+    (*front).set(ic.get().front());
+    note_kind::<L>(th, ip.add(len - 1), regs.add(a_of(w)));
+    th.regs = regs;
+    ip.add(len)
+}
+
+/// The extension instruction `w` at `ip` in full, as [`read_field`].
+#[inline(never)]
+unsafe fn run_ext<L: Lang>(ip: *const u32, w: u32, th: *mut Thread<L>, lang: *mut L) -> *const u32 {
+    let (th, lang) = (&mut *th, &mut *lang);
+    // The closure stays where it is while its frame is on the stack.
+    let (closure, code) = (&*th.cur.closure, th.cur.code);
+    let at = ip.offset_from(code) as usize;
+    let insn = ext_insn::<L>(ip, w);
+    let after = at + insn.len as usize;
+    let f = th.frames.last_mut().unwrap_unchecked();
+    f.pc = after as u32;
+    let base = f.base as usize;
+    step::frame_entry(th);
+    let to = match lang.ext(th, ExtCtx { proto: &closure.proto, closure, base, pc: at, insn }) {
+        Ok(ExtFlow::Next) => after,
+        Ok(ExtFlow::Jump(to)) if closure.proto.is_start(to) => to,
+        Ok(ExtFlow::Jump(_)) => {
+            let e = lang.vm_error(VmError::BadOp(op_of(w)));
+            return thrown(th, e, at);
+        }
+        Ok(flow) => {
+            th.left = Some(Left::Ext(flow));
+            return ptr::null();
+        }
+        Err(e) => return thrown(th, e, at),
+    };
+    th.regs = th.stack.as_mut_ptr().add(base);
+    code.add(to)
+}
+
+/// The extension instruction `w` at `ip`.
+#[inline(always)]
+unsafe fn ext_insn<L: Lang>(ip: *const u32, w: u32) -> Insn {
+    let len = L::ext_len(op_of(w), w).max(1);
+    Insn {
+        word: w,
+        aux: if len > 1 { *ip.add(1) } else { 0 },
+        aux2: if len > 2 { *ip.add(2) } else { 0 },
+        len: len as u8,
+    }
 }
 
 handlers! {
@@ -460,19 +627,26 @@ handlers! {
 
     fn get_field(ip, regs, w, k, th, lang) {
         let (site, len) = field_site(ip, w);
-        let Some(ways) = (*(*th).cur.ics.add(site)).get() else { leave!(ip) };
         let dst = regs.add(a_of(w));
-        if !L::field_quick(regs.add(b_of(w)), &ways[0], dst) {
-            leave!(ip);
+        if !L::field_quick(regs.add(b_of(w)), (*(*th).cur.fronts.add(site)).get(), dst) {
+            return get_field_full::<L>(ip, regs, w, k, th, lang);
         }
         note_kind::<L>(th, ip.add(len - 1), dst);
         next!(ip.add(len), regs, k, th, lang)
     }
 
+    #[inline(never)]
+    fn get_field_full(ip, regs, w, k, th, lang) {
+        let to = read_field(ip, regs, w, th, lang);
+        if to.is_null() {
+            return to;
+        }
+        next!(to, (*th).regs, (*th).cur.proto().consts.as_ptr(), th, lang)
+    }
+
     fn set_field(ip, regs, w, k, th, lang) {
         let (site, len) = field_site(ip, w);
-        let Some(ways) = (*(*th).cur.ics.add(site)).get() else { leave!(ip) };
-        if !L::set_field_quick(&*regs.add(b_of(w)), regs.add(a_of(w)), &ways[0]) {
+        if !L::set_field_quick(&*regs.add(b_of(w)), regs.add(a_of(w)), (*(*th).cur.fronts.add(site)).get()) {
             return set_field_full::<L>(ip, regs, w, k, th, lang);
         }
         next!(ip.add(len), regs, k, th, lang)
@@ -486,6 +660,7 @@ handlers! {
         if !(*lang).set_field_fast(&*regs.add(b_of(w)), &*k.add(name as usize), &*regs.add(a_of(w)), ic) {
             leave!(ip);
         }
+        (*(*th).cur.fronts.add(site)).set(ic.get().front());
         next!(ip.add(len), regs, k, th, lang)
     }
 
@@ -533,25 +708,30 @@ handlers! {
     /// An extension instruction [`Lang::ext_quick`] may take.
     fn ext_quick<const OP: u8>(ip, regs, w, k, th, lang) {
         if !(*lang).ext_quick(&*(*th).cur.closure, OP, [a_of(w), b_of(w), c_of(w)], regs) {
-            leave!(ip);
+            return ext_leaf::<L, OP>(ip, regs, w, k, th, lang);
         }
         next!(ip.add(2), regs, k, th, lang)
     }
 
     /// An extension instruction [`Lang::ext_leaf`] may take.
+    #[inline(never)]
     fn ext_leaf<const OP: u8>(ip, regs, w, k, th, lang) {
-        let len = L::ext_len(OP, w).max(1);
-        let insn = Insn {
-            word: w,
-            aux: if len > 1 { *ip.add(1) } else { 0 },
-            aux2: if len > 2 { *ip.add(2) } else { 0 },
-            len: len as u8,
-        };
+        let insn = ext_insn::<L>(ip, w);
         let cur = &(*th).cur;
         if !(*lang).ext_leaf(cur.proto(), ip.offset_from(cur.code) as usize, &insn, regs) {
-            leave!(ip);
+            return ext_full::<L>(ip, regs, w, k, th, lang);
         }
-        next!(ip.add(len), regs, k, th, lang)
+        next!(ip.add(insn.len as usize), regs, k, th, lang)
+    }
+
+    /// Any extension instruction.
+    #[inline(never)]
+    fn ext_full(ip, regs, w, k, th, lang) {
+        let to = run_ext(ip, w, th, lang);
+        if to.is_null() {
+            return to;
+        }
+        next!(to, (*th).regs, k, th, lang)
     }
 }
 
@@ -609,6 +789,8 @@ impl<L: Lang> Table<L> {
                     t[(EXT_BASE + $n) as usize] = ext_quick::<L, { EXT_BASE + $n }>;
                 } else if L::CHAIN_LEAF >> $n & 1 != 0 {
                     t[(EXT_BASE + $n) as usize] = ext_leaf::<L, { EXT_BASE + $n }>;
+                } else if L::CHAIN_EXT >> $n & 1 != 0 {
+                    t[(EXT_BASE + $n) as usize] = ext_full::<L>;
                 }
             )*};
         }

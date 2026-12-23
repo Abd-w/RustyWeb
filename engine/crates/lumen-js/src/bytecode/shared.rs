@@ -692,6 +692,91 @@ unsafe fn enter_plain(
     Ok(())
 }
 
+/// [`enter_direct`] in few steps, for a call that has nothing unusual about it: `false` having
+/// changed nothing otherwise. See [`Lang::enter_quick`](lumen_vm::bytecode::Lang::enter_quick).
+///
+/// # Safety
+/// As there; `data` is the callee's and `caller` the caller's.
+#[inline(always)]
+pub(super) unsafe fn enter_quick(
+    i: &mut Interp,
+    callee: *mut Value,
+    data: &translate::Data,
+    nargs: usize,
+    caller: &translate::Data,
+    at: usize,
+) -> bool {
+    use crate::interpreter::frames;
+    let entry = data.entry.get();
+    let (strict, arrow) = (entry.flags & translate::FN_STRICT != 0, entry.flags & translate::FN_ARROW != 0);
+    let this = callee.sub(1);
+    // Every function has its `new.target`, but for arrow functions: only undefined needs no saving.
+    if entry.flags & translate::FN_PLAIN == 0
+        || i.depth + 1 >= i.depth_limit
+        || i.terminating | i.vm_shared.construct_next
+        || !arrow && !matches!(i.new_target, Value::Undefined)
+        || entry.uses_this && !strict && !matches!(*this, Value::Obj(_))
+        || i.fn_frames.len() == i.fn_frames.capacity()
+        || i.vm_shared.frames.len() == i.vm_shared.frames.capacity()
+    {
+        return false;
+    }
+    #[cfg(feature = "profiler")]
+    if i.call_trace.is_some() {
+        return false;
+    }
+    let Value::Obj(fo) = &*callee else { return false };
+    let fn_ptr = crate::value::Gc::as_ptr(fo);
+    let crate::value::Callable::User(u) = &(*(*fn_ptr).as_ptr()).call else { return false };
+    let env = std::mem::ManuallyDrop::new(std::ptr::read(&u.env));
+    let (regs, np, ns) = (callee.add(1), entry.n_params as usize, entry.n_slots as usize);
+    for k in np.min(nargs)..nargs {
+        Value::store(regs.add(k), Value::Undefined);
+    }
+    let this_in = std::ptr::replace(this, Value::Undefined);
+    if entry.uses_this {
+        Value::store(regs.add(ns), this_in);
+    } else {
+        discard(this_in);
+        if nargs > ns {
+            Value::store(regs.add(ns), Value::Undefined);
+        }
+    }
+    i.depth += 1;
+    let caller_site = caller.call_site(at).map_or(i.cur_site, |p| frames::SITE_PC | p as u32);
+    crate::interpreter::FnFrame::push(&mut i.fn_frames, fn_ptr as usize, i.cur_coro, caller_site, strict, false);
+    i.cur_site = frames::NO_SITE;
+    let saved = i.flags;
+    i.flags = saved.of_call(strict, arrow);
+    i.vm_shared.push_direct(data.chunk, env, F_DIRECT, saved, None);
+    true
+}
+
+/// [`leave_direct`] of a frame that [`enter_quick`] entered or that is like one: `false` having
+/// changed nothing for any other.
+#[inline(always)]
+pub(super) fn leave_quick(i: &mut Interp) -> bool {
+    #[cfg(feature = "profiler")]
+    if i.call_trace.is_some() {
+        return false;
+    }
+    let (Some(f), Some(top)) = (i.vm_shared.frames.last(), i.fn_frames.last()) else { return false };
+    // The record of a frame has nothing to drop then.
+    if f.bits != F_DIRECT || top.extra.is_some() {
+        return false;
+    }
+    i.flags = f.flags;
+    i.cur_site = top.caller_site;
+    i.depth -= 1;
+    // SAFETY: both have an element, and dropping these would do nothing: see `pop_direct`.
+    unsafe {
+        i.fn_frames.set_len(i.fn_frames.len() - 1);
+        i.vm_shared.frames.set_len(i.vm_shared.frames.len() - 1);
+    }
+    i.vm_shared.cur_env = i.vm_shared.frames.last().map_or(0, |f| env_bits(&f.env));
+    true
+}
+
 /// What a direct call checks now and then: the depth limit and the collector. `i.depth` counts
 /// the call already, and does not any more after an error.
 #[cold]

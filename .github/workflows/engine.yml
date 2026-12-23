@@ -3,10 +3,10 @@ name: JavaScript engine
 
 on:
   pull_request:
-    paths: ["engine/**", "js-layer/**", "vendor/wasmtime/**", ".github/workflows/engine.yml", "rust-toolchain.toml"]
+    paths: ["engine/**", "js-layer/**", "vendor/servo-script/**", "vendor/servo-script-bindings/**", "vendor/wasmtime/**", ".github/workflows/engine.yml", "rust-toolchain.toml"]
   push:
     branches: [main]
-    paths: ["engine/**", "js-layer/**", "vendor/wasmtime/**", ".github/workflows/engine.yml", "rust-toolchain.toml"]
+    paths: ["engine/**", "js-layer/**", "vendor/servo-script/**", "vendor/servo-script-bindings/**", "vendor/wasmtime/**", ".github/workflows/engine.yml", "rust-toolchain.toml"]
 
 permissions:
   contents: read

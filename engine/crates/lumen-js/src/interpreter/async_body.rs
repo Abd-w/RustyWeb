@@ -92,6 +92,8 @@ impl Interp {
                 }
             }
             Suspend::Yield(v) | Suspend::Done(v) => self.resolve_promise(&promise, v),
+            // Stopped, not failed (see `drive_async`).
+            Suspend::Throw(_) if self.terminating => {}
             Suspend::Throw(e) => self.reject_promise(&promise, e),
         }
         Some(Ok(promise))

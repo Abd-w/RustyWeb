@@ -1010,7 +1010,7 @@ pub trait Lang: Sized + 'static {
     /// of `JitSpec::call`'s tag), or null for "make the call through the interpreter's
     /// semantics": for languages whose closures sit at no fixed offset from the handle. It
     /// must agree with [`Lang::callee`]. `None` uses `CallSpec::closure`.
-    const JIT_RESOLVE: Option<unsafe extern "C" fn(*const u8) -> *const u8> = None;
+    const JIT_RESOLVE: Option<unsafe extern "C-unwind" fn(*const u8) -> *const u8> = None;
     /// The interpreter records, per `GetIndex` / `GetField`, whether the values read were
     /// numbers; native code then keeps the result of a read that only produced numbers
     /// unboxed, behind a guard that exits to the interpreter (needs [`Lang::JIT`]).

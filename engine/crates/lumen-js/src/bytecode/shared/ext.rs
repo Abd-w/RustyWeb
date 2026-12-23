@@ -156,7 +156,7 @@ fn apply_forward(regs: &mut [Value], at: usize, s: usize, base: usize, w: usize)
 
 /// `ExtJit::LeafBranch` of `ext::APPLY_PREP`: the plain case of [`apply_prep`], which runs
 /// nothing; anything else declines.
-pub(super) unsafe extern "C" fn apply_leaf(_lang: *mut u8, proto: *const u8, pc: u32, regs: *mut u8) -> u32 {
+pub(super) unsafe extern "C-unwind" fn apply_leaf(_lang: *mut u8, proto: *const u8, pc: u32, regs: *mut u8) -> u32 {
     let p = &*(proto as *const lumen_vm::bytecode::Proto<JsLang>);
     let w = p.code[pc as usize];
     let (at, base) = (lumen_vm::bytecode::insn::a_of(w), lumen_vm::bytecode::insn::c_of(w));
@@ -190,7 +190,7 @@ fn append_in_place(i: &mut crate::interpreter::Interp, name: &str, regs: &mut [V
 
 /// `ExtJit::LeafBranch` of `ext::APPEND_PROP`: [`append_in_place`], which never needs the
 /// helper.
-pub(super) unsafe extern "C" fn append_leaf(lang: *mut u8, proto: *const u8, pc: u32, regs: *mut u8) -> u32 {
+pub(super) unsafe extern "C-unwind" fn append_leaf(lang: *mut u8, proto: *const u8, pc: u32, regs: *mut u8) -> u32 {
     let i = &mut (*(lang as *mut JsLang)).0;
     let p = &*(proto as *const lumen_vm::bytecode::Proto<JsLang>);
     let at = lumen_vm::bytecode::insn::a_of(p.code[pc as usize]);
@@ -218,7 +218,7 @@ fn array_literal_new(i: &crate::interpreter::Interp, callee: &Value, args: &[Val
 /// `ExtJit::LeafBranch` of `ext::NEW_PREP`: [`new_prep`] when no collector poll is due and
 /// the construct neither runs code nor throws (a planned constructor, or a direct one whose
 /// `prototype` is a data property); anything else declines.
-pub(super) unsafe extern "C" fn new_leaf(lang: *mut u8, proto: *const u8, pc: u32, regs: *mut u8) -> u32 {
+pub(super) unsafe extern "C-unwind" fn new_leaf(lang: *mut u8, proto: *const u8, pc: u32, regs: *mut u8) -> u32 {
     let i = &mut (*(lang as *mut JsLang)).0;
     let p = &*(proto as *const lumen_vm::bytecode::Proto<JsLang>);
     let w = p.code[pc as usize];
@@ -264,7 +264,7 @@ pub(super) unsafe extern "C" fn new_leaf(lang: *mut u8, proto: *const u8, pc: u3
 /// `ExtStore::leaf` of `ext::STORE_NAME`: a free-name write that hits the chunk's name cache (a
 /// live mutable binding, or a writable data property of the global object); anything else
 /// declines with the value still in its register.
-pub(super) unsafe extern "C" fn store_leaf(lang: *mut u8, proto: *const u8, pc: u32, regs: *mut u8) -> u32 {
+pub(super) unsafe extern "C-unwind" fn store_leaf(lang: *mut u8, proto: *const u8, pc: u32, regs: *mut u8) -> u32 {
     let l = &*(lang as *const JsLang);
     let p = &*(proto as *const lumen_vm::bytecode::Proto<JsLang>);
     let (w, jpc) = (p.code[pc as usize], p.code[pc as usize + 1] as usize);
@@ -724,7 +724,7 @@ fn generic(l: &mut JsLang, th: &mut JsThread, cx: &ExtCtx<'_, JsLang>) -> Result
 /// nor run code (allocations, conversions of primitives, a cached `instanceof`, a virtual `arguments` object's count and
 /// its elements below the count, `++` / `--` of a free name holding a Number through the name
 /// cache); anything else declines.
-pub(super) unsafe extern "C" fn op_leaf(lang: *mut u8, proto: *const u8, pc: u32, regs: *mut u8) -> u32 {
+pub(super) unsafe extern "C-unwind" fn op_leaf(lang: *mut u8, proto: *const u8, pc: u32, regs: *mut u8) -> u32 {
     let i = &mut (*(lang as *mut JsLang)).0;
     let p = &*(proto as *const lumen_vm::bytecode::Proto<JsLang>);
     let (w, jpc) = (p.code[pc as usize], p.code[pc as usize + 1] as usize);
@@ -906,7 +906,7 @@ pub(super) unsafe fn slots_leaf(i: &mut crate::interpreter::Interp, p: &lumen_vm
 
 /// `ExtJit::Leaf` of `ext::LOAD_NAME` / `LOAD_NAME_CALL`: a binding read that hits the chunk's
 /// name or capture cache, written to its registers; anything else declines.
-pub(super) unsafe extern "C" fn name_leaf(lang: *mut u8, proto: *const u8, pc: u32, regs: *mut u8) -> u32 {
+pub(super) unsafe extern "C-unwind" fn name_leaf(lang: *mut u8, proto: *const u8, pc: u32, regs: *mut u8) -> u32 {
     let l = &*(lang as *const JsLang);
     let p = &*(proto as *const lumen_vm::bytecode::Proto<JsLang>);
     let (w, jpc) = (p.code[pc as usize], p.code[pc as usize + 1] as usize);

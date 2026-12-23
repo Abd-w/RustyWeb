@@ -39,9 +39,9 @@ impl<U, B> MathOp<U, B> {
 }
 
 /// Single precision; functions take and return the bits.
-pub type F32Op = MathOp<extern "C" fn(u32) -> u32, Infallible>;
+pub type F32Op = MathOp<extern "C-unwind" fn(u32) -> u32, Infallible>;
 /// Double precision.
-pub type F64Op = MathOp<extern "C" fn(f64) -> f64, extern "C" fn(f64, f64) -> f64>;
+pub type F64Op = MathOp<extern "C-unwind" fn(f64) -> f64, extern "C-unwind" fn(f64, f64) -> f64>;
 
 impl F64Op {
     /// The result for `x` (and `y`, unused by a unary operation).

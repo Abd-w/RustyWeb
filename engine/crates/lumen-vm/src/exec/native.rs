@@ -47,8 +47,8 @@ pub struct Loaded {
     pub start: *const u8,
 }
 
-/// The function a generated entry is called through: `extern "C" fn(frame) -> exit word`.
-pub type Entry<F> = unsafe extern "C" fn(*mut F) -> u64;
+/// The function a generated entry is called through: `extern "C-unwind" fn(frame) -> exit word`.
+pub type Entry<F> = unsafe extern "C-unwind" fn(*mut F) -> u64;
 
 pub use backend::{code_bytes, config, generate, load, Config, Payload};
 

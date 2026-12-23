@@ -309,7 +309,7 @@ impl<L: Lang> Tr<'_, '_, L> {
 
 // SAFETY: the JIT frame and fixed call slot are live. The weak target only
 // identifies the prototype and is never dereferenced.
-unsafe extern "C" fn ready<L: Lang>(frame: *mut Frame<L>, slot: u32, target: *const Proto<L>, generation: u32) -> u32 {
+unsafe extern "C-unwind" fn ready<L: Lang>(frame: *mut Frame<L>, slot: u32, target: *const Proto<L>, generation: u32) -> u32 {
     let (lang, th) = (&*(*(*frame).interp).lang, &*(*(*frame).interp).th);
     if th.attention != 0 || th.frames.len() + 1 >= th.limit as usize || (L::SAFEPOINTS && th.entry_budget <= 1) {
         return 0;
@@ -322,7 +322,7 @@ unsafe extern "C" fn ready<L: Lang>(frame: *mut Frame<L>, slot: u32, target: *co
 
 // SAFETY: called once on the successful path after all guards. No callee
 // frame was pushed, so clear the same slots as a real fixed-count return.
-unsafe extern "C" fn finish<L: Lang>(frame: *mut Frame<L>, window: u32) -> u32 {
+unsafe extern "C-unwind" fn finish<L: Lang>(frame: *mut Frame<L>, window: u32) -> u32 {
     let th = &mut *(*(*frame).interp).th;
     if L::SAFEPOINTS {
         th.entry_budget -= 1;

@@ -19,7 +19,7 @@ macro_rules! unary_fn {
 /// A function and its native (of `unary_fn`).
 macro_rules! pure_fn {
     ($($name:ident, $native:ident, $f:expr;)*) => {$(
-        extern "C" fn $name(x: f64) -> f64 {
+        extern "C-unwind" fn $name(x: f64) -> f64 {
             $f(x)
         }
         unary_fn!($native, $name);
@@ -69,7 +69,7 @@ pure_fn! {
 
 macro_rules! pure_fn2 {
     ($($name:ident, $native:ident, $f:expr;)*) => {$(
-        extern "C" fn $name(x: f64, y: f64) -> f64 {
+        extern "C-unwind" fn $name(x: f64, y: f64) -> f64 {
             $f(x, y)
         }
         fn $native(i: &mut Interp, _this: Value, a: &[Value]) -> Result<Value, Value> {

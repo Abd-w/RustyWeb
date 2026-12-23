@@ -86,7 +86,7 @@ pub(super) fn arith_index(op: ArithOp) -> u32 {
 
 /// `Lang::arith_num` on `frame.tail.scratch[0..2]`, the result in `scratch[0]`: 1, or 0 when
 /// the language defers to its slow path.
-pub(super) unsafe extern "C" fn h_num<L: Lang>(f: *mut Frame<L>, op: u32) -> u32 {
+pub(super) unsafe extern "C-unwind" fn h_num<L: Lang>(f: *mut Frame<L>, op: u32) -> u32 {
     let s = &mut (*f).tail.scratch;
     match L::arith_num(ARITH[op as usize], s[0], s[1]) {
         Some(z) => {
@@ -114,14 +114,14 @@ fn clear_slot<L: Lang>(v: &mut L::Value) {
 
 /// Overwrite slot `r` of the frame (signed: -1 is the callee slot) with the empty value,
 /// dropping what it held.
-pub(super) unsafe extern "C" fn h_drop<L: Lang>(f: *mut Frame<L>, r: u32) {
+pub(super) unsafe extern "C-unwind" fn h_drop<L: Lang>(f: *mut Frame<L>, r: u32) {
     *(*f).slots.offset(r as i32 as isize) = Default::default();
 }
 
 /// [`h_drop`] for the slots `base + i` of each bit `i` set in `mask`. As native code releases
 /// inline: a trivial value only gets the nil tag, and a counted handle that is neither the last
 /// reference nor sticky a decrement; only the rest run the value's drop.
-pub(super) unsafe extern "C" fn h_drop_mask<L: Lang>(f: *mut Frame<L>, base: u32, mask: u64) {
+pub(super) unsafe extern "C-unwind" fn h_drop_mask<L: Lang>(f: *mut Frame<L>, base: u32, mask: u64) {
     let (trivial, rc, nil) = match L::JIT {
         Some(s) => (s.trivial, s.rc, s.nil_tag),
         None => (0, None, 0),
@@ -171,7 +171,7 @@ unsafe fn release_shared(v: *const u8, rc: super::RcSpec) -> bool {
 
 /// Finish the return of the innermost frame, which exited with `word` (`EXIT_RETURN`) after a
 /// direct call from native code: its results placed as the caller wants them, the frame popped.
-pub(super) unsafe extern "C" fn h_finish<L: Lang>(f: *mut Frame<L>, word: u64) {
+pub(super) unsafe extern "C-unwind" fn h_finish<L: Lang>(f: *mut Frame<L>, word: u64) {
     let (lang, th) = parts(f);
     let fr = *th.frames.last().unwrap_unchecked();
     let p = fr.proto();
@@ -187,20 +187,20 @@ pub(super) unsafe extern "C" fn h_finish<L: Lang>(f: *mut Frame<L>, word: u64) {
 
 /// `Lang::frame_leave` of the innermost frame returning `n` values from its register `src`
 /// (written to their slots), before native code pops it (a fast return).
-pub(super) unsafe extern "C" fn h_leave<L: Lang>(f: *mut Frame<L>, src: u32, n: u32) {
+pub(super) unsafe extern "C-unwind" fn h_leave<L: Lang>(f: *mut Frame<L>, src: u32, n: u32) {
     let (lang, th) = parts(f);
     let (base, _) = window(th);
     lang.frame_leave(th, Some((base + src as usize, n as usize)));
     refresh(f, th);
 }
 
-pub(super) type HLeave<L> = unsafe extern "C" fn(*mut Frame<L>, u32, u32);
+pub(super) type HLeave<L> = unsafe extern "C-unwind" fn(*mut Frame<L>, u32, u32);
 
 /// A direct call from native code pushed the callee's frame (innermost) with `nargs`
 /// arguments: fill its missing parameters and run `Lang::frame_enter`, pointing the callee's
 /// native frame `jf` at its registers. On an error the callee's frame is popped and the error
 /// is the caller's (`STATUS_THROW`).
-pub(super) unsafe extern "C" fn h_enter<L: Lang>(f: *mut Frame<L>, jf: *mut Frame<L>, nargs: u32) -> u32 {
+pub(super) unsafe extern "C-unwind" fn h_enter<L: Lang>(f: *mut Frame<L>, jf: *mut Frame<L>, nargs: u32) -> u32 {
     let (lang, th) = parts(f);
     let fr = th.frames.last().unwrap_unchecked();
     let (base, func, nargs) = (fr.base as usize, fr.func as usize, nargs as usize);
@@ -222,18 +222,18 @@ pub(super) unsafe extern "C" fn h_enter<L: Lang>(f: *mut Frame<L>, jf: *mut Fram
 /// `Lang::fill_defaults` for a direct call from native code: the function value at `func`,
 /// `nargs` arguments after it, `np` parameters. 0 when the defaults filled the rest, 1 when
 /// the call takes `h_call` (nothing written).
-pub(super) unsafe extern "C" fn h_defaults<L: Lang>(func: *mut L::Value, nargs: u32, np: u32) -> u32 {
+pub(super) unsafe extern "C-unwind" fn h_defaults<L: Lang>(func: *mut L::Value, nargs: u32, np: u32) -> u32 {
     let params = std::slice::from_raw_parts_mut(func.add(1 + nargs as usize), (np - nargs) as usize);
     !L::fill_defaults(&*func, params) as u32
 }
 
-pub(super) type HDefaults<L> = unsafe extern "C" fn(*mut <L as Lang>::Value, u32, u32) -> u32;
+pub(super) type HDefaults<L> = unsafe extern "C-unwind" fn(*mut <L as Lang>::Value, u32, u32) -> u32;
 
 /// Bind a way of the call site cache `site` to the callee in register `reg` (the `Call` at
 /// `pc`): the closure native code calls directly for it, or null when the call takes the
 /// generic path. The bound way's address is left in the frame's scratch word, 0 when the site
 /// has stopped rebinding (the call only resolves).
-pub(super) unsafe extern "C" fn h_bind<L: Lang>(f: *mut Frame<L>, site: *mut super::CallCell<L>, reg: u32, pc: u32) -> *const u8 {
+pub(super) unsafe extern "C-unwind" fn h_bind<L: Lang>(f: *mut Frame<L>, site: *mut super::CallCell<L>, reg: u32, pc: u32) -> *const u8 {
     let (lang, _) = parts(f);
     let v = &*(*f).slots.add(reg as usize);
     let cl = match lang.callee_in(v) {
@@ -290,7 +290,7 @@ pub(super) unsafe extern "C" fn h_bind<L: Lang>(f: *mut Frame<L>, site: *mut sup
 /// the frame's pc at the header. A debugger's pause or step-into exits to the interpreter at the
 /// header (status 2: `EXIT_RESUME`), its next backedge moving the frames onto their twins;
 /// otherwise `Lang::safepoint` runs when the language polls or `attn::POLL` is raised.
-pub(super) unsafe extern "C" fn h_poll<L: Lang>(f: *mut Frame<L>, pc: u32) -> u32 {
+pub(super) unsafe extern "C-unwind" fn h_poll<L: Lang>(f: *mut Frame<L>, pc: u32) -> u32 {
     let (lang, th) = parts(f);
     step::slow_entry(th, pc as usize);
     if super::super::debug::wanted(lang, th) {
@@ -311,7 +311,7 @@ pub(super) unsafe extern "C" fn h_poll<L: Lang>(f: *mut Frame<L>, pc: u32) -> u3
 }
 
 /// `R(dst) = R(src)` for values native code does not copy inline.
-pub(super) unsafe extern "C" fn h_move<L: Lang>(f: *mut Frame<L>, dst: u32, src: u32) -> u32 {
+pub(super) unsafe extern "C-unwind" fn h_move<L: Lang>(f: *mut Frame<L>, dst: u32, src: u32) -> u32 {
     let s = (*f).slots;
     *s.add(dst as usize) = (*s.add(src as usize)).clone();
     STATUS_OK
@@ -319,13 +319,13 @@ pub(super) unsafe extern "C" fn h_move<L: Lang>(f: *mut Frame<L>, dst: u32, src:
 
 /// Run the op at `pc` with the interpreter's semantics (ops native code leaves to the language:
 /// tables, globals, cells, closures, generic arithmetic and comparisons, handlers, boxed moves).
-pub(super) unsafe extern "C" fn h_op<L: Lang>(f: *mut Frame<L>, pc: u32) -> u32 {
+pub(super) unsafe extern "C-unwind" fn h_op<L: Lang>(f: *mut Frame<L>, pc: u32) -> u32 {
     let i = super::insn_at(proto(f), pc as usize);
     run_op(f, pc as usize, i.op().expect("core op").untyped(), i)
 }
 
 /// [`h_op`] for one op, `OP` (the hot ones get their own small helper).
-pub(super) unsafe extern "C" fn h_one<L: Lang, const OP: u8>(f: *mut Frame<L>, pc: u32) -> u32 {
+pub(super) unsafe extern "C-unwind" fn h_one<L: Lang, const OP: u8>(f: *mut Frame<L>, pc: u32) -> u32 {
     let op = Op::from_u8(OP).expect("core op");
     let i = insn_of(proto(f), pc as usize, op);
     run_op(f, pc as usize, op, i)
@@ -349,7 +349,7 @@ unsafe fn insn_of<L: Lang>(p: &Proto<L>, pc: usize, op: Op) -> Insn {
 
 /// The fast hook of op `OP` at `pc` alone ([`Lang::JIT_FAST_HOOKS`]): 0 when it did the op,
 /// 1 when the op needs its helper (nothing changed). Only the op's operands are in their slots.
-pub(super) unsafe extern "C" fn h_fast<L: Lang, const OP: u8>(f: *mut Frame<L>, pc: u32) -> u32 {
+pub(super) unsafe extern "C-unwind" fn h_fast<L: Lang, const OP: u8>(f: *mut Frame<L>, pc: u32) -> u32 {
     let (lang, th) = parts(f);
     let p = proto(f);
     let op = Op::from_u8(OP).expect("core op");
@@ -480,7 +480,7 @@ unsafe fn run_op<L: Lang>(f: *mut Frame<L>, pc: usize, op: Op, i: Insn) -> u32 {
 }
 
 /// A compare-and-jump's condition without the inline number path: 0 / 1, or 2 when it threw.
-pub(super) unsafe extern "C" fn h_cmp<L: Lang>(f: *mut Frame<L>, pc: u32) -> u32 {
+pub(super) unsafe extern "C-unwind" fn h_cmp<L: Lang>(f: *mut Frame<L>, pc: u32) -> u32 {
     let (lang, th) = parts(f);
     let p = proto(f);
     let i = super::insn_at(p, pc as usize);
@@ -500,7 +500,7 @@ pub(super) unsafe extern "C" fn h_cmp<L: Lang>(f: *mut Frame<L>, pc: u32) -> u32
 }
 
 /// Truthiness of register `r` for the op at `pc`: 0 / 1, or 2 when it threw.
-pub(super) unsafe extern "C" fn h_truthy<L: Lang>(f: *mut Frame<L>, pc: u32, r: u32) -> u32 {
+pub(super) unsafe extern "C-unwind" fn h_truthy<L: Lang>(f: *mut Frame<L>, pc: u32, r: u32) -> u32 {
     let (lang, th) = parts(f);
     let next = pc as usize + super::insn_at(proto(f), pc as usize).len as usize;
     let mut regs = step::regs_of(th);
@@ -520,7 +520,7 @@ pub(super) unsafe extern "C" fn h_truthy<L: Lang>(f: *mut Frame<L>, pc: u32, r: 
 /// loop, its native code if it has some), results placed as the interpreter places them. On a
 /// coroutine thread only natives run here, and only from the coroutine's own loop: a native
 /// that yields suspends the thread ([`STATUS_SUSPEND`], the first value in `frame.exception`).
-pub(super) unsafe extern "C" fn h_call<L: Lang>(f: *mut Frame<L>, pc: u32) -> u32 {
+pub(super) unsafe extern "C-unwind" fn h_call<L: Lang>(f: *mut Frame<L>, pc: u32) -> u32 {
     let (lang, th) = parts(f);
     let p = proto(f);
     let w = p.code[pc as usize];
@@ -586,7 +586,7 @@ pub(super) unsafe extern "C" fn h_call<L: Lang>(f: *mut Frame<L>, pc: u32) -> u3
 }
 
 /// The `ForGenCall` at `pc`: the language's iteration step, or a call of the generator.
-pub(super) unsafe extern "C" fn h_forgen<L: Lang>(f: *mut Frame<L>, pc: u32) -> u32 {
+pub(super) unsafe extern "C-unwind" fn h_forgen<L: Lang>(f: *mut Frame<L>, pc: u32) -> u32 {
     let (lang, th) = parts(f);
     let p = proto(f);
     let i = super::insn_at(p, pc as usize);
@@ -615,7 +615,7 @@ pub(super) unsafe extern "C" fn h_forgen<L: Lang>(f: *mut Frame<L>, pc: u32) -> 
 /// Run a straight-line group of verified extension operations. Return the
 /// end pc or the exact pc which threw. A slow operation can grow the stack,
 /// so every subsequent operation uses the refreshed frame slots.
-pub(super) unsafe extern "C" fn h_ext_run<L: Lang>(f: *mut Frame<L>, start: u32, end: u32) -> u32 {
+pub(super) unsafe extern "C-unwind" fn h_ext_run<L: Lang>(f: *mut Frame<L>, start: u32, end: u32) -> u32 {
     let p = proto(f);
     let mut pc = start as usize;
     while pc < end as usize {
@@ -647,15 +647,15 @@ pub(super) unsafe extern "C" fn h_ext_run<L: Lang>(f: *mut Frame<L>, start: u32,
 }
 
 /// An [`ExtJit::State`](super::ExtJit::State) op of these words: 0 when `Lang::ext_fast_state` did it.
-pub(super) unsafe extern "C" fn h_state<L: Lang>(lang: *mut L, th: *mut Thread<L>, word: u32, aux: u32, regs: *mut L::Value) -> u32 {
+pub(super) unsafe extern "C-unwind" fn h_state<L: Lang>(lang: *mut L, th: *mut Thread<L>, word: u32, aux: u32, regs: *mut L::Value) -> u32 {
     let i = Insn { word, aux, aux2: 0, len: 2 };
     !(*lang).ext_fast_state(th as usize, &i, regs) as u32
 }
 
-pub(super) type HState<L> = unsafe extern "C" fn(*mut L, *mut Thread<L>, u32, u32, *mut <L as Lang>::Value) -> u32;
+pub(super) type HState<L> = unsafe extern "C-unwind" fn(*mut L, *mut Thread<L>, u32, u32, *mut <L as Lang>::Value) -> u32;
 
 /// An extension op lowered to a call (`ExtJit::Call`): 0 next, 3 its branch, or a throw.
-pub(super) unsafe extern "C" fn h_ext<L: Lang>(f: *mut Frame<L>, pc: u32) -> u32 {
+pub(super) unsafe extern "C-unwind" fn h_ext<L: Lang>(f: *mut Frame<L>, pc: u32) -> u32 {
     let p = proto(f);
     let pc = pc as usize;
     let insn = super::insn_at(p, pc);
@@ -710,25 +710,25 @@ unsafe fn run_ext<L: Lang>(f: *mut Frame<L>, p: &Proto<L>, pc: usize, insn: Insn
 }
 
 /// `helper(frame, x) -> status`.
-pub(super) type H1<L> = unsafe extern "C" fn(*mut Frame<L>, u32) -> u32;
+pub(super) type H1<L> = unsafe extern "C-unwind" fn(*mut Frame<L>, u32) -> u32;
 /// `helper(frame, x, y) -> status`.
-pub(super) type H2<L> = unsafe extern "C" fn(*mut Frame<L>, u32, u32) -> u32;
+pub(super) type H2<L> = unsafe extern "C-unwind" fn(*mut Frame<L>, u32, u32) -> u32;
 /// `h_drop`.
-pub(super) type HDrop<L> = unsafe extern "C" fn(*mut Frame<L>, u32);
+pub(super) type HDrop<L> = unsafe extern "C-unwind" fn(*mut Frame<L>, u32);
 /// `h_drop_mask`.
-pub(super) type HDropMask<L> = unsafe extern "C" fn(*mut Frame<L>, u32, u64);
+pub(super) type HDropMask<L> = unsafe extern "C-unwind" fn(*mut Frame<L>, u32, u64);
 /// `h_finish`.
-pub(super) type HFinish<L> = unsafe extern "C" fn(*mut Frame<L>, u64);
+pub(super) type HFinish<L> = unsafe extern "C-unwind" fn(*mut Frame<L>, u64);
 
 /// Drop the value whose two words native code moved out of memory it overwrote.
-pub(super) unsafe extern "C" fn h_drop_words<L: Lang>(w0: u64, w1: u64) {
+pub(super) unsafe extern "C-unwind" fn h_drop_words<L: Lang>(w0: u64, w1: u64) {
     drop(std::mem::transmute_copy::<[u64; 2], L::Value>(&[w0, w1]));
 }
 
 /// `h_drop_words`.
-pub(super) type HDropWords = unsafe extern "C" fn(u64, u64);
+pub(super) type HDropWords = unsafe extern "C-unwind" fn(u64, u64);
 
 /// `h_enter`.
-pub(super) type HBind<L> = unsafe extern "C" fn(*mut Frame<L>, *mut super::CallCell<L>, u32, u32) -> *const u8;
-pub(super) type HEnter<L> = unsafe extern "C" fn(*mut Frame<L>, *mut Frame<L>, u32) -> u32;
+pub(super) type HBind<L> = unsafe extern "C-unwind" fn(*mut Frame<L>, *mut super::CallCell<L>, u32, u32) -> *const u8;
+pub(super) type HEnter<L> = unsafe extern "C-unwind" fn(*mut Frame<L>, *mut Frame<L>, u32) -> u32;
 

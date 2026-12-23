@@ -54,7 +54,7 @@ pub fn install(it: &mut Interp, ns: &Gc) {
         let parts = format.context.format(&pattern, &format.moment(ms, kind));
         let parts = parts
             .into_iter()
-            .map(|part| part_object(i, part, None))
+            .map(|(kind, text)| part_object(i, (kind, with_plain_space(&text)), None))
             .collect();
         Ok(i.make_array(parts))
     });
@@ -453,7 +453,7 @@ fn construct(i: &mut Interp, t: Value, a: &[Value]) -> Result<Value, Value> {
     };
     let cycle = match hour12 {
         Some(true) if matches!(default_cycle, "h11" | "h12") => default_cycle.to_string(),
-        Some(true) if locale.own_region() == Some("JP") => "h11".to_string(),
+        Some(true) if locale.region() == "JP" => "h11".to_string(),
         Some(true) => "h12".to_string(),
         Some(false) if matches!(default_cycle, "h23" | "h24") => default_cycle.to_string(),
         Some(false) => "h23".to_string(),

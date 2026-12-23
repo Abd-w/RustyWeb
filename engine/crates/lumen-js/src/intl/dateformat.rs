@@ -86,8 +86,8 @@ impl Moment {
             _ => 0,
         };
         match calendar {
-            // One era, which the years before it count down from.
-            c if c.starts_with("islamic") => m.year = temporal::cal_year_num(calendar, iso),
+            // The era before the Hijrah comes second in our lists.
+            c if c.starts_with("islamic") && era == Some("bh") => m.era = 1,
             "coptic" if m.year <= 0 => (m.era, m.year) = (0, 1 - m.year),
             "chinese" | "dangi" => {
                 let (month, leap) = temporal::lunisolar_month_num(calendar, iso);

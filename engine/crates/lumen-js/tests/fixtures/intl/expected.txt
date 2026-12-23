@@ -2360,7 +2360,7 @@ en-u-ca-chinese short: 12/16/2025
 de-u-ca-coptic full: Dienstag, 26. Tobi 1742 AM
 de-u-ca-coptic medium: 26.05.1742 AM
 de-u-ca-coptic short: 26.05.42 AM
-en dateParts: Tuesday, February 3, 2026 at 9:30:00 PM Coordinated Universal Time
+en dateParts: Tuesday, February 3, 2026 at 9:30:00 PM Coordinated Universal Time
 en numberParts: minusSign=-|currency=$|integer=1|decimal=.|fraction=2|compact=M
 en relativeParts: integer=12|literal= minutes ago
 en listParts: element=x|literal=, |element=y|literal=, and |element=z

@@ -265,6 +265,8 @@ pub struct Generator {
     joins: Vec<&'static str>,
     /// The letter of the hour that the locale prefers.
     pub hour: char,
+    /// Patterns found before, by skeleton, decimal separator and `exact_hour`.
+    found: Mutex<HashMap<(String, String, bool), String>>,
 }
 
 impl Generator {
@@ -312,6 +314,7 @@ impl Generator {
                     .collect(),
             joins: list("J"),
             hour: cldr::preferred_hour(locale.language(), &locale.region()),
+            found: Mutex::default(),
         };
         for letter in "GyQMwWEDFdaHmsSv".split_inclusive(|_| true) {
             generator.add(letter, None);
@@ -388,6 +391,16 @@ impl Generator {
     /// The pattern for a skeleton. `decimal` separates the seconds from their fraction. The hour gets the
     /// width of the skeleton with `exact_hour`, otherwise that of the locale's pattern.
     pub fn best(&self, skeleton: &str, decimal: &str, exact_hour: bool) -> String {
+        let key = (skeleton.to_string(), decimal.to_string(), exact_hour);
+        let mut found = self.found.lock().unwrap_or_else(|e| e.into_inner());
+        if found.len() >= 64 {
+            found.clear();
+        }
+        let search = || self.search(skeleton, decimal, exact_hour);
+        found.entry(key).or_insert_with(search).clone()
+    }
+
+    fn search(&self, skeleton: &str, decimal: &str, exact_hour: bool) -> String {
         let wanted = Skeleton {
             exact_hour,
             ..Skeleton::new(skeleton)

@@ -37,7 +37,12 @@ pub fn name(
     digits: &dyn Fn(&str) -> String,
 ) -> String {
     let (offset, daylight) = offset_at(zone, seconds);
-    let id = Zone::new(zone);
+    // A zone that is no offset at all is known by a name.
+    let id = Zone::new(if fixed_offset(zone) == Some(0) {
+        "Etc/GMT"
+    } else {
+        zone
+    });
     let name = match (style, &id) {
         (Style::Short | Style::Long, Some(id)) => {
             let which = if daylight != 0 { DAYLIGHT } else { STANDARD };

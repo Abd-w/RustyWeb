@@ -54,3 +54,20 @@ WPT=/path/to/wpt cargo test --profile fast -p lumen-wasm --test wpt
 Its list of known failures is `crates/lumen-wasm/tests/known-failures.txt`. `WPT_BLESS=1` writes it again.
 
 To run one file: `cargo run --release -p lumen-js --bin lumen -- file.js`.
+
+## Dates and numbers in other languages
+
+`Intl` and the `toLocaleString` methods write what Node and Chrome write, in over 900 languages and regions. The text
+comes from the [Unicode CLDR](https://cldr.unicode.org), in the same version (48) that Node 22 has, under the licence in
+`crates/lumen-js/src/intl/cldr/LICENSE-UNICODE`. The data takes 2.9 MB in the program. A language is only unpacked when
+a page uses it. Names of languages, regions and scripts (`Intl.DisplayNames`) are in English only.
+
+To make the data again, for a newer version: get the npm packages that the script's header names, unpack each into a
+folder without the `cldr-` of its name, change `CLDR_VERSION` in the script, and run
+
+```sh
+python3 scripts/gen-intl-data.py /path/to/packages
+```
+
+`tests/language_data.rs` compares 2,386 results with Node's; `tests/fixtures/intl/samples.js` says how to get those
+again. `LUMEN_LOCALES=en,de` in the environment builds only those languages in, and English.

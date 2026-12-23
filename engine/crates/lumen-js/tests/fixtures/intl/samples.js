@@ -80,8 +80,10 @@
 
   for (const locale of ["en", "de", "ja", "ar-EG", "hi", "zh-TW"]) {
     const date = new Intl.DateTimeFormat(locale, { ...UTC, dateStyle: "full", timeStyle: "full" });
-    // V8 takes letters between the fields for fields in some of these, so only the text of the parts is compared.
-    add(locale, "dateParts", date.formatToParts(evening).map((part) => part.value).join(""));
+    // Only the text of the parts is compared, as V8 takes letters between the fields for fields in some of these. And
+    // as the standard wants, the text is that of format(), which has a plain space in V8 where the parts have U+202F.
+    const dateText = date.formatToParts(evening).map((part) => part.value).join("");
+    add(locale, "dateParts", dateText.replace("\u202f", " "));
     const number = new Intl.NumberFormat(locale, { style: "currency", currency: "USD", notation: "compact" });
     add(locale, "numberParts", parts(number.formatToParts(-1234567)));
     const relative = new Intl.RelativeTimeFormat(locale);

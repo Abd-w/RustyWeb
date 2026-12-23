@@ -59,6 +59,7 @@ impl Block {
             }
             at = end;
         }
+        locales.sort_by(|a, b| a.0.cmp(&b.0));
         Block { text, locales }
     }
 
@@ -139,7 +140,8 @@ fn lookup(data_locale: &str, topic: Topic, key: &str) -> &'static str {
     let language = data_locale.split('-').next().unwrap_or("");
     if let Some(block) = block(language, topic) {
         let mut at = data_locale;
-        while let Some((_, parent, lines)) = block.locales.iter().find(|l| l.0 == at) {
+        while let Ok(found) = block.locales.binary_search_by(|l| l.0.as_str().cmp(at)) {
+            let (_, parent, lines) = &block.locales[found];
             if let Some(value) = block.own(lines, key) {
                 return value;
             }

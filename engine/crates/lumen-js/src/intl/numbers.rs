@@ -10,7 +10,10 @@ use super::cldr::{by_plural, Locale, Topic, LIST};
 use super::dateformat::Symbols;
 use super::plurals::{self, Operands};
 use lumen_common::rounding::{round_up, Mode, Tail};
+use std::cell::RefCell;
 use std::cmp::Ordering;
+use std::collections::VecDeque;
+use std::rc::Rc;
 
 // ----- decimals ---------------------------------------------------------------------------------
 
@@ -204,7 +207,7 @@ pub enum Rounding {
 }
 
 /// How many digits to show.
-#[derive(Clone, Debug)]
+#[derive(Clone, PartialEq, Debug)]
 pub struct Digits {
     pub min_integer: usize,
     pub fraction: (i32, i32),
@@ -336,7 +339,7 @@ pub enum Style {
     },
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, PartialEq, Debug)]
 pub struct Settings {
     pub locale: Locale,
     pub numbering: String,
@@ -564,19 +567,37 @@ struct Prepared {
 }
 
 /// What stays the same for all numbers of a formatter.
-struct Language<'a> {
-    settings: &'a Settings,
+struct Language {
+    settings: Settings,
     symbols: Symbols,
     pattern: Pattern<'static>,
     /// The currency's own separators, if it has any.
     decimal: &'static str,
     group: &'static str,
-    currency: &'a str,
+    /// How many digits the language wants before the first separator.
+    min_grouped: i32,
+    currency: &'static str,
     zero_digits: Option<&'static [char; 10]>,
 }
 
-impl<'a> Language<'a> {
-    fn new(settings: &'a Settings) -> Language<'a> {
+impl Language {
+    /// The language for some settings. The last few are kept, as pages format many numbers alike.
+    fn of(settings: &Settings) -> Rc<Language> {
+        thread_local! {
+            static RECENT: RefCell<VecDeque<Rc<Language>>> = const { RefCell::new(VecDeque::new()) };
+        }
+        RECENT.with_borrow_mut(|recent| {
+            if let Some(found) = recent.iter().find(|l| l.settings == *settings) {
+                return found.clone();
+            }
+            let new = Rc::new(Language::new(settings.clone()));
+            recent.truncate(7);
+            recent.push_front(new.clone());
+            new
+        })
+    }
+
+    fn new(settings: Settings) -> Language {
         let locale = settings.locale;
         let symbols = locale.symbols(&settings.numbering);
         let mut patterns = locale.list(Topic::Numbers, &format!("{}/P", settings.numbering));
@@ -628,17 +649,19 @@ impl<'a> Language<'a> {
                 .copied()
                 .unwrap_or("");
         }
+        let zero_digits = crate::numbering::NUMBERING
+            .iter()
+            .find(|(name, _)| *name == settings.numbering && *name != "latn")
+            .map(|(_, digits)| digits);
         Language {
             settings,
             symbols,
             pattern: Pattern::new(pattern),
             decimal,
             group,
+            min_grouped: locale.text(Topic::Numbers, "min2").parse().unwrap_or(1),
             currency,
-            zero_digits: crate::numbering::NUMBERING
-                .iter()
-                .find(|(name, _)| *name == settings.numbering && *name != "latn")
-                .map(|(_, digits)| digits),
+            zero_digits,
         }
     }
 
@@ -671,19 +694,8 @@ impl<'a> Language<'a> {
         };
         let min_digits = match self.settings.grouping {
             Grouping::Always => 1,
-            grouping => {
-                let own = self
-                    .settings
-                    .locale
-                    .text(Topic::Numbers, "min2")
-                    .parse()
-                    .unwrap_or(1);
-                if grouping == Grouping::MinTwo {
-                    2.max(own)
-                } else {
-                    own
-                }
-            }
+            Grouping::MinTwo => self.min_grouped.max(2),
+            _ => self.min_grouped,
         };
         for power in (0..whole).rev() {
             text.push(
@@ -790,6 +802,16 @@ impl<'a> Language<'a> {
         }
     }
 
+    /// Whether a number stands in a pattern of its own, for a unit or the full name of a currency.
+    fn has_outer(&self) -> bool {
+        match &self.settings.style {
+            Style::Decimal => false,
+            Style::Percent => self.settings.is_compact(),
+            Style::Currency { display, .. } => *display == CurrencyDisplay::Name,
+            Style::Unit { name, width } => !self.settings.shows_percent_sign(name, *width),
+        }
+    }
+
     /// The pattern around a unit or the full name of a currency, and the kind of part it is.
     fn outer(&self, plural: &str) -> (String, &'static str) {
         let locale = self.settings.locale;
@@ -814,10 +836,10 @@ impl<'a> Language<'a> {
                     .unwrap_or(code);
                 (by_plural(patterns, plural).replace("{1}", name), "currency")
             }
-            Style::Percent if self.settings.is_compact() => {
+            Style::Percent if self.has_outer() => {
                 (unit_pattern(locale, "percent", 's', plural), "unit")
             }
-            Style::Unit { name, width } if !self.settings.shows_percent_sign(name, *width) => {
+            Style::Unit { name, width } if self.has_outer() => {
                 (unit_pattern(locale, name, *width, plural), "unit")
             }
             _ => (String::new(), LITERAL),
@@ -825,7 +847,7 @@ impl<'a> Language<'a> {
     }
 
     fn prepare(&self, value: &Decimal, approximately: bool) -> Prepared {
-        let settings = self.settings;
+        let settings = &self.settings;
         let mut value = value.clone();
         if settings.style == Style::Percent {
             value.shift(2);
@@ -887,7 +909,7 @@ impl<'a> Language<'a> {
         }
         let operands = operands(&value, min_fraction, power);
         let plural = outer_plural.unwrap_or_else(|| {
-            if value.is_finite() {
+            if value.is_finite() && self.has_outer() {
                 plurals::cardinal(settings.locale, &operands)
             } else {
                 "other"
@@ -1011,7 +1033,7 @@ impl Settings {
     }
 
     fn put_together(&self, value: &Decimal, approximately: bool) -> Text {
-        let language = Language::new(self);
+        let language = Language::of(self);
         let number = language.prepare(value, approximately);
         let body = number.body(true);
         let (outer, kind) = language.outer(number.plural);
@@ -1041,11 +1063,11 @@ impl Settings {
 
     /// The operands of the plural rules for the number as it is shown.
     pub fn operands(&self, value: &Decimal) -> Operands {
-        Language::new(self).prepare(value, false).operands
+        Language::of(self).prepare(value, false).operands
     }
 
     fn range(&self, start: &Decimal, end: &Decimal) -> Vec<(Source, Text)> {
-        let language = Language::new(self);
+        let language = Language::of(self);
         let (first, second) = (language.prepare(start, false), language.prepare(end, false));
         let same = first.same_pattern(&second);
         if same && first.exponent == second.exponent && first.value == second.value {

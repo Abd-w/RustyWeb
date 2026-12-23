@@ -153,7 +153,7 @@ pub unsafe fn RunJSMicroTask(cx: *mut JSContext, _job: JS::Handle<*mut JS::JSMic
     let Some(job) = tasks(cx).current.take() else { return true };
     let is_last = tasks(cx).host.is_empty();
     Cx::of(cx).with(|ctx| ctx.run_host_job(job, is_last));
-    true
+    !Cx::of(cx).was_stopped()
 }
 
 pub unsafe fn ClearKeptObjects(cx: *mut JSContext) {

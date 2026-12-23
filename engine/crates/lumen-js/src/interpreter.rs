@@ -9236,6 +9236,11 @@ impl Interp {
                 }
             }
         }
+        if self.terminating && !matches!(suspend, Suspend::Done(_)) {
+            // It ends here, and its promise stays as it is: scripts do not learn of a stop.
+            self.unpin_async_thread(&promise, &coro);
+            return;
+        }
         match suspend {
             Suspend::Await(awaited) => {
                 // Still running: park it again. Await → PromiseResolve(%Promise%, value); its
@@ -9335,6 +9340,10 @@ impl Interp {
             }
         }
         let suspend = coro.resume(self, signal);
+        if self.terminating && !matches!(suspend, Suspend::Done(_)) {
+            // As in `drive_async`. Further requests wait for this one.
+            return;
+        }
         self.generators.insert(key, coro);
         match suspend {
             Suspend::Yield(v) => {

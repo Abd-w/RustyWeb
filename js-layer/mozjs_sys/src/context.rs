@@ -272,6 +272,8 @@ impl Cx {
     /// The value of an engine call, or `None` with the thrown value as the pending exception.
     pub unsafe fn check<T>(self, result: Result<T, Value>) -> Option<T> {
         match result {
+            // An async function returns a promise also when it was stopped.
+            Ok(_) if self.engine().stack_depth() == 0 && self.was_stopped() => None,
             Ok(value) => Some(value),
             Err(thrown) => {
                 if !self.was_stopped() {

@@ -74,6 +74,10 @@ the repository.
 cargo --config js-layer/browser.toml run --release
 ```
 
+For a version to use, run `js-layer/pgo/build.sh` instead. It builds twice: first a version that counts what runs, which
+opens some of Speedometer's apps, and then one that is arranged by these counts. `./package-linux.sh release own-engine`
+does this and packs the result.
+
 `servo-allocator` takes the place of Servo's crate of that name, so that the whole browser uses the engine's allocator.
 
 `tests/pages/dom.html` checks what Servo asks of the engine: windows, events, frames, workers, messages, modules, custom

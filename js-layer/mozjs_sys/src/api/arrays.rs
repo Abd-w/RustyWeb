@@ -134,6 +134,18 @@ pub unsafe fn SetSize(cx: *mut JSContext, set: JS::HandleObject) -> u32 {
     size(cx, *set)
 }
 
+pub unsafe fn NewMapObject(cx: *mut JSContext) -> *mut JSObject {
+    let cx = Cx::of(cx);
+    let map = cx.with(|ctx| ctx.new_collection_value(false));
+    cx.object(&map)
+}
+
+pub unsafe fn MapSet(cx: *mut JSContext, map: JS::HandleObject, key: JS::HandleValue, value: JS::HandleValue) -> bool {
+    let (map, key, value) = (object_value(*map), from_js(*key), from_js(*value));
+    Cx::of(cx).with(|ctx| ctx.collection_insert(&map, key, value));
+    true
+}
+
 pub unsafe fn NewWeakMapObject(cx: *mut JSContext) -> *mut JSObject {
     let cx = Cx::of(cx);
     let map = cx.with(|ctx| ctx.new_weak_map());

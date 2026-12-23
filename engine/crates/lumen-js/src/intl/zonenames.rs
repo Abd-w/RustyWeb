@@ -65,16 +65,9 @@ pub fn name(
 }
 
 /// "GMT-05:00", or the short form "GMT-5".
-fn gmt_offset(
-    locale: Locale,
-    offset: i32,
-    short: bool,
-    digits: &dyn Fn(&str) -> String,
-) -> String {
+fn gmt_offset(locale: Locale, offset: i32, short: bool, digits: &dyn Fn(&str) -> String) -> String {
     let formats = locale.list(Topic::TimeZones, "fmt");
-    let (positive, negative) = formats[0]
-        .split_once(';')
-        .unwrap_or(("+HH:mm", "-HH:mm"));
+    let (positive, negative) = formats[0].split_once(';').unwrap_or(("+HH:mm", "-HH:mm"));
     let pattern = if offset < 0 { negative } else { positive };
     let offset = offset.unsigned_abs();
     let (hours, minutes, seconds) = (offset / 3600, offset / 60 % 60, offset % 60);

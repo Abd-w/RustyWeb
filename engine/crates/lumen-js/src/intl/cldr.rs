@@ -49,7 +49,10 @@ impl Block {
         for line in text.split_inclusive('\n') {
             let end = at + line.len();
             if let Some(head) = line.strip_prefix('\t') {
-                let (name, parent) = head.trim_end().split_once('\t').unwrap_or((head.trim_end(), ""));
+                let (name, parent) = head
+                    .trim_end()
+                    .split_once('\t')
+                    .unwrap_or((head.trim_end(), ""));
                 locales.push((name.to_string(), parent.to_string(), end..end));
             } else if let Some(last) = locales.last_mut() {
                 last.2.end = end;
@@ -190,7 +193,9 @@ impl Locale {
         while low < high {
             let middle = low + (high - low) / 2;
             let start = names[..middle].rfind('\n').map_or(0, |n| n + 1);
-            let end = names[middle..].find('\n').map_or(names.len(), |n| middle + n);
+            let end = names[middle..]
+                .find('\n')
+                .map_or(names.len(), |n| middle + n);
             let line = &names[start..end];
             let (name, data) = line.split_once(' ').unwrap_or((line, line));
             match name.cmp(tag) {
@@ -209,13 +214,17 @@ impl Locale {
         self.name.split('-').next().unwrap_or("")
     }
 
-    /// The region of the tag, else the likely one.
-    pub fn region(self) -> String {
-        let own = self.name.split('-').skip(1).find(|p| {
+    /// The region of the tag, if it has one.
+    pub fn own_region(self) -> Option<&'static str> {
+        self.name.split('-').skip(1).find(|p| {
             (p.len() == 2 && p.bytes().all(|b| b.is_ascii_uppercase()))
                 || (p.len() == 3 && p.bytes().all(|b| b.is_ascii_digit()))
-        });
-        match own {
+        })
+    }
+
+    /// The region of the tag, else the likely one.
+    pub fn region(self) -> String {
+        match self.own_region() {
             Some(region) => region.to_string(),
             None => {
                 let script = self.name.split('-').nth(1).unwrap_or("");
@@ -236,6 +245,24 @@ impl Locale {
 
     pub fn text(self, topic: Topic, key: &str) -> &'static str {
         lookup(self.data, topic, key)
+    }
+
+    /// The currencies that the language itself has a name for.
+    pub fn currencies(self) -> Vec<&'static str> {
+        block(self.language(), Topic::Currencies)
+            .and_then(|block| Some(&block.text[block.locales.first()?.2.clone()]))
+            .unwrap_or("")
+            .lines()
+            .filter_map(|line| line.split_once('\t'))
+            .filter(|(key, entry)| {
+                let code = key.len() == 3 && key.bytes().all(|b| b.is_ascii_uppercase());
+                code && entry
+                    .split(LIST)
+                    .nth(2)
+                    .is_some_and(|name| !name.is_empty())
+            })
+            .map(|(key, _)| key)
+            .collect()
     }
 
     pub fn list(self, topic: Topic, key: &str) -> Vec<&'static str> {
@@ -268,24 +295,14 @@ pub fn pairs(text: &str) -> impl Iterator<Item = (&str, &str)> {
     text.split(LIST).filter_map(|item| item.split_once(PAIR))
 }
 
-/// The text for a plural category in a list by category: an exact value ("=1") first, then the
-/// category, then "other".
-pub fn by_plural<'a>(forms: &'a str, category: &str, exact: Option<u8>) -> &'a str {
-    let mut other = "";
-    let mut found = None;
-    for (name, text) in pairs(forms) {
-        if let (Some(n), Some(b'=')) = (exact, name.as_bytes().first()) {
-            if name[1..] == *n.to_string() {
-                return text;
-            }
-        }
-        if name == category {
-            found = Some(text);
-        } else if name == "other" {
-            other = text;
-        }
-    }
-    found.unwrap_or(other)
+/// The text for a plural category in a list by category, or else for "other".
+pub fn by_plural<'a>(forms: &'a str, category: &str) -> &'a str {
+    let form = |wanted| {
+        pairs(forms)
+            .find(|(name, _)| *name == wanted)
+            .map(|(_, text)| text)
+    };
+    form(category).or_else(|| form("other")).unwrap_or("")
 }
 
 /// The lines of a section of the supplement.
@@ -329,7 +346,7 @@ pub fn preferred_hour(language: &str, region: &str) -> char {
 }
 
 /// The number of decimals of a currency.
-pub fn currency_digits(code: &str) -> usize {
+pub fn currency_digits(code: &str) -> u32 {
     grouped("currencyDigits", code)
         .and_then(|d| d.parse().ok())
         .unwrap_or(2)

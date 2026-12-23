@@ -6,8 +6,8 @@ use super::dateformat::{Context, Moment, Part};
 use super::interval::{IntervalFormat, Source};
 use super::patterns::{fill, skeleton_of, tokens, without_numbering, Generator, Token};
 use super::service::{
-    brand_slot, get_option, install_supported_locales, instance_proto, read_locale_matcher,
-    is_supported_nu, resolve_locale,
+    brand_slot, get_option, install_supported_locales, instance_proto, is_supported_nu,
+    read_locale_matcher, resolve_locale,
 };
 use super::{ab, arg, canonicalize_locale_list, coerce_options, make_service};
 use crate::interpreter::Interp;
@@ -207,9 +207,7 @@ fn install_format_getter(it: &mut Interp, proto: &Gc) {
         if let Some(f) = o.borrow().props.get("__dtf_bound").map(|p| p.value()) {
             return Ok(f);
         }
-        let f = i.make_native("", 1, |i, that, a| {
-            do_format(i, &that, &arg(a, 0))
-        });
+        let f = i.make_native("", 1, |i, that, a| do_format(i, &that, &arg(a, 0)));
         let bound = crate::intl::numberformat::bind_this(i, Value::Obj(f), Value::Obj(o.clone()));
         set_builtin(&o, "__dtf_bound", bound.clone());
         Ok(bound)
@@ -417,10 +415,9 @@ fn construct(i: &mut Interp, t: Value, a: &[Value]) -> Result<Value, Value> {
     // resolved locale keeps the key of the tag unless an option overrides it.
     let numbering = numbering.filter(|n| is_supported_nu(n));
     let tag_numbering = keyword("nu").filter(|n| is_supported_nu(n));
-    let tag_calendar = keyword("ca")
-        .and_then(|c| resolve_cal(&crate::intl::tags::canonical_ca(&c).unwrap_or(c)));
-    let tag_cycle =
-        keyword("hc").filter(|h| matches!(h.as_str(), "h11" | "h12" | "h23" | "h24"));
+    let tag_calendar =
+        keyword("ca").and_then(|c| resolve_cal(&crate::intl::tags::canonical_ca(&c).unwrap_or(c)));
+    let tag_cycle = keyword("hc").filter(|h| matches!(h.as_str(), "h11" | "h12" | "h23" | "h24"));
     let kept = |tag: &Option<String>, option: &Option<String>| {
         tag.clone()
             .filter(|tag| option.as_ref().is_none_or(|option| option == tag))
@@ -456,7 +453,7 @@ fn construct(i: &mut Interp, t: Value, a: &[Value]) -> Result<Value, Value> {
     };
     let cycle = match hour12 {
         Some(true) if matches!(default_cycle, "h11" | "h12") => default_cycle.to_string(),
-        Some(true) if locale.region() == "JP" => "h11".to_string(),
+        Some(true) if locale.own_region() == Some("JP") => "h11".to_string(),
         Some(true) => "h12".to_string(),
         Some(false) if matches!(default_cycle, "h23" | "h24") => default_cycle.to_string(),
         Some(false) => "h23".to_string(),
@@ -472,8 +469,14 @@ fn construct(i: &mut Interp, t: Value, a: &[Value]) -> Result<Value, Value> {
         skeleton += found.map_or("", |t| t.1);
     };
     let hour_letter = hour_letter(&cycle);
-    add(&weekday, &[("narrow", "EEEEE"), ("long", "EEEE"), ("short", "EEE")]);
-    add(&era, &[("narrow", "GGGGG"), ("long", "GGGG"), ("short", "GGG")]);
+    add(
+        &weekday,
+        &[("narrow", "EEEEE"), ("long", "EEEE"), ("short", "EEE")],
+    );
+    add(
+        &era,
+        &[("narrow", "GGGGG"), ("long", "GGGG"), ("short", "GGG")],
+    );
     add(&year, &[("2-digit", "yy"), ("numeric", "y")]);
     const MONTHS: [(&str, &str); 5] = [
         ("narrow", "MMMMM"),
@@ -484,12 +487,18 @@ fn construct(i: &mut Interp, t: Value, a: &[Value]) -> Result<Value, Value> {
     ];
     add(&month, &MONTHS);
     add(&day, &[("2-digit", "dd"), ("numeric", "d")]);
-    add(&day_period, &[("narrow", "BBBBB"), ("long", "BBBB"), ("short", "B")]);
+    add(
+        &day_period,
+        &[("narrow", "BBBBB"), ("long", "BBBB"), ("short", "B")],
+    );
     let hours = [hour_letter, hour_letter].iter().collect::<String>();
     add(&hour, &[("2-digit", &hours), ("numeric", &hours[1..])]);
     add(&minute, &[("2-digit", "mm"), ("numeric", "m")]);
     add(&second, &[("2-digit", "ss"), ("numeric", "s")]);
-    add(&frac_sec.map(|n| n.to_string()), &[("1", "S"), ("2", "SS"), ("3", "SSS")]);
+    add(
+        &frac_sec.map(|n| n.to_string()),
+        &[("1", "S"), ("2", "SS"), ("3", "SSS")],
+    );
     const ZONES: [(&str, &str); 6] = [
         ("long", "zzzz"),
         ("short", "z"),
@@ -664,13 +673,11 @@ impl Format {
                     _ => hour.to_string(),
                 };
                 let rest = ["mmsszzzz", "mmssz", "mmss", "mm"][index(time)];
-                Generator::get(
-                    context.locale,
-                    &context.calendar,
-                    self.locale_hour,
+                Generator::get(context.locale, &context.calendar, self.locale_hour, false).best(
+                    &(hour + rest),
+                    "",
                     false,
                 )
-                .best(&(hour + rest), "", false)
             }
             None => of("T", time).to_string(),
         };
@@ -754,7 +761,6 @@ impl Format {
         let local = if matches!(kind, 0 | 6) {
             let seconds = (ms / 1000.0).floor() as i64;
             let offset = crate::tz::offset_at(zone, seconds)
-                .map(|s| s as i32)
                 .or_else(|| super::zonenames::fixed_offset(zone));
             ms + f64::from(offset.unwrap_or(0)) * 1000.0
         } else {

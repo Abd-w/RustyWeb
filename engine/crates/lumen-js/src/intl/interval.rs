@@ -371,8 +371,7 @@ impl<'a> IntervalFormat<'a> {
         let field = start.difference(end)?;
         let split = &self.splits[field];
         let mut parts: Vec<Part> = Vec::new();
-        let later_first;
-        if split.first.is_empty() {
+        let later_first = if split.first.is_empty() {
             let pattern = if split.second.is_empty() {
                 if shows_less(&self.pattern, field) {
                     return None;
@@ -389,7 +388,7 @@ impl<'a> IntervalFormat<'a> {
                 }
                 _ => parts = self.both(pattern, start, end),
             }
-            later_first = self.later_first;
+            self.later_first
         } else {
             let (first, second) = if split.later_first {
                 (end, start)
@@ -398,8 +397,8 @@ impl<'a> IntervalFormat<'a> {
             };
             parts = self.context.format(&split.first, first);
             append(&mut parts, self.context.format(&split.second, second));
-            later_first = split.later_first;
-        }
+            split.later_first
+        };
         with_sources(parts, later_first)
     }
 
@@ -514,10 +513,26 @@ impl Skeletons {
             s.normal_date.extend(std::iter::repeat_n(letter, len));
         };
         date('y', width(b'y'));
-        date('M', if width(b'M') < 3 { width(b'M').min(1) } else { width(b'M').min(5) });
-        date('E', if width(b'E') <= 3 { width(b'E').min(1) } else { width(b'E').min(5) });
+        date(
+            'M',
+            if width(b'M') < 3 {
+                width(b'M').min(1)
+            } else {
+                width(b'M').min(5)
+            },
+        );
+        date(
+            'E',
+            if width(b'E') <= 3 {
+                width(b'E').min(1)
+            } else {
+                width(b'E').min(5)
+            },
+        );
         date('d', width(b'd').min(1));
-        let hour = skeleton.chars().find(|c| matches!(c, 'h' | 'H' | 'k' | 'K'));
+        let hour = skeleton
+            .chars()
+            .find(|c| matches!(c, 'h' | 'H' | 'k' | 'K'));
         s.normal_time.extend(hour);
         for letter in ['m', 'z', 'v'] {
             if width(letter as u8) > 0 {

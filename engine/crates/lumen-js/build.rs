@@ -3,8 +3,6 @@ use std::path::PathBuf;
 
 fn main() {
     println!("cargo:rerun-if-env-changed=LUMEN_LOCALES");
-    println!("cargo:rustc-check-cfg=cfg(lumen_locale, values(any()))");
-    println!("cargo:rustc-check-cfg=cfg(lumen_all_locales)");
     let raw = std::env::var("LUMEN_LOCALES").ok();
     let mut languages = BTreeSet::from(["en".to_owned()]);
     if let Some(raw) = &raw {
@@ -25,11 +23,6 @@ fn main() {
             );
             languages.insert(language.to_ascii_lowercase());
         }
-    } else {
-        println!("cargo:rustc-cfg=lumen_all_locales");
-    }
-    for language in &languages {
-        println!("cargo:rustc-cfg=lumen_locale=\"{language}\"");
     }
     write_language_data(raw.is_some().then_some(&languages));
     let selection = if raw.is_none() {

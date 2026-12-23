@@ -328,6 +328,16 @@ def compact(table, currency):
     return {k: joined(v) for k, v in rows.items() if any(v)}
 
 
+# The space between letters of a currency and a digit; the engine knows this rule, as it is the same everywhere.
+SPACING = {"currencyMatch": "[[:^S:]&[:^Z:]]", "surroundingMatch": "[:digit:]", "insertBetween": "\u00a0"}
+
+
+# ICU has the separators of the locale that a currency's own pattern was made for.
+OWN_SEPARATORS = {"en": [".", ","], "en-AT": [",", "."]}
+# Where ICU has another separator between groups of digits than the packages.
+GROUP_SEPARATORS = {"fr-CH": "'"}
+
+
 def numbers(locale):
     data = load(f"numbers-full/main/{locale}/numbers.json")["main"][locale]["numbers"]
     entries = {
@@ -339,6 +349,8 @@ def numbers(locale):
         if not key.startswith("symbols-numberSystem-"):
             continue
         ns = key.rsplit("-", 1)[1]
+        if locale in GROUP_SEPARATORS:
+            symbols = {**symbols, "group": GROUP_SEPARATORS[locale]}
         entries[f"{ns}/S"] = joined(
             symbols.get(s, "")
             for s in """decimal group percentSign plusSign minusSign approximatelySign exponential
@@ -353,12 +365,10 @@ def numbers(locale):
             currency["standard"],
             currency["accounting"],
         ])
-        spacing = currency["currencySpacing"]
-        entries[f"{ns}/G"] = joined(
-            spacing[side][k]
-            for side in ["beforeCurrency", "afterCurrency"]
-            for k in ["currencyMatch", "surroundingMatch", "insertBetween"]
-        )
+        assert all(s == SPACING for s in currency["currencySpacing"].values()), locale
+        spans = data[f"miscPatterns-numberSystem-{ns}"]["range"]
+        if ns != "latn" and spans != data["miscPatterns-numberSystem-latn"]["range"]:
+            entries[f"{ns}/R"] = spans
         entries[f"{ns}/N"] = plurals(currency, "unitPattern-count-")
         for name, table in [
             ("Cs", decimal.get("short", {}).get("decimalFormat", {})),
@@ -367,26 +377,50 @@ def numbers(locale):
         ]:
             for cat, row in compact(table, name == "Cc").items():
                 entries[f"{ns}/{name}/{cat}"] = row
-    if locale == "und":
-        # CLDR's root has these, but the packages only list them for the locales that use them.
-        for ns, symbols in [
-            ("arab", "٫ ٬ ٪\u061c \u061c+ \u061c- ~ اس × ؉ ∞ NaN :"),
-            ("arabext", "٫ ٬ ٪ \u200e+\u200e \u200e-\u200e ~ ×۱۰^ × ؉ ∞ NaN :"),
-        ]:
-            entries[f"{ns}/S"] = joined(symbols.split(" ") + ["", ""])
-        entries["arab/P"] = joined(["#,##0.###", "#,##0%", "#E0", "#,##0.00\u00a0¤", "#,##0.00\u00a0¤"])
+    # CLDR's root has these, but the packages only list them for the locales that use them.
+    for ns, symbols in [
+        ("arab", "٫ ٬ ٪\u061c \u061c+ \u061c- ~ اس × ؉ ∞ NaN :"),
+        ("arabext", "٫ ٬ ٪ \u200e+\u200e \u200e-\u200e ~ ×۱۰^ × ؉ ∞ NaN :"),
+    ]:
+        entries.setdefault(f"{ns}/S", joined(symbols.split(" ") + ["", ""]))
+    decimal = data["decimalFormats-numberSystem-latn"]["standard"]
+    entries.setdefault("arab/P", joined([decimal, "#,##0%", "#E0", "#,##0.00\u00a0¤", "#,##0.00\u00a0¤"]))
     lists = load(f"misc-full/main/{locale}/listPatterns.json")["main"][locale]["listPatterns"]
     for kind, k in [("standard", "c"), ("or", "d"), ("unit", "u")]:
         for suffix, w in [("", "l"), ("-short", "s"), ("-narrow", "n")]:
             p = lists[f"listPattern-type-{kind}{suffix}"]
             entries[f"list/{k}{w}"] = joined([p["2"], p["start"], p["middle"], p["end"]])
+    if locale == "my":
+        for ns in ["latn", "mymr"]:
+            entries[f"{ns}/N"] = "other" + PAIR + "{0} {1}"  # as in ICU
+    # A few currencies have a pattern of their own.
+    for code, c in currency_data(locale).items():
+        if {"pattern", "decimal", "group"} & c.keys():
+            usual = OWN_SEPARATORS.get(closest(OWN_SEPARATORS, locale), ["", ""])
+            standard = data["currencyFormats-numberSystem-latn"]["standard"]
+            own = joined([c.get("pattern", standard), c.get("decimal", usual[0]), c.get("group", usual[1]), code])
+            # For a locale with a region, ICU starts with the region's currency, and keeps its pattern for others that
+            # have none.
+            entries["own" if region_currency(locale) == code else f"own/{code}"] = own
     return entries
 
 
+def region_currency(locale):
+    """The currency in use in a locale's region."""
+    region = locale.split("-")[-1]
+    if not region.isupper():
+        region = supplemental_likely().get(locale, "").split("-")[-1]
+    used = supplemental("currencyData")["currencyData"]["region"].get(region, [])
+    return next((c for entry in used for c, use in entry.items() if "_to" not in use and "_tender" not in use), None)
+
+
+def currency_data(locale):
+    return load(f"numbers-full/main/{locale}/currencies.json")["main"][locale]["numbers"]["currencies"]
+
+
 def currencies(locale):
-    data = load(f"numbers-full/main/{locale}/currencies.json")["main"][locale]["numbers"]["currencies"]
     entries = {}
-    for code, c in data.items():
+    for code, c in currency_data(locale).items():
         name = c.get("displayName", "")
         forms = plurals(c, "displayName-count-")
         if forms == "other" + PAIR + name:

@@ -14,8 +14,6 @@ pub type Part = (&'static str, String);
 pub struct Moment {
     /// Seconds since 1970 in UTC, for the name of the time zone.
     instant: i64,
-    /// Milliseconds since 1970 in the local time.
-    pub local: f64,
     /// Index of the era in the CLDR data.
     era: usize,
     /// The year in its era.
@@ -45,14 +43,9 @@ impl Moment {
         let days = (local / 86_400_000.0).floor() as i64;
         let time = local.rem_euclid(86_400_000.0) as i64;
         let (year, month, day) = lumen_common::civil::civil_from_days(days);
-        let iso = IsoDate {
-            year,
-            month: month as u8,
-            day: day as u8,
-        };
+        let iso = IsoDate { year, month, day };
         let mut m = Moment {
             instant: (instant / 1000.0).floor() as i64,
-            local,
             era: 0,
             year,
             related_year: 0,
@@ -185,7 +178,8 @@ impl Context {
         {
             systems = "y=jpanyear";
         }
-        let shows = |letter: u8| tokens(pattern).any(|t| matches!(t, Token::Field(l, _) if l == letter));
+        let shows =
+            |letter: u8| tokens(pattern).any(|t| matches!(t, Token::Field(l, _) if l == letter));
         let precise = Precision {
             minutes: shows(b'm'),
             seconds: shows(b's'),
@@ -235,7 +229,11 @@ impl Context {
         let number = |value: i64| self.number(value, len, system);
         Some(match letter {
             b'G' if matches!(self.calendar.as_str(), "chinese" | "dangi") => {
-                let first = if self.calendar == "dangi" { -2332 } else { -2636 };
+                let first = if self.calendar == "dangi" {
+                    -2332
+                } else {
+                    -2636
+                };
                 let cycle = (m.related_year - first).div_euclid(60) + 1;
                 ("era", self.number(cycle, 1, system))
             }
@@ -244,10 +242,7 @@ impl Context {
                 let name = names.split(cldr::LIST).nth(m.era - 5);
                 ("era", name.unwrap_or("").to_string())
             }
-            b'G' => (
-                "era",
-                self.name(&format!("G{width}"), m.era).to_string(),
-            ),
+            b'G' => ("era", self.name(&format!("G{width}"), m.era).to_string()),
             b'U' => {
                 let name = self.name("U", m.cyclic_year.wrapping_sub(1));
                 let text = if name.is_empty() {
@@ -300,8 +295,7 @@ impl Context {
                     _ => Style::ShortOffset,
                 };
                 let digits = |text: &str| xlate_digits(text, &self.numbering);
-                let name =
-                    zonenames::name(self.locale, &self.zone, m.instant, style, &digits);
+                let name = zonenames::name(self.locale, &self.zone, m.instant, style, &digits);
                 ("timeZoneName", name)
             }
             _ => return None,

@@ -51,7 +51,7 @@ fn has_lone_surrogate(s: &str) -> bool {
     s.as_bytes().contains(&0xF4)
 }
 
-fn is_js_whitespace(c: char) -> bool {
+pub(crate) fn is_js_whitespace(c: char) -> bool {
     matches!(
         c,
         '\t' | '\n' | '\u{b}' | '\u{c}' | '\r' | ' ' | '\u{a0}' | '\u{1680}' | '\u{2000}'

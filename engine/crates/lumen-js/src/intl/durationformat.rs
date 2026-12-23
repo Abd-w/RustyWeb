@@ -417,6 +417,9 @@ fn partition(
         _ => None,
     };
 
+    let separator = super::cldr::Locale::new(&locale)
+        .symbols(&numbering)
+        .time_separator;
     let mut groups: Vec<Vec<DurPart>> = Vec::new();
     let mut cur_group: Option<Vec<DurPart>> = None; // an in-progress numeric "hh:mm:ss" group
     let mut display_negative_sign = true;
@@ -538,7 +541,7 @@ fn partition(
 
             match &mut cur_group {
                 Some(g) => {
-                    g.push(("literal".to_string(), ":".to_string(), None));
+                    g.push(("literal".to_string(), separator.to_string(), None));
                     g.extend(parts);
                 }
                 None => {

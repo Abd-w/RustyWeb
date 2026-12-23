@@ -1,0 +1,2386 @@
+en-US numeric: 2/3/2026
+en-US time: 4:05 AM
+en-US medium: Feb 3, 2026
+en-US long: February 3, 2026 at 4:05 AM
+en-US full: Tuesday, February 3, 2026 at 4:05:06 AM
+en-US monthDay: Feb 3
+en-US yearMonth: February 2026
+en-US weekday: Tue 4 AM
+en-US zone: 05:05 AM Central European Standard Time
+en-US day: Feb 3 – Mar 12, 2026
+en-US hours: 4:05 AM – 9:30 PM
+en-US toLocaleString: 2/3/2026, 4:05:06 AM
+en-US decimal: 1,234,567.891
+en-US euro: -€1,234.50
+en-US dollarName: 1.00 US dollars
+en-US accounting: (¥5,000)
+en-US percent: +26%
+en-US compact: 1.2M
+en-US compactLong: 99 thousand
+en-US unit: 50 km/h
+en-US unitLong: 2 days
+en-US scientific: 1.235E-4
+en-US range: €3.00 – €5.50
+en-US relative: yesterday,in 3 hours,5 months ago
+en-US conjunction: a, b, and c
+en-US disjunction: a, b, or c
+en-US plurals: other/other,one/one,other/two,other/few,other/other,other/other,other/one,other/one,other/other,other/other
+en-US currency: US Dollar
+en-US field: month
+en-GB numeric: 03/02/2026
+en-GB time: 4:05
+en-GB medium: 3 Feb 2026
+en-GB long: 3 February 2026 at 04:05
+en-GB full: Tuesday, 3 February 2026 at 04:05:06
+en-GB monthDay: 3 Feb
+en-GB yearMonth: February 2026
+en-GB weekday: Tue, 04
+en-GB zone: 05:05 Central European Standard Time
+en-GB day: 3 Feb – 12 Mar 2026
+en-GB hours: 04:05–21:30
+en-GB toLocaleString: 03/02/2026, 04:05:06
+en-GB decimal: 1,234,567.891
+en-GB euro: -€1,234.50
+en-GB dollarName: 1.00 US dollars
+en-GB accounting: (JP¥5,000)
+en-GB percent: +26%
+en-GB compact: 1.2m
+en-GB compactLong: 99 thousand
+en-GB unit: 50 km/h
+en-GB unitLong: 2 days
+en-GB scientific: 1.235E-4
+en-GB range: €3.00 – €5.50
+en-GB relative: yesterday,in 3 hours,5 months ago
+en-GB conjunction: a, b and c
+en-GB disjunction: a, b or c
+en-GB plurals: other/other,one/one,other/two,other/few,other/other,other/other,other/one,other/one,other/other,other/other
+en-GB currency: US Dollar
+en-GB field: month
+en-CA numeric: 2026-02-03
+en-CA time: 4:05 a.m.
+en-CA medium: Feb 3, 2026
+en-CA long: February 3, 2026 at 4:05 a.m.
+en-CA full: Tuesday, February 3, 2026 at 4:05:06 a.m.
+en-CA monthDay: Feb 3
+en-CA yearMonth: February 2026
+en-CA weekday: Tue 4 a.m.
+en-CA zone: 05:05 a.m. Central European Standard Time
+en-CA day: Feb 3–Mar 12, 2026
+en-CA hours: 4:05 a.m.–9:30 p.m.
+en-CA toLocaleString: 2026-02-03, 4:05:06 a.m.
+en-CA decimal: 1,234,567.891
+en-CA euro: -€1,234.50
+en-CA dollarName: 1.00 US dollars
+en-CA accounting: (JP¥5,000)
+en-CA percent: +26%
+en-CA compact: 1.2M
+en-CA compactLong: 99 thousand
+en-CA unit: 50 km/h
+en-CA unitLong: 2 days
+en-CA scientific: 1.235E-4
+en-CA range: €3.00 – €5.50
+en-CA relative: yesterday,in 3 hours,5 months ago
+en-CA conjunction: a, b and c
+en-CA disjunction: a, b or c
+en-CA plurals: other/other,one/one,other/two,other/few,other/other,other/other,other/one,other/one,other/other,other/other
+en-CA currency: US Dollar
+en-CA field: month
+en-AU numeric: 03/02/2026
+en-AU time: 4:05 am
+en-AU medium: 3 Feb 2026
+en-AU long: 3 February 2026 at 4:05 am
+en-AU full: Tuesday, 3 February 2026 at 4:05:06 am
+en-AU monthDay: 3 Feb
+en-AU yearMonth: February 2026
+en-AU weekday: Tue 4 am
+en-AU zone: 05:05 am Central European Standard Time
+en-AU day: 3 Feb – 12 Mar 2026
+en-AU hours: 4:05 am – 9:30 pm
+en-AU toLocaleString: 03/02/2026, 4:05:06 am
+en-AU decimal: 1,234,567.891
+en-AU euro: -EUR 1,234.50
+en-AU dollarName: 1.00 US dollars
+en-AU accounting: (JPY 5,000)
+en-AU percent: +26%
+en-AU compact: 1.2M
+en-AU compactLong: 99 thousand
+en-AU unit: 50 km/h
+en-AU unitLong: 2 days
+en-AU scientific: 1.235e-4
+en-AU range: EUR 3.00–5.50
+en-AU relative: yesterday,in 3 hours,5 months ago
+en-AU conjunction: a, b and c
+en-AU disjunction: a, b or c
+en-AU plurals: other/other,one/one,other/two,other/few,other/other,other/other,other/one,other/one,other/other,other/other
+en-AU currency: US Dollar
+en-AU field: month
+en-IN numeric: 3/2/2026
+en-IN time: 4:05 am
+en-IN medium: 3 Feb 2026
+en-IN long: 3 February 2026 at 4:05 am
+en-IN full: Tuesday, 3 February 2026 at 4:05:06 am
+en-IN monthDay: 3 Feb
+en-IN yearMonth: February 2026
+en-IN weekday: Tue 4 am
+en-IN zone: 05:05 am Central European Standard Time
+en-IN day: 3 Feb – 12 Mar 2026
+en-IN hours: 4:05 am – 9:30 pm
+en-IN toLocaleString: 3/2/2026, 4:05:06 am
+en-IN decimal: 12,34,567.891
+en-IN euro: -€1,234.50
+en-IN dollarName: 1.00 US dollars
+en-IN accounting: (JP¥5,000)
+en-IN percent: +26%
+en-IN compact: 12L
+en-IN compactLong: 99 thousand
+en-IN unit: 50 kph
+en-IN unitLong: 2 days
+en-IN scientific: 1.235E-4
+en-IN range: €3.00 – €5.50
+en-IN relative: yesterday,in 3 hours,5 months ago
+en-IN conjunction: a, b and c
+en-IN disjunction: a, b or c
+en-IN plurals: other/other,one/one,other/two,other/few,other/other,other/other,other/one,other/one,other/other,other/other
+en-IN currency: US Dollar
+en-IN field: month
+de-DE numeric: 3.2.2026
+de-DE time: 4:05
+de-DE medium: 03.02.2026
+de-DE long: 3. Februar 2026 um 04:05
+de-DE full: Dienstag, 3. Februar 2026 um 04:05:06
+de-DE monthDay: 3. Feb.
+de-DE yearMonth: Februar 2026
+de-DE weekday: Di, 04 Uhr
+de-DE zone: 05:05 Mitteleuropäische Normalzeit
+de-DE day: 03.02. – 12.03.2026
+de-DE hours: 04:05–21:30 Uhr
+de-DE toLocaleString: 3.2.2026, 04:05:06
+de-DE decimal: 1.234.567,891
+de-DE euro: -1.234,50 €
+de-DE dollarName: 1,00 US-Dollar
+de-DE accounting: -5.000 ¥
+de-DE percent: +26 %
+de-DE compact: 1,2 Mio.
+de-DE compactLong: 99 Tausend
+de-DE unit: 50 km/h
+de-DE unitLong: 2 Tage
+de-DE scientific: 1,235E-4
+de-DE range: 3,00–5,50 €
+de-DE relative: gestern,in 3 Stunden,vor 5 Monaten
+de-DE conjunction: a, b und c
+de-DE disjunction: a, b oder c
+de-DE plurals: other/other,one/other,other/other,other/other,other/other,other/other,other/other,other/other,other/other,other/other
+de-DE currency: US-Dollar
+de-DE field: Monat
+de-AT numeric: 3.2.2026
+de-AT time: 4:05
+de-AT medium: 03.02.2026
+de-AT long: 3. Februar 2026 um 04:05
+de-AT full: Dienstag, 3. Februar 2026 um 04:05:06
+de-AT monthDay: 3. Feb.
+de-AT yearMonth: Februar 2026
+de-AT weekday: Di, 04 Uhr
+de-AT zone: 05:05 Mitteleuropäische Normalzeit
+de-AT day: 03.02. – 12.03.2026
+de-AT hours: 04:05–21:30 Uhr
+de-AT toLocaleString: 3.2.2026, 04:05:06
+de-AT decimal: 1 234 567,891
+de-AT euro: -€ 1.234,50
+de-AT dollarName: 1,00 US-Dollar
+de-AT accounting: -¥ 5.000
+de-AT percent: +26 %
+de-AT compact: 1,2 Mio.
+de-AT compactLong: 99 Tausend
+de-AT unit: 50 km/h
+de-AT unitLong: 2 Tage
+de-AT scientific: 1,235E-4
+de-AT range: € 3,00–5,50
+de-AT relative: gestern,in 3 Stunden,vor 5 Monaten
+de-AT conjunction: a, b und c
+de-AT disjunction: a, b oder c
+de-AT plurals: other/other,one/other,other/other,other/other,other/other,other/other,other/other,other/other,other/other,other/other
+de-AT currency: US-Dollar
+de-AT field: Monat
+de-CH numeric: 3.2.2026
+de-CH time: 4:05
+de-CH medium: 03.02.2026
+de-CH long: 3. Februar 2026 um 04:05
+de-CH full: Dienstag, 3. Februar 2026 um 04:05:06
+de-CH monthDay: 3. Feb.
+de-CH yearMonth: Februar 2026
+de-CH weekday: Di, 04 Uhr
+de-CH zone: 05:05 Mitteleuropäische Normalzeit
+de-CH day: 03.02. – 12.03.2026
+de-CH hours: 04:05–21:30 Uhr
+de-CH toLocaleString: 3.2.2026, 04:05:06
+de-CH decimal: 1'234'567.891
+de-CH euro: EUR-1'234.50
+de-CH dollarName: 1.00 US-Dollar
+de-CH accounting: ¥-5'000
+de-CH percent: +26%
+de-CH compact: 1.2 Mio.
+de-CH compactLong: 99 Tausend
+de-CH unit: 50 km/h
+de-CH unitLong: 2 Tage
+de-CH scientific: 1.235E-4
+de-CH range: EUR 3.00–5.50
+de-CH relative: gestern,in 3 Stunden,vor 5 Monaten
+de-CH conjunction: a, b und c
+de-CH disjunction: a, b oder c
+de-CH plurals: other/other,one/other,other/other,other/other,other/other,other/other,other/other,other/other,other/other,other/other
+de-CH currency: US-Dollar
+de-CH field: Monat
+fr-FR numeric: 03/02/2026
+fr-FR time: 4:05
+fr-FR medium: 3 févr. 2026
+fr-FR long: 3 février 2026 à 04:05
+fr-FR full: mardi 3 février 2026 à 04:05:06
+fr-FR monthDay: 3 févr.
+fr-FR yearMonth: février 2026
+fr-FR weekday: mar. 04 h
+fr-FR zone: 05:05 heure normale d’Europe centrale
+fr-FR day: 3 févr. – 12 mars 2026
+fr-FR hours: 04:05 – 21:30
+fr-FR toLocaleString: 03/02/2026 04:05:06
+fr-FR decimal: 1 234 567,891
+fr-FR euro: -1 234,50 €
+fr-FR dollarName: 1,00 dollar des États-Unis
+fr-FR accounting: (5 000 JPY)
+fr-FR percent: +26 %
+fr-FR compact: 1,2 M
+fr-FR compactLong: 99 mille
+fr-FR unit: 50 km/h
+fr-FR unitLong: 2 jours
+fr-FR scientific: 1,235E-4
+fr-FR range: 3,00–5,50 €
+fr-FR relative: hier,dans 3 heures,il y a 5 mois
+fr-FR conjunction: a, b et c
+fr-FR disjunction: a, b ou c
+fr-FR plurals: one/other,one/one,other/other,other/other,other/other,other/other,other/other,other/other,one/other,many/other
+fr-FR currency: dollar des États-Unis
+fr-FR field: mois
+fr-CA numeric: 2026-02-03
+fr-CA time: 4 h 05
+fr-CA medium: 3 févr. 2026
+fr-CA long: 3 février 2026 à 04 h 05
+fr-CA full: mardi 3 février 2026 à 04 h 05 min 06 s
+fr-CA monthDay: 3 févr.
+fr-CA yearMonth: février 2026
+fr-CA weekday: mar. 04 h
+fr-CA zone: 05 h 05 heure normale de l’Europe centrale
+fr-CA day: 3 févr. – 12 mars 2026
+fr-CA hours: 4 h 05 – 21 h 30
+fr-CA toLocaleString: 2026-02-03 04 h 05 min 06 s
+fr-CA decimal: 1 234 567,891
+fr-CA euro: -1 234,50 €
+fr-CA dollarName: 1,00 dollar des États-Unis
+fr-CA accounting: (5 000 ¥)
+fr-CA percent: +26 %
+fr-CA compact: 1,2 M
+fr-CA compactLong: 99 mille
+fr-CA unit: 50 km/h
+fr-CA unitLong: 2 jours
+fr-CA scientific: 1,235E-4
+fr-CA range: 3,00–5,50 €
+fr-CA relative: hier,dans 3 heures,il y a 5 mois
+fr-CA conjunction: a, b et c
+fr-CA disjunction: a, b ou c
+fr-CA plurals: one/other,one/one,other/other,other/other,other/other,other/other,other/other,other/other,one/other,many/other
+fr-CA currency: dollar des États-Unis
+fr-CA field: mois
+fr-CH numeric: 03.02.2026
+fr-CH time: 4:05
+fr-CH medium: 3 févr. 2026
+fr-CH long: 3 février 2026 à 04:05
+fr-CH full: mardi, 3 février 2026 à 04:05:06
+fr-CH monthDay: 3 févr.
+fr-CH yearMonth: février 2026
+fr-CH weekday: mar. 04 h
+fr-CH zone: 05:05 heure normale d’Europe centrale
+fr-CH day: 3 févr. – 12 mars 2026
+fr-CH hours: 04:05 – 21:30
+fr-CH toLocaleString: 03.02.2026 04:05:06
+fr-CH decimal: 1'234'567,891
+fr-CH euro: -1'234.50 €
+fr-CH dollarName: 1.00 dollar des États-Unis
+fr-CH accounting: (5'000 JPY)
+fr-CH percent: +26%
+fr-CH compact: 1,2 M
+fr-CH compactLong: 99 mille
+fr-CH unit: 50 km/h
+fr-CH unitLong: 2 jours
+fr-CH scientific: 1,235E-4
+fr-CH range: 3.00–5.50 €
+fr-CH relative: hier,dans 3 heures,il y a 5 mois
+fr-CH conjunction: a, b et c
+fr-CH disjunction: a, b ou c
+fr-CH plurals: one/other,one/one,other/other,other/other,other/other,other/other,other/other,other/other,one/other,many/other
+fr-CH currency: dollar des États-Unis
+fr-CH field: mois
+es-ES numeric: 3/2/2026
+es-ES time: 4:05
+es-ES medium: 3 feb 2026
+es-ES long: 3 de febrero de 2026 a las 4:05
+es-ES full: martes, 3 de febrero de 2026, 4:05:06
+es-ES monthDay: 3 feb
+es-ES yearMonth: febrero de 2026
+es-ES weekday: mar, 4
+es-ES zone: 05:05 hora estándar de Europa central
+es-ES day: 3 feb – 12 mar 2026
+es-ES hours: 4:05–21:30
+es-ES toLocaleString: 3/2/2026, 4:05:06
+es-ES decimal: 1.234.567,891
+es-ES euro: -1234,50 €
+es-ES dollarName: 1,00 dólar estadounidense
+es-ES accounting: -5000 JPY
+es-ES percent: +26 %
+es-ES compact: 1,2 M
+es-ES compactLong: 99 mil
+es-ES unit: 50 km/h
+es-ES unitLong: 2 días
+es-ES scientific: 1,235E-4
+es-ES range: 3,00-5,50 €
+es-ES relative: ayer,dentro de 3 horas,hace 5 meses
+es-ES conjunction: a, b y c
+es-ES disjunction: a, b o c
+es-ES plurals: other/other,one/other,other/other,other/other,other/other,other/other,other/other,other/other,other/other,many/other
+es-ES currency: dólar estadounidense
+es-ES field: mes
+es-MX numeric: 3/2/2026
+es-MX time: 4:05 a.m.
+es-MX medium: 3 feb 2026
+es-MX long: 3 de febrero de 2026 a las 4:05 a.m.
+es-MX full: martes, 3 de febrero de 2026, 4:05:06 a.m.
+es-MX monthDay: 3 feb
+es-MX yearMonth: febrero de 2026
+es-MX weekday: mar 4 a.m.
+es-MX zone: 05:05 a.m. hora estándar de Europa central
+es-MX day: 3 de feb – 12 de mar 2026
+es-MX hours: 4:05 a.m. – 9:30 p.m.
+es-MX toLocaleString: 3/2/2026, 4:05:06 a.m.
+es-MX decimal: 1,234,567.891
+es-MX euro: -EUR 1,234.50
+es-MX dollarName: 1.00 dólar estadounidense
+es-MX accounting: -JPY 5,000
+es-MX percent: +26%
+es-MX compact: 1.2 M
+es-MX compactLong: 99 mil
+es-MX unit: 50 km/h
+es-MX unitLong: 2 días
+es-MX scientific: 1.235E-4
+es-MX range: EUR 3.00-5.50
+es-MX relative: ayer,dentro de 3 horas,hace 5 meses
+es-MX conjunction: a, b y c
+es-MX disjunction: a, b o c
+es-MX plurals: other/other,one/other,other/other,other/other,other/other,other/other,other/other,other/other,other/other,many/other
+es-MX currency: dólar estadounidense
+es-MX field: mes
+it-IT numeric: 03/02/2026
+it-IT time: 4:05
+it-IT medium: 3 feb 2026
+it-IT long: 3 febbraio 2026 alle ore 04:05
+it-IT full: martedì 3 febbraio 2026 alle ore 04:05:06
+it-IT monthDay: 3 feb
+it-IT yearMonth: febbraio 2026
+it-IT weekday: mar, 4
+it-IT zone: 05:05 Ora standard dell’Europa centrale
+it-IT day: 03 feb – 12 mar 2026
+it-IT hours: 04:05–21:30
+it-IT toLocaleString: 03/02/2026, 04:05:06
+it-IT decimal: 1.234.567,891
+it-IT euro: -1234,50 €
+it-IT dollarName: 1,00 dollari statunitensi
+it-IT accounting: -5000 JPY
+it-IT percent: +26%
+it-IT compact: 1,2 Mln
+it-IT compactLong: 99 mila
+it-IT unit: 50 km/h
+it-IT unitLong: 2 giorni
+it-IT scientific: 1,235E-4
+it-IT range: 3,00-5,50 €
+it-IT relative: ieri,tra 3 ore,5 mesi fa
+it-IT conjunction: a, b e c
+it-IT disjunction: a, b o c
+it-IT plurals: other/other,one/other,other/other,other/other,other/other,other/many,other/other,other/other,other/other,many/other
+it-IT currency: dollaro statunitense
+it-IT field: mese
+pt-BR numeric: 03/02/2026
+pt-BR time: 4:05
+pt-BR medium: 3 de fev. de 2026
+pt-BR long: 3 de fevereiro de 2026 às 04:05
+pt-BR full: terça-feira, 3 de fevereiro de 2026 às 04:05:06
+pt-BR monthDay: 3 de fev.
+pt-BR yearMonth: fevereiro de 2026
+pt-BR weekday: ter., 04
+pt-BR zone: 05:05 Horário Padrão da Europa Central
+pt-BR day: 3 de fev. – 12 de mar. de 2026
+pt-BR hours: 04:05 – 21:30
+pt-BR toLocaleString: 03/02/2026, 04:05:06
+pt-BR decimal: 1.234.567,891
+pt-BR euro: -€ 1.234,50
+pt-BR dollarName: 1,00 Dólar americano
+pt-BR accounting: -JP¥ 5.000
+pt-BR percent: +26%
+pt-BR compact: 1,2 mi
+pt-BR compactLong: 99 mil
+pt-BR unit: 50 km/h
+pt-BR unitLong: 2 dias
+pt-BR scientific: 1,235E-4
+pt-BR range: € 3,00–5,50
+pt-BR relative: ontem,em 3 horas,há 5 meses
+pt-BR conjunction: a, b e c
+pt-BR disjunction: a, b ou c
+pt-BR plurals: one/other,one/other,other/other,other/other,other/other,other/other,other/other,other/other,one/other,many/other
+pt-BR currency: Dólar americano
+pt-BR field: mês
+pt-PT numeric: 03/02/2026
+pt-PT time: 4:05
+pt-PT medium: 03/02/2026
+pt-PT long: 3 de fevereiro de 2026 às 04:05
+pt-PT full: terça-feira, 3 de fevereiro de 2026 às 04:05:06
+pt-PT monthDay: 3/02
+pt-PT yearMonth: fevereiro de 2026
+pt-PT weekday: terça, 04
+pt-PT zone: 05:05 Hora padrão da Europa Central
+pt-PT day: 03/02/2026 – 12/03/2026
+pt-PT hours: 04:05 – 21:30
+pt-PT toLocaleString: 03/02/2026, 04:05:06
+pt-PT decimal: 1 234 567,891
+pt-PT euro: -1234,50 €
+pt-PT dollarName: 1,00 dólares dos Estados Unidos
+pt-PT accounting: (5000 JP¥)
+pt-PT percent: +26%
+pt-PT compact: 1,2 M
+pt-PT compactLong: 99 mil
+pt-PT unit: 50 km/h
+pt-PT unitLong: 2 dias
+pt-PT scientific: 1,235E-4
+pt-PT range: 3,00 - 5,50 €
+pt-PT relative: ontem,dentro de 3 horas,há 5 meses
+pt-PT conjunction: a, b e c
+pt-PT disjunction: a, b ou c
+pt-PT plurals: other/other,one/other,other/other,other/other,other/other,other/other,other/other,other/other,other/other,many/other
+pt-PT currency: dólar dos Estados Unidos
+pt-PT field: mês
+nl-NL numeric: 3-2-2026
+nl-NL time: 4:05
+nl-NL medium: 3 feb 2026
+nl-NL long: 3 februari 2026 om 04:05
+nl-NL full: dinsdag 3 februari 2026 om 04:05:06
+nl-NL monthDay: 3 feb
+nl-NL yearMonth: februari 2026
+nl-NL weekday: di, 04
+nl-NL zone: 05:05 Midden-Europese standaardtijd
+nl-NL day: 3 feb – 12 mrt 2026
+nl-NL hours: 04:05–21:30
+nl-NL toLocaleString: 3-2-2026, 04:05:06
+nl-NL decimal: 1.234.567,891
+nl-NL euro: € -1.234,50
+nl-NL dollarName: 1,00 Amerikaanse dollar
+nl-NL accounting: (JP¥ 5.000)
+nl-NL percent: +26%
+nl-NL compact: 1,2 mln.
+nl-NL compactLong: 99 duizend
+nl-NL unit: 50 km/u
+nl-NL unitLong: 2 dagen
+nl-NL scientific: 1,235E-4
+nl-NL range: € 3,00-5,50
+nl-NL relative: gisteren,over 3 uur,5 maanden geleden
+nl-NL conjunction: a, b en c
+nl-NL disjunction: a, b of c
+nl-NL plurals: other/other,one/other,other/other,other/other,other/other,other/other,other/other,other/other,other/other,other/other
+nl-NL currency: Amerikaanse dollar
+nl-NL field: maand
+sv-SE numeric: 2026-02-03
+sv-SE time: 4:05
+sv-SE medium: 3 feb. 2026
+sv-SE long: 3 februari 2026 kl. 04:05
+sv-SE full: tisdag 3 februari 2026 kl. 04:05:06
+sv-SE monthDay: 3 feb.
+sv-SE yearMonth: februari 2026
+sv-SE weekday: tis 04
+sv-SE zone: 05:05 centraleuropeisk normaltid
+sv-SE day: 3 feb.–12 mars 2026
+sv-SE hours: 04:05–21:30
+sv-SE toLocaleString: 2026-02-03 04:05:06
+sv-SE decimal: 1 234 567,891
+sv-SE euro: −1 234,50 €
+sv-SE dollarName: 1,00 amerikanska dollar
+sv-SE accounting: −5 000 JPY
+sv-SE percent: +26 %
+sv-SE compact: 1,2 mn
+sv-SE compactLong: 99 tusen
+sv-SE unit: 50 km/h
+sv-SE unitLong: 2 dygn
+sv-SE scientific: 1,235×10^−4
+sv-SE range: 3,00–5,50 €
+sv-SE relative: i går,om 3 timmar,för 5 månader sedan
+sv-SE conjunction: a, b och c
+sv-SE disjunction: a, b eller c
+sv-SE plurals: other/other,one/one,other/one,other/other,other/other,other/other,other/one,other/one,other/other,other/other
+sv-SE currency: amerikansk dollar
+sv-SE field: månad
+da-DK numeric: 3.2.2026
+da-DK time: 4.05
+da-DK medium: 3. feb. 2026
+da-DK long: 3. februar 2026 kl. 04.05
+da-DK full: tirsdag den 3. februar 2026 kl. 04.05.06
+da-DK monthDay: 3. feb.
+da-DK yearMonth: februar 2026
+da-DK weekday: tirs., 04
+da-DK zone: 05.05 Centraleuropæisk normaltid
+da-DK day: 3. feb.–12. mar. 2026
+da-DK hours: 04.05–21.30
+da-DK toLocaleString: 3.2.2026, 04.05.06
+da-DK decimal: 1.234.567,891
+da-DK euro: -1.234,50 €
+da-DK dollarName: 1,00 amerikansk dollar
+da-DK accounting: -5.000 JP¥
+da-DK percent: +26 %
+da-DK compact: 1,2 mio.
+da-DK compactLong: 99 tusind
+da-DK unit: 50 km/t.
+da-DK unitLong: 2 dage
+da-DK scientific: 1,235E-4
+da-DK range: 3,00-5,50 €
+da-DK relative: i går,om 3 timer,for 5 måneder siden
+da-DK conjunction: a, b og c
+da-DK disjunction: a, b eller c
+da-DK plurals: other/other,one/other,other/other,other/other,other/other,other/other,other/other,other/other,one/other,other/other
+da-DK currency: amerikansk dollar
+da-DK field: måned
+nb-NO numeric: 3.2.2026
+nb-NO time: 4:05
+nb-NO medium: 3. feb. 2026
+nb-NO long: 3. februar 2026 kl. 04:05
+nb-NO full: tirsdag 3. februar 2026 kl. 04:05:06
+nb-NO monthDay: 3. feb.
+nb-NO yearMonth: februar 2026
+nb-NO weekday: tir., 04
+nb-NO zone: 05:05 sentraleuropeisk normaltid
+nb-NO day: 3. feb.–12. mars 2026
+nb-NO hours: 04:05–21:30
+nb-NO toLocaleString: 3.2.2026, 04:05:06
+nb-NO decimal: 1 234 567,891
+nb-NO euro: −1 234,50 €
+nb-NO dollarName: 1,00 amerikansk dollar
+nb-NO accounting: (JPY 5 000)
+nb-NO percent: +26 %
+nb-NO compact: 1,2 mill.
+nb-NO compactLong: 99 tusen
+nb-NO unit: 50 km/t
+nb-NO unitLong: 2 døgn
+nb-NO scientific: 1,235E−4
+nb-NO range: 3,00–5,50 €
+nb-NO relative: i går,om 3 timer,for 5 måneder siden
+nb-NO conjunction: a, b og c
+nb-NO disjunction: a, b eller c
+nb-NO plurals: other/other,one/other,other/other,other/other,other/other,other/other,other/other,other/other,other/other,other/other
+nb-NO currency: amerikanske dollar
+nb-NO field: måned
+fi-FI numeric: 3.2.2026
+fi-FI time: 4.05
+fi-FI medium: 3.2.2026
+fi-FI long: 3. helmikuuta 2026 klo 4.05
+fi-FI full: tiistai 3. helmikuuta 2026 klo 4.05.06
+fi-FI monthDay: 3.2.
+fi-FI yearMonth: helmikuu 2026
+fi-FI weekday: ti klo 4
+fi-FI zone: 05.05 Keski-Euroopan normaaliaika
+fi-FI day: 3.2.–12.3.2026
+fi-FI hours: 4.05–21.30
+fi-FI toLocaleString: 3.2.2026 klo 4.05.06
+fi-FI decimal: 1 234 567,891
+fi-FI euro: −1 234,50 €
+fi-FI dollarName: 1,00 Yhdysvaltain dollaria
+fi-FI accounting: −5 000 ¥
+fi-FI percent: +26 %
+fi-FI compact: 1,2 milj.
+fi-FI compactLong: 99 tuhatta
+fi-FI unit: 50 km/h
+fi-FI unitLong: 2 päivää
+fi-FI scientific: 1,235E−4
+fi-FI range: 3,00–5,50 €
+fi-FI relative: eilen,3 tunnin päästä,5 kuukautta sitten
+fi-FI conjunction: a, b ja c
+fi-FI disjunction: a, b tai c
+fi-FI plurals: other/other,one/other,other/other,other/other,other/other,other/other,other/other,other/other,other/other,other/other
+fi-FI currency: Yhdysvaltain dollari
+fi-FI field: kuukausi
+pl-PL numeric: 3.02.2026
+pl-PL time: 4:05
+pl-PL medium: 3 lut 2026
+pl-PL long: 3 lutego 2026 04:05
+pl-PL full: wtorek, 3 lutego 2026 04:05:06
+pl-PL monthDay: 3 lut
+pl-PL yearMonth: luty 2026
+pl-PL weekday: wt., 04
+pl-PL zone: 05:05 czas środkowoeuropejski standardowy
+pl-PL day: 3 lut–12 mar 2026
+pl-PL hours: 04:05–21:30
+pl-PL toLocaleString: 3.02.2026, 04:05:06
+pl-PL decimal: 1 234 567,891
+pl-PL euro: -1234,50 €
+pl-PL dollarName: 1,00 dolara amerykańskiego
+pl-PL accounting: (5000 JPY)
+pl-PL percent: +26%
+pl-PL compact: 1,2 mln
+pl-PL compactLong: 99 tysięcy
+pl-PL unit: 50 km/godz.
+pl-PL unitLong: 2 dni
+pl-PL scientific: 1,235E-4
+pl-PL range: 3,00–5,50 €
+pl-PL relative: wczoraj,za 3 godziny,5 miesięcy temu
+pl-PL conjunction: a, b i c
+pl-PL disjunction: a, b lub c
+pl-PL plurals: many/other,one/other,few/other,few/other,many/other,many/other,many/other,many/other,other/other,many/other
+pl-PL currency: dolar amerykański
+pl-PL field: miesiąc
+cs-CZ numeric: 3. 2. 2026
+cs-CZ time: 4:05
+cs-CZ medium: 3. 2. 2026
+cs-CZ long: 3. února 2026 v 4:05
+cs-CZ full: úterý 3. února 2026 v 4:05:06
+cs-CZ monthDay: 3. 2.
+cs-CZ yearMonth: únor 2026
+cs-CZ weekday: út 4
+cs-CZ zone: 05:05 středoevropský standardní čas
+cs-CZ day: 03.02.2026 – 12.03.2026
+cs-CZ hours: 4:05–21:30
+cs-CZ toLocaleString: 3. 2. 2026 4:05:06
+cs-CZ decimal: 1 234 567,891
+cs-CZ euro: -1 234,50 €
+cs-CZ dollarName: 1,00 amerického dolaru
+cs-CZ accounting: -5 000 JP¥
+cs-CZ percent: +26 %
+cs-CZ compact: 1,2 mil.
+cs-CZ compactLong: 99 tisíc
+cs-CZ unit: 50 km/h
+cs-CZ unitLong: 2 dny
+cs-CZ scientific: 1,235E-4
+cs-CZ range: 3,00–5,50 €
+cs-CZ relative: včera,za 3 hodiny,před 5 měsíci
+cs-CZ conjunction: a, b a c
+cs-CZ disjunction: a, b nebo c
+cs-CZ plurals: other/other,one/other,few/other,few/other,other/other,other/other,other/other,other/other,many/other,other/other
+cs-CZ currency: americký dolar
+cs-CZ field: měsíc
+sk-SK numeric: 3. 2. 2026
+sk-SK time: 4:05
+sk-SK medium: 3. 2. 2026
+sk-SK long: 3. februára 2026 o 4:05
+sk-SK full: utorok 3. februára 2026 o 4:05:06
+sk-SK monthDay: 3. 2.
+sk-SK yearMonth: február 2026
+sk-SK weekday: ut 4
+sk-SK zone: 05:05 stredoeurópsky štandardný čas
+sk-SK day: 3. 2. 2026 – 12. 3. 2026
+sk-SK hours: 4:05 – 21:30
+sk-SK toLocaleString: 3. 2. 2026 4:05:06
+sk-SK decimal: 1 234 567,891
+sk-SK euro: -1 234,50 €
+sk-SK dollarName: 1,00 amerického dolára
+sk-SK accounting: (5 000 JPY)
+sk-SK percent: +26 %
+sk-SK compact: 1,2 mil.
+sk-SK compactLong: 99 tisíc
+sk-SK unit: 50 km/h
+sk-SK unitLong: 2 dni
+sk-SK scientific: 1,235e-4
+sk-SK range: 3,00 – 5,50 €
+sk-SK relative: včera,o 3 hodiny,pred 5 mesiacmi
+sk-SK conjunction: a, b a c
+sk-SK disjunction: a, b alebo c
+sk-SK plurals: other/other,one/other,few/other,few/other,other/other,other/other,other/other,other/other,many/other,other/other
+sk-SK currency: americký dolár
+sk-SK field: mesiac
+sl-SI numeric: 3. 2. 2026
+sl-SI time: 4:05
+sl-SI medium: 3. feb. 2026
+sl-SI long: 3. februar 2026 ob 04:05
+sl-SI full: torek, 3. februar 2026 ob 04:05:06
+sl-SI monthDay: 3. feb.
+sl-SI yearMonth: februar 2026
+sl-SI weekday: tor., 04
+sl-SI zone: 05:05 Srednjeevropski standardni čas
+sl-SI day: 3. feb.–12. mar. 2026
+sl-SI hours: 4:05–21:30
+sl-SI toLocaleString: 3. 2. 2026, 04:05:06
+sl-SI decimal: 1.234.567,891
+sl-SI euro: −1234,50 €
+sl-SI dollarName: 1,00 ameriški dolarji
+sl-SI accounting: (5000 ¥)
+sl-SI percent: +26 %
+sl-SI compact: 1,2 mio.
+sl-SI compactLong: 99 tisoč
+sl-SI unit: 50 km/h
+sl-SI unitLong: 2 dneva
+sl-SI scientific: 1,235e−4
+sl-SI range: 3,00–5,50 €
+sl-SI relative: včeraj,čez 3 ure,pred 5 meseci
+sl-SI conjunction: a, b in c
+sl-SI disjunction: a, b ali c
+sl-SI plurals: other/other,one/other,two/other,few/other,other/other,other/other,other/other,one/other,few/other,other/other
+sl-SI currency: ameriški dolar
+sl-SI field: mesec
+hr-HR numeric: 03. 02. 2026.
+hr-HR time: 4:05
+hr-HR medium: 3. velj 2026.
+hr-HR long: 3. veljače 2026. u 04:05
+hr-HR full: utorak, 3. veljače 2026. u 04:05:06
+hr-HR monthDay: 3. velj
+hr-HR yearMonth: veljača 2026.
+hr-HR weekday: uto 04
+hr-HR zone: 05:05 srednjoeuropsko standardno vrijeme
+hr-HR day: 03. velj – 12. ožu 2026.
+hr-HR hours: 04:05 – 21:30
+hr-HR toLocaleString: 03. 02. 2026. 04:05:06
+hr-HR decimal: 1.234.567,891
+hr-HR euro: −1.234,50 €
+hr-HR dollarName: 1,00 američkih dolara
+hr-HR accounting: −5.000 JPY
+hr-HR percent: +26 %
+hr-HR compact: 1,2 mil.
+hr-HR compactLong: 99 tisuća
+hr-HR unit: 50 km/h
+hr-HR unitLong: 2 dana
+hr-HR scientific: 1,235E−4
+hr-HR range: 3,00 – 5,50 €
+hr-HR relative: jučer,za 3 sata,prije 5 mjeseci
+hr-HR conjunction: a, b i c
+hr-HR disjunction: a, b ili c
+hr-HR plurals: other/other,one/other,few/other,few/other,other/other,other/other,one/other,one/other,other/other,other/other
+hr-HR currency: američki dolar
+hr-HR field: mjesec
+sr-RS numeric: 3. 2. 2026.
+sr-RS time: 4:05
+sr-RS medium: 3. 2. 2026.
+sr-RS long: 3. фебруар 2026. 04:05
+sr-RS full: уторак, 3. фебруар 2026. 04:05:06
+sr-RS monthDay: 3. феб
+sr-RS yearMonth: фебруар 2026.
+sr-RS weekday: уто 04
+sr-RS zone: 05:05 Средњеевропско стандардно време
+sr-RS day: 3. 2. 2026. – 12. 3. 2026.
+sr-RS hours: 04:05–21:30
+sr-RS toLocaleString: 3. 2. 2026. 04:05:06
+sr-RS decimal: 1.234.567,891
+sr-RS euro: -1.234,50 €
+sr-RS dollarName: 1,00 америчких долара
+sr-RS accounting: (5.000 ¥)
+sr-RS percent: +26%
+sr-RS compact: 1,2 мил.
+sr-RS compactLong: 99 хиљада
+sr-RS unit: 50 km/h
+sr-RS unitLong: 2 дана
+sr-RS scientific: 1,235E-4
+sr-RS range: 3,00–5,50 €
+sr-RS relative: јуче,за 3 сата,пре 5 месеци
+sr-RS conjunction: a, b и c
+sr-RS disjunction: a, b или c
+sr-RS plurals: other/other,one/other,few/other,few/other,other/other,other/other,one/other,one/other,other/other,other/other
+sr-RS currency: амерички долар
+sr-RS field: месец
+hu-HU numeric: 2026. 02. 03.
+hu-HU time: 4:05
+hu-HU medium: 2026. febr. 3.
+hu-HU long: 2026. február 3. 4:05
+hu-HU full: 2026. február 3., kedd 4:05:06
+hu-HU monthDay: febr. 3.
+hu-HU yearMonth: 2026. február
+hu-HU weekday: K 4
+hu-HU zone: 05:05 közép-európai téli idő
+hu-HU day: 2026. febr. 3. – márc. 12.
+hu-HU hours: 4:05–21:30
+hu-HU toLocaleString: 2026. 02. 03. 4:05:06
+hu-HU decimal: 1 234 567,891
+hu-HU euro: -1234,50 EUR
+hu-HU dollarName: 1,00 USA-dollár
+hu-HU accounting: -5000 ¥
+hu-HU percent: +26%
+hu-HU compact: 1,2 M
+hu-HU compactLong: 99 ezer
+hu-HU unit: 50 km/h
+hu-HU unitLong: 2 nap
+hu-HU scientific: 1,235E-4
+hu-HU range: 3,00–5,50 EUR
+hu-HU relative: tegnap,3 óra múlva,5 hónappal ezelőtt
+hu-HU conjunction: a, b és c
+hu-HU disjunction: a, b vagy c
+hu-HU plurals: other/other,one/one,other/other,other/other,other/one,other/other,other/other,other/other,other/other,other/other
+hu-HU currency: USA-dollár
+hu-HU field: hónap
+ro-RO numeric: 03.02.2026
+ro-RO time: 4:05
+ro-RO medium: 3 feb. 2026
+ro-RO long: 3 februarie 2026 la 04:05
+ro-RO full: marți, 3 februarie 2026 la 04:05:06
+ro-RO monthDay: 3 feb.
+ro-RO yearMonth: februarie 2026
+ro-RO weekday: mar., 04
+ro-RO zone: 05:05 Ora standard a Europei Centrale
+ro-RO day: 3 feb. – 12 mar. 2026
+ro-RO hours: 04:05–21:30
+ro-RO toLocaleString: 03.02.2026, 04:05:06
+ro-RO decimal: 1.234.567,891
+ro-RO euro: -1.234,50 EUR
+ro-RO dollarName: 1,00 dolari americani
+ro-RO accounting: (5.000 JPY)
+ro-RO percent: +26 %
+ro-RO compact: 1,2 mil.
+ro-RO compactLong: 99 de mii
+ro-RO unit: 50 km/h
+ro-RO unitLong: 2 zile
+ro-RO scientific: 1,235E-4
+ro-RO range: 3,00 - 5,50 EUR
+ro-RO relative: ieri,peste 3 ore,acum 5 luni
+ro-RO conjunction: a, b și c
+ro-RO disjunction: a, b sau c
+ro-RO plurals: few/other,one/one,few/other,few/other,few/other,few/other,other/other,few/other,few/other,other/other
+ro-RO currency: dolar american
+ro-RO field: lună
+bg-BG numeric: 3.02.2026 г.
+bg-BG time: 4:05
+bg-BG medium: 3.02.2026 г.
+bg-BG long: 3 февруари 2026 г. в 4:05
+bg-BG full: вторник, 3 февруари 2026 г. в 4:05:06
+bg-BG monthDay: 3.02
+bg-BG yearMonth: февруари 2026 г.
+bg-BG weekday: вт, 04 ч.
+bg-BG zone: 05:05 ч. Централноевропейско стандартно време
+bg-BG day: 3.02 – 12.03.2026 г.
+bg-BG hours: 4:05 ч. – 21:30 ч.
+bg-BG toLocaleString: 3.02.2026 г., 04:05:06 ч.
+bg-BG decimal: 1 234 567,891
+bg-BG euro: -1234,50 €
+bg-BG dollarName: 1,00 щатски долар
+bg-BG accounting: (5000 JPY)
+bg-BG percent: +26%
+bg-BG compact: 1,2 млн.
+bg-BG compactLong: 99 хиляди
+bg-BG unit: 50 km/h
+bg-BG unitLong: 2 дни
+bg-BG scientific: 1,235E-4
+bg-BG range: 3,00 – 5,50 €
+bg-BG relative: вчера,след 3 часа,преди 5 месеца
+bg-BG conjunction: a, b и c
+bg-BG disjunction: a, b или c
+bg-BG plurals: other/other,one/other,other/other,other/other,other/other,other/other,other/other,other/other,other/other,other/other
+bg-BG currency: Щатски долар
+bg-BG field: месец
+el-GR numeric: 3/2/2026
+el-GR time: 4:05 π.μ.
+el-GR medium: 3 Φεβ 2026
+el-GR long: 3 Φεβρουαρίου 2026 στις 4:05 π.μ.
+el-GR full: Τρίτη 3 Φεβρουαρίου 2026 στις 4:05:06 π.μ.
+el-GR monthDay: 3 Φεβ
+el-GR yearMonth: Φεβρουάριος 2026
+el-GR weekday: Τρί 4 π.μ.
+el-GR zone: 05:05 π.μ. Χειμερινή ώρα Κεντρικής Ευρώπης
+el-GR day: 3 Φεβ – 12 Μαρ 2026
+el-GR hours: 4:05 π.μ. – 9:30 μ.μ.
+el-GR toLocaleString: 3/2/2026, 4:05:06 π.μ.
+el-GR decimal: 1.234.567,891
+el-GR euro: -1.234,50 €
+el-GR dollarName: 1,00 δολάριο ΗΠΑ
+el-GR accounting: -5.000 JP¥
+el-GR percent: +26%
+el-GR compact: 1,2 εκ.
+el-GR compactLong: 99 χιλιάδες
+el-GR unit: 50 χλμ./ώρα
+el-GR unitLong: 2 ημέρες
+el-GR scientific: 1,235e-4
+el-GR range: 3,00–5,50 €
+el-GR relative: χθες,σε 3 ώρες,πριν από 5 μήνες
+el-GR conjunction: a, b και c
+el-GR disjunction: a, b ή c
+el-GR plurals: other/other,one/other,other/other,other/other,other/other,other/other,other/other,other/other,other/other,other/other
+el-GR currency: Δολάριο ΗΠΑ
+el-GR field: μήνας
+tr-TR numeric: 03.02.2026
+tr-TR time: 4:05
+tr-TR medium: 3 Şub 2026
+tr-TR long: 3 Şubat 2026 04:05
+tr-TR full: 3 Şubat 2026 Salı 04:05:06
+tr-TR monthDay: 3 Şub
+tr-TR yearMonth: Şubat 2026
+tr-TR weekday: Sal 04
+tr-TR zone: 05:05 Orta Avrupa Standart Saati
+tr-TR day: 3 Şub – 12 Mar 2026
+tr-TR hours: 04:05–21:30
+tr-TR toLocaleString: 03.02.2026 04:05:06
+tr-TR decimal: 1.234.567,891
+tr-TR euro: -€1.234,50
+tr-TR dollarName: $1,00 ABD doları
+tr-TR accounting: -¥5.000
+tr-TR percent: +%26
+tr-TR compact: 1,2 Mn
+tr-TR compactLong: 99 bin
+tr-TR unit: 50 km/sa
+tr-TR unitLong: 2 gün
+tr-TR scientific: 1,235E-4
+tr-TR range: €3,00 – €5,50
+tr-TR relative: dün,3 saat sonra,5 ay önce
+tr-TR conjunction: a, b ve c
+tr-TR disjunction: a, b veya c
+tr-TR plurals: other/other,one/other,other/other,other/other,other/other,other/other,other/other,other/other,other/other,other/other
+tr-TR currency: ABD doları
+tr-TR field: ay
+ru-RU numeric: 03.02.2026
+ru-RU time: 4:05
+ru-RU medium: 3 февр. 2026 г.
+ru-RU long: 3 февраля 2026 г. в 04:05
+ru-RU full: вторник, 3 февраля 2026 г. в 04:05:06
+ru-RU monthDay: 3 февр.
+ru-RU yearMonth: февраль 2026 г.
+ru-RU weekday: вт, 4
+ru-RU zone: 05:05 Центральная Европа, стандартное время
+ru-RU day: 3 февр. – 12 мар. 2026 г.
+ru-RU hours: 04:05–21:30
+ru-RU toLocaleString: 03.02.2026, 04:05:06
+ru-RU decimal: 1 234 567,891
+ru-RU euro: -1 234,50 €
+ru-RU dollarName: 1,00 доллара США
+ru-RU accounting: -5 000 ¥
+ru-RU percent: +26 %
+ru-RU compact: 1,2 млн
+ru-RU compactLong: 99 тысяч
+ru-RU unit: 50 км/ч
+ru-RU unitLong: 2 дня
+ru-RU scientific: 1,235E-4
+ru-RU range: 3,00–5,50 €
+ru-RU relative: вчера,через 3 часа,5 месяцев назад
+ru-RU conjunction: a, b и c
+ru-RU disjunction: a, b или c
+ru-RU plurals: many/other,one/other,few/other,few/other,many/other,many/other,one/other,one/other,other/other,many/other
+ru-RU currency: доллар США
+ru-RU field: месяц
+uk-UA numeric: 03.02.2026
+uk-UA time: 4:05
+uk-UA medium: 3 лют. 2026 р.
+uk-UA long: 3 лютого 2026 р. о 04:05
+uk-UA full: вівторок, 3 лютого 2026 р. о 04:05:06
+uk-UA monthDay: 3 лют.
+uk-UA yearMonth: лютий 2026 р.
+uk-UA weekday: вт, 4
+uk-UA zone: 05:05 за центральноєвропейським стандартним часом
+uk-UA day: 3 лют. – 12 бер. 2026 р.
+uk-UA hours: 04:05–21:30
+uk-UA toLocaleString: 03.02.2026, 04:05:06
+uk-UA decimal: 1 234 567,891
+uk-UA euro: -1 234,50 EUR
+uk-UA dollarName: 1,00 долара США
+uk-UA accounting: -5 000 ¥
+uk-UA percent: +26%
+uk-UA compact: 1,2 млн
+uk-UA compactLong: 99 тисяч
+uk-UA unit: 50 км/год
+uk-UA unitLong: 2 дні
+uk-UA scientific: 1,235Е-4
+uk-UA range: 3,00–5,50 EUR
+uk-UA relative: учора,через 3 години,5 місяців тому
+uk-UA conjunction: a, b і c
+uk-UA disjunction: a, b або c
+uk-UA plurals: many/other,one/other,few/other,few/few,many/other,many/other,one/other,one/other,other/other,many/other
+uk-UA currency: долар США
+uk-UA field: місяць
+et-EE numeric: 3.2.2026
+et-EE time: 4:05
+et-EE medium: 3. veebr 2026
+et-EE long: 3. veebruar 2026, kell 04:05
+et-EE full: teisipäev, 3. veebruar 2026, kell 04:05:06
+et-EE monthDay: 3. veebr
+et-EE yearMonth: veebruar 2026
+et-EE weekday: T, 04
+et-EE zone: 05:05 Kesk-Euroopa standardaeg
+et-EE day: 3. veebr – 12. märts 2026
+et-EE hours: 04:05–21:30
+et-EE toLocaleString: 3.2.2026, 04:05:06
+et-EE decimal: 1 234 567,891
+et-EE euro: −1234,50 €
+et-EE dollarName: 1,00 USA dollarit
+et-EE accounting: (5000 ¥)
+et-EE percent: +26%
+et-EE compact: 1,2 mln
+et-EE compactLong: 99 tuhat
+et-EE unit: 50 km/h
+et-EE unitLong: 2 ööpäeva
+et-EE scientific: 1,235×10^−4
+et-EE range: 3,00‒5,50 €
+et-EE relative: eile,3 tunni pärast,5 kuu eest
+et-EE conjunction: a, b ja c
+et-EE disjunction: a, b või c
+et-EE plurals: other/other,one/other,other/other,other/other,other/other,other/other,other/other,other/other,other/other,other/other
+et-EE currency: USA dollar
+et-EE field: kuu
+lv-LV numeric: 3.02.2026.
+lv-LV time: 4:05
+lv-LV medium: 2026. gada 3. febr.
+lv-LV long: 2026. gada 3. februāris 04:05
+lv-LV full: otrdiena, 2026. gada 3. februāris 04:05:06
+lv-LV monthDay: 3. febr.
+lv-LV yearMonth: 2026. g. februāris
+lv-LV weekday: Otrd. 04
+lv-LV zone: 05:05 Centrāleiropas ziemas laiks
+lv-LV day: 2026. gada 3. febr. – 12. marts
+lv-LV hours: 04:05–21:30
+lv-LV toLocaleString: 3.02.2026. 04:05:06
+lv-LV decimal: 1 234 567,891
+lv-LV euro: -1234,50 €
+lv-LV dollarName: 1,00 ASV dolārs
+lv-LV accounting: -5000 ¥
+lv-LV percent: +26%
+lv-LV compact: 1,2 milj.
+lv-LV compactLong: 99 tūkstoši
+lv-LV unit: 50 km/st.
+lv-LV unitLong: 2 dienas
+lv-LV scientific: 1,235E-4
+lv-LV range: 3,00–5,50 €
+lv-LV relative: vakar,pēc 3 stundām,pirms 5 mēnešiem
+lv-LV conjunction: a, b un c
+lv-LV disjunction: a, b vai c
+lv-LV plurals: zero/other,one/other,other/other,other/other,other/other,zero/other,one/other,one/other,other/other,zero/other
+lv-LV currency: ASV dolārs
+lv-LV field: mēnesis
+lt-LT numeric: 2026-02-03
+lt-LT time: 4:05
+lt-LT medium: 2026-02-03
+lt-LT long: 2026 m. vasario 3 d. 04:05
+lt-LT full: 2026 m. vasario 3 d., antradienis 04:05:06
+lt-LT monthDay: 02-03
+lt-LT yearMonth: 2026 m. vasaris
+lt-LT weekday: an 04
+lt-LT zone: 05:05; Vidurio Europos žiemos laikas
+lt-LT day: 2026-02-03 – 2026-03-12
+lt-LT hours: 04:05–21:30
+lt-LT toLocaleString: 2026-02-03 04:05:06
+lt-LT decimal: 1 234 567,891
+lt-LT euro: −1 234,50 €
+lt-LT dollarName: 1,00 JAV doleris
+lt-LT accounting: −5 000 JPY
+lt-LT percent: +26 %
+lt-LT compact: 1,2 mln.
+lt-LT compactLong: 99 tūkstančiai
+lt-LT unit: 50 km/val.
+lt-LT unitLong: 2 dienos
+lt-LT scientific: 1,235×10^−4
+lt-LT range: 3,00–5,50 €
+lt-LT relative: vakar,po 3 valandų,prieš 5 mėnesius
+lt-LT conjunction: a, b ir c
+lt-LT disjunction: a, b ar c
+lt-LT plurals: other/other,one/other,few/other,few/other,few/other,other/other,one/other,one/other,many/other,other/other
+lt-LT currency: JAV doleris
+lt-LT field: mėnuo
+ja-JP numeric: 2026/2/3
+ja-JP time: 4:05
+ja-JP medium: 2026/02/03
+ja-JP long: 2026年2月3日 4:05
+ja-JP full: 2026年2月3日火曜日 4:05:06
+ja-JP monthDay: 2月3日
+ja-JP yearMonth: 2026年2月
+ja-JP weekday: 火 4時
+ja-JP zone: 05:05 中央ヨーロッパ標準時
+ja-JP day: 2026/02/03～2026/03/12
+ja-JP hours: 4時05分～21時30分
+ja-JP toLocaleString: 2026/2/3 4:05:06
+ja-JP decimal: 1,234,567.891
+ja-JP euro: -€1,234.50
+ja-JP dollarName: 1.00米ドル
+ja-JP accounting: (￥5,000)
+ja-JP percent: +26%
+ja-JP compact: 123万
+ja-JP compactLong: 9.9万
+ja-JP unit: 50 km/h
+ja-JP unitLong: 2 日
+ja-JP scientific: 1.235E-4
+ja-JP range: €3.00 ～ €5.50
+ja-JP relative: 昨日,3 時間後,5 か月前
+ja-JP conjunction: a、b、c
+ja-JP disjunction: a、b、またはc
+ja-JP plurals: other/other,other/other,other/other,other/other,other/other,other/other,other/other,other/other,other/other,other/other
+ja-JP currency: 米ドル
+ja-JP field: 月
+ko-KR numeric: 2026. 2. 3.
+ko-KR time: 오전 4:05
+ko-KR medium: 2026. 2. 3.
+ko-KR long: 2026년 2월 3일 오전 4:05
+ko-KR full: 2026년 2월 3일 화요일 오전 4:05:06
+ko-KR monthDay: 2월 3일
+ko-KR yearMonth: 2026년 2월
+ko-KR weekday: (화) 오전 4
+ko-KR zone: 오전 05:05 중부유럽 표준시
+ko-KR day: 2026. 2. 3. ~ 2026. 3. 12.
+ko-KR hours: 오전 4:05 ~ 오후 9:30
+ko-KR toLocaleString: 2026. 2. 3. 오전 4:05:06
+ko-KR decimal: 1,234,567.891
+ko-KR euro: -€1,234.50
+ko-KR dollarName: 1.00 미국 달러
+ko-KR accounting: (JP¥5,000)
+ko-KR percent: +26%
+ko-KR compact: 123만
+ko-KR compactLong: 9.9만
+ko-KR unit: 50km/h
+ko-KR unitLong: 2일
+ko-KR scientific: 1.235E-4
+ko-KR range: €3.00 ~ €5.50
+ko-KR relative: 어제,3시간 후,5개월 전
+ko-KR conjunction: a, b 및 c
+ko-KR disjunction: a, b 또는 c
+ko-KR plurals: other/other,other/other,other/other,other/other,other/other,other/other,other/other,other/other,other/other,other/other
+ko-KR currency: 미국 달러
+ko-KR field: 월
+zh-CN numeric: 2026/2/3
+zh-CN time: 4:05
+zh-CN medium: 2026年2月3日
+zh-CN long: 2026年2月3日 04:05
+zh-CN full: 2026年2月3日星期二 04:05:06
+zh-CN monthDay: 2月3日
+zh-CN yearMonth: 2026年2月
+zh-CN weekday: 周二 4时
+zh-CN zone: 中欧标准时间 05:05
+zh-CN day: 2026/2/3 – 2026/3/12
+zh-CN hours: 04:05–21:30
+zh-CN toLocaleString: 2026/2/3 04:05:06
+zh-CN decimal: 1,234,567.891
+zh-CN euro: -€1,234.50
+zh-CN dollarName: 1.00美元
+zh-CN accounting: (JP¥5,000)
+zh-CN percent: +26%
+zh-CN compact: 123万
+zh-CN compactLong: 9.9万
+zh-CN unit: 50 km/h
+zh-CN unitLong: 2天
+zh-CN scientific: 1.235E-4
+zh-CN range: €3.00 - €5.50
+zh-CN relative: 昨天,3小时后,5个月前
+zh-CN conjunction: a、b和c
+zh-CN disjunction: a、b或c
+zh-CN plurals: other/other,other/other,other/other,other/other,other/other,other/other,other/other,other/other,other/other,other/other
+zh-CN currency: 美元
+zh-CN field: 月
+zh-TW numeric: 2026/2/3
+zh-TW time: 上午4:05
+zh-TW medium: 2026年2月3日
+zh-TW long: 2026年2月3日 凌晨4:05
+zh-TW full: 2026年2月3日 星期二 凌晨4:05:06
+zh-TW monthDay: 2月3日
+zh-TW yearMonth: 2026年2月
+zh-TW weekday: 週二上午4時
+zh-TW zone: 上午05:05 [中歐標準時間]
+zh-TW day: 2026/2/3至2026/3/12
+zh-TW hours: 凌晨4:05至晚上9:30
+zh-TW toLocaleString: 2026/2/3 上午4:05:06
+zh-TW decimal: 1,234,567.891
+zh-TW euro: -€1,234.50
+zh-TW dollarName: 1.00 美元
+zh-TW accounting: (¥5,000)
+zh-TW percent: +26%
+zh-TW compact: 123萬
+zh-TW compactLong: 9.9萬
+zh-TW unit: 50 公里/小時
+zh-TW unitLong: 2 天
+zh-TW scientific: 1.235E-4
+zh-TW range: €3.00 - €5.50
+zh-TW relative: 昨天,3 小時後,5 個月前
+zh-TW conjunction: a、b和c
+zh-TW disjunction: a、b或c
+zh-TW plurals: other/other,other/other,other/other,other/other,other/other,other/other,other/other,other/other,other/other,other/other
+zh-TW currency: 美元
+zh-TW field: 月
+zh-HK numeric: 3/2/2026
+zh-HK time: 上午4:05
+zh-HK medium: 2026年2月3日
+zh-HK long: 2026年2月3日 上午4:05
+zh-HK full: 2026年2月3日星期二 上午4:05:06
+zh-HK monthDay: 2月3日
+zh-HK yearMonth: 2026年2月
+zh-HK weekday: 週二上午4時
+zh-HK zone: 上午05:05 [中歐標準時間]
+zh-HK day: 3/2/2026 至 12/3/2026
+zh-HK hours: 凌晨4:05至晚上9:30
+zh-HK toLocaleString: 3/2/2026 上午4:05:06
+zh-HK decimal: 1,234,567.891
+zh-HK euro: -€1,234.50
+zh-HK dollarName: 1.00 美元
+zh-HK accounting: (¥5,000)
+zh-HK percent: +26%
+zh-HK compact: 1.2M
+zh-HK compactLong: 99K
+zh-HK unit: 50 公里每小時
+zh-HK unitLong: 2 日
+zh-HK scientific: 1.235E-4
+zh-HK range: €3.00 - €5.50
+zh-HK relative: 昨日,3 小時後,5 個月前
+zh-HK conjunction: a、b及c
+zh-HK disjunction: a、b或c
+zh-HK plurals: other/other,other/other,other/other,other/other,other/other,other/other,other/other,other/other,other/other,other/other
+zh-HK currency: 美元
+zh-HK field: 月
+ar-EG numeric: ٣‏/٢‏/٢٠٢٦
+ar-EG time: ٤:٠٥ ص
+ar-EG medium: ٠٣‏/٠٢‏/٢٠٢٦
+ar-EG long: ٣ فبراير ٢٠٢٦ في ٤:٠٥ ص
+ar-EG full: الثلاثاء، ٣ فبراير ٢٠٢٦ في ٤:٠٥:٠٦ ص
+ar-EG monthDay: ٣ فبراير
+ar-EG yearMonth: فبراير ٢٠٢٦
+ar-EG weekday: الثلاثاء ٤ ص
+ar-EG zone: ٠٥:٠٥ ص توقيت وسط أوروبا الرسمي
+ar-EG day: ٣‏/٢‏/٢٠٢٦ – ١٢‏/٣‏/٢٠٢٦
+ar-EG hours: ٤:٠٥ ص – ٩:٣٠ م
+ar-EG toLocaleString: ٣‏/٢‏/٢٠٢٦، ٤:٠٥:٠٦ ص
+ar-EG decimal: ١٬٢٣٤٬٥٦٧٫٨٩١
+ar-EG euro: ؜-‏١٬٢٣٤٫٥٠ €
+ar-EG dollarName: ١٫٠٠ دولار أمريكي
+ar-EG accounting: ؜-‏٥٬٠٠٠ JP¥
+ar-EG percent: ؜+٢٦٪؜
+ar-EG compact: ١٫٢ مليون
+ar-EG compactLong: ٩٩ ألف
+ar-EG unit: ٥٠ كم/س
+ar-EG unitLong: يومان
+ar-EG scientific: ١٫٢٣٥أس؜-٤
+ar-EG range: ‏٣٫٠٠–٥٫٥٠ €
+ar-EG relative: أمس,خلال ٣ ساعات,قبل ٥ أشهر
+ar-EG conjunction: a وb وc
+ar-EG disjunction: a أو b أو c
+ar-EG plurals: zero/other,one/other,two/other,few/other,few/other,many/other,many/other,other/other,other/other,other/other
+ar-EG currency: دولار أمريكي
+ar-EG field: الشهر
+ar-SA numeric: ٣‏/٢‏/٢٠٢٦
+ar-SA time: ٤:٠٥ ص
+ar-SA medium: ٠٣‏/٠٢‏/٢٠٢٦
+ar-SA long: ٣ فبراير ٢٠٢٦ في ٤:٠٥ ص
+ar-SA full: الثلاثاء، ٣ فبراير ٢٠٢٦ في ٤:٠٥:٠٦ ص
+ar-SA monthDay: ٣ فبراير
+ar-SA yearMonth: فبراير ٢٠٢٦
+ar-SA weekday: الثلاثاء ٤ ص
+ar-SA zone: ٠٥:٠٥ ص توقيت وسط أوروبا الرسمي
+ar-SA day: ٣‏/٢‏/٢٠٢٦ – ١٢‏/٣‏/٢٠٢٦
+ar-SA hours: ٤:٠٥ ص – ٩:٣٠ م
+ar-SA toLocaleString: ٣‏/٢‏/٢٠٢٦، ٤:٠٥:٠٦ ص
+ar-SA decimal: ١٬٢٣٤٬٥٦٧٫٨٩١
+ar-SA euro: ؜-‏١٬٢٣٤٫٥٠ €
+ar-SA dollarName: ١٫٠٠ دولار أمريكي
+ar-SA accounting: ؜-‏٥٬٠٠٠ JP¥
+ar-SA percent: ؜+٢٦٪؜
+ar-SA compact: ١٫٢ مليون
+ar-SA compactLong: ٩٩ ألف
+ar-SA unit: ٥٠ كم/س
+ar-SA unitLong: يومان
+ar-SA scientific: ١٫٢٣٥أس؜-٤
+ar-SA range: ‏٣٫٠٠–٥٫٥٠ €
+ar-SA relative: أمس,خلال ٣ ساعات,قبل ٥ أشهر
+ar-SA conjunction: a وb وc
+ar-SA disjunction: a أو b أو c
+ar-SA plurals: zero/other,one/other,two/other,few/other,few/other,many/other,many/other,other/other,other/other,other/other
+ar-SA currency: دولار أمريكي
+ar-SA field: الشهر
+ar-AE numeric: 3‏/2‏/2026
+ar-AE time: 4:05 ص
+ar-AE medium: 03‏/02‏/2026
+ar-AE long: 3 فبراير 2026 في 4:05 ص
+ar-AE full: الثلاثاء، 3 فبراير 2026 في 4:05:06 ص
+ar-AE monthDay: 3 فبراير
+ar-AE yearMonth: فبراير 2026
+ar-AE weekday: الثلاثاء 4 ص
+ar-AE zone: 05:05 ص توقيت وسط أوروبا الرسمي
+ar-AE day: 3‏/2‏/2026 – 12‏/3‏/2026
+ar-AE hours: 4:05 ص – 9:30 م
+ar-AE toLocaleString: 3‏/2‏/2026، 4:05:06 ص
+ar-AE decimal: 1,234,567.891
+ar-AE euro: ‏‎-1,234.50 €
+ar-AE dollarName: 1.00 دولار أمريكي
+ar-AE accounting: (؜5,000 JP¥)
+ar-AE percent: ‎+26‎%‎
+ar-AE compact: 1.2 مليون
+ar-AE compactLong: 99 ألف
+ar-AE unit: 50 كم/س
+ar-AE unitLong: يومان
+ar-AE scientific: 1.235E‎-4
+ar-AE range: ‏3.00–5.50 €
+ar-AE relative: أمس,خلال 3 ساعات,قبل 5 أشهر
+ar-AE conjunction: a وb وc
+ar-AE disjunction: a أو b أو c
+ar-AE plurals: zero/other,one/other,two/other,few/other,few/other,many/other,many/other,other/other,other/other,other/other
+ar-AE currency: دولار أمريكي
+ar-AE field: الشهر
+he-IL numeric: 3.2.2026
+he-IL time: 4:05
+he-IL medium: 3 בפבר׳ 2026
+he-IL long: 3 בפברואר 2026 בשעה 4:05
+he-IL full: יום שלישי, 3 בפברואר 2026 בשעה 4:05:06
+he-IL monthDay: 3 בפבר׳
+he-IL yearMonth: פברואר 2026
+he-IL weekday: יום ג׳, 4
+he-IL zone: 05:05 שעון מרכז אירופה (חורף)
+he-IL day: 3 פבר׳ – 12 מרץ 2026
+he-IL hours: 4:05–21:30
+he-IL toLocaleString: 3.2.2026, 4:05:06
+he-IL decimal: 1,234,567.891
+he-IL euro: ‏‎-1,234.50 ‏€
+he-IL dollarName: 1.00 דולר אמריקאי
+he-IL accounting: ‏‎-5,000 ‏¥
+he-IL percent: ‎+26%
+he-IL compact: 1.2M‏
+he-IL compactLong: ‏99 אלף
+he-IL unit: 50 קמ״ש
+he-IL unitLong: יומיים
+he-IL scientific: 1.235E‎-4
+he-IL range: ‏3.00–5.50 ‏€
+he-IL relative: אתמול,בעוד 3 שעות,לפני 5 חודשים
+he-IL conjunction: a, b ו-c
+he-IL disjunction: a, b או c
+he-IL plurals: other/other,one/other,two/other,other/other,other/other,other/other,other/other,other/other,other/other,other/other
+he-IL currency: דולר אמריקאי
+he-IL field: חודש
+fa-IR numeric: ۱۴۰۴/۱۱/۱۴
+fa-IR time: ۴:۰۵
+fa-IR medium: ۱۴ بهمن ۱۴۰۴
+fa-IR long: ۱۴ بهمن ۱۴۰۴ ساعت ۴:۰۵
+fa-IR full: ۱۴۰۴ بهمن ۱۴, سه‌شنبه ساعت ۴:۰۵:۰۶
+fa-IR monthDay: ۱۴ بهمن
+fa-IR yearMonth: ۱۴۰۴ بهمن
+fa-IR weekday: سه‌شنبه, ۴
+fa-IR zone: ۰۵:۰۵ (وقت عادی مرکز اروپا)
+fa-IR day: ۱۴ بهمن تا ۲۱ اسفند ۱۴۰۴
+fa-IR hours: ۴:۰۵ تا ۲۱:۳۰
+fa-IR toLocaleString: ۱۴۰۴/۱۱/۱۴, ۴:۰۵:۰۶
+fa-IR decimal: ۱٬۲۳۴٬۵۶۷٫۸۹۱
+fa-IR euro: ‎−‎€۱٬۲۳۴٫۵۰
+fa-IR dollarName: ۱٫۰۰ دلار آمریکا
+fa-IR accounting: ‎(¥ ۵٬۰۰۰)
+fa-IR percent: ‎+۲۶٪
+fa-IR compact: ۱٫۲ میلیون
+fa-IR compactLong: ۹۹ هزار
+fa-IR unit: ۵۰‎ km/h
+fa-IR unitLong: ۲ روز
+fa-IR scientific: ۱٫۲۳۵×۱۰^‎−۴
+fa-IR range: ‎€۳٫۰۰–۵٫۵۰
+fa-IR relative: دیروز,۳ ساعت بعد,۵ ماه پیش
+fa-IR conjunction: a،‏ b، و c
+fa-IR disjunction: a،‏ b، یا c
+fa-IR plurals: one/other,one/other,other/other,other/other,other/other,other/other,other/other,other/other,other/other,other/other
+fa-IR currency: دلار آمریکا
+fa-IR field: ماه
+ur-PK numeric: 3/2/2026
+ur-PK time: 4:05 AM
+ur-PK medium: 3 فروری، 2026
+ur-PK long: 3 فروری، 2026 کو 4:05 AM
+ur-PK full: منگل، 3 فروری، 2026 کو 4:05:06 AM
+ur-PK monthDay: 3 فروری
+ur-PK yearMonth: فروری 2026
+ur-PK weekday: منگل 4 AM
+ur-PK zone: 05:05 AM وسطی یورپ کا معیاری وقت
+ur-PK day: 3 فروری – 12 مارچ، 2026
+ur-PK hours: 4:05 AM – 9:30 PM
+ur-PK toLocaleString: 3/2/2026، 4:05:06 AM
+ur-PK decimal: 1,234,567.891
+ur-PK euro: ‎-€1,234.50
+ur-PK dollarName: 1.00 امریکی ڈالر
+ur-PK accounting: (JP¥5,000)
+ur-PK percent: ‎+26%
+ur-PK compact: 12 لاکھ
+ur-PK compactLong: 99 ہزار
+ur-PK unit: 50 kph
+ur-PK unitLong: 2 دن
+ur-PK scientific: 1.235E‎-4
+ur-PK range: €3.00 – €5.50
+ur-PK relative: گزشتہ کل,3 گھنٹے میں,5 مہینے پہلے
+ur-PK conjunction: a، b، اور c
+ur-PK disjunction: a، b، یا c
+ur-PK plurals: other/other,one/other,other/other,other/other,other/other,other/other,other/other,other/other,other/other,other/other
+ur-PK currency: امریکی ڈالر
+ur-PK field: مہینہ
+hi-IN numeric: 3/2/2026
+hi-IN time: 4:05 am
+hi-IN medium: 3 फ़र॰ 2026
+hi-IN long: 3 फ़रवरी 2026 को 4:05 am बजे
+hi-IN full: मंगलवार, 3 फ़रवरी 2026 को 4:05:06 am बजे
+hi-IN monthDay: 3 फ़र॰
+hi-IN yearMonth: फ़रवरी 2026
+hi-IN weekday: मंगल 4 am
+hi-IN zone: 05:05 am मध्य यूरोपीय मानक समय
+hi-IN day: 3 फ़र॰ – 12 मार्च 2026
+hi-IN hours: 4:05 am – 9:30 pm
+hi-IN toLocaleString: 3/2/2026, 4:05:06 am
+hi-IN decimal: 12,34,567.891
+hi-IN euro: -€1,234.50
+hi-IN dollarName: 1.00 यूएस डॉलर
+hi-IN accounting: -JP¥5,000
+hi-IN percent: +26%
+hi-IN compact: 12 लाख
+hi-IN compactLong: 99 हज़ार
+hi-IN unit: 50 कि॰मी॰/घं॰
+hi-IN unitLong: 2 दिन
+hi-IN scientific: 1.235E-4
+hi-IN range: €3.00 – €5.50
+hi-IN relative: कल,3 घंटे में,5 माह पहले
+hi-IN conjunction: a, b, और c
+hi-IN disjunction: a, b या c
+hi-IN plurals: one/other,one/one,other/two,other/two,other/other,other/other,other/other,other/other,other/other,other/other
+hi-IN currency: यूएस डॉलर
+hi-IN field: माह
+bn-BD numeric: ৩/২/২০২৬
+bn-BD time: ৪:০৫ AM
+bn-BD medium: ৩ ফেব, ২০২৬
+bn-BD long: ৩ ফেব্রুয়ারি, ২০২৬ এ ৪:০৫ AM
+bn-BD full: মঙ্গলবার, ৩ ফেব্রুয়ারি, ২০২৬ এ ৪:০৫:০৬ AM
+bn-BD monthDay: ৩ ফেব
+bn-BD yearMonth: ফেব্রুয়ারি ২০২৬
+bn-BD weekday: মঙ্গল ৪ AM
+bn-BD zone: ০৫:০৫ AM মধ্য ইউরোপীয় মানক সময়
+bn-BD day: ৩ ফেব – ১২ মার্চ, ২০২৬
+bn-BD hours: ৪:০৫ AM – ৯:৩০ PM
+bn-BD toLocaleString: ৩/২/২০২৬, ৪:০৫:০৬ AM
+bn-BD decimal: ১২,৩৪,৫৬৭.৮৯১
+bn-BD euro: -১,২৩৪.৫০€
+bn-BD dollarName: ১.০০ মার্কিন ডলার
+bn-BD accounting: (৫,০০০ JP¥)
+bn-BD percent: +২৬%
+bn-BD compact: ১২ লা
+bn-BD compactLong: ৯৯ হাজার
+bn-BD unit: ৫০ km/h
+bn-BD unitLong: ২ দিন
+bn-BD scientific: ১.২৩৫E-৪
+bn-BD range: ৩.০০€ – ৫.৫০€
+bn-BD relative: গতকাল,৩ ঘণ্টায়,৫ মাস আগে
+bn-BD conjunction: a, b এবং c
+bn-BD disjunction: a, b, বা c
+bn-BD plurals: one/other,one/one,other/two,other/two,other/one,other/other,other/other,other/other,other/other,other/other
+bn-BD currency: মার্কিন ডলার
+bn-BD field: মাস
+ta-IN numeric: 3/2/2026
+ta-IN time: 4:05 AM
+ta-IN medium: 3 பிப்., 2026
+ta-IN long: 3 பிப்ரவரி, 2026 அன்று 4:05 AM
+ta-IN full: செவ்வாய், 3 பிப்ரவரி, 2026 அன்று 4:05:06 AM
+ta-IN monthDay: பிப். 3
+ta-IN yearMonth: பிப்ரவரி 2026
+ta-IN weekday: செவ். 4 AM
+ta-IN zone: 05:05 AM மத்திய ஐரோப்பிய நிலையான நேரம்
+ta-IN day: 3 பிப். – 12 மார்., 2026
+ta-IN hours: 4:05 AM – 9:30 PM
+ta-IN toLocaleString: 3/2/2026, 4:05:06 AM
+ta-IN decimal: 12,34,567.891
+ta-IN euro: -€1,234.50
+ta-IN dollarName: 1.00 அமெரிக்க டாலர்
+ta-IN accounting: (¥5,000)
+ta-IN percent: +26%
+ta-IN compact: 1.2மி
+ta-IN compactLong: 99 ஆயிரம்
+ta-IN unit: 50 கி.மீ./ம.நே.
+ta-IN unitLong: 2 நாட்கள்
+ta-IN scientific: 1.235E-4
+ta-IN range: €3.00 – €5.50
+ta-IN relative: நேற்று,3 மணிநேரத்தில்,5 மாதங்களுக்கு முன்
+ta-IN conjunction: a, b மற்றும் c
+ta-IN disjunction: a, b அல்லது c
+ta-IN plurals: other/other,one/other,other/other,other/other,other/other,other/other,other/other,other/other,other/other,other/other
+ta-IN currency: அமெரிக்க டாலர்
+ta-IN field: மாதம்
+te-IN numeric: 3/2/2026
+te-IN time: 4:05 AM
+te-IN medium: 3 ఫిబ్ర, 2026
+te-IN long: 3 ఫిబ్రవరి, 2026 4:05 AMకి
+te-IN full: 3, ఫిబ్రవరి 2026, మంగళవారం 4:05:06 AMకి
+te-IN monthDay: 3 ఫిబ్ర
+te-IN yearMonth: ఫిబ్రవరి 2026
+te-IN weekday: మంగళ 4 AM
+te-IN zone: 05:05 AM సెంట్రల్ యూరోపియన్ ప్రామాణిక సమయం
+te-IN day: 3 ఫిబ్ర – 12 మార్చి, 2026
+te-IN hours: 4:05 AM – 9:30 PM
+te-IN toLocaleString: 3/2/2026 4:05:06 AM
+te-IN decimal: 12,34,567.891
+te-IN euro: -€1,234.50
+te-IN dollarName: 1.00 అమెరికా డాలర్
+te-IN accounting: (JP¥5,000)
+te-IN percent: +26%
+te-IN compact: 1.2మి
+te-IN compactLong: 99 వేలు
+te-IN unit: 50 కి.మీ/గం
+te-IN unitLong: 2 రోజులు
+te-IN scientific: 1.235E-4
+te-IN range: €3.00 – €5.50
+te-IN relative: నిన్న,3 గంటల్లో,5 నెలల క్రితం
+te-IN conjunction: a, b మరియు c
+te-IN disjunction: a, b లేదా c
+te-IN plurals: other/other,one/other,other/other,other/other,other/other,other/other,other/other,other/other,other/other,other/other
+te-IN currency: అమెరికా డాలర్
+te-IN field: నెల
+mr-IN numeric: ३/२/२०२६
+mr-IN time: ४:०५ AM
+mr-IN medium: ३ फेब्रु, २०२६
+mr-IN long: ३ फेब्रुवारी, २०२६ रोजी ४:०५ AM वाजता
+mr-IN full: मंगळवार, ३ फेब्रुवारी, २०२६ रोजी ४:०५:०६ AM
+mr-IN monthDay: ३ फेब्रु
+mr-IN yearMonth: फेब्रुवारी २०२६
+mr-IN weekday: मंगळ ४ AM
+mr-IN zone: ०५:०५ AM मध्‍य युरोपियन प्रमाण वेळ
+mr-IN day: ३ फेब्रु – १२ मार्च, २०२६
+mr-IN hours: ४:०५ AM – ९:३० PM
+mr-IN toLocaleString: ३/२/२०२६, ४:०५:०६ AM
+mr-IN decimal: १२,३४,५६७.८९१
+mr-IN euro: -€१,२३४.५०
+mr-IN dollarName: १.०० यूएस डॉलर
+mr-IN accounting: (JP¥५,०००)
+mr-IN percent: +२६%
+mr-IN compact: १२ लाख
+mr-IN compactLong: ९९ हजार
+mr-IN unit: ५० किप्रता
+mr-IN unitLong: २ दिवस
+mr-IN scientific: १.२३५E-४
+mr-IN range: €३.०० – €५.५०
+mr-IN relative: काल,३ तासांमध्ये,५ महिन्यांपूर्वी
+mr-IN conjunction: a, b आणि c
+mr-IN disjunction: a, b, किंवा c
+mr-IN plurals: other/other,one/one,other/two,other/two,other/other,other/other,other/other,other/other,other/other,other/other
+mr-IN currency: यूएस डॉलर
+mr-IN field: महिना
+gu-IN numeric: 3/2/2026
+gu-IN time: 4:05 AM
+gu-IN medium: 3 ફેબ્રુ, 2026
+gu-IN long: 3 ફેબ્રુઆરી, 2026 04:05 AM
+gu-IN full: મંગળવાર, 3 ફેબ્રુઆરી, 2026 04:05:06 AM
+gu-IN monthDay: 3 ફેબ્રુ
+gu-IN yearMonth: ફેબ્રુઆરી 2026
+gu-IN weekday: મંગળ 4 AM
+gu-IN zone: 05:05 AM મધ્ય યુરોપિયન માનક સમય
+gu-IN day: 3 ફેબ્રુ – 12 માર્ચ, 2026
+gu-IN hours: 4:05 AM – 9:30 PM
+gu-IN toLocaleString: 3/2/2026 4:05:06 AM
+gu-IN decimal: 12,34,567.891
+gu-IN euro: -€1,234.50
+gu-IN dollarName: 1.00 યુઍસ ડૉલર
+gu-IN accounting: (JP¥5,000)
+gu-IN percent: +26%
+gu-IN compact: 12 લાખ
+gu-IN compactLong: 99 હજાર
+gu-IN unit: 50 કિમી/કલાક
+gu-IN unitLong: 2 દિવસ
+gu-IN scientific: 1.235E-4
+gu-IN range: €3.00 - €5.50
+gu-IN relative: ગઈકાલે,3 કલાકમાં,5 મહિના પહેલાં
+gu-IN conjunction: a, b અને c
+gu-IN disjunction: a, b, અથવા c
+gu-IN plurals: one/other,one/one,other/two,other/two,other/other,other/other,other/other,other/other,other/other,other/other
+gu-IN currency: યુઍસ ડૉલર
+gu-IN field: મહિનો
+th-TH numeric: 3/2/2569
+th-TH time: 4:05
+th-TH medium: 3 ก.พ. 2569
+th-TH long: 3 กุมภาพันธ์ 2569 เวลา 04:05
+th-TH full: วันอังคารที่ 3 กุมภาพันธ์ พ.ศ. 2569 เวลา 04:05:06
+th-TH monthDay: 3 ก.พ.
+th-TH yearMonth: กุมภาพันธ์ 2569
+th-TH weekday: อังคาร 04
+th-TH zone: 05:05 เวลามาตรฐานยุโรปกลาง
+th-TH day: 3 ก.พ. – 12 มี.ค. 2569
+th-TH hours: 4:05–21:30
+th-TH toLocaleString: 3/2/2569 04:05:06
+th-TH decimal: 1,234,567.891
+th-TH euro: -€1,234.50
+th-TH dollarName: 1.00 ดอลลาร์สหรัฐ
+th-TH accounting: (¥5,000)
+th-TH percent: +26%
+th-TH compact: 1.2M
+th-TH compactLong: 9.9 หมื่น
+th-TH unit: 50 กม./ชม.
+th-TH unitLong: 2 วัน
+th-TH scientific: 1.235E-4
+th-TH range: €3.00 - €5.50
+th-TH relative: เมื่อวาน,ในอีก 3 ชั่วโมง,5 เดือนที่ผ่านมา
+th-TH conjunction: a b และc
+th-TH disjunction: a, b หรือ c
+th-TH plurals: other/other,other/other,other/other,other/other,other/other,other/other,other/other,other/other,other/other,other/other
+th-TH currency: ดอลลาร์สหรัฐ
+th-TH field: เดือน
+vi-VN numeric: 3/2/2026
+vi-VN time: 4:05
+vi-VN medium: 3 thg 2, 2026
+vi-VN long: lúc 04:05 3 tháng 2, 2026
+vi-VN full: lúc 04:05:06 Thứ Ba, 3 tháng 2, 2026
+vi-VN monthDay: 3 thg 2
+vi-VN yearMonth: tháng 2 năm 2026
+vi-VN weekday: 04 giờ Thứ 3
+vi-VN zone: 05:05 Giờ chuẩn Trung Âu
+vi-VN day: 3 thg 2 – 12 thg 3, 2026
+vi-VN hours: 04:05–21:30
+vi-VN toLocaleString: 04:05:06 3/2/2026
+vi-VN decimal: 1.234.567,891
+vi-VN euro: -1.234,50 €
+vi-VN dollarName: 1,00 đô la Mỹ
+vi-VN accounting: -5.000 ¥
+vi-VN percent: +26%
+vi-VN compact: 1,2 Tr
+vi-VN compactLong: 99 nghìn
+vi-VN unit: 50 km/h
+vi-VN unitLong: 2 ngày
+vi-VN scientific: 1,235E-4
+vi-VN range: 3,00-5,50 €
+vi-VN relative: Hôm qua,sau 3 giờ nữa,5 tháng trước
+vi-VN conjunction: a, b và c
+vi-VN disjunction: a, b hoặc c
+vi-VN plurals: other/other,other/one,other/other,other/other,other/other,other/other,other/other,other/other,other/other,other/other
+vi-VN currency: Đô la Mỹ
+vi-VN field: Tháng
+id-ID numeric: 3/2/2026
+id-ID time: 4.05
+id-ID medium: 3 Feb 2026
+id-ID long: 3 Februari 2026 pukul 04.05
+id-ID full: Selasa, 03 Februari 2026 pukul 04.05.06
+id-ID monthDay: 3 Feb
+id-ID yearMonth: Februari 2026
+id-ID weekday: Sel, 04
+id-ID zone: 05.05 Waktu Standar Eropa Tengah
+id-ID day: 3 Feb – 12 Mar 2026
+id-ID hours: 04.05–21.30
+id-ID toLocaleString: 3/2/2026, 04.05.06
+id-ID decimal: 1.234.567,891
+id-ID euro: -€1.234,50
+id-ID dollarName: 1,00 Dolar Amerika Serikat
+id-ID accounting: -JP¥5.000
+id-ID percent: +26%
+id-ID compact: 1,2 jt
+id-ID compactLong: 99 ribu
+id-ID unit: 50 km/j
+id-ID unitLong: 2 hari
+id-ID scientific: 1,235E-4
+id-ID range: €3,00 – €5,50
+id-ID relative: kemarin,dalam 3 jam,5 bulan yang lalu
+id-ID conjunction: a, b, dan c
+id-ID disjunction: a, b, atau c
+id-ID plurals: other/other,other/other,other/other,other/other,other/other,other/other,other/other,other/other,other/other,other/other
+id-ID currency: Dolar Amerika Serikat
+id-ID field: bulan
+ms-MY numeric: 3/2/2026
+ms-MY time: 4:05 PG
+ms-MY medium: 3 Feb 2026
+ms-MY long: 3 Februari 2026 pada 4:05 PG
+ms-MY full: Selasa, 3 Februari 2026 pada 4:05:06 PG
+ms-MY monthDay: 3 Feb
+ms-MY yearMonth: Februari 2026
+ms-MY weekday: Sel 4 PG
+ms-MY zone: 05:05 PG Waktu Piawai Eropah Tengah
+ms-MY day: 3 Feb – 12 Mac, 2026
+ms-MY hours: 4:05 PG – 9:30 PTG
+ms-MY toLocaleString: 3/2/2026, 4:05:06 PG
+ms-MY decimal: 1,234,567.891
+ms-MY euro: -€1,234.50
+ms-MY dollarName: 1.00 Dolar AS
+ms-MY accounting: (JP¥5,000)
+ms-MY percent: +26%
+ms-MY compact: 1.2J
+ms-MY compactLong: 99 ribu
+ms-MY unit: 50 kmj
+ms-MY unitLong: 2 hari
+ms-MY scientific: 1.235E-4
+ms-MY range: €3.00 – €5.50
+ms-MY relative: semalam,dalam 3 jam,5 bulan lalu
+ms-MY conjunction: a, b dan c
+ms-MY disjunction: a, b, atau c
+ms-MY plurals: other/other,other/one,other/other,other/other,other/other,other/other,other/other,other/other,other/other,other/other
+ms-MY currency: Dolar AS
+ms-MY field: bulan
+fil-PH numeric: 2/3/2026
+fil-PH time: 4:05 AM
+fil-PH medium: Peb 3, 2026
+fil-PH long: Pebrero 3, 2026 nang 4:05 AM
+fil-PH full: Martes, Pebrero 3, 2026 nang 4:05:06 AM
+fil-PH monthDay: Peb 3
+fil-PH yearMonth: Pebrero 2026
+fil-PH weekday: Mar 4 AM
+fil-PH zone: 05:05 AM Standard na Oras sa Gitnang Europe
+fil-PH day: Peb 3 – Mar 12, 2026
+fil-PH hours: 4:05 AM – 9:30 PM
+fil-PH toLocaleString: 2/3/2026, 4:05:06 AM
+fil-PH decimal: 1,234,567.891
+fil-PH euro: -€1,234.50
+fil-PH dollarName: 1.00 dolyar ng US
+fil-PH accounting: (¥5,000)
+fil-PH percent: +26%
+fil-PH compact: 1.2M
+fil-PH compactLong: 99 na libo
+fil-PH unit: 50 kph
+fil-PH unitLong: 2 araw
+fil-PH scientific: 1.235E-4
+fil-PH range: €3.00 - €5.50
+fil-PH relative: kahapon,sa 3 oras,5 buwan ang nakalipas
+fil-PH conjunction: a, b, at c
+fil-PH disjunction: a, b, o c
+fil-PH plurals: one/other,one/one,one/other,one/other,one/other,one/other,one/other,one/other,one/other,one/other
+fil-PH currency: Dolyar ng US
+fil-PH field: buwan
+sw-KE numeric: 3/2/2026
+sw-KE time: 4:05
+sw-KE medium: 3 Feb 2026
+sw-KE long: 3 Februari 2026 saa 04:05
+sw-KE full: Jumanne, 3 Februari 2026 saa 04:05:06
+sw-KE monthDay: 3 Feb
+sw-KE yearMonth: Februari 2026
+sw-KE weekday: Jumanne, 04
+sw-KE zone: 05:05 Saa za Wastani za Ulaya ya Kati
+sw-KE day: 3 – 12 Mac 2026
+sw-KE hours: 04:05 – 21:30
+sw-KE toLocaleString: 3/2/2026, 04:05:06
+sw-KE decimal: 1,234,567.891
+sw-KE euro: -€ 1,234.50
+sw-KE dollarName: dola za Marekani 1.00
+sw-KE accounting: -JP¥ 5,000
+sw-KE percent: +26%
+sw-KE compact: M1.2
+sw-KE compactLong: elfu 99
+sw-KE unit: km 50/saa
+sw-KE unitLong: siku 2
+sw-KE scientific: 1.235E-4
+sw-KE range: € 3.00–5.50
+sw-KE relative: jana,baada ya saa 3,miezi 5 iliyopita
+sw-KE conjunction: a, b na c
+sw-KE disjunction: a, b au c
+sw-KE plurals: other/other,one/other,other/other,other/other,other/other,other/other,other/other,other/other,other/other,other/other
+sw-KE currency: Dola ya Marekani
+sw-KE field: mwezi
+af-ZA numeric: 2026-02-03
+af-ZA time: 4:05
+af-ZA medium: 03 Feb. 2026
+af-ZA long: 03 Februarie 2026 om 04:05
+af-ZA full: Dinsdag 03 Februarie 2026 om 04:05:06
+af-ZA monthDay: 3 Feb.
+af-ZA yearMonth: Februarie 2026
+af-ZA weekday: Di. 04
+af-ZA zone: 05:05 Sentraal-Europese standaardtyd
+af-ZA day: 3 Feb. – 12 Mrt. 2026
+af-ZA hours: 04:05–21:30
+af-ZA toLocaleString: 2026-02-03 04:05:06
+af-ZA decimal: 1 234 567,891
+af-ZA euro: -€1 234,50
+af-ZA dollarName: 1,00 VSA-dollar
+af-ZA accounting: (JP¥5 000)
+af-ZA percent: +26%
+af-ZA compact: 1,2 m
+af-ZA compactLong: 99 duisend
+af-ZA unit: 50 km/h
+af-ZA unitLong: 2 dae
+af-ZA scientific: 1,235E-4
+af-ZA range: €3,00 – €5,50
+af-ZA relative: gister,oor 3 uur,5 maande gelede
+af-ZA conjunction: a, b en c
+af-ZA disjunction: a, b of c
+af-ZA plurals: other/other,one/other,other/other,other/other,other/other,other/other,other/other,other/other,other/other,other/other
+af-ZA currency: VSA-dollar
+af-ZA field: maand
+ca-ES numeric: 3/2/2026
+ca-ES time: 4:05
+ca-ES medium: 3 de febr. 2026
+ca-ES long: 3 de febrer del 2026, a les 4:05
+ca-ES full: dimarts, 3 de febrer del 2026, a les 4:05:06
+ca-ES monthDay: 3 de febr.
+ca-ES yearMonth: febrer del 2026
+ca-ES weekday: dt. 4
+ca-ES zone: 05:05 Hora estàndard d’Europa central
+ca-ES day: 3 de febr. – 12 de març 2026
+ca-ES hours: 4:05–21:30
+ca-ES toLocaleString: 3/2/2026 4:05:06
+ca-ES decimal: 1.234.567,891
+ca-ES euro: -1.234,50 €
+ca-ES dollarName: 1,00 dòlars dels Estats Units
+ca-ES accounting: (5.000 ¥)
+ca-ES percent: +26 %
+ca-ES compact: 1,2 M
+ca-ES compactLong: 99 milers
+ca-ES unit: 50 km/h
+ca-ES unitLong: 2 dies
+ca-ES scientific: 1,235E-4
+ca-ES range: 3,00-5,50 €
+ca-ES relative: ahir,d’aquí a 3 hores,fa 5 mesos
+ca-ES conjunction: a, b i c
+ca-ES disjunction: a, b o c
+ca-ES plurals: other/other,one/one,other/two,other/one,other/other,other/other,other/other,other/other,other/other,many/other
+ca-ES currency: dòlar dels Estats Units
+ca-ES field: mes
+eu-ES numeric: 2026/2/3
+eu-ES time: 4:05
+eu-ES medium: 2026(e)ko ots. 3(a)
+eu-ES long: 2026(e)ko otsailaren 3(a) (04:05)
+eu-ES full: 2026(e)ko otsailaren 3(a), asteartea (04:05:06)
+eu-ES monthDay: ots. 3(a)
+eu-ES yearMonth: 2026(e)ko otsaila
+eu-ES weekday: ar. (04)
+eu-ES zone: 05:05 Europako erdialdeko ordu estandarra
+eu-ES day: 2026(e)ko ots. 3(a) – mar. 12(a)
+eu-ES hours: 04:05–21:30
+eu-ES toLocaleString: 2026/2/3 (04:05:06)
+eu-ES decimal: 1.234.567,891
+eu-ES euro: −1.234,50 €
+eu-ES dollarName: 1,00 dolar estatubatuar
+eu-ES accounting: (5.000 JP¥)
+eu-ES percent: +% 26
+eu-ES compact: 1,2 M
+eu-ES compactLong: 98.765
+eu-ES unit: 50 km/h
+eu-ES unitLong: 2 egun
+eu-ES scientific: 1,235E−4
+eu-ES range: 3,00-5,50 €
+eu-ES relative: atzo,3 ordu barru,duela 5 hilabete
+eu-ES conjunction: a, b eta c
+eu-ES disjunction: a, b edo c
+eu-ES plurals: other/other,one/other,other/other,other/other,other/other,other/other,other/other,other/other,other/other,other/other
+eu-ES currency: dolar estatubatuarra
+eu-ES field: hilabetea
+gl-ES numeric: 3/2/2026
+gl-ES time: 4:05
+gl-ES medium: 3 de feb. de 2026
+gl-ES long: 3 de febreiro de 2026, 04:05
+gl-ES full: martes, 3 de febreiro de 2026, 04:05:06
+gl-ES monthDay: 3 de feb.
+gl-ES yearMonth: febreiro de 2026
+gl-ES weekday: mar., 04
+gl-ES zone: 05:05 hora estándar de Europa Central
+gl-ES day: 3 de feb. – 12 de mar. de 2026
+gl-ES hours: 04:05–21:30
+gl-ES toLocaleString: 3/2/2026, 04:05:06
+gl-ES decimal: 1.234.567,891
+gl-ES euro: -1.234,50 €
+gl-ES dollarName: 1,00 dólares estadounidenses
+gl-ES accounting: (5.000 JP¥)
+gl-ES percent: +26 %
+gl-ES compact: 1,2 M
+gl-ES compactLong: 98.765
+gl-ES unit: 50 km/h
+gl-ES unitLong: 2 días
+gl-ES scientific: 1,235E-4
+gl-ES range: 3,00–5,50 €
+gl-ES relative: onte,en 3 horas,hai 5 meses
+gl-ES conjunction: a, b e c
+gl-ES disjunction: a, b ou c
+gl-ES plurals: other/other,one/other,other/other,other/other,other/other,other/other,other/other,other/other,other/other,other/other
+gl-ES currency: dólar estadounidense
+gl-ES field: mes
+is-IS numeric: 3.2.2026
+is-IS time: 4:05
+is-IS medium: 3. feb. 2026
+is-IS long: 3. febrúar 2026 kl. 04:05
+is-IS full: þriðjudagur, 3. febrúar 2026 kl. 04:05:06
+is-IS monthDay: 3. feb.
+is-IS yearMonth: febrúar 2026
+is-IS weekday: þri., 04
+is-IS zone: Staðaltími í Mið-Evrópu – 05:05
+is-IS day: 3. feb. – 12. mar. 2026
+is-IS hours: 04:05–21:30
+is-IS toLocaleString: 3.2.2026, 04:05:06
+is-IS decimal: 1.234.567,891
+is-IS euro: -1.234,50 EUR
+is-IS dollarName: 1,00 Bandaríkjadalur
+is-IS accounting: -5.000 JP¥
+is-IS percent: +26%
+is-IS compact: 1,2 m.
+is-IS compactLong: 99 þúsund
+is-IS unit: 50 km/klst.
+is-IS unitLong: 2 dagar
+is-IS scientific: 1,235E-4
+is-IS range: 3,00–5,50 EUR
+is-IS relative: í gær,eftir 3 klukkustundir,fyrir 5 mánuðum
+is-IS conjunction: a, b og c
+is-IS disjunction: a, b eða c
+is-IS plurals: other/other,one/other,other/other,other/other,other/other,other/other,one/other,one/other,other/other,other/other
+is-IS currency: Bandaríkjadalur
+is-IS field: mánuður
+ga-IE numeric: 03/02/2026
+ga-IE time: 4:05
+ga-IE medium: 3 Feabh 2026
+ga-IE long: 3 Feabhra 2026 ag 04:05
+ga-IE full: Dé Máirt 3 Feabhra 2026 ag 04:05:06
+ga-IE monthDay: 3 Feabh
+ga-IE yearMonth: Feabhra 2026
+ga-IE weekday: Máirt, 04
+ga-IE zone: 05:05 Am Caighdeánach Lár na hEorpa
+ga-IE day: 3 Feabh – 12 Márta 2026
+ga-IE hours: 04:05 – 21:30
+ga-IE toLocaleString: 03/02/2026, 04:05:06
+ga-IE decimal: 1,234,567.891
+ga-IE euro: -€1,234.50
+ga-IE dollarName: 1.00 dollar S.A.M.
+ga-IE accounting: (¥5,000)
+ga-IE percent: +26%
+ga-IE compact: 1.2M
+ga-IE compactLong: 99 míle
+ga-IE unit: 50 km/u
+ga-IE unitLong: 2 lá
+ga-IE scientific: 1.235E-4
+ga-IE range: €3.00 – €5.50
+ga-IE relative: inné,i gceann 3 uair an chloig,5 mhí ó shin
+ga-IE conjunction: a, b agus c
+ga-IE disjunction: a, b nó c
+ga-IE plurals: other/other,one/one,two/other,few/other,few/other,other/other,other/other,other/other,other/other,other/other
+ga-IE currency: Dollar S.A.M.
+ga-IE field: mí
+cy-GB numeric: 3/2/2026
+cy-GB time: 4:05
+cy-GB medium: 3 Chwef 2026
+cy-GB long: 3 Chwefror 2026 am 04:05
+cy-GB full: Dydd Mawrth, 3 Chwefror 2026 am 04:05:06
+cy-GB monthDay: 3 Chwef
+cy-GB yearMonth: Chwefror 2026
+cy-GB weekday: Maw, 04
+cy-GB zone: 05:05 Amser Safonol Canolbarth Ewrop
+cy-GB day: 3 Chwef – 12 Maw 2026
+cy-GB hours: 04:05 – 21:30
+cy-GB toLocaleString: 3/2/2026, 04:05:06
+cy-GB decimal: 1,234,567.891
+cy-GB euro: -€1,234.50
+cy-GB dollarName: 1.00 doler UDA
+cy-GB accounting: (JP¥5,000)
+cy-GB percent: +26%
+cy-GB compact: 1.2M
+cy-GB compactLong: 99 mil
+cy-GB unit: 50 km/h
+cy-GB unitLong: 2 ddiwrnod
+cy-GB scientific: 1.235E-4
+cy-GB range: €3.00 – €5.50
+cy-GB relative: ddoe,ymhen 3 awr,5 mis yn ôl
+cy-GB conjunction: a, b, a(c) c
+cy-GB disjunction: a, b neu c
+cy-GB plurals: zero/zero,one/one,two/two,few/few,other/many,other/other,other/other,other/other,other/other,other/other
+cy-GB currency: Doler UDA
+cy-GB field: mis
+ka-GE numeric: 3.2.2026
+ka-GE time: 4:05
+ka-GE medium: 3 თებ. 2026
+ka-GE long: 3 თებერვალი, 2026, 04:05
+ka-GE full: სამშაბათი, 03 თებერვალი, 2026, 04:05:06
+ka-GE monthDay: 3 თებ
+ka-GE yearMonth: თებერვალი, 2026
+ka-GE weekday: სამ, 04
+ka-GE zone: 05:05 ცენტრალური ევროპის სტანდარტული დრო
+ka-GE day: 03 თებ. – 12 მარ. 2026
+ka-GE hours: 04:05–21:30
+ka-GE toLocaleString: 3.2.2026, 04:05:06
+ka-GE decimal: 1 234 567,891
+ka-GE euro: -1234,50 €
+ka-GE dollarName: 1,00 აშშ დოლარი
+ka-GE accounting: -5000 JPY
+ka-GE percent: +26%
+ka-GE compact: 1,2 მლნ.
+ka-GE compactLong: 99 ათასი
+ka-GE unit: 50 კმ/სთ
+ka-GE unitLong: 2 დღე
+ka-GE scientific: 1,235E-4
+ka-GE range: 3,00-5,50 €
+ka-GE relative: გუშინ,3 საათში,5 თვის წინ
+ka-GE conjunction: a, b და c
+ka-GE disjunction: a, b ან c
+ka-GE plurals: other/many,one/one,other/many,other/many,other/many,other/many,other/other,other/other,other/one,other/other
+ka-GE currency: აშშ დოლარი
+ka-GE field: თვე
+hy-AM numeric: 03.02.2026
+hy-AM time: 4:05
+hy-AM medium: 03 փտվ, 2026 թ.
+hy-AM long: 03 փետրվարի, 2026 թ., 04:05
+hy-AM full: 2026 թ. փետրվարի 3, երեքշաբթի, 04:05:06
+hy-AM monthDay: 3 փտվ
+hy-AM yearMonth: 2026 թ․ փետրվար
+hy-AM weekday: երք, 4
+hy-AM zone: 05:05 Կենտրոնական Եվրոպայի ստանդարտ ժամանակ
+hy-AM day: 03 փտվ – 12 մրտ, 2026 թ.
+hy-AM hours: 4:05–21:30
+hy-AM toLocaleString: 03.02.2026, 4:05:06
+hy-AM decimal: 1 234 567,891
+hy-AM euro: -1234,50 €
+hy-AM dollarName: 1,00 ԱՄՆ դոլար
+hy-AM accounting: -5000 JP¥
+hy-AM percent: +26%
+hy-AM compact: 1,2 մլն
+hy-AM compactLong: 99 հազար
+hy-AM unit: 50 կմ/ժ
+hy-AM unitLong: 2 օր
+hy-AM scientific: 1,235E-4
+hy-AM range: 3,00–5,50 €
+hy-AM relative: երեկ,3 ժամից,5 ամիս առաջ
+hy-AM conjunction: a, b և c
+hy-AM disjunction: a, b կամ c
+hy-AM plurals: one/other,one/one,other/other,other/other,other/other,other/other,other/other,other/other,one/other,other/other
+hy-AM currency: ԱՄՆ դոլար
+hy-AM field: ամիս
+az-AZ numeric: 03.02.2026
+az-AZ time: 4:05
+az-AZ medium: 3 fev 2026
+az-AZ long: 3 fevral 2026/04:05
+az-AZ full: 3 fevral 2026, çərşənbə axşamı/04:05:06
+az-AZ monthDay: 3 fev
+az-AZ yearMonth: fevral 2026
+az-AZ weekday: Ç.A., 04
+az-AZ zone: 05:05 Mərkəzi Avropa Standart Vaxtı
+az-AZ day: 3 fev – 12 mar 2026
+az-AZ hours: 04:05–21:30
+az-AZ toLocaleString: 03.02.2026, 04:05:06
+az-AZ decimal: 1.234.567,891
+az-AZ euro: -1.234,50 €
+az-AZ dollarName: 1,00 ABŞ dolları
+az-AZ accounting: -5.000 JP¥
+az-AZ percent: +26%
+az-AZ compact: 1,2 mln
+az-AZ compactLong: 99 min
+az-AZ unit: 50 km/saat
+az-AZ unitLong: 2 gün
+az-AZ scientific: 1,235E-4
+az-AZ range: 3,00–5,50 €
+az-AZ relative: dünən,3 saat ərzində,5 ay öncə
+az-AZ conjunction: a, b və c
+az-AZ disjunction: a, b, yaxud c
+az-AZ plurals: other/many,one/one,other/one,other/few,other/one,other/one,other/one,other/one,other/one,other/other
+az-AZ currency: ABŞ Dolları
+az-AZ field: Ay
+kk-KZ numeric: 03.02.2026
+kk-KZ time: 4:05
+kk-KZ medium: 2026 ж. 03 ақп.
+kk-KZ long: 2026 ж. 3 ақпан, 04:05
+kk-KZ full: 2026 ж. 3 ақпан, сейсенбі, 04:05:06
+kk-KZ monthDay: 3 ақп.
+kk-KZ yearMonth: 2026 ж. ақпан
+kk-KZ weekday: сс, 04
+kk-KZ zone: 05:05 Орталық Еуропа стандартты уақыты
+kk-KZ day: 2026 ж. 3 ақп. – 12 нау.
+kk-KZ hours: 04:05–21:30
+kk-KZ toLocaleString: 03.02.2026, 04:05:06
+kk-KZ decimal: 1 234 567,891
+kk-KZ euro: -1 234,50 €
+kk-KZ dollarName: 1,00 АҚШ доллары
+kk-KZ accounting: -5 000 JP¥
+kk-KZ percent: +26%
+kk-KZ compact: 1,2 млн
+kk-KZ compactLong: 99 мың
+kk-KZ unit: 50 км/сағ
+kk-KZ unitLong: 2 күн
+kk-KZ scientific: 1,235E-4
+kk-KZ range: 3,00–5,50 €
+kk-KZ relative: кеше,3 сағаттан кейін,5 ай бұрын
+kk-KZ conjunction: a, b, c
+kk-KZ disjunction: a, b, не болмаса c
+kk-KZ plurals: other/other,one/other,other/other,other/other,other/other,other/other,other/other,other/other,other/other,other/many
+kk-KZ currency: АҚШ доллары
+kk-KZ field: ай
+uz-UZ numeric: 03/02/2026
+uz-UZ time: 4:05
+uz-UZ medium: 3-fev, 2026
+uz-UZ long: 3-fevral, 2026, 04:05
+uz-UZ full: seshanba, 3-fevral, 2026, 04:05:06
+uz-UZ monthDay: 3-fev
+uz-UZ yearMonth: fevral, 2026
+uz-UZ weekday: Sesh, 04
+uz-UZ zone: 05:05 (Markaziy Yevropa standart vaqti)
+uz-UZ day: 3-fev – 12-mar, 2026
+uz-UZ hours: 04:05–21:30
+uz-UZ toLocaleString: 03/02/2026, 04:05:06
+uz-UZ decimal: 1 234 567,891
+uz-UZ euro: -1 234,50 €
+uz-UZ dollarName: 1,00 AQSH dollari
+uz-UZ accounting: (JP¥5 000)
+uz-UZ percent: +26%
+uz-UZ compact: 1,2 mln
+uz-UZ compactLong: 99 ming
+uz-UZ unit: 50 km/soat
+uz-UZ unitLong: 2 kun
+uz-UZ scientific: 1,235E-4
+uz-UZ range: 3,00–5,50 €
+uz-UZ relative: kecha,3 soatdan keyin,5 oy oldin
+uz-UZ conjunction: a, b va c
+uz-UZ disjunction: a, b yoki c
+uz-UZ plurals: other/other,one/other,other/other,other/other,other/other,other/other,other/other,other/other,other/other,other/other
+uz-UZ currency: AQSH dollari
+uz-UZ field: oy
+mn-MN numeric: 2026.02.03
+mn-MN time: 4:05
+mn-MN medium: 2026 оны 2-р сарын 3
+mn-MN long: 2026 оны хоёрдугаар сарын 3 04:05
+mn-MN full: 2026 оны хоёрдугаар сарын 3, мягмар гараг 04:05:06
+mn-MN monthDay: 2-р сарын 3
+mn-MN yearMonth: 2026 оны хоёрдугаар сар
+mn-MN weekday: Мя 04 ц
+mn-MN zone: 05:05 (Төв Европын стандарт цаг)
+mn-MN day: 2026 оны II/03 – III/12
+mn-MN hours: 04:05 – 21:30
+mn-MN toLocaleString: 2026.02.03 04:05:06
+mn-MN decimal: 1,234,567.891
+mn-MN euro: -€ 1,234.50
+mn-MN dollarName: 1.00 америк доллар
+mn-MN accounting: -JP¥ 5,000
+mn-MN percent: +26%
+mn-MN compact: 1.2 сая
+mn-MN compactLong: 99 мянга
+mn-MN unit: 50 км/ц
+mn-MN unitLong: 2 хоног
+mn-MN scientific: 1.235E-4
+mn-MN range: € 3.00–5.50
+mn-MN relative: өчигдөр,3 цагийн дараа,5 сарын өмнө
+mn-MN conjunction: a, b, c
+mn-MN disjunction: a, b, c зэргийн аль нэг
+mn-MN plurals: other/other,one/other,other/other,other/other,other/other,other/other,other/other,other/other,other/other,other/other
+mn-MN currency: америк доллар
+mn-MN field: сар
+ne-NP numeric: २०२६-०२-०३
+ne-NP time: ४:०५
+ne-NP medium: २०२६ फेब्रुअरी ३
+ne-NP long: २०२६ फेब्रुअरी ३: ०४:०५
+ne-NP full: २०२६ फेब्रुअरी ३, मङ्गलबार: ०४:०५:०६
+ne-NP monthDay: फेब्रुअरी ३
+ne-NP yearMonth: २०२६ फेब्रुअरी
+ne-NP weekday: मङ्गल, ०४
+ne-NP zone: ०५:०५ केन्द्रीय युरोपेली मानक समय
+ne-NP day: २०२६ फेब्रुअरी ३ – मार्च १२
+ne-NP hours: ०४:०५–२१:३०
+ne-NP toLocaleString: २०२६-०२-०३, ०४:०५:०६
+ne-NP decimal: १२,३४,५६७.८९१
+ne-NP euro: -€ १,२३४.५०
+ne-NP dollarName: १.०० अमेरिकी डलर
+ne-NP accounting: -JP¥ ५,०००
+ne-NP percent: +२६%
+ne-NP compact: १२ लाख
+ne-NP compactLong: ९९ हजार
+ne-NP unit: ५० kph
+ne-NP unitLong: २ दिन
+ne-NP scientific: १.२३५E-४
+ne-NP range: € ३.००–५.५०
+ne-NP relative: हिजो,३ घण्टामा,५ महिना पहिले
+ne-NP conjunction: a, b र c
+ne-NP disjunction: a, b, वा c
+ne-NP plurals: other/other,one/one,other/one,other/one,other/other,other/other,other/other,other/other,other/other,other/other
+ne-NP currency: अमेरिकी डलर
+ne-NP field: महिना
+si-LK numeric: 2026-2-3
+si-LK time: 4.05
+si-LK medium: 2026 නවම් 3
+si-LK long: 2026 නවම් 3 දින 04.05
+si-LK full: 2026 නවම් 3, අඟහරුවාදා දින 04.05.06
+si-LK monthDay: නවම් 3
+si-LK yearMonth: 2026 නවම්
+si-LK weekday: අඟහ, 04
+si-LK zone: මධ්‍යම යුරෝපීය සම්මත වේලාව 05.05
+si-LK day: 2026 නවම් 3 – මැදින් 12
+si-LK hours: 04.05–21.30
+si-LK toLocaleString: 2026-2-3, 04.05.06
+si-LK decimal: 1,234,567.891
+si-LK euro: -€1,234.50
+si-LK dollarName: ඇමරිකානු ඩොලර්1.00
+si-LK accounting: (JP¥5,000)
+si-LK percent: +26%
+si-LK compact: මි1.2
+si-LK compactLong: දහස 99
+si-LK unit: කිමී/පැ 50
+si-LK unitLong: දින 2
+si-LK scientific: 1.235E-4
+si-LK range: €3.00 – €5.50
+si-LK relative: ඊයේ,පැය 3කින්,මාස 5කට පෙර
+si-LK conjunction: a, b, සහ c
+si-LK disjunction: a, b, හෝ c
+si-LK plurals: one/other,one/other,other/other,other/other,other/other,other/other,other/other,other/other,other/other,other/other
+si-LK currency: ඇමරිකානු ඩොලර්
+si-LK field: මාසය
+km-KH numeric: 3/2/2026
+km-KH time: 4:05 AM
+km-KH medium: 3 កុម្ភៈ 2026
+km-KH long: 3 កុម្ភៈ 2026 នៅ​ម៉ោង 4:05 AM
+km-KH full: អង្គារ 3 កុម្ភៈ 2026 នៅ​ម៉ោង 4:05:06 AM
+km-KH monthDay: 3 កុម្ភៈ
+km-KH yearMonth: កុម្ភៈ 2026
+km-KH weekday: អង្គារ 4 AM
+km-KH zone: 05:05 AM ម៉ោង​ស្តង់ដារ​នៅ​អឺរ៉ុប​កណ្ដាល
+km-KH day: 3 កុម្ភៈ – 12 មីនា 2026
+km-KH hours: 4:05 AM – 9:30 PM
+km-KH toLocaleString: 3/2/2026, 4:05:06 AM
+km-KH decimal: 1,234,567.891
+km-KH euro: -1,234.50€
+km-KH dollarName: 1.00 ដុល្លារ​អាមេរិក
+km-KH accounting: (5,000 JP¥)
+km-KH percent: +26%
+km-KH compact: 1.2 លាន
+km-KH compactLong: 99 ពាន់
+km-KH unit: 50 kph
+km-KH unitLong: 2 ថ្ងៃ
+km-KH scientific: 1.235E-4
+km-KH range: 3.00€ – 5.50€
+km-KH relative: ម្សិលមិញ,ក្នុង​រយៈ​ពេល 3 ម៉ោង,5 ខែមុន
+km-KH conjunction: a, b និង c
+km-KH disjunction: a, b ឬ c
+km-KH plurals: other/other,other/other,other/other,other/other,other/other,other/other,other/other,other/other,other/other,other/other
+km-KH currency: ដុល្លារ​អាមេរិក
+km-KH field: ខែ
+lo-LA numeric: 3/2/2026
+lo-LA time: 4:05
+lo-LA medium: 3 ກ.ພ. 2026
+lo-LA long: 3 ກຸມພາ 2026, 4:05
+lo-LA full: ວັນອັງຄານ, 3 ກຸມພາ 2026, 4:05:06
+lo-LA monthDay: 3 ກ.ພ.
+lo-LA yearMonth: ກຸມພາ 2026
+lo-LA weekday: ອັງຄານ, 04
+lo-LA zone: 05:05 ເວ​ລາ​ມາດ​ຕະ​ຖານ​ຢູ​ໂຣບກາງ
+lo-LA day: 3/02 – 12/03/2026
+lo-LA hours: 04:05–21:30
+lo-LA toLocaleString: 3/2/2026, 04:05:06
+lo-LA decimal: 1.234.567,891
+lo-LA euro: €-1.234,50
+lo-LA dollarName: 1,00 ​ໂດ​ລ່າ​ສະ​ຫະ​ລັດຯ
+lo-LA accounting: JP¥-5.000
+lo-LA percent: +26%
+lo-LA compact: 1,2 ລ້ານ
+lo-LA compactLong: 99 ພັນ
+lo-LA unit: 50 ກມ/ຊມ
+lo-LA unitLong: 2 ມື້
+lo-LA scientific: 1,235E-4
+lo-LA range: €3,00 – €5,50
+lo-LA relative: ມື້ວານ,ໃນອີກ 3 ຊົ່ວໂມງ,5 ເດືອນກ່ອນ
+lo-LA conjunction: a, b, c
+lo-LA disjunction: a, b ຫຼື c
+lo-LA plurals: other/other,other/one,other/other,other/other,other/other,other/other,other/other,other/other,other/other,other/other
+lo-LA currency: ​ໂດ​ລ່າ​ສະ​ຫະ​ລັດຯ
+lo-LA field: ເດືອນ
+my-MM numeric: ၃/၂/၂၀၂၆
+my-MM time: ၄:၀၅
+my-MM medium: ၂၀၂၆ ဖေ ၃
+my-MM long: ၂၀၂၆ ဖေဖော်ဝါရီ ၃ ၄:၀၅
+my-MM full: ၂၀၂၆ ဖေဖော်ဝါရီ ၃ အင်္ဂါ ၄:၀၅:၀၆
+my-MM monthDay: ဖေ ၃
+my-MM yearMonth: ၂၀၂၆ ဖေဖော်ဝါရီ
+my-MM weekday: အင်္ဂါ ၀၄
+my-MM zone: ဥရောပအလယ်ပိုင်း စံတော်ချိန် ၀၅:၀၅
+my-MM day: ၂၀၂၆ ဖေ ၃ – မတ် ၁၂
+my-MM hours: ၀၄:၀၅ – ၂၁:၃၀
+my-MM toLocaleString: ၃/၂/၂၀၂၆ ၀၄:၀၅:၀၆
+my-MM decimal: ၁,၂၃၄,၅၆၇.၈၉၁
+my-MM euro: -၁,၂၃၄.၅၀ €
+my-MM dollarName: ၁.၀၀ အမေရိကန် ဒေါ်လာ
+my-MM accounting: -JP¥ ၅,၀၀၀
+my-MM percent: +၂၆%
+my-MM compact: ၁.၂ သန်း
+my-MM compactLong: ၉.၉ သောင်း
+my-MM unit: ၅၀ km/h
+my-MM unitLong: ၂ ရက်
+my-MM scientific: ၁.၂၃၅E-၄
+my-MM range: ၃.၀၀ - ၅.၅၀ €
+my-MM relative: မနေ့က,၃ နာရီအတွင်း,ပြီးခဲ့သည့် ၅ လ
+my-MM conjunction: a - bနှင့် c
+my-MM disjunction: a - b သို့မဟုတ် c
+my-MM plurals: other/other,other/other,other/other,other/other,other/other,other/other,other/other,other/other,other/other,other/other
+my-MM currency: အမေရိကန် ဒေါ်လာ
+my-MM field: လ
+am-ET numeric: 3/2/2026
+am-ET time: 4:05 ጥዋት
+am-ET medium: 3 ፌብ 2026
+am-ET long: 3 ፌብሩዋሪ 2026 4:05 ጥዋት
+am-ET full: ማክሰኞ 3 ፌብሩዋሪ 2026 4:05:06 ጥዋት
+am-ET monthDay: ፌብ 3
+am-ET yearMonth: ፌብሩዋሪ 2026
+am-ET weekday: ማክሰ ጥዋት 4
+am-ET zone: 05:05 ጥዋት የመካከለኛው አውሮፓ መደበኛ ሰዓት
+am-ET day: ፌብ 3 – ማርች 12፣ 2026
+am-ET hours: 4:05 ጥዋት – 9:30 ከሰዓት
+am-ET toLocaleString: 3/2/2026 ጥዋት 4:05:06
+am-ET decimal: 1,234,567.891
+am-ET euro: -€1,234.50
+am-ET dollarName: 1.00 የአሜሪካን ዶላር
+am-ET accounting: (JP¥5,000)
+am-ET percent: +26%
+am-ET compact: 1.2 ሚ
+am-ET compactLong: 99 ሺ
+am-ET unit: 50 ኪሜ/ሰ
+am-ET unitLong: 2 ቀናት
+am-ET scientific: 1.235E-4
+am-ET range: €3.00 – €5.50
+am-ET relative: ትናንት,በ3 ሰዓቶች ውስጥ,ከ5 ወራት በፊት
+am-ET conjunction: a፣ b እና c
+am-ET disjunction: a፣ b ወይም c
+am-ET plurals: one/other,one/other,other/other,other/other,other/other,other/other,other/other,other/other,other/other,other/other
+am-ET currency: የአሜሪካን ዶላር
+am-ET field: ወር
+zu-ZA numeric: 2026-02-03
+zu-ZA time: 4:05
+zu-ZA medium: Feb 3, 2026
+zu-ZA long: Februwari 3, 2026 04:05
+zu-ZA full: ULwesibili, Februwari 3, 2026 04:05:06
+zu-ZA monthDay: Feb 3
+zu-ZA yearMonth: Februwari 2026
+zu-ZA weekday: Bil 04
+zu-ZA zone: 05:05 Isikhathi esijwayelekile sase-Central Europe
+zu-ZA day: Feb 3 – Mas 12, 2026
+zu-ZA hours: 04:05 – 21:30
+zu-ZA toLocaleString: 2026-02-03 04:05:06
+zu-ZA decimal: 1,234,567.891
+zu-ZA euro: -€1,234.50
+zu-ZA dollarName: 1.00 i-US Dollar
+zu-ZA accounting: (JP¥5,000)
+zu-ZA percent: +26%
+zu-ZA compact: 1.2M
+zu-ZA compactLong: 99 inkulungwane
+zu-ZA unit: 50 km/h
+zu-ZA unitLong: 2 izinsuku
+zu-ZA scientific: 1.235E-4
+zu-ZA range: €3.00 – €5.50
+zu-ZA relative: izolo,emahoreni angu-3 ezayo,5 izinyanga ezedlule
+zu-ZA conjunction: a, b, ne-c
+zu-ZA disjunction: a, b, or c
+zu-ZA plurals: one/other,one/other,other/other,other/other,other/other,other/other,other/other,other/other,other/other,other/other
+zu-ZA currency: i-US Dollar
+zu-ZA field: Inyanga
+en-u-ca-buddhist full: Tuesday, February 3, 2569 BE
+en-u-ca-buddhist medium: Feb 3, 2569 BE
+en-u-ca-buddhist short: 2/3/2569 BE
+th-u-ca-buddhist full: วันอังคารที่ 3 กุมภาพันธ์ พ.ศ. 2569
+th-u-ca-buddhist medium: 3 ก.พ. 2569
+th-u-ca-buddhist short: 3/2/69
+ja-u-ca-japanese full: 令和8年2月3日火曜日
+ja-u-ca-japanese medium: 令和8年2月3日
+ja-u-ca-japanese short: R8/2/3
+zh-u-ca-chinese full: 2025乙巳年腊月十六星期二
+zh-u-ca-chinese medium: 2025年腊月十六
+zh-u-ca-chinese short: 2025/12/16
+zh-TW-u-ca-roc full: 民國115年2月3日 星期二
+zh-TW-u-ca-roc medium: 民國115年2月3日
+zh-TW-u-ca-roc short: 民國115/2/3
+ko-u-ca-dangi full: 을사년 12월 16일 화요일
+ko-u-ca-dangi medium: 42. 12. 16.
+ko-u-ca-dangi short: 42. 12. 16.
+he-u-ca-hebrew full: יום שלישי, ט״ז בשבט תשפ״ו
+he-u-ca-hebrew medium: ט״ז בשבט תשפ״ו
+he-u-ca-hebrew short: ט״ז בשבט תשפ״ו
+ar-u-ca-islamic-umalqura full: الثلاثاء، 15 شعبان 1447 هـ
+ar-u-ca-islamic-umalqura medium: 15 شعبان 1447 هـ
+ar-u-ca-islamic-umalqura short: 15‏/8‏/1447 هـ
+fa-u-ca-persian full: ۱۴۰۴ بهمن ۱۴, سه‌شنبه
+fa-u-ca-persian medium: ۱۴ بهمن ۱۴۰۴
+fa-u-ca-persian short: ۱۴۰۴/۱۱/۱۴
+hi-u-ca-indian full: मंगलवार, 14 माघ 1947 शक
+hi-u-ca-indian medium: 14 माघ 1947 शक
+hi-u-ca-indian short: 14/11/1947 शक
+am-u-ca-ethiopic full: ማክሰኞ፣ 26 ጥር 2018 AM
+am-u-ca-ethiopic medium: 26 ጥር 2018 AM
+am-u-ca-ethiopic short: 26/05/2018 AM
+en-u-ca-hebrew full: Tuesday, 16 Shevat 5786
+en-u-ca-hebrew medium: 16 Shevat 5786
+en-u-ca-hebrew short: 16 Shevat 5786
+en-u-ca-chinese full: Tuesday, Twelfth Month 16, 2025(yi-si)
+en-u-ca-chinese medium: Mo12 16, 2025
+en-u-ca-chinese short: 12/16/2025
+de-u-ca-coptic full: Dienstag, 26. Tobi 1742 AM
+de-u-ca-coptic medium: 26.05.1742 AM
+de-u-ca-coptic short: 26.05.42 AM
+en dateParts: Tuesday, February 3, 2026 at 9:30:00 PM Coordinated Universal Time
+en numberParts: minusSign=-|currency=$|integer=1|decimal=.|fraction=2|compact=M
+en relativeParts: integer=12|literal= minutes ago
+en listParts: element=x|literal=, |element=y|literal=, and |element=z
+de dateParts: Dienstag, 3. Februar 2026 um 21:30:00 Koordinierte Weltzeit
+de numberParts: minusSign=-|integer=1|decimal=,|fraction=2|literal= |compact=Mio.|literal= |currency=$
+de relativeParts: literal=vor |integer=12|literal= Minuten
+de listParts: element=x|literal=, |element=y|literal= und |element=z
+ja dateParts: 2026年2月3日火曜日 21時30分00秒 協定世界時
+ja numberParts: minusSign=-|currency=$|integer=123|compact=万
+ja relativeParts: integer=12|literal= 分前
+ja listParts: element=x|literal=、|element=y|literal=、|element=z
+ar-EG dateParts: الثلاثاء، ٣ فبراير ٢٠٢٦ في ٩:٣٠:٠٠ م التوقيت العالمي المنسق
+ar-EG numberParts: literal=؜|minusSign=-|literal=‏|integer=١|decimal=٫|fraction=٢|literal= |compact=مليون|literal= |currency=US$
+ar-EG relativeParts: literal=قبل |integer=١٢|literal= دقيقة
+ar-EG listParts: element=x|literal= و|element=y|literal= و|element=z
+hi dateParts: मंगलवार, 3 फ़रवरी 2026 को 9:30:00 pm समन्वित वैश्विक समय बजे
+hi numberParts: minusSign=-|currency=$|integer=12|literal= |compact=लाख
+hi relativeParts: integer=12|literal= मिनट पहले
+hi listParts: element=x|literal=, |element=y|literal=, और |element=z
+zh-TW dateParts: 2026年2月3日 星期二 晚上9:30:00 [世界標準時間]
+zh-TW numberParts: minusSign=-|currency=US$|integer=123|compact=萬
+zh-TW relativeParts: integer=12|literal= 分鐘前
+zh-TW listParts: element=x|literal=、|element=y|literal=和|element=z

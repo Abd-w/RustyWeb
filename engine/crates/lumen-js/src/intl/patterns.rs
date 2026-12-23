@@ -305,10 +305,11 @@ impl Generator {
         let mut generator = Generator {
             entries: Vec::new(),
             append: list("P"),
-            field_names: "era year quarter month week weekday day hour minute second zone dayperiod"
-                .split(' ')
-                .map(|f| locale.text(Topic::Dates, &format!("{f}/l")))
-                .collect(),
+            field_names:
+                "era year quarter month week weekday day hour minute second zone dayperiod"
+                    .split(' ')
+                    .map(|f| locale.text(Topic::Dates, &format!("{f}/l")))
+                    .collect(),
             joins: list("J"),
             hour: cldr::preferred_hour(locale.language(), &locale.region()),
         };
@@ -433,7 +434,11 @@ impl Generator {
             (entry, missing) = (next.0, next.1);
             let addition = self.adjust(&entry.pattern, entry, wanted, None);
             let found = before & !missing;
-            let top = if found == 0 { 0 } else { found.ilog2() as usize };
+            let top = if found == 0 {
+                0
+            } else {
+                found.ilog2() as usize
+            };
             // The fields that have an entry in the list of ways to append.
             const APPENDED: [usize; 11] = [
                 ERA, YEAR, QUARTER, MONTH, WEEK, WEEKDAY, DAY, HOUR, MINUTE, SECOND, ZONE,

@@ -1,4 +1,4 @@
-//! The packed form of the generated CLDR tables (`cldr_dates`, `cldr_likely`, `cldr_units`;
+//! The packed form of the generated CLDR tables (`cldr_likely`, `tznames`;
 //! written by `scripts/cldr_pack.py`): every distinct string once, in a sorted pool, and rows of
 //! `u16` pool ids. A table of `&str` tuples costs 16 bytes and a base relocation per field —
 //! about ten times the text — so this form is what keeps the locale data small.

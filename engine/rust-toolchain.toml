@@ -1,0 +1,6 @@
+# The engine's own tables are those of Unicode 17 (see `unicode_props.rs`). Rust 1.100 changes letters by the rules of
+# Unicode 18, so both have to move together.
+[toolchain]
+channel = "1.99.1"
+profile = "minimal"
+components = ["clippy", "rustfmt"]

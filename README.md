@@ -40,7 +40,7 @@ and import and export of bookmarks.
 
 ## What does not work yet
 
-- Browser extensions, passkeys, printing and video calls
+- Browser extensions, passkeys, printing
 - Websites that need the newest features of Chrome. Some things look different, such as text in columns, and some
   animations do not play.
 - Bookmarks have no folders. Imported ones go into one list.
@@ -62,7 +62,11 @@ Videos and sound play inside pages, and also when you open the address of a file
 | Streaming sites | Media Source Extensions with MP4 and WebM |
 
 Websites can use the camera and the microphone after you allowed it, and the toolbar shows a red sign meanwhile. There is
-no echo cancelling yet, and video calls do not work.
+no echo cancelling yet.
+
+Calls (WebRTC) work with pictures, sound and messages. They were tested with Chromium on one computer, also with a
+connection that loses packets, but not yet over the internet. This side always sends VP8 and plays VP8, VP9, H.264 and
+AV1. Calls that need a relay (TURN), as in some company networks, do not work yet.
 
 Not there yet: H.265 and protected (DRM) video. HDR video is shown in the colours of a normal
 screen. Decoding uses the processor only: 4K needs four fast cores and a graphics card, and in H.264 it is too slow. Sound
@@ -131,8 +135,8 @@ workflow does the same on GitHub.
 | `src/downloads.rs`, `src/fetch.rs` | Downloads |
 | `src/instance.rs` | Passes an address to the browser that is already running |
 | `src/media/` | Connects Servo to the media player |
-| `media/` | The media player: files, decoders, sound output, streaming, camera and microphone. It does not need Servo, so it builds in a minute |
-| `vendor/` | Crates with our changes. Six are from Servo: they add Media Source Extensions, camera and microphone, and CSS masks, show slow pages sooner, end pages that hang, and keep logins from sandboxed pages. The last is a VP9 decoder that uses several processor cores for 4K |
+| `media/` | The media player: files, decoders, sound output, streaming, camera, microphone and calls. It does not need Servo, so it builds in a minute |
+| `vendor/` | Crates with our changes. Six are from Servo: they add Media Source Extensions, camera, microphone and calls, and CSS masks, show slow pages sooner, end pages that hang, and keep logins from sandboxed pages. The others are a VP9 decoder that uses several processor cores for 4K, and the encryption of calls without a part in C |
 
 The profile is in `~/.local/share/rustyweb` on Linux and `%LOCALAPPDATA%\RustyWeb` on Windows. Set `RUSTYWEB_PROFILE`
 to use another folder, for example for a test.

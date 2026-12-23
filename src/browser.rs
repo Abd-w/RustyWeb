@@ -2644,6 +2644,8 @@ fn preferences() -> Preferences {
         // Also lets the user type in text that a page makes editable.
         dom_exec_command_enabled: true,
         dom_webgl2_enabled: true,
+        // Calls. See `media/src/call`.
+        dom_webrtc_enabled: true,
         layout_css_aspect_ratio_enabled: true,
         layout_css_backdrop_filter_enabled: true,
         layout_css_font_variations_enabled: true,

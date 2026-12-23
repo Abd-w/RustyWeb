@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Calls</title>
+<script src="checks.js"></script>
+<!-- Both ends of each call are in this page. They reach each other through the network of this computer. -->
+<body>
+<script>
+/// Exchanges descriptions and addresses whenever one side wants it, as the standard recommends.
+function negotiate(own, other, isPolite) {
+  own.makesOffer = false;
+  own.onnegotiationneeded = async () => {
+    try {
+      own.makesOffer = true;
+      await own.setLocalDescription();
+      await take(other, own, !isPolite, own.localDescription.toJSON());
+    } catch (error) {
+      check("negotiation", false, error);
+    } finally {
+      own.makesOffer = false;
+    }
+  };
+  own.candidates = [];
+  own.onicecandidate = ({ candidate }) => {
+    own.candidates.push(candidate);
+    if (candidate) other.addIceCandidate(candidate.toJSON()).catch((error) => check("candidate", false, error));
+  };
+}
+
+async function take(own, other, isPolite, description) {
+  const collides = description.type === "offer" && (own.makesOffer || own.signalingState !== "stable");
+  if (collides && !isPolite) return;
+  await own.setRemoteDescription(description);
+  if (description.type === "offer") {
+    await own.setLocalDescription();
+    await take(other, own, !isPolite, own.localDescription.toJSON());
+  }
+}
+
+function pair() {
+  const [one, two] = [new RTCPeerConnection({ iceServers: [] }), new RTCPeerConnection()];
+  negotiate(one, two, false);
+  negotiate(two, one, true);
+  return [one, two];
+}
+
+async function until(name, condition, ms = 10000) {
+  const start = performance.now();
+  while (performance.now() - start < ms) {
+    if (await condition()) return true;
+    await wait(30);
+  }
+  check(name, false, `waited too long: ${condition}`);
+  return false;
+}
+
+const connected = (name, ...ends) =>
+  until(name, () => ends.every((end) => end.connectionState === "connected"));
+
+function thrown(act) {
+  try {
+    act();
+    return "nothing";
+  } catch (error) {
+    return error.name;
+  }
+}
+
+const rejected = (promise) => promise.then(() => "nothing", (error) => error.name);
+
+const tests = {
+  async messages(name) {
+    const [one, two] = pair();
+    check(name, one.connectionState === "new" && one.iceConnectionState === "new"
+      && one.iceGatheringState === "new" && one.signalingState === "stable"
+      && one.localDescription === null && one.canTrickleIceCandidates === null, "a new call");
+    const states = [];
+    one.onsignalingstatechange = () => states.push(one.signalingState);
+    one.onicegatheringstatechange = () => states.push(one.iceGatheringState);
+    const steps = [];
+    one.onconnectionstatechange = () => steps.push(one.connectionState);
+
+    const channel = one.createDataChannel("chat", { ordered: false, maxRetransmits: 3, protocol: "text" });
+    check(name, channel.label === "chat" && !channel.ordered && channel.maxRetransmits === 3
+      && channel.maxPacketLifeTime === null && channel.protocol === "text" && channel.id === null
+      && channel.readyState === "connecting" && channel.binaryType === "arraybuffer", "a new channel");
+    check(name, thrown(() => channel.send("early")) === "InvalidStateError", "nothing can be sent yet");
+    const [{ channel: other }] = await Promise.all([event(two, "datachannel"), event(channel, "open")]);
+    check(name, other.label === "chat" && !other.ordered && other.maxRetransmits === 3
+      && other.protocol === "text" && other.readyState === "open" && other.id === channel.id
+      && channel.id !== null, `the other end, number ${other.id}`);
+    check(name, one.connectionState === "connected" && one.iceConnectionState === "connected", "connected");
+    check(name, steps.join() === "connecting,connected", steps.join());
+    check(name, states.join() === "have-local-offer,gathering,complete,stable"
+      || states.join() === "have-local-offer,gathering,stable,complete", states.join());
+
+    // Without a camera or a microphone, a page does not learn the addresses of the computer.
+    const [first] = one.candidates;
+    check(name, one.candidates.at(-1) === null && one.candidates.length > 1, `${one.candidates.length - 1} addresses`);
+    check(name, first.address.endsWith(".local") && first.type === "host" && first.protocol === "udp"
+      && first.port > 0 && first.component === "rtp" && first.priority > 0 && first.sdpMLineIndex === 0
+      && one.localDescription.sdp.includes(`a=mid:${first.sdpMid}\r\n`) && first.usernameFragment.length > 3, first.candidate);
+    check(name, one.localDescription.sdp.includes(first.candidate)
+      && !/ (127|10|172|192|21)\.\d/.test(one.localDescription.sdp), "the addresses are in the description");
+
+    let got = event(other, "message");
+    channel.send("Grüße 👋");
+    check(name, (await got).data === "Grüße 👋", "text");
+    got = event(channel, "message");
+    other.send(new Uint8Array([1, 2, 255]));
+    const { data } = await got;
+    check(name, data instanceof ArrayBuffer && [...new Uint8Array(data)].join() === "1,2,255", "bytes");
+    channel.binaryType = "blob";
+    got = event(channel, "message");
+    other.send(new Blob(["in a blob"]));
+    check(name, await (await got).data.text() === "in a blob", "a blob");
+
+    const large = one.createDataChannel("large");
+    const [{ channel: receiver }] = await Promise.all([event(two, "datachannel"), event(large, "open")]);
+    let [bytes, inOrder] = [0, 0];
+    receiver.onmessage = ({ data }) => {
+      const view = new Uint8Array(data);
+      inOrder += view[0] === view.at(-1) && view[0] === (bytes / 65536) % 256;
+      bytes += data.byteLength;
+    };
+    large.bufferedAmountLowThreshold = 65536;
+    const low = event(large, "bufferedamountlow");
+    for (let index = 0; index < 64; index++) large.send(new Uint8Array(65536).fill(index));
+    check(name, large.bufferedAmount === 64 * 65536, `${large.bufferedAmount} bytes wait`);
+    await low;
+    check(name, large.bufferedAmount <= 65536, `${large.bufferedAmount} bytes wait later`);
+    await until(name, () => bytes === 64 * 65536);
+    check(name, inOrder === 64, `${inOrder} of 64 parts are right`);
+    check(name, thrown(() => large.send(new Uint8Array(300000))) === "TypeError", "too large");
+
+    const closed = Promise.all([event(receiver, "close"), event(large, "close")]);
+    large.close();
+    check(name, large.readyState === "closing", "closing");
+    await closed;
+    check(name, large.readyState === "closed" && receiver.readyState === "closed", "closed");
+
+    one.close();
+    check(name, one.connectionState === "closed" && one.signalingState === "closed"
+      && one.iceConnectionState === "closed" && channel.readyState === "closed", "the call is closed");
+    await event(other, "close");
+    check(name, other.readyState === "closed", "the other side knows");
+    check(name, thrown(() => one.createDataChannel("late")) === "InvalidStateError"
+      && await rejected(one.createOffer()) === "InvalidStateError", "nothing works after the end");
+    two.close();
+  },
+
+  async refusals(name) {
+    const make = (configuration) => thrown(() => new RTCPeerConnection(configuration).close());
+    check(name, make({ iceServers: [{ urls: "stun:stun.example.org" }] }) === "nothing", "a server");
+    check(name, make({ iceServers: [{ urls: "https://example.org" }] }) === "SyntaxError", "a wrong server");
+    check(name, make({ iceServers: [{ urls: [] }] }) === "SyntaxError", "no address");
+    check(name, make({ iceServers: [{ urls: "turn:example.org" }] }) === "InvalidAccessError", "no password");
+    const servers = [{ urls: ["stun:one.example.org", "stun:two.example.org:99"], username: "me", credential: "secret" }];
+    const call = new RTCPeerConnection({ iceServers: servers, bundlePolicy: "max-bundle" });
+    const known = call.getConfiguration();
+    check(name, known.iceServers[0].urls[1] === "stun:two.example.org:99" && known.iceServers[0].username === "me"
+      && known.bundlePolicy === "max-bundle" && known.iceTransportPolicy === "all", JSON.stringify(known));
+    check(name, thrown(() => call.setConfiguration({ bundlePolicy: "balanced" })) === "InvalidModificationError", "policy");
+    check(name, await rejected(call.createAnswer()) === "InvalidStateError", "an answer to nothing");
+    check(name, await rejected(call.setRemoteDescription({ type: "answer", sdp: "" })) === "InvalidStateError", "no offer");
+    check(name, await rejected(call.setRemoteDescription({ type: "offer", sdp: "nonsense" })) !== "nothing", "nonsense");
+    check(name, await rejected(call.addIceCandidate({ candidate: "candidate:1" })) === "TypeError", "no line");
+    check(name, thrown(() => call.addTransceiver("smell")) === "TypeError", "an unknown kind");
+    check(name, thrown(() => call.createDataChannel("", { negotiated: true })) === "TypeError", "no number");
+    check(name, thrown(() => call.createDataChannel("", { maxRetransmits: 1, maxPacketLifeTime: 1 })) === "TypeError", "two limits");
+    call.close();
+    const formats = (type, kind) => type.getCapabilities(kind).codecs.map((codec) => codec.mimeType).join();
+    check(name, formats(RTCRtpSender, "video") === "video/VP8" && formats(RTCRtpSender, "audio") === "audio/opus"
+      && formats(RTCRtpReceiver, "video") === "video/VP8,video/VP9,video/H264,video/AV1"
+      && RTCRtpReceiver.getCapabilities("smell") === null, "formats");
+  },
+
+  async video(name) {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: { width: 320, height: 240 } });
+    const [one, two] = pair();
+    const tracks = [];
+    let muted;
+    two.ontrack = ({ track, streams, receiver, transceiver }) => {
+      check(name, streams.length === 1 && streams[0].id === stream.id && receiver.track === track
+        && transceiver.receiver === receiver && transceiver.direction === "recvonly", `a ${track.kind} track`);
+      check(name, track.muted && track.readyState === "live", "nothing came yet");
+      track.onunmute = () => tracks.push(track);
+      muted = event(track, "mute", 60000);
+      two.stream = streams[0];
+    };
+    const senders = stream.getTracks().map((track) => one.addTrack(track, stream));
+    check(name, one.getSenders().length === 2 && one.getSenders()[0] === senders[0]
+      && one.getReceivers().length === 2 && senders[0].track === stream.getTracks()[0], "senders");
+    check(name, thrown(() => one.addTrack(stream.getTracks()[0])) === "InvalidAccessError", "a track is only sent once");
+    await connected(name, one, two);
+    await until(name, () => tracks.length === 2);
+    check(name, two.stream.getTracks().length === 2, "one stream has both tracks");
+    const [voice, view] = one.getTransceivers();
+    check(name, voice.mid && view.mid && voice.mid !== view.mid
+      && two.getTransceivers()[0].mid === voice.mid && view.currentDirection === "sendonly"
+      && view.direction === "sendrecv" && two.getTransceivers()[1].currentDirection === "recvonly", "directions");
+    // With a camera, the page may know the addresses.
+    check(name, !one.candidates[0].address.endsWith(".local"), one.candidates[0].candidate);
+
+    const video = show(two.stream);
+    await video.play();
+    await until(name, () => video.videoWidth === 320);
+    check(name, video.videoWidth === 320 && video.videoHeight === 240, `${video.videoWidth} x ${video.videoHeight}`);
+    await wait(300);
+    check(name, isGreen(corner(video)), `pictures: ${corner(video)}`);
+    const heard = await hear(two.stream);
+    check(name, Math.abs(heard.hertz - 440) < 15 && heard.level > -40, `sound: ${heard.hertz} Hz, ${heard.level} dB`);
+
+    const report = await one.getStats();
+    const kinds = [...report.values()].map(({ type }) => type);
+    const sent = [...report.values()].find(({ type, kind }) => type === "outbound-rtp" && kind === "video");
+    check(name, kinds.includes("candidate-pair") && kinds.includes("transport"), kinds.join());
+    check(name, sent && sent.framesEncoded > 10 && sent.frameWidth === 320 && sent.bytesSent > 1000
+      && report.get(sent.id) === sent && Math.abs(sent.timestamp - Date.now()) < 5000, JSON.stringify(sent));
+    const received = [...(await two.getReceivers()[1].getStats()).values()];
+    check(name, received.some(({ type, framesDecoded }) => type === "inbound-rtp" && framesDecoded > 10)
+      && received.filter(({ type }) => type.endsWith("rtp")).length === 1, "numbers of the receiver");
+
+    // Something else in the same line, without a new agreement.
+    const canvas = new AudioContext();
+    const tone = new OscillatorNode(canvas, { frequency: 1000 });
+    const made = tone.connect(canvas.createMediaStreamDestination()).stream.getTracks()[0];
+    tone.start();
+    await canvas.resume();
+    await senders[0].replaceTrack(made);
+    check(name, senders[0].track === made && one.signalingState === "stable", "replaced");
+    check(name, await rejected(senders[1].replaceTrack(made)) === "TypeError", "sound is no picture");
+    await wait(500);
+    const other = await hear(two.stream);
+    check(name, Math.abs(other.hertz - 1000) < 15, `the new sound: ${other.hertz} Hz`);
+
+    // Not sent for a while.
+    const parameters = senders[1].getParameters();
+    check(name, parameters.encodings.length === 1 && parameters.encodings[0].active, "parameters");
+    parameters.encodings[0].maxBitrate = 100000;
+    await senders[1].setParameters(parameters);
+    check(name, senders[1].getParameters().encodings[0].maxBitrate === 100000, "a limit");
+    check(name, await rejected(senders[1].setParameters(parameters)) === "InvalidModificationError", "old parameters");
+
+    // The other side sends too, in the lines that are there.
+    const back = await navigator.mediaDevices.getUserMedia({ video: true });
+    const answer = event(one, "track");
+    two.addTrack(back.getTracks()[0], back);
+    check(name, two.getTransceivers().length === 2, "no new line");
+    const { track } = await answer;
+    check(name, track === view.receiver.track, "a picture comes back");
+    await until(name, () => view.currentDirection === "sendrecv" && !track.muted);
+
+    // One track goes away again.
+    const gone = event(two.stream, "removetrack");
+    one.removeTrack(senders[1]);
+    check(name, senders[1].track === null && view.direction === "recvonly", "removed");
+    check(name, (await gone).track.kind === "video" && two.stream.getTracks().length === 1, "the other side knows");
+    await muted;
+
+    // And a line ends for good.
+    const ended = event(two.getReceivers()[0].track, "ended");
+    voice.stop();
+    check(name, voice.direction === "stopped", "stopped");
+    await ended;
+    await until(name, () => one.getTransceivers().length === 1);
+    check(name, two.getTransceivers().length === 1, "one line is left");
+    [stream, back].forEach((stream) => stream.getTracks().forEach((track) => track.stop()));
+    await canvas.close();
+    one.close();
+    two.close();
+    check(name, two.getSenders().length >= 0 && view.receiver.track.readyState === "ended", "over");
+  },
+
+  /// As pages do it that only want to receive.
+  async oldWays(name) {
+    const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+    const [one, two] = [new RTCPeerConnection(), new RTCPeerConnection()];
+    one.onicecandidate = ({ candidate }) => candidate && two.addIceCandidate(candidate);
+    two.onicecandidate = ({ candidate }) => candidate && one.addIceCandidate(candidate);
+    const offer = await one.createOffer({ offerToReceiveVideo: true });
+    check(name, offer.type === "offer" && offer.sdp.startsWith("v=0") && offer.sdp.includes("a=recvonly"), "offer");
+    await one.setLocalDescription(offer);
+    await two.setRemoteDescription(new RTCSessionDescription(offer));
+    two.addStream(stream);
+    const answer = await two.createAnswer();
+    await two.setLocalDescription(answer);
+    const track = event(one, "track");
+    await one.setRemoteDescription(answer);
+    check(name, (await track).streams[0].id === stream.id, "the stream");
+    await connected(name, one, two);
+    check(name, one.currentRemoteDescription.type === "answer" && one.pendingLocalDescription === null, "descriptions");
+    const video = show((await track).streams[0]);
+    await video.play();
+    await until(name, () => isGreen(corner(video)));
+    check(name, true, "pictures");
+
+    // A new way through the network, while the pictures go on.
+    const ufrag = () => one.localDescription.sdp.match(/a=ice-ufrag:(.*)/)[1];
+    const before = ufrag();
+    const wanted = event(one, "negotiationneeded");
+    one.restartIce();
+    await wanted;
+    await one.setLocalDescription();
+    await two.setRemoteDescription(one.localDescription);
+    await two.setLocalDescription();
+    await one.setRemoteDescription(two.localDescription);
+    check(name, ufrag() !== before && one.signalingState === "stable", "a new way");
+    const frames = async () => [...(await one.getStats()).values()].find(({ framesDecoded }) => framesDecoded)?.framesDecoded ?? 0;
+    await wait(300);
+    await until(name, async () => await frames() > 0);
+    const count = await frames();
+    await until(name, async () => await frames() > count + 5);
+    one.close();
+    two.close();
+    stream.getTracks()[0].stop();
+  },
+};
+run(tests);
+</script>

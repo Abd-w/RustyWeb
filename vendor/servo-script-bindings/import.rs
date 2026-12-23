@@ -99,7 +99,6 @@ pub(crate) mod module {
         CallbackInit, InitType, InterfaceInit, NamespaceInit, call_default_constructor,
         create_callback_interface_objects, create_interface, create_namespace_interface_objects,
     };
-    #[cfg(feature = "testbinding")]
     pub(crate) use crate::conversions::native_from_handlevalue;
     pub(crate) use crate::conversions::{
         StringificationBehavior, is_array_like, jsid_to_string, native_from_object_static,
@@ -124,7 +123,6 @@ pub(crate) mod module {
     };
     pub(crate) use crate::namespace::NamespaceObjectClass;
     pub(crate) use crate::proxyhandler::{get_expando_object, set_property_descriptor};
-    #[cfg(feature = "testbinding")]
     pub(crate) use crate::root::{Dom, DomSlice};
     pub(crate) use crate::root::{MaybeUnreflectedDom, Root};
     pub(crate) use crate::utils::{

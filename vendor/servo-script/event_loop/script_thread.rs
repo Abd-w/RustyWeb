@@ -143,6 +143,7 @@ use crate::dom::document::{AbortReason, Document, HasBrowsingContext, IsHTMLDocu
 use crate::dom::element::Element;
 use crate::dom::globalscope::GlobalScope;
 use crate::dom::html::htmliframeelement::{HTMLIFrameElement, IframeContext, ProcessingMode};
+use crate::dom::media::mediastreamtrack::stop_streams_of_page;
 use crate::dom::node::focus::FocusTrigger;
 use crate::dom::node::{Node, NodeTraits};
 use crate::dom::servoparser::{ParserContext, ServoParser};
@@ -3271,6 +3272,7 @@ impl ScriptThread {
         discard_browsing_context: DiscardBrowsingContext,
     ) {
         debug!("{pipeline_id}: Starting pipeline exit.");
+        stop_streams_of_page(pipeline_id, true);
 
         // Abort the parser, if any,
         // to prevent any further incoming networking messages from being handled.

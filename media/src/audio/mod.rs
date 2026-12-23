@@ -2,9 +2,13 @@
 
 mod aac;
 mod decode;
+#[cfg(target_os = "linux")]
+mod input;
 mod opus;
 mod output;
 mod pcm;
+#[cfg(target_os = "linux")]
+mod pulse;
 mod remix;
 mod resample;
 mod symphonia;
@@ -12,6 +16,8 @@ mod transform;
 mod vorbis;
 
 pub use decode::open;
+#[cfg(target_os = "linux")]
+pub use input::{AudioInput, Microphone, TakeSamples, microphones, open_input};
 pub use output::{open_output, open_silent};
 pub use remix::remix;
 pub use resample::Resampler;

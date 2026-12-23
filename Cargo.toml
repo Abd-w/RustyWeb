@@ -105,6 +105,8 @@ codegen-units = 1
 # Servo's own crates with Media Source Extensions added, and a VP9 decoder that uses several processor cores.
 [patch.crates-io]
 rusty_vp9 = { path = "vendor/rusty_vp9" }
+servo-media-audio = { path = "vendor/servo-media-audio" }
 servo-media-player = { path = "vendor/servo-media-player" }
+servo-media-streams = { path = "vendor/servo-media-streams" }
 servo-script = { path = "vendor/servo-script" }
 servo-script-bindings = { path = "vendor/servo-script-bindings" }

@@ -7,6 +7,7 @@ use std::sync::Arc;
 
 pub mod audio;
 pub mod container;
+pub mod live;
 pub mod mse;
 pub mod player;
 pub mod stream;

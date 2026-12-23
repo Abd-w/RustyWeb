@@ -1721,20 +1721,9 @@ impl HTMLMediaElement {
                         // Attached above.
                         SrcObject::MediaSource(_) => {},
                         SrcObject::MediaStream(stream) => {
-                            let tracks = &*stream.get_tracks();
-                            for (pos, track) in tracks.iter().enumerate() {
-                                if self
-                                    .player
-                                    .borrow()
-                                    .as_ref()
-                                    .unwrap()
-                                    .lock()
-                                    .unwrap()
-                                    .set_stream(&track.id(), pos == tracks.len() - 1)
-                                    .is_err()
-                                {
-                                    self.resource_selection_algorithm_failure_steps(cx);
-                                }
+                            let player = self.player.borrow().clone();
+                            if player.is_none_or(|player| stream.play_in(&player).is_err()) {
+                                self.resource_selection_algorithm_failure_steps(cx);
                             }
                         },
                     }

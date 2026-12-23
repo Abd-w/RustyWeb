@@ -19,7 +19,7 @@ mod vp9;
 pub use convert::to_bgra;
 
 /// The largest picture to decode. All codecs allow much more, which a small file could use to fill the memory.
-const MAX_PIXELS: u64 = 4096 * 4096;
+pub(crate) const MAX_PIXELS: u64 = 4096 * 4096;
 
 /// A decoded picture, with full-size brightness and separate colour planes.
 #[derive(Clone, Debug)]

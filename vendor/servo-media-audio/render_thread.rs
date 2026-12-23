@@ -210,7 +210,11 @@ impl AudioRenderThread {
         let mut needs_listener = false;
         let mut is_dest = false;
         let node: Box<dyn AudioNodeEngine> = match node_type {
-            AudioNodeInit::AnalyserNode(sender) => Box::new(AnalyserNode::new(sender, ch)),
+            AudioNodeInit::AnalyserNode(sender) => {
+                // It also works when it leads nowhere, as in the volume meter for a microphone.
+                is_dest = true;
+                Box::new(AnalyserNode::new(sender, ch))
+            },
             AudioNodeInit::AudioBufferSourceNode(options) => {
                 Box::new(AudioBufferSourceNode::new(options, ch))
             },

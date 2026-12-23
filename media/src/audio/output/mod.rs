@@ -95,7 +95,7 @@ enum Event {
     Wake,
     /// Data from the sound server, for the connection with this number.
     #[cfg(target_os = "linux")]
-    Message(u32, pulse::Message),
+    Message(u32, super::pulse::Message),
     #[cfg(target_os = "linux")]
     Closed(u32),
 }

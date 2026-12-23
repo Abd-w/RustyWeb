@@ -8,9 +8,9 @@ use rustyweb_media::audio::Sound;
 use rustyweb_media::live::{self, CameraWish, Device, Feed, Kind, Piece, Track, now};
 use servo_media::audio::AudioStreamReader;
 use servo_media::audio::block::{Block, FRAMES_PER_BLOCK_USIZE};
+use servo_media::streams::MediaSocket;
 use servo_media::streams::capture::{Constrain, MediaTrackConstraintSet};
 use servo_media::streams::device_monitor::{MediaDeviceInfo, MediaDeviceKind, MediaDeviceMonitor};
-use servo_media::streams::MediaSocket;
 use servo_media::streams::live::{LiveStream, track};
 use servo_media::streams::registry::MediaStreamId;
 

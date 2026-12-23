@@ -21,8 +21,8 @@ use servo_media::streams::live::track;
 use servo_media::streams::registry::MediaStreamId;
 use servo_media::{MediaInstance, MediaInstanceError};
 
-use super::source_buffers::SourceBuffers;
 use super::lock;
+use super::source_buffers::SourceBuffers;
 
 pub struct PagePlayer {
     id: usize,

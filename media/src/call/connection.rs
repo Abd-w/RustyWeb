@@ -1215,6 +1215,13 @@ impl Connection {
             if line.sending.is_some() {
                 continue;
             }
+            if let Some(mid) = line.mid
+                && let Some(stream) = self.rtc.direct_api().stream_tx_by_mid(mid, None)
+            {
+                // By default the library stops to repeat lost packets when it repeats many. It counts those that only
+                // measure the network too, so with little to send that happens all the time.
+                stream.set_rtx_cache(2000, Duration::from_secs(3), None);
+            }
             let (sender, id) = (self.sender.clone(), line.id);
             let out = Arc::new(move |coded| {
                 let _ = sender.send(Input::Coded(id, coded));
@@ -1237,7 +1244,10 @@ impl Connection {
                 Some(Piece::Picture(picture)) => picture.height,
                 _ => 720,
             };
-            (line, wanted_rate(height).min(line.limit.unwrap_or(u32::MAX)))
+            (
+                line,
+                wanted_rate(height).min(line.limit.unwrap_or(u32::MAX)),
+            )
         })
     }
 

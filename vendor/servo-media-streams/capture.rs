@@ -25,6 +25,9 @@ pub struct MediaTrackConstraintSet {
     pub aspect: Option<Constrain<f64>>,
     pub frame_rate: Option<Constrain<f64>>,
     pub sample_rate: Option<Constrain<u32>>,
+    pub echo_cancellation: Option<Constrain<bool>>,
+    pub noise_suppression: Option<Constrain<bool>>,
+    pub auto_gain_control: Option<Constrain<bool>>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -83,6 +86,12 @@ impl MediaTrackConstraintSet {
             Some("aspectRatio")
         } else if breaks(&self.sample_rate, settings.sample_rate) {
             Some("sampleRate")
+        } else if breaks(&self.echo_cancellation, settings.echo_cancellation) {
+            Some("echoCancellation")
+        } else if breaks(&self.noise_suppression, settings.noise_suppression) {
+            Some("noiseSuppression")
+        } else if breaks(&self.auto_gain_control, settings.auto_gain_control) {
+            Some("autoGainControl")
         } else {
             None
         }

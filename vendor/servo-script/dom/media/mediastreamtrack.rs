@@ -378,8 +378,6 @@ impl MediaStreamTrackMethods<crate::DomTypeHolder> for MediaStreamTrack {
     /// <https://w3c.github.io/mediacapture-main/#dom-mediastreamtrack-getsettings>
     fn GetSettings(&self) -> MediaTrackSettings {
         let settings = self.settings();
-        let is_microphone = self.is_captured && self.ty == MediaStreamType::Audio;
-        let is_off = is_microphone.then_some(false);
         let device_id = self.is_captured.then(|| self.device_id.clone().root());
         MediaTrackSettings {
             width: settings.width,
@@ -390,9 +388,9 @@ impl MediaStreamTrackMethods<crate::DomTypeHolder> for MediaStreamTrack {
                 .and_then(|(width, height)| Finite::new(f64::from(width) / f64::from(height))),
             frameRate: settings.frame_rate.and_then(Finite::new),
             sampleRate: settings.sample_rate,
-            echoCancellation: is_off,
-            autoGainControl: is_off,
-            noiseSuppression: is_off,
+            echoCancellation: settings.echo_cancellation,
+            autoGainControl: settings.auto_gain_control,
+            noiseSuppression: settings.noise_suppression,
             channelCount: settings.channels,
             groupId: device_id.clone().map(|_| DOMString::new()),
             deviceId: device_id,

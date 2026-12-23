@@ -5,6 +5,7 @@
 
 #[cfg(target_os = "linux")]
 mod camera;
+mod clean;
 mod devices;
 mod in_use;
 mod pattern;
@@ -17,6 +18,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, LazyLock, Mutex, MutexGuard, PoisonError, Weak};
 use std::time::{Duration, Instant};
 
+pub use clean::{Cleaner, Cleaning, Played};
 pub use devices::{
     CameraWish, Device, DeviceError, RATE, cameras, microphones, open_camera, open_microphone,
     use_fake_devices,
@@ -55,6 +57,8 @@ struct Shared {
     newest: Mutex<Option<Piece>>,
     /// Pictures per second, when the device says it.
     rate: Mutex<Option<f64>>,
+    /// What is done to the sound of a microphone.
+    cleaning: Mutex<Option<Cleaning>>,
     has_ended: AtomicBool,
     end_listeners: Mutex<Vec<(Weak<Gate>, EndListener)>>,
     /// Keeps the device going.
@@ -95,6 +99,7 @@ pub fn feed(kind: Kind, label: &str) -> (Feed, Track) {
         listeners: Mutex::default(),
         newest: Mutex::default(),
         rate: Mutex::default(),
+        cleaning: Mutex::default(),
         has_ended: AtomicBool::new(false),
         end_listeners: Mutex::default(),
         device: Mutex::default(),
@@ -139,6 +144,13 @@ impl Feed {
     pub fn set_rate(&self, rate: f64) {
         if let Some(shared) = self.0.upgrade() {
             *lock(&shared.rate) = Some(rate);
+        }
+    }
+
+    /// What is done to the sound before it comes here.
+    pub fn set_cleaning(&self, cleaning: Cleaning) {
+        if let Some(shared) = self.0.upgrade() {
+            *lock(&shared.cleaning) = Some(cleaning);
         }
     }
 
@@ -287,6 +299,11 @@ impl Track {
     /// How many pictures per second come, when the device says it.
     pub fn rate(&self) -> Option<f64> {
         *lock(&lock(&self.shared).as_ref()?.rate)
+    }
+
+    /// Only microphones have one.
+    pub fn cleaning(&self) -> Option<Cleaning> {
+        *lock(&lock(&self.shared).as_ref()?.cleaning)
     }
 
     /// Returns whether a picture came within this time.

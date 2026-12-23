@@ -46,10 +46,10 @@ dictionary ConstrainULongRange : ULongRange {
              [Clamp] unsigned long ideal;
 };
 
-// dictionary ConstrainBooleanParameters {
-//              boolean exact;
-//              boolean ideal;
-// };
+dictionary ConstrainBooleanParameters {
+             boolean exact;
+             boolean ideal;
+};
 
 dictionary ConstrainDOMStringParameters {
              (DOMString or sequence<DOMString>) exact;
@@ -62,7 +62,7 @@ dictionary MediaTrackConstraints : MediaTrackConstraintSet {
 
 typedef ([Clamp] unsigned long or ConstrainULongRange) ConstrainULong;
 typedef (double or ConstrainDoubleRange) ConstrainDouble;
-// typedef (boolean or ConstrainBooleanParameters) ConstrainBoolean;
+typedef (boolean or ConstrainBooleanParameters) ConstrainBoolean;
 typedef (DOMString or sequence<DOMString> or ConstrainDOMStringParameters) ConstrainDOMString;
 
 dictionary MediaTrackConstraintSet {
@@ -75,9 +75,9 @@ dictionary MediaTrackConstraintSet {
              // ConstrainDouble volume;
              ConstrainULong sampleRate;
              // ConstrainULong sampleSize;
-             // ConstrainBoolean echoCancellation;
-             // ConstrainBoolean autoGainControl;
-             // ConstrainBoolean noiseSuppression;
+             ConstrainBoolean echoCancellation;
+             ConstrainBoolean autoGainControl;
+             ConstrainBoolean noiseSuppression;
              // ConstrainDouble latency;
              // ConstrainULong channelCount;
              ConstrainDOMString deviceId;
@@ -92,4 +92,7 @@ dictionary MediaTrackSupportedConstraints {
              boolean frameRate = true;
              boolean facingMode = true;
              boolean deviceId = true;
+             boolean echoCancellation = true;
+             boolean autoGainControl = true;
+             boolean noiseSuppression = true;
 };

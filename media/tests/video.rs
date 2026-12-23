@@ -3,7 +3,7 @@
 //! `data/make-video.py` makes the files.
 
 use rustyweb_media::video::{Picture, Subsampling, VideoDecoder, open, to_bgra};
-use rustyweb_media::{Codec, Micros, Track};
+use rustyweb_media::{Codec, Look, Micros, Track};
 
 macro_rules! sample {
     ($name:literal, $kind:literal) => {
@@ -44,7 +44,7 @@ const ALL: [Sample; 8] = [
 mod samples {
     //! The least that can read the files. The real readers are in `rustyweb_media::container`, with their own tests.
 
-    use super::{Codec, Micros, Track};
+    use super::{Codec, Look, Micros, Track};
 
     pub type Packets = Vec<(Micros, Vec<u8>)>;
 
@@ -55,6 +55,7 @@ mod samples {
             setup,
             width: 0,
             height: 0,
+            look: Look::default(),
             sample_rate: 0,
             channels: 0,
         }
@@ -359,4 +360,63 @@ fn refuses_very_large_pictures() {
 fn refuses_tracks_that_it_cannot_decode() {
     assert!(open(&samples::track(Codec::Opus, Vec::new())).is_err());
     assert!(open(&samples::track(Codec::H264, vec![1, 2, 3])).is_err());
+}
+
+/// Only large pictures are decoded on several cores. No file is this small and this large at once, so this makes one.
+#[test]
+fn vp9_is_the_same_on_several_cores() {
+    use rusty_vp9::{
+        BitReader, Error, Vp9Decoder, Vp9Encoder, Vp9EncoderConfig, parse_uncompressed_header,
+    };
+
+    let (width, height) = (2048usize, 1088usize);
+    let mut encoder = Vp9Encoder::default();
+    let config = Vp9EncoderConfig {
+        crf: Some(20),
+        speed: Some(6),
+        ..Default::default()
+    };
+    encoder.configure(&config).unwrap();
+    let mut packets = Vec::new();
+    for time in 0..4 {
+        // Shapes that move to the right and down, over the edges of the tiles.
+        let plane = |scale: usize| -> Vec<u8> {
+            (0..height / scale * (width / scale))
+                .map(|index| {
+                    let x = index % (width / scale) * scale + 1000 - 7 * time;
+                    let y = index / (width / scale) * scale + 1000 - 3 * time;
+                    ((x / 24 * (y / 40)) * 37 + x * y / 256) as u8
+                })
+                .collect()
+        };
+        let (y, u) = (plane(1), plane(2));
+        let strides = [width, width / 2, width / 2];
+        encoder
+            .push_frame([&y, &u, &u], strides, width as u32, height as u32)
+            .unwrap();
+        while let Ok(packet) = encoder.next_packet() {
+            packets.push(packet.data);
+        }
+    }
+    assert_eq!(packets.len(), 4);
+    let header = parse_uncompressed_header(&mut BitReader::new(&packets[0]), &[(0, 0); 8]).unwrap();
+    assert!(header.tile_cols_log2 >= 2, "too few tiles for this test");
+
+    let decode = |threads| -> Vec<Vec<Vec<u8>>> {
+        let mut decoder = Vp9Decoder::with_threads(threads);
+        packets
+            .iter()
+            .map(|packet| {
+                decoder.push(packet, None).unwrap();
+                let frame = decoder.next_frame().unwrap();
+                assert!(matches!(decoder.next_frame(), Err(Error::Again)));
+                frame.planes
+            })
+            .collect()
+    };
+    let expected = decode(1);
+    assert!(expected[0] != expected[3]);
+    for threads in [2, 3, 8] {
+        assert!(decode(threads) == expected, "{threads} threads");
+    }
 }

@@ -9,6 +9,7 @@ use std::cell::{Cell, RefCell};
 use std::mem;
 use std::rc::Rc;
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 use base64::Engine as _;
 use base64::engine::general_purpose;
@@ -112,6 +113,10 @@ mod xml;
 
 use encoding::{NetworkDecoderState, NetworkSink};
 pub(crate) use html::serialize_html_fragment;
+
+/// How long to wait for the bytes from which the type of a document is guessed, after the first
+/// of them arrived.
+const RESOURCE_HEADER_DELAY: Duration = Duration::from_millis(100);
 
 #[dom_struct]
 /// The parser maintains two input streams: one for input from script through
@@ -725,6 +730,11 @@ impl ServoParser {
         }
     }
 
+    /// How long the decoder still holds back the bytes that it has, or `None` if there are none.
+    fn remaining_time_to_buffer(&self) -> Option<Duration> {
+        self.network_decoder.borrow().remaining_time_to_buffer()
+    }
+
     fn parse_bytes_chunk(&self, cx: &mut JSContext, input: &[u8]) {
         let mut realm = enter_auto_realm(cx, &*self.document);
         let cx = &mut realm.current_realm();
@@ -964,6 +974,8 @@ struct NavigationParams {
 /// The context required for asynchronously fetching a document
 /// and parsing it progressively.
 pub(crate) struct ParserContext {
+    /// When the first bytes of the resource arrived.
+    first_chunk_time: Option<Instant>,
     /// The parser that initiated the request.
     parser: Option<Trusted<ServoParser>>,
     /// Is this a synthesized document
@@ -1001,6 +1013,7 @@ impl ParserContext {
         source_origin: Option<MutableOrigin>,
     ) -> ParserContext {
         ParserContext {
+            first_chunk_time: None,
             parser: None,
             is_synthesized_document: false,
             has_loaded_document: false,
@@ -1637,9 +1650,49 @@ impl ParserContext {
             // the number of bytes in buffer is greater than or equal to 1445.
             if self.navigation_params.resource_header.len() >= 1445 {
                 self.load_document(cx, Some(&parser), &document);
+            } else if self.first_chunk_time.is_none() {
+                self.first_chunk_time = Some(Instant::now());
+                ScriptThread::wake_up_after(RESOURCE_HEADER_DELAY);
             }
         } else {
             parser.parse_bytes_chunk(cx, payload.as_ref());
+        }
+    }
+
+    /// Parse the bytes that were held back in the hope of more, if none came for some time.
+    /// Otherwise the start of a slow page would not be shown before the rest is here.
+    pub(crate) fn parse_bytes_held_for_too_long(&mut self, cx: &mut JSContext) {
+        if self.is_synthesized_document {
+            return;
+        }
+        let Some(first_chunk_time) = self.first_chunk_time else {
+            return;
+        };
+        let Some(parser) = self.parser.as_ref().map(|parser| parser.root()) else {
+            return;
+        };
+        if parser.aborted.get() {
+            return;
+        }
+
+        if !self.has_loaded_document {
+            // https://mimesniff.spec.whatwg.org/#read-the-resource-header
+            // a reasonable amount of time has elapsed, as determined by the user agent.
+            if first_chunk_time.elapsed() < RESOURCE_HEADER_DELAY {
+                return;
+            }
+            let document = parser.document.as_rooted();
+            let mut realm = enter_auto_realm(cx, &*document);
+            let cx = &mut realm.current_realm();
+            self.load_document(cx, Some(&parser), &document);
+            if self.is_synthesized_document || parser.aborted.get() {
+                return;
+            }
+            if let Some(remaining_time) = parser.remaining_time_to_buffer() {
+                ScriptThread::wake_up_after(remaining_time);
+            }
+        } else if parser.remaining_time_to_buffer() == Some(Duration::ZERO) {
+            parser.parse_bytes_chunk(cx, &[]);
         }
     }
 

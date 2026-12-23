@@ -5,19 +5,18 @@
 // https://w3c.github.io/mediacapture-main/#dom-mediadevices
 
 [Exposed=Window,
-SecureContext, Pref="dom_webrtc_enabled"]
+SecureContext]
 interface MediaDevices : EventTarget {
     //                attribute EventHandler ondevicechange;
     Promise<sequence<MediaDeviceInfo>> enumerateDevices();
 };
 
 partial interface Navigator {
-    // [SameObject, SecureContext]
-    [Pref="dom_webrtc_enabled"] readonly        attribute MediaDevices mediaDevices;
+    [SameObject, SecureContext] readonly        attribute MediaDevices mediaDevices;
 };
 
 partial interface MediaDevices {
-    // MediaTrackSupportedConstraints getSupportedConstraints();
+    MediaTrackSupportedConstraints getSupportedConstraints();
     Promise<MediaStream> getUserMedia(optional MediaStreamConstraints constraints = {});
 };
 
@@ -52,10 +51,10 @@ dictionary ConstrainULongRange : ULongRange {
 //              boolean ideal;
 // };
 
-// dictionary ConstrainDOMStringParameters {
-//              (DOMString or sequence<DOMString>) exact;
-//              (DOMString or sequence<DOMString>) ideal;
-// };
+dictionary ConstrainDOMStringParameters {
+             (DOMString or sequence<DOMString>) exact;
+             (DOMString or sequence<DOMString>) ideal;
+};
 
 dictionary MediaTrackConstraints : MediaTrackConstraintSet {
              sequence<MediaTrackConstraintSet> advanced;
@@ -64,14 +63,14 @@ dictionary MediaTrackConstraints : MediaTrackConstraintSet {
 typedef ([Clamp] unsigned long or ConstrainULongRange) ConstrainULong;
 typedef (double or ConstrainDoubleRange) ConstrainDouble;
 // typedef (boolean or ConstrainBooleanParameters) ConstrainBoolean;
-// typedef (DOMString or sequence<DOMString> or ConstrainDOMStringParameters) ConstrainDOMString;
+typedef (DOMString or sequence<DOMString> or ConstrainDOMStringParameters) ConstrainDOMString;
 
 dictionary MediaTrackConstraintSet {
              ConstrainULong width;
              ConstrainULong height;
              ConstrainDouble aspectRatio;
              ConstrainDouble frameRate;
-             // ConstrainDOMString facingMode;
+             ConstrainDOMString facingMode;
              // ConstrainDOMString resizeMode;
              // ConstrainDouble volume;
              ConstrainULong sampleRate;
@@ -81,6 +80,16 @@ dictionary MediaTrackConstraintSet {
              // ConstrainBoolean noiseSuppression;
              // ConstrainDouble latency;
              // ConstrainULong channelCount;
-             // ConstrainDOMString deviceId;
+             ConstrainDOMString deviceId;
              // ConstrainDOMString groupId;
+};
+
+// Only what has an effect here.
+dictionary MediaTrackSupportedConstraints {
+             boolean width = true;
+             boolean height = true;
+             boolean aspectRatio = true;
+             boolean frameRate = true;
+             boolean facingMode = true;
+             boolean deviceId = true;
 };

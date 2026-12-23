@@ -3,13 +3,24 @@ use rusty_vp9::{DecodedFrame, Error, Vp9Decoder};
 use super::bits::Bits;
 use super::contain::Engine;
 use super::planes::{narrow_plane, whole_plane};
-use super::{DecodeError, Picture, Plane, Subsampling, check_size, matrix_from_code};
-use crate::Micros;
+use super::{DecodeError, Picture, Plane, Subsampling, check_size, matrix_from_code, threads};
+use crate::{Look, Micros, Transfer, Turn};
 
-#[derive(Default)]
 pub(super) struct Vp9 {
     decoder: Vp9Decoder,
     colour: Colour,
+    /// Only the file says this, not the video.
+    transfer: Transfer,
+}
+
+impl Vp9 {
+    pub(super) fn new(transfer: Transfer) -> Self {
+        Self {
+            decoder: Vp9Decoder::with_threads(threads()),
+            colour: Colour::default(),
+            transfer,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -155,7 +166,7 @@ impl Engine for Vp9 {
         // Each call takes at least one frame out of the queue, also when it fails.
         loop {
             match self.decoder.next_frame() {
-                Ok(frame) => pictures.push(picture(frame, pts, self.colour)),
+                Ok(frame) => pictures.push(picture(frame, pts, self.colour, self.transfer)),
                 Err(Error::Again | Error::Eof) => return result,
                 Err(error) => result = Err(describe(error)),
             }
@@ -165,7 +176,7 @@ impl Engine for Vp9 {
     fn finish(&mut self, _pictures: &mut Vec<Picture>) {}
 }
 
-fn picture(frame: DecodedFrame, pts: Micros, colour: Colour) -> Picture {
+fn picture(frame: DecodedFrame, pts: Micros, colour: Colour, transfer: Transfer) -> Picture {
     let (width, height) = (frame.width as usize, frame.height as usize);
     let halved_down = frame.subsampling_y == 1;
     let subsampling = match (frame.subsampling_x, halved_down) {
@@ -185,7 +196,7 @@ fn picture(frame: DecodedFrame, pts: Micros, colour: Colour) -> Picture {
             ),
         };
         *plane = if frame.bit_depth > 8 {
-            narrow_plane(&data, stride, across, down, frame.bit_depth)
+            narrow_plane(&data, stride, across, down, frame.bit_depth, transfer)
         } else {
             whole_plane(data, stride)
         };
@@ -208,6 +219,10 @@ fn picture(frame: DecodedFrame, pts: Micros, colour: Colour) -> Picture {
         subsampling,
         matrix: matrix_from_code(matrix, frame.height),
         full_range: colour.full_range,
+        look: Look {
+            transfer,
+            turn: Turn::None,
+        },
     }
 }
 

@@ -87,9 +87,8 @@ pub(crate) fn throw_dom_exception(cx: &mut JSContext, global: &GlobalScope, resu
             throw_range_error(cx, &message);
         },
 
-        Err(JsEngineError::JSFailed) => {
-            assert!(JS_IsExceptionPending(cx));
-        },
+        // There is no exception if the script was interrupted, and then it must not get one.
+        Err(JsEngineError::JSFailed) => {},
     }
 }
 
@@ -421,6 +420,10 @@ impl ErrorToJsval for Error {
         match self {
             Error::JSFailed => (),
             _ => assert!(!JS_IsExceptionPending(cx)),
+        }
+        let is_interrupted = matches!(self, Error::JSFailed) && !JS_IsExceptionPending(cx);
+        if is_interrupted {
+            return;
         }
         throw_dom_exception(cx, global, self);
         unsafe {

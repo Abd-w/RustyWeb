@@ -5,7 +5,7 @@ use std::sync::Arc;
 use crate::container::bytes::Bytes;
 use crate::container::codec::{self, Reorder, VorbisTiming};
 use crate::container::{ParseError, Parsed, Rising, flac, frames, scale, to_micros};
-use crate::{Codec, Micros, Packet, PcmFormat, Track};
+use crate::{Codec, Look, Micros, Packet, PcmFormat, Track, Transfer};
 
 pub mod id {
     pub const EBML: u32 = 0x1a45_dfa3;
@@ -296,6 +296,7 @@ fn parse_track(entry: &[u8]) -> Parsed<Option<Lane>> {
         setup: Vec::new(),
         width: 0,
         height: 0,
+        look: Look::default(),
         sample_rate: 0,
         channels: 0,
     };
@@ -303,6 +304,9 @@ fn parse_track(entry: &[u8]) -> Parsed<Option<Lane>> {
     let mut reorder = None;
     if video {
         (track.width, track.height) = display_size(details)?;
+        // The transfer function, in the colour element.
+        let transfer = child(details, 0x55b0).and_then(|colour| child(colour, 0x55ba));
+        track.look.transfer = Transfer::from_code(transfer.map_or(0, unsigned));
     } else {
         let rate = child(details, 0x78b5).or(child(details, 0xb5)).map(float);
         // The cast saturates.

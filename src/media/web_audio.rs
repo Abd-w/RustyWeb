@@ -8,6 +8,7 @@ use std::sync::{Arc, Mutex};
 
 use rustyweb_media::audio::{self, AudioOutput, Resampler, open_output, open_silent};
 use rustyweb_media::container::{self, Source};
+use rustyweb_media::live::Feed;
 use servo_media::audio::block::{Chunk, FRAMES_PER_BLOCK_USIZE};
 use servo_media::audio::decoder::{
     AudioDecoder, AudioDecoderCallbacks, AudioDecoderError, AudioDecoderOptions,
@@ -17,6 +18,7 @@ use servo_media::audio::sink::{AudioSink, AudioSinkError};
 use servo_media::streams::MediaSocket;
 
 use super::lock;
+use super::streams::{self, Socket};
 
 const CHANNELS: usize = 2;
 
@@ -32,6 +34,8 @@ pub struct Sink {
     start: RefCell<Option<(u32, Sender<AudioRenderThreadMsg>)>>,
     /// Opened when the page starts to play, because many pages only look at what the browser can do.
     output: RefCell<Option<Box<dyn AudioOutput>>>,
+    /// The track that gets the sound instead of the speakers, and the rate of it.
+    track: RefCell<Option<(Feed, u32)>>,
 }
 
 impl AudioSink for Sink {
@@ -44,13 +48,23 @@ impl AudioSink for Sink {
         Ok(())
     }
 
-    fn init_stream(&self, _: u8, _: f32, _: Box<dyn MediaSocket>) -> Result<(), AudioSinkError> {
-        Err(AudioSinkError::Backend(
-            "sound cannot be sent to a stream yet".into(),
-        ))
+    fn init_stream(
+        &self,
+        _: u8,
+        sample_rate: f32,
+        socket: Box<dyn MediaSocket>,
+    ) -> Result<(), AudioSinkError> {
+        let socket = socket.as_any().downcast_ref::<Socket>();
+        let socket = socket
+            .ok_or_else(|| AudioSinkError::Backend("the stream is of another kind".into()))?;
+        *self.track.borrow_mut() = Some((socket.feed(), sample_rate as u32));
+        Ok(())
     }
 
     fn play(&self) -> Result<(), AudioSinkError> {
+        if self.track.borrow().is_some() {
+            return Ok(());
+        }
         let mut output = self.output.borrow_mut();
         if let Some(output) = &*output {
             output.set_paused(false);
@@ -93,16 +107,20 @@ impl AudioSink for Sink {
     }
 
     fn push_data(&self, chunk: Chunk) -> Result<(), AudioSinkError> {
-        let mut queue = lock(&self.queue);
+        let mut frames = Vec::with_capacity(FRAMES_PER_BLOCK_USIZE * CHANNELS);
         match chunk.blocks.first().filter(|block| !block.is_silence()) {
             Some(block) => {
                 let right = u8::from(block.chan_count() > 1);
                 for frame in 0..FRAMES_PER_BLOCK_USIZE {
-                    queue.push_back(block.data_chan_frame(frame, 0));
-                    queue.push_back(block.data_chan_frame(frame, right));
+                    frames.push(block.data_chan_frame(frame, 0));
+                    frames.push(block.data_chan_frame(frame, right));
                 }
             }
-            None => queue.extend([0.0; FRAMES_PER_BLOCK_USIZE * CHANNELS]),
+            None => frames.resize(FRAMES_PER_BLOCK_USIZE * CHANNELS, 0.0),
+        }
+        match &*self.track.borrow() {
+            Some((feed, rate)) => streams::send(feed, *rate, frames),
+            None => lock(&self.queue).extend(frames),
         }
         Ok(())
     }

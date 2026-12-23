@@ -2,10 +2,13 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
+use std::sync::{Arc, Mutex, Weak};
+
 use dom_struct::dom_struct;
 use js::rust::HandleObject;
 use script_bindings::cell::{DomRefCell, Ref};
 use script_bindings::reflector::reflect_dom_object_with_proto;
+use servo_media::player::{Player, PlayerError};
 use servo_media::streams::MediaStreamType;
 use servo_media::streams::registry::MediaStreamId;
 
@@ -22,14 +25,22 @@ use crate::dom::window::Window;
 #[dom_struct]
 pub(crate) struct MediaStream {
     eventtarget: EventTarget,
+    #[no_trace]
+    id: MediaStreamId,
     tracks: DomRefCell<Vec<Dom<MediaStreamTrack>>>,
+    /// The elements that show this stream. They have to know about later changes.
+    #[ignore_malloc_size_of = "the elements count them"]
+    #[no_trace]
+    players: DomRefCell<Vec<Weak<Mutex<dyn Player>>>>,
 }
 
 impl MediaStream {
     pub(crate) fn new_inherited() -> MediaStream {
         MediaStream {
             eventtarget: EventTarget::new_inherited(),
+            id: MediaStreamId::new(),
             tracks: DomRefCell::new(vec![]),
+            players: DomRefCell::new(vec![]),
         }
     }
 
@@ -65,7 +76,29 @@ impl MediaStream {
     }
 
     pub(crate) fn add_track(&self, track: &MediaStreamTrack) {
-        self.tracks.borrow_mut().push(Dom::from_ref(track))
+        self.tracks.borrow_mut().push(Dom::from_ref(track));
+        for player in self.players() {
+            if let Err(error) = player.lock().unwrap().set_stream(&track.id(), false) {
+                warn!("Could not play an added track: {error:?}");
+            }
+        }
+    }
+
+    fn players(&self) -> Vec<Arc<Mutex<dyn Player>>> {
+        let mut players = self.players.borrow_mut();
+        players.retain(|player| player.strong_count() > 0);
+        players.iter().filter_map(Weak::upgrade).collect()
+    }
+
+    /// Plays all tracks, and those that the page adds later.
+    pub(crate) fn play_in(&self, player: &Arc<Mutex<dyn Player>>) -> Result<(), PlayerError> {
+        self.players.borrow_mut().push(Arc::downgrade(player));
+        let tracks = self.tracks.borrow();
+        let player = player.lock().unwrap();
+        for (index, track) in tracks.iter().enumerate() {
+            player.set_stream(&track.id(), index == tracks.len() - 1)?;
+        }
+        Ok(())
     }
 }
 
@@ -86,7 +119,12 @@ impl MediaStreamMethods<crate::DomTypeHolder> for MediaStream {
         proto: Option<HandleObject>,
         stream: &MediaStream,
     ) -> Fallible<DomRoot<MediaStream>> {
-        Ok(stream.clone_with_proto(cx, proto))
+        // Unlike with `clone()`, both have the same tracks.
+        let new = MediaStream::new_with_proto(cx, &stream.global(), proto);
+        for track in &*stream.tracks.borrow() {
+            new.add_track(track)
+        }
+        Ok(new)
     }
 
     /// <https://w3c.github.io/mediacapture-main/#dom-mediastream-constructor>
@@ -104,6 +142,22 @@ impl MediaStreamMethods<crate::DomTypeHolder> for MediaStream {
         }
         Ok(new)
     }
+
+    /// <https://w3c.github.io/mediacapture-main/#dom-mediastream-id>
+    fn Id(&self) -> DOMString {
+        self.id.id().to_string().into()
+    }
+
+    /// <https://w3c.github.io/mediacapture-main/#dom-mediastream-active>
+    fn Active(&self) -> bool {
+        self.tracks.borrow().iter().any(|track| !track.has_ended())
+    }
+
+    // https://w3c.github.io/mediacapture-main/#dom-mediastream-onaddtrack
+    event_handler!(addtrack, GetOnaddtrack, SetOnaddtrack);
+
+    // https://w3c.github.io/mediacapture-main/#dom-mediastream-onremovetrack
+    event_handler!(removetrack, GetOnremovetrack, SetOnremovetrack);
 
     /// <https://w3c.github.io/mediacapture-main/#dom-mediastream-gettracks>
     fn GetTracks(&self) -> Vec<DomRoot<MediaStreamTrack>> {
@@ -156,23 +210,17 @@ impl MediaStreamMethods<crate::DomTypeHolder> for MediaStream {
     /// <https://w3c.github.io/mediacapture-main/#dom-mediastream-removetrack>
     fn RemoveTrack(&self, track: &MediaStreamTrack) {
         self.tracks.borrow_mut().retain(|x| *x != track);
+        for player in self.players() {
+            player.lock().unwrap().remove_stream(&track.id());
+        }
     }
 
     /// <https://w3c.github.io/mediacapture-main/#dom-mediastream-clone>
     fn Clone(&self, cx: &mut js::context::JSContext) -> DomRoot<MediaStream> {
-        self.clone_with_proto(cx, None)
-    }
-}
-
-impl MediaStream {
-    fn clone_with_proto(
-        &self,
-        cx: &mut js::context::JSContext,
-        proto: Option<HandleObject>,
-    ) -> DomRoot<MediaStream> {
-        let new = MediaStream::new_with_proto(cx, &self.global(), proto);
-        for track in &*self.tracks.borrow() {
-            new.add_track(track)
+        let new = MediaStream::new(cx, &self.global());
+        for track in self.GetTracks() {
+            let track = track.split(cx);
+            new.add_track(&track)
         }
         new
     }

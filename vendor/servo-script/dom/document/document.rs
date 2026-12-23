@@ -196,6 +196,7 @@ use crate::dom::iterators::ShadowIncluding;
 use crate::dom::keyboardevent::KeyboardEvent;
 use crate::dom::largestcontentfulpaint::LargestContentfulPaint;
 use crate::dom::location::Location;
+use crate::dom::media::mediastreamtrack::stop_streams_of_page;
 use crate::dom::messageevent::MessageEvent;
 use crate::dom::mouseevent::MouseEvent;
 use crate::dom::node::focus::FocusTrigger;
@@ -1180,6 +1181,7 @@ impl Document {
                 self.window().suspend(cx);
             }
             media.suspend(&client_context_id);
+            stop_streams_of_page(pipeline_id, false);
             return;
         }
 
@@ -1970,7 +1972,9 @@ impl Document {
 
         // Step 2. If document allows adding render-blocking elements,
         // then append el to document's render-blocking element set.
-        assert!(self.allows_adding_render_blocking_elements());
+        //
+        // The imports of a render-blocking style sheet block too, and can come later.
+        assert!(self.allows_adding_render_blocking_elements() || self.is_render_blocked());
         let count_cell = &self.render_blocking_element_count;
         count_cell.set(count_cell.get() + 1);
     }

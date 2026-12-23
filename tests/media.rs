@@ -11,13 +11,16 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use dpi::PhysicalSize;
+use rustyweb_media::live::{self, InUse};
 use servo::{
-    ConsoleLogLevel, Preferences, RenderingContext, ServoBuilder, SoftwareRenderingContext,
-    WebView, WebViewBuilder, WebViewDelegate,
+    ConsoleLogLevel, PermissionFeature, PermissionRequest, Preferences, RenderingContext,
+    ServoBuilder, SoftwareRenderingContext, WebView, WebViewBuilder, WebViewDelegate,
 };
 
 #[path = "../src/media/mod.rs"]
 mod media;
+
+const ALL: &str = "files.html web-audio.html mse-dom.html mse.html?muted camera.html camera.html?deny camera.html?leave camera.html?keep";
 
 const TIME: Duration = Duration::from_secs(60);
 
@@ -26,6 +29,7 @@ const TIME: Duration = Duration::from_secs(60);
 fn pages_play_files() {
     let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
     media::install();
+    live::use_fake_devices(true);
     let port = serve();
     let context = Rc::new(SoftwareRenderingContext::new(PhysicalSize::new(640, 480)).unwrap());
     context.make_current().unwrap();
@@ -35,8 +39,7 @@ fn pages_play_files() {
     };
     let servo = ServoBuilder::default().preferences(preferences).build();
 
-    let pages = std::env::var("PAGES")
-        .unwrap_or_else(|_| "files.html web-audio.html mse-dom.html mse.html?muted".into());
+    let pages = std::env::var("PAGES").unwrap_or_else(|_| ALL.into());
     let mut failures = Vec::new();
     for page in pages.split_whitespace() {
         let log = Rc::new(Log::default());
@@ -64,7 +67,28 @@ fn pages_play_files() {
                 .into_iter()
                 .map(|text| format!("{page}: {text}")),
         );
+        let is_unused = || {
+            let start = Instant::now();
+            while live::in_use() != InUse::default() && start.elapsed() < Duration::from_secs(5) {
+                servo.spin_event_loop();
+                thread::sleep(Duration::from_millis(1));
+            }
+            live::in_use() == InUse::default()
+        };
+        if page.ends_with("?leave") && !is_unused() {
+            failures.push(format!(
+                "{page}: a device goes on after the user left the page"
+            ));
+        }
+        if page.ends_with("?keep") && live::in_use() == InUse::default() {
+            failures.push(format!("{page}: no device is in use"));
+        }
         drop(webview);
+        if !is_unused() {
+            failures.push(format!(
+                "{page}: a device goes on after the page was closed"
+            ));
+        }
     }
     assert!(failures.is_empty(), "{failures:#?}");
 }
@@ -78,6 +102,20 @@ struct Log {
 impl WebViewDelegate for Log {
     fn notify_new_frame_ready(&self, webview: WebView) {
         webview.paint();
+    }
+
+    /// As the user would answer.
+    fn request_permission(&self, webview: WebView, request: PermissionRequest) {
+        let is_known = matches!(
+            request.feature(),
+            PermissionFeature::Camera | PermissionFeature::Microphone
+        );
+        let is_denied = webview.url().is_some_and(|url| url.query() == Some("deny"));
+        if is_known && !is_denied {
+            request.allow();
+        } else {
+            request.deny();
+        }
     }
 
     fn show_console_message(&self, _: WebView, level: ConsoleLogLevel, message: String) {

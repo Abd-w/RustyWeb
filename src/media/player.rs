@@ -6,6 +6,7 @@ use std::time::Duration;
 
 use malloc_size_of::{MallocSizeOf, MallocSizeOfOps};
 use rustyweb_media::Micros;
+use rustyweb_media::live::{LivePlayer, Track};
 use rustyweb_media::mse::{MediaSourceBuffers, to_micros, to_seconds};
 use rustyweb_media::player::{Info, Input, Listener, Playback, Player as Engine, Speaker};
 use rustyweb_media::stream::{Fetcher, Flow, Stream};
@@ -19,8 +20,8 @@ use servo_media::player::{PlaybackState, Player, PlayerError, PlayerEvent, SeekL
 use servo_media::streams::registry::MediaStreamId;
 use servo_media::{MediaInstance, MediaInstanceError};
 
-use super::lock;
 use super::source_buffers::SourceBuffers;
+use super::{lock, streams};
 
 pub struct PagePlayer {
     id: usize,
@@ -30,6 +31,14 @@ pub struct PagePlayer {
     stream: Stream,
     events: GenericCallback<PlayerEvent>,
     settings: Mutex<Settings>,
+    video: Option<Arc<Mutex<dyn VideoFrameRenderer>>>,
+    /// Takes the place of the engine when the page shows a camera or a call.
+    live: Mutex<Option<Live>>,
+}
+
+struct Live {
+    player: LivePlayer,
+    tracks: Vec<(MediaStreamId, Arc<Track>)>,
 }
 
 struct Settings {
@@ -58,7 +67,7 @@ impl PagePlayer {
         };
         let listener = PageListener {
             events: events.clone(),
-            video,
+            video: video.clone(),
         };
         Self {
             id,
@@ -71,14 +80,40 @@ impl PagePlayer {
                 muted: false,
                 is_track_off: false,
             }),
+            video,
+            live: Mutex::default(),
         }
     }
 
     fn change_settings(&self, change: impl FnOnce(&mut Settings)) {
         let mut settings = lock(&self.settings);
         change(&mut settings);
-        self.engine
-            .set_muted(settings.muted || settings.is_track_off);
+        let muted = settings.muted || settings.is_track_off;
+        self.engine.set_muted(muted);
+        self.with_live(|live| live.set_muted(muted));
+    }
+
+    /// Does nothing for a file.
+    fn with_live(&self, act: impl FnOnce(&LivePlayer)) {
+        if let Some(live) = &*lock(&self.live) {
+            act(&live.player);
+        }
+    }
+
+    fn start_live(&self) -> LivePlayer {
+        let listener = PageListener {
+            events: self.events.clone(),
+            video: self.video.clone(),
+        };
+        let player = LivePlayer::new(super::APP_NAME, listener);
+        let settings = lock(&self.settings);
+        player.set_muted(settings.muted || settings.is_track_off);
+        player.set_volume(self.engine.volume());
+        if !self.engine.is_paused() {
+            player.play();
+        }
+        self.engine.close();
+        player
     }
 
     fn duration(&self) -> Option<f64> {
@@ -107,16 +142,19 @@ impl MediaInstance for PagePlayer {
 
     fn mute(&self, muted: bool) -> Result<(), MediaInstanceError> {
         self.engine.set_tab_muted(muted);
+        self.with_live(|live| live.set_tab_muted(muted));
         Ok(())
     }
 
     fn suspend(&self) -> Result<(), MediaInstanceError> {
         self.engine.set_suspended(true);
+        self.with_live(|live| live.set_suspended(true));
         Ok(())
     }
 
     fn resume(&self) -> Result<(), MediaInstanceError> {
         self.engine.set_suspended(false);
+        self.with_live(|live| live.set_suspended(false));
         Ok(())
     }
 }
@@ -125,16 +163,21 @@ impl Player for PagePlayer {
     fn play(&self) -> Result<(), PlayerError> {
         self.stream.set_played(true);
         self.engine.play();
+        self.with_live(LivePlayer::play);
         Ok(())
     }
 
     fn pause(&self) -> Result<(), PlayerError> {
         self.engine.pause();
+        self.with_live(LivePlayer::pause);
         Ok(())
     }
 
     fn paused(&self) -> bool {
-        self.engine.is_paused()
+        match &*lock(&self.live) {
+            Some(live) => live.player.is_paused(),
+            None => self.engine.is_paused(),
+        }
     }
 
     fn can_resume(&self) -> bool {
@@ -143,6 +186,7 @@ impl Player for PagePlayer {
 
     fn stop(&self) -> Result<(), PlayerError> {
         self.engine.close();
+        *lock(&self.live) = None;
         Ok(())
     }
 
@@ -169,6 +213,7 @@ impl Player for PagePlayer {
 
     fn set_volume(&self, volume: f64) -> Result<(), PlayerError> {
         self.engine.set_volume(volume);
+        self.with_live(|live| live.set_volume(volume));
         Ok(())
     }
 
@@ -227,8 +272,27 @@ impl Player for PagePlayer {
             .collect()
     }
 
-    fn set_stream(&self, _: &MediaStreamId, _: bool) -> Result<(), PlayerError> {
-        Err(PlayerError::SetStreamFailed)
+    /// Can be called again for more tracks at any time.
+    fn set_stream(&self, id: &MediaStreamId, _: bool) -> Result<(), PlayerError> {
+        let track = streams::track(id).ok_or(PlayerError::SetStreamFailed)?;
+        let mut live = lock(&self.live);
+        let live = live.get_or_insert_with(|| Live {
+            player: self.start_live(),
+            tracks: Vec::new(),
+        });
+        if live.tracks.iter().all(|(other, _)| other != id) {
+            live.player.add(track.clone());
+            live.tracks.push((*id, track));
+        }
+        Ok(())
+    }
+
+    fn remove_stream(&self, id: &MediaStreamId) {
+        if let Some(live) = &mut *lock(&self.live) {
+            for (_, track) in live.tracks.extract_if(.., |(other, _)| other == id) {
+                live.player.remove(&track);
+            }
+        }
     }
 
     fn render_use_gl(&self) -> bool {
@@ -380,8 +444,9 @@ impl Listener for PageListener {
         };
         let mut pixels = Vec::new();
         to_bgra(&picture, &mut pixels);
+        let (width, height) = picture.shown_size();
         let buffer = Arc::new(Pixels(Arc::new(pixels)));
-        let frame = VideoFrame::new(picture.width as i32, picture.height as i32, buffer);
+        let frame = VideoFrame::new(width as i32, height as i32, buffer);
         if let Some(frame) = frame {
             lock(renderer).render(frame);
             self.send(PlayerEvent::VideoFrameUpdated);

@@ -7,7 +7,7 @@
 //! only a small part of what these have.
 
 use rustyweb_media::audio::{AudioDecoder, open};
-use rustyweb_media::{Codec, PcmFormat, Track};
+use rustyweb_media::{Codec, Look, PcmFormat, Track};
 
 struct Fixture {
     track: Track,
@@ -48,6 +48,7 @@ fn load(name: &str, codec: Codec) -> Fixture {
         setup: take(setup as usize).to_vec(),
         width: 0,
         height: 0,
+        look: Look::default(),
         sample_rate: rate,
         channels,
     };
@@ -172,6 +173,7 @@ fn pcm() {
             setup: Vec::new(),
             width: 0,
             height: 0,
+            look: Look::default(),
             sample_rate: 8000,
             channels: 1,
         };

@@ -1,12 +1,13 @@
 //! Plays audio and video files. Everything here is Rust: no C or C++ library, and no system codec.
 //!
-//! This crate knows nothing about Servo, so it builds and tests in seconds. `src/media.rs` in the browser connects
+//! This crate knows nothing about Servo, so it builds and tests in seconds. `src/media/` in the browser connects
 //! the two.
 
 use std::sync::Arc;
 
 pub mod audio;
 pub mod container;
+pub mod live;
 pub mod mse;
 pub mod player;
 pub mod stream;
@@ -66,12 +67,63 @@ pub struct Track {
     /// - FLAC: the 34 bytes of STREAMINFO.
     /// - all others: empty.
     pub setup: Vec<u8>,
-    /// The size in pixels to show the picture at, after cropping and the pixel aspect ratio. 0 for sound.
+    /// The size in pixels to show the picture at, after cropping, the pixel aspect ratio and the turn. 0 for sound.
     pub width: u32,
     pub height: u32,
+    pub look: Look,
     /// 0 for video, or when only the decoder can tell.
     pub sample_rate: u32,
     pub channels: u32,
+}
+
+/// What the file says about how to show the pictures.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct Look {
+    pub turn: Turn,
+    pub transfer: Transfer,
+}
+
+/// How far to turn the decoded pictures clockwise. Phones record everything lying down.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum Turn {
+    #[default]
+    None,
+    Right,
+    Half,
+    Left,
+}
+
+impl Turn {
+    /// The size after the turn.
+    pub fn apply<T>(self, (width, height): (T, T)) -> (T, T) {
+        match self {
+            Self::None | Self::Half => (width, height),
+            Self::Right | Self::Left => (height, width),
+        }
+    }
+}
+
+/// How the numbers in the picture stand for light.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum Transfer {
+    /// Made for a normal screen.
+    #[default]
+    Sdr,
+    /// HDR10 and similar (SMPTE ST 2084).
+    Pq,
+    /// HDR as television stations send it (ARIB STD-B67).
+    Hlg,
+}
+
+impl Transfer {
+    /// From a code of ITU-T H.273, which all formats use.
+    pub fn from_code(code: u64) -> Self {
+        match code {
+            16 => Self::Pq,
+            18 => Self::Hlg,
+            _ => Self::Sdr,
+        }
+    }
 }
 
 /// One compressed picture, or one compressed piece of sound.

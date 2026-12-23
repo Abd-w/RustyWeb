@@ -650,8 +650,9 @@ impl ReadableStreamDefaultController {
                     Ok(size) => size,
                     Err(error) => {
                         // If result is an abrupt completion,
+                        // There is no exception if it was interrupted.
                         rooted!(&in(cx) let mut rval = UndefinedValue());
-                        unsafe { assert!(JS_GetPendingException(cx, rval.handle_mut())) };
+                        unsafe { JS_GetPendingException(cx, rval.handle_mut()) };
 
                         // Perform ! ReadableStreamDefaultControllerError(controller, result.[[Value]]).
                         self.error(cx, rval.handle());

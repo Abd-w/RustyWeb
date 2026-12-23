@@ -77,7 +77,8 @@ const tests = {
   },
 
   async isTypeSupported() {
-    for (const type of [low, webm, sound, "video/mp4", "audio/webm"])
+    const av1 = 'video/mp4; codecs="av01.0.08M.08"';
+    for (const type of [low, webm, av1, sound, "video/mp4", "audio/webm"])
       equal(MediaSource.isTypeSupported(type), true, type);
     for (const type of ["", "video", "video/ogg", "audio/wav", 'video/mp4; codecs="nothing"'])
       equal(MediaSource.isTypeSupported(type), false, type);

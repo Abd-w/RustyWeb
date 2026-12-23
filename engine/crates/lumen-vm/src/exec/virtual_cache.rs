@@ -9,6 +9,9 @@ struct Way<R, T>(Option<(u32, R, T)>);
 
 impl<R: Copy, T: Copy> IcSlot for Way<R, T> {
     const EMPTY: Self = Self(None);
+    type Front = ();
+    const NO_FRONT: () = ();
+    fn front(&self) {}
 }
 
 /// A runtime-owned cache of successful virtual method lookups. `R` is a shape

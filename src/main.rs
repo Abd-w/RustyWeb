@@ -52,6 +52,7 @@ use crate::browser::Browser;
 use crate::instance::{Request, Start};
 
 fn main() -> Result<(), Box<dyn Error>> {
+    memory::use_large_pages();
     #[cfg(unix)]
     signals::write_no_memory_to_files();
     let profile = store::profile_dir();

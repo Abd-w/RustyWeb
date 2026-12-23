@@ -4622,7 +4622,7 @@ impl Interp {
         let Value::Obj(o) = base else {
             return None;
         };
-        Self::ic_data_entry(o, cache).map(|p| p.value())
+        Self::ic_data_entry(o, cache.get().front()).map(|p| p.value())
     }
 
     /// The entry [`Interp::ic_data_hit`] reads, borrowed from the object that holds it: valid
@@ -4630,9 +4630,8 @@ impl Interp {
     #[inline(always)]
     pub(crate) fn ic_data_entry<'a>(
         o: &'a Gc,
-        cache: &std::cell::Cell<crate::bytecode::IcState>,
+        st: crate::bytecode::IcFront,
     ) -> Option<&'a crate::value::Property> {
-        let st = cache.get();
         // Depth 0 or 1, perhaps held by an Array or `Array.prototype` (`arr.length`,
         // `arr.push`): `IC_GETTER` is bit 5, and `IC_EMPTY`, `IC_ABSENT` and `IC_CREATE` are all
         // >= 0x80. An array state is only made for names that are no index.
@@ -4718,9 +4717,8 @@ impl Interp {
     pub(crate) unsafe fn ic_set_quick(
         o: &Gc,
         v: *const Value,
-        cache: &std::cell::Cell<crate::bytecode::IcState>,
+        st: crate::bytecode::IcFront,
     ) -> bool {
-        let st = cache.get();
         if st.depth != 0 {
             return false;
         }
@@ -4918,6 +4916,24 @@ impl Interp {
         // so named entries stay shape-pinned — a named non-index IC over one is as sound as
         // over an ordinary object.
         matches!(b.exotic, Exotic::None | Exotic::Array | Exotic::StrWrap) && b.ic_plain.get()
+    }
+
+    /// What [`get_prop_ic`](Self::get_prop_ic) returns when a way of the site finds a data property
+    /// of `o`, or finds that there is none, and `o` has nothing unusual.
+    #[inline(always)]
+    pub(crate) fn ic_get_ways(
+        &self,
+        o: &Gc,
+        name: &str,
+        cache: &std::cell::Cell<crate::bytecode::IcState>,
+    ) -> Option<Value> {
+        let head = Gc::as_ptr(o);
+        // SAFETY: `o` is alive.
+        if !self.ic_plain_ptr(head as usize, &*unsafe { (*head).borrow() }) {
+            return None;
+        }
+        (0..crate::bytecode::PROP_IC_WAYS)
+            .find_map(|k| self.ic_shape_probe(head, name, self.ic_way(cache, k).get(), false, false))
     }
 
     /// The `GetProp`/`GetMethod` inline-cache fast path; `None` means "take the slow path".

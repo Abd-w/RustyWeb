@@ -121,6 +121,15 @@ pub struct IcState {
     pub mid2_shape: u32,
 }
 
+/// What [`Interp::ic_data_entry`] needs of an [`IcState`].
+#[derive(Clone, Copy)]
+pub struct IcFront {
+    pub recv_shape: u32,
+    pub holder_shape: u32,
+    pub slot: u32,
+    pub depth: u8,
+}
+
 pub const IC_EMPTY: u8 = u8::MAX;
 /// `IcState::depth` marker for a cached ABSENT property: on a receiver of `recv_shape`, `name`
 /// is missing along the entire (all `Exotic::None`, all ic-plain) prototype chain. The chain's
@@ -260,10 +269,22 @@ impl IcState {
         mid_shape: 0,
         mid2_shape: 0,
     };
+
+    #[inline(always)]
+    pub fn front(&self) -> IcFront {
+        IcFront { recv_shape: self.recv_shape, holder_shape: self.holder_shape, slot: self.slot, depth: self.depth }
+    }
 }
 
 impl lumen_vm::exec::IcSlot for IcState {
     const EMPTY: IcState = IcState::EMPTY;
+    type Front = IcFront;
+    const NO_FRONT: IcFront = IcFront { recv_shape: 0, holder_shape: 0, slot: 0, depth: IC_EMPTY };
+
+    #[inline(always)]
+    fn front(&self) -> IcFront {
+        IcState::front(self)
+    }
 }
 
 /// A chunk's property inline caches, one page of `PROP_IC_WAYS` cells per site (a single-cell

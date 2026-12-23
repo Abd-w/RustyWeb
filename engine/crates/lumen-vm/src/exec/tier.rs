@@ -179,6 +179,21 @@ impl TierCounters {
                 || eager())
     }
 
+    /// What [`entry_due`](Self::entry_due) would answer, without counting the entry.
+    #[inline(always)]
+    pub fn entry_is_due(&self, eager: impl FnOnce() -> bool) -> bool {
+        // Any state but [`FS_COLD`] is left to `entry_due`.
+        (self.fstate.get() != FS_COLD) | self.has_code.get()
+            || self.calls.get().wrapping_add(1) & CALL_MASK == 0
+            || eager()
+    }
+
+    /// Count an entry that [`entry_is_due`](Self::entry_is_due) found nothing due at.
+    #[inline(always)]
+    pub fn count_entry(&self) {
+        self.calls.set(self.calls.get().wrapping_add(1));
+    }
+
     /// The inline check at a backward jump: count the tick and report whether the backedge
     /// hook has anything to do (a tick boundary, loop code exists, or `eager`).
     #[inline(always)]

@@ -1,6 +1,6 @@
 //! The thread of one call. It owns the connection, the sockets and the agreement with the other side.
 
-use std::collections::{HashMap, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::net::{SocketAddr, UdpSocket};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -41,6 +41,8 @@ const SOUND_RATE: u32 = 60_000;
 const LEAST_RATE: u32 = 100_000;
 const MOST_SERVERS: usize = 8;
 const PACKET_SIZE: usize = 2000;
+/// Addresses that one relay may bring in.
+const MOST_HEARD: usize = 64;
 
 pub enum Command {
     AddLine(LineId, Wish, Feed),
@@ -152,6 +154,8 @@ struct Relayed {
     /// An address is only of use until then.
     until: Instant,
     candidate: Option<Candidate>,
+    /// The addresses that it told about, by passing on what they sent.
+    heard: HashSet<SocketAddr>,
 }
 
 impl Relayed {
@@ -198,6 +202,8 @@ pub struct Connection {
     questions: Vec<Question>,
     ask_at: Option<Instant>,
     gathering_until: Option<Instant>,
+    /// The addresses of the other side as the page wrote them, without those that stand behind a name.
+    written: HashSet<SocketAddr>,
     /// They came before the library could use them.
     early_candidates: Vec<Candidate>,
     ice: Connected,
@@ -212,6 +218,10 @@ pub struct Connection {
 
 fn state_error<T>(text: &str) -> Result<T, CallError> {
     Err(CallError::State(text.into()))
+}
+
+fn bad_address() -> CallError {
+    CallError::Text("bad address".into())
 }
 
 fn mid_of(section: &Section) -> Option<Mid> {
@@ -298,6 +308,20 @@ impl Line {
     }
 }
 
+impl Drop for Connection {
+    /// Also after a panic, so that nothing goes on without the call.
+    fn drop(&mut self) {
+        for line in &self.lines {
+            line.feed.end();
+        }
+        self.is_over.store(true, Ordering::Relaxed);
+        if std::thread::panicking() {
+            self.tell(Event::Ice(Connected::Failed));
+            self.tell(Event::Connection(Connected::Failed));
+        }
+    }
+}
+
 impl Connection {
     pub fn new(settings: Settings, listener: Listener, sender: Sender<Input>) -> Self {
         let rtc = RtcConfig::new()
@@ -341,6 +365,7 @@ impl Connection {
             questions: Vec::new(),
             ask_at: None,
             gathering_until: None,
+            written: HashSet::new(),
             early_candidates: Vec::new(),
             ice: Connected::New,
             state: Connected::New,
@@ -381,10 +406,6 @@ impl Connection {
             relayed.relay.close();
             relayed.send();
         }
-        for line in &self.lines {
-            line.feed.end();
-        }
-        self.is_over.store(true, Ordering::Relaxed);
     }
 
     fn tell(&self, event: Event) {
@@ -423,6 +444,10 @@ impl Connection {
         let is_from = |relayed: &&mut Relayed| relayed.relay.address() == Some(packet.source);
         if let Some(relayed) = self.relays.iter_mut().find(is_from) {
             let (to, now) = (packet.destination, Instant::now());
+            // A relay learns whom it sends to, and can belong to a page that may only know the name of that address.
+            if !self.written.contains(&to) && !relayed.heard.contains(&to) {
+                return;
+            }
             relayed.relay.send(to, &packet.contents, now);
             return relayed.send();
         }
@@ -681,17 +706,16 @@ impl Connection {
                 let offered = self.offered.take().expect("it was just answered");
                 let answer = offered.answer.expect("it was just made");
                 for section in &answer.sections {
-                    let mid = mid_of(section);
-                    let Some(line) = self.lines.iter_mut().find(|line| line.mid == mid) else {
+                    let Some(mid) = mid_of(section) else { continue };
+                    let mut lines = self.lines.iter_mut();
+                    let Some(line) = lines.find(|line| line.mid == Some(mid)) else {
                         continue;
                     };
                     let direction = section.direction();
                     line.described = Some(direction);
                     line.current = Some(direction);
                     let own = to_library(direction);
-                    self.rtc
-                        .sdp_api()
-                        .set_direction(mid.expect("lines have one"), own);
+                    self.rtc.sdp_api().set_direction(mid, own);
                 }
                 self.local = Some((DescriptionKind::Answer, answer));
                 self.remote = Some((DescriptionKind::Offer, offered.text));
@@ -1007,6 +1031,7 @@ impl Connection {
             link: None,
             until: Instant::now() + RELAY_TIME,
             candidate: None,
+            heard: HashSet::new(),
         });
         let (sender, hears) = (self.sender.clone(), self.sender.clone());
         std::thread::spawn(move || {
@@ -1023,8 +1048,11 @@ impl Connection {
         match link {
             Ok(link) => {
                 relayed.link = Some(link);
-                relayed.relay.start(Instant::now());
+                let heard = relayed.relay.start(Instant::now());
                 relayed.send();
+                if let Heard::Over(reason) = heard {
+                    self.lose_relay(id, &reason);
+                }
             }
             Err(error) => self.lose_relay(id, &error.to_string()),
         }
@@ -1050,6 +1078,9 @@ impl Connection {
                 self.check_gathering();
             }
             Heard::Packet(from, place) => {
+                if relayed.heard.len() < MOST_HEARD {
+                    relayed.heard.insert(from);
+                }
                 if let Some(own) = relayed.relay.address() {
                     self.receive(own, from, &message[place]);
                 }
@@ -1233,12 +1264,13 @@ impl Connection {
         let candidate = candidate.strip_prefix("a=").unwrap_or(candidate);
         let mut words: Vec<String> = candidate.split_whitespace().map(str::to_owned).collect();
         if words.len() < 8 {
-            return Err(CallError::Text(format!("bad address: {candidate}")));
+            return Err(bad_address());
         }
         if !words[2].eq_ignore_ascii_case("udp") {
             return Ok(());
         }
-        if words[4].ends_with(".local") {
+        let is_named = words[4].ends_with(".local");
+        if is_named {
             match names::find(&words[4]) {
                 Some(address) => words[4] = address.to_string(),
                 None => {
@@ -1248,8 +1280,11 @@ impl Connection {
             }
         }
         words[2] = "udp".into();
-        let candidate = Candidate::from_sdp_string(&words.join(" "))
-            .map_err(|error| CallError::Text(error.to_string()))?;
+        // The error of the library has the address in it, which the page may not know.
+        let candidate = Candidate::from_sdp_string(&words.join(" ")).map_err(|_| bad_address())?;
+        if !is_named {
+            self.written.insert(candidate.addr());
+        }
         if self
             .offered
             .as_ref()

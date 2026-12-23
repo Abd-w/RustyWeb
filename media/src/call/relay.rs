@@ -50,6 +50,10 @@ const STREAM_WAIT: Duration = Duration::from_secs(10);
 /// How often a relay may say that the last proof is not enough.
 const MOST_REFUSALS: u32 = 3;
 
+/// The most bytes that the standards allow. Without limits, a page could write messages that are too long to send.
+const LONGEST_NAME: usize = 508;
+const LONGEST_VALUE: usize = 763;
+
 type Id = [u8; 12];
 
 struct Message<'a> {
@@ -128,7 +132,7 @@ impl<'a> Message<'a> {
 }
 
 fn set_length(message: &mut [u8], length: usize) {
-    let length = u16::try_from(length).expect("our messages are short");
+    let length = u16::try_from(length).expect("all parts have a limit");
     message[2..4].copy_from_slice(&length.to_be_bytes());
 }
 
@@ -145,7 +149,7 @@ fn write(kind: u16, id: Id, parts: &[(u16, &[u8])], key: Option<&[u8]>) -> Vec<u
     message.extend(id);
     let add = |message: &mut Vec<u8>, kind: u16, value: &[u8]| {
         message.extend(kind.to_be_bytes());
-        let length = u16::try_from(value.len()).expect("our values are short");
+        let length = u16::try_from(value.len()).expect("all values have a limit");
         message.extend(length.to_be_bytes());
         message.extend(value);
         message.resize(message.len().next_multiple_of(4), 0);
@@ -260,8 +264,12 @@ impl Relay {
         }
     }
 
-    pub fn start(&mut self, now: Instant) {
+    pub fn start(&mut self, now: Instant) -> Heard {
+        if self.user.len() > LONGEST_NAME {
+            return Heard::Over("the user name is too long".into());
+        }
         self.ask(Wish::Allocate, 0, now);
+        Heard::Nothing
     }
 
     /// The address that the other side sends to.
@@ -464,6 +472,9 @@ impl Relay {
                 .text(REALM)
                 .or_else(|| self.access.as_ref().map(|access| access.realm.clone()))
         {
+            if realm.len().max(nonce.len()) > LONGEST_VALUE {
+                return Heard::Over("its answer is too long".into());
+            }
             let mut key = Md5::new();
             for part in [
                 self.user.as_bytes(),
@@ -697,6 +708,29 @@ mod tests {
             assert!(time < now + Duration::from_secs(40));
         }
         assert_eq!(relay.out.len(), 7);
+    }
+
+    #[test]
+    fn everything_in_a_message_has_a_limit() {
+        let now = Instant::now();
+        let ask = |user: usize, realm: usize, nonce: usize| {
+            let mut relay = Relay::new("a".repeat(user), "secret".into(), false);
+            if relay.start(now) != Heard::Nothing {
+                return None;
+            }
+            let (realm, nonce) = (vec![b'a'; realm], vec![b'a'; nonce]);
+            let parts: [(u16, &[u8]); 3] = [
+                (ERROR_CODE, &[0, 0, 4, 1]),
+                (REALM, &realm),
+                (NONCE, &nonce),
+            ];
+            let heard = answer(&mut relay, ALLOCATE | ERROR, &parts, now);
+            (heard == Heard::Nothing).then_some(relay.out.len())
+        };
+        assert_eq!(ask(LONGEST_NAME, LONGEST_VALUE, LONGEST_VALUE), Some(1));
+        assert_eq!(ask(70_000, 1, 1), None);
+        assert_eq!(ask(1, 20_000, 1), None);
+        assert_eq!(ask(1, 1, 20_000), None);
     }
 
     #[test]

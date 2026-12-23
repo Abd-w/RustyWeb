@@ -594,6 +594,74 @@ fn a_relay_needs_the_right_password() {
     }
 }
 
+/// A page without a camera only gets names for the addresses of this computer.
+#[test]
+fn a_page_does_not_learn_the_address_behind_a_name() {
+    let relay = TestRelay::start(Way::Udp);
+    let first = End::new(false);
+    let second = End::with(Settings {
+        servers: vec![Server {
+            url: relay.url.clone(),
+            user: relay::USER.into(),
+            password: relay::PASSWORD.into(),
+        }],
+        ..Settings::default()
+    });
+    first.call.open_channel(ChannelSettings::default());
+    agree(&first, &second);
+    let named = first.wait_for(|event| match event {
+        Event::Candidate { candidate, .. } => Some(candidate),
+        _ => None,
+    });
+    let add = |candidate: String| wait(|done| second.call.add_candidate(candidate, done));
+    let words: Vec<_> = named.split(' ').collect();
+    assert!(words[4].ends_with(".local"), "{named}");
+    // What is wrong comes at each place.
+    for place in [0, 1, 3, 5, 6, 7] {
+        let mut words = words.clone();
+        words[place] = "bad";
+        let error = add(words.join(" ")).unwrap_err();
+        assert_eq!(error, CallError::Text("bad address".into()));
+    }
+    let extended = add(format!("{named} raddr bad")).unwrap_err();
+    assert_eq!(extended, CallError::Text("bad address".into()));
+
+    // The page can also have made the relay, so that must not hear the address either.
+    second.wait_for(|event| match event {
+        Event::Candidate { candidate, .. } => candidate.contains("typ relay").then_some(()),
+        _ => None,
+    });
+    add(named).unwrap();
+    add("candidate:1 1 udp 1 192.0.2.77 5000 typ host".into()).unwrap();
+    let end = Instant::now() + PATIENCE;
+    while relay.peers.lock().unwrap().is_empty() {
+        assert!(Instant::now() < end, "the relay is not used");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    std::thread::sleep(Duration::from_secs(1));
+    let told = relay.peers.lock().unwrap().clone();
+    assert_eq!(told, ["192.0.2.77:5000".parse().unwrap()]);
+}
+
+#[test]
+fn a_long_user_name_does_not_end_the_call() {
+    let relay = TestRelay::start(Way::Udp);
+    let end = End::with(Settings {
+        servers: vec![Server {
+            url: relay.url,
+            user: "a".repeat(70_000),
+            password: relay::PASSWORD.into(),
+        }],
+        only_relays: true,
+        ..Settings::default()
+    });
+    end.call.open_channel(ChannelSettings::default());
+    end.offer();
+    end.set_local(DescriptionKind::Offer);
+    end.wait_for(|event| matches!(event, Event::Gathering(Gathering::Complete, _)).then_some(()));
+    end.offer();
+}
+
 /// The system says which certificates count, so this test starts itself again with another list of them.
 #[test]
 fn a_call_goes_through_a_relay_with_tls() {

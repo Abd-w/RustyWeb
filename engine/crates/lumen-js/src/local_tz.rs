@@ -2,7 +2,6 @@
 //! `Intl.DateTimeFormat` and `Temporal.Now.timeZoneId`. The zone itself and its offsets live in
 //! [`lumen_common::local_tz`]; this adds the en-US display names `Date` and Intl show.
 
-#[cfg(feature = "intl")]
 use lumen_common::local_tz::{gmt_format, local_zone_index, zone_offset_sec};
 pub(crate) use lumen_common::local_tz::{id, local_to_utc, offset_ms, set};
 
